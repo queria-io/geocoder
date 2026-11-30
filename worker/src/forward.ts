@@ -84,6 +84,8 @@ export type ForwardEnv = {
   DATA_SOURCE: string;
   /** FDL のバージョンを固定するときの ID。空なら refs/heads/main に従う */
   DATA_PIN?: string;
+  /** 応答のあとも裏の処理を続ける (ctx.waitUntil) */
+  waitUntil?: (p: Promise<unknown>) => void;
 };
 
 /** 1 件の問い合わせで何をどれだけ読んだか。重いところを探すためにログへ出す */
@@ -394,7 +396,7 @@ type Source = { resolved: Resolved; opener: Opener; inAssets: boolean };
 
 const sourceOf = async (env: ForwardEnv): Promise<Source> => {
   const assets = env.ASSETS ? await resolveAssets(env.ASSETS).catch(() => null) : null;
-  const tables = resolveTables(env.DATA, env.DATA_SOURCE, env.DATA_PIN);
+  const tables = resolveTables(env.DATA, env.DATA_SOURCE, env.DATA_PIN, env.waitUntil);
   // R2 の読む先を読めないときは、静的アセットに置いたデータで答える
   const resolved = assets ? await tables.catch(() => assets) : await tables;
   // 静的アセットは、R2 で今読むバージョン (refs/heads/main か DATA_PIN) と同じときだけ使う。

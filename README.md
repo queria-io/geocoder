@@ -2,6 +2,8 @@
 
 日本の住所を緯度・経度と地域コード（市区町村コード・国勢調査の小地域コード・地域メッシュコード）に変える、無料のジオコーダーです。地図上の点から住所を調べること、フォームの住所の入力補助（書きかけの住所の続きの候補）、町字 ID・郵便番号・小地域コード・3 次メッシュを互いに変換することもできます。登録はいりません。
 
+このリポジトリは、Queria が運用する API（geocoder.queria.io）のソースです。
+
 - API の説明: https://geocoder.queria.io/docs
 - API 仕様（OpenAPI）: https://geocoder.queria.io/openapi.json
 - 精度の比較と照合の規則: 日本の住所 1,420 件でほかの無料のジオコーダーと比較した結果と、Queria Geocoder の照合の規則（[BENCHMARK.md](https://github.com/queria-io/geocoder/blob/main/BENCHMARK.md)）
@@ -16,7 +18,7 @@ curl -s -G https://geocoder.queria.io/v1/forward --data-urlencode "address=東�
 - 無料で提供している
 - 負荷を抑えるため、1 つの IP アドレスから 1 分に 300 回までに制限している。超えると 429 を返す
 - 結果を公開するときは、レスポンスの `source.attribution` に入っている出典も表示する
-- geocoder.queria.io は、入力された住所と照合の結果を記録し、照合の改善と地域ごとの利用状況の集計に使う。IP アドレスなど、入力した人を特定できる情報は記録しない。記録されたくない場合は、このリポジトリの Worker を自分の環境で動かす（記録先のシークレット `REQUEST_LOG_URL`・`REQUEST_LOG_TOKEN` を設定しなければ記録しない）
+- geocoder.queria.io は、入力された住所と照合の結果を記録し、照合の改善と地域ごとの利用状況の集計に使う。IP アドレスなど、入力した人を特定できる情報は記録しない
 
 ## 市区町村名のない住所
 
@@ -36,7 +38,7 @@ curl -s -G https://geocoder.queria.io/v1/autocomplete --data-urlencode "address=
 
 - 書いた住所の頭から、都道府県・市区町村・町字の名前と前方一致で照合する。都道府県と郡は省いてもよい
 - 市区町村まで書いてあれば、その市区町村の町字を返す。町字まで書いてあれば、その町字と続く番地（住居表示の街区符号か地番の本番）を返す
-- 候補ごとに町字 ID・郵便番号（町字に 1 つに決まるときだけ）・代表点を返す
+- 候補ごとに町字 ID（`machiaza_code` は `/v1/codes/machiaza/…` にそのまま渡せる 13 桁）・郵便番号（町字に 1 つに決まるときだけ）・代表点を返す
 - `max_level`（`pref`・`city`・`machiaza`）で候補の深さの上限を決められる。`max_level=city` なら、町字まで書いても「東京都千代田区」のように市区町村を返す。省けば番地まで
 - 市区町村名を書かない住所（「紀尾井町」）は、その町名を持つ市区町村を人口の多い順に補って返す。市区町村の候補が上限に足りないときも、書いたものを町名とみなして埋める
 - 番地の後（号・枝番・建物名）まで書いてあれば、書いた町字と番地を返す。号の候補は返さない。駅や施設の名前は対象外
@@ -57,7 +59,7 @@ curl -s https://geocoder.queria.io/v1/codes/postal_code/1020094
 | `city` | 全国地方公共団体コード（5 桁か、検査数字つきの 6 桁） |
 | `mesh_1km` | 標準地域メッシュ（3 次、8 桁） |
 
-- 対応は japan_address_code の対応表（町字と小地域・郵便番号・3 次メッシュ、小地域と 3 次メッシュ）と同じ。郵便番号と小地域のように直接の対応表が無い組は返さないので、町字を経由して引く
+- 対応は japan_address_code の対応表（町字と小地域・郵便番号・3 次メッシュ、小地域と 3 次メッシュ）と同じ。郵便番号と小地域・3 次メッシュは直接の対応表が無いので、町字を経由した組を返す（`share` は null）
 - 郵便番号は、ABR の町字マスタの番号と、町域名が一致したか町域が細分されていて全部同じ番号のものだけを使う。町域名の前方一致で当てた番号と、市区町村全体の番号（「以下に掲載がない場合」）は返さない
 - `share` は、渡したコードの区域のうち、そのコードの区域に入る割合（面積か、町字と小地域の対応の種類から）。分からなければ null
 - 市区町村は名前と代表点だけを返す
@@ -105,37 +107,6 @@ API のバージョンは、仕様書の `info.version` と GeoJSON の `result_
 ## 変更履歴
 
 本番に出した変更（API の追加、照合の結果の変化、データのバージョン）は [GitHub Releases](https://github.com/queria-io/geocoder/releases) に書く。
-
-## 手元で動かす
-
-Node.js と pnpm があれば、手元で API を動かせる。データは Queria が公開している `https://data.queria.io/datasets/queria/geocoder/` から HTTP の Range で読む。
-
-```bash
-cd worker
-pnpm install
-pnpm build:web
-npx wrangler dev -c wrangler.self-host.jsonc
-curl "http://localhost:8787/v1/forward?address=東京都千代田区千代田1-1"
-```
-
-## セルフホスト
-
-自分の Cloudflare アカウントの Worker として動かせる。Node.js と pnpm があれば、次のコマンドでデプロイできる。
-
-```bash
-cd worker
-pnpm install
-npx wrangler login
-pnpm self-host
-```
-
-`https://geocoder.<アカウントのサブドメイン>.workers.dev` で API が動く。データ (住所の表と境界タイル) は Queria が公開している `https://data.queria.io/datasets/queria/geocoder/` と `https://assets.queria.io/boundaries/` から HTTP の Range で読むので、データのコピーもバケットも要らない。住所の表は Queria の毎月の更新にそのまま追従する。境界タイルは設定の `BOUNDARY_TILES_FILE` が指すファイルに固定されるので、新しい境界を使うときはこの値を書き換えてデプロイし直す。入力の住所や座標は Queria に送られない。ただし Queria はファイルのどの範囲が読まれたかを受け取り、そこから問い合わせた市区町村 (正引き) やおおよその位置 (逆引きのタイル) が分かる。これも避けるときは、下の自分の R2 に取り込む形にする。
-
-設定は [`worker/wrangler.self-host.jsonc`](https://github.com/queria-io/geocoder/blob/main/worker/wrangler.self-host.jsonc) にある。
-
-- Queria に依存せずに動かすときは、R2 のバケットを作り (`npx wrangler r2 bucket create geocoder-data`)、設定の `r2_buckets` と `triggers` のコメントを外してデプロイし直す。毎日 1 回、新しいバージョンがあれば自分のバケットに取り込み (約 4GB)、そこから読む。取り込みが終わるまでは公開の URL から読む
-- トークンを付けずに読むと、data.queria.io の上限は IP ごとに 1 分 300 回のデータファイルの読みになる。足りないときは Queria の API トークンを secret の `QUERIA_TOKEN` に入れる (`npx wrangler secret put QUERIA_TOKEN -c wrangler.self-host.jsonc`)。上限がトークンごとになる
-- リクエストのログは記録しない。回数の上限 (IP ごと) も付けていない
 
 ## このリポジトリ
 

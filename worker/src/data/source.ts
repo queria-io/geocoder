@@ -1,12 +1,12 @@
 // どの表をどのファイルから読むかを決める。Worker が知るのは置き場 (DATA_SOURCE) だけにする。
 //   - 「….json」: 目録。{ "version": "…", "tables": { "town": ["town.parquet"], … } }。
-//     パスは目録からの相対。セルフホストで自分の Parquet を読ませるときはこれを置く
+//     パスは目録からの相対。精度チェック (bench/local) が手元で作った Parquet を読むときに使う
 //   - 「…/」: FDL のデータセット。refs/heads/main が指すバージョンの tables.json (表ごとのファイル一覧) を fdl-js で引く。
 //     Sync で main が進めば、デプロイなしで読む先が切り替わる
 import {
-  open,
+  openRef,
   r2Store,
-  refreshing,
+  type Ref,
   retryOnce,
   tableFiles,
   type DataFile,
@@ -108,26 +108,49 @@ export const fromVersion = (root: string, v: Version): Resolved => {
   };
 };
 
-const resolve = async (bucket: R2Bucket, source: string, pin: string): Promise<Resolved> => {
-  if (source.endsWith(".json"))
-    return fromManifest(source, JSON.parse(await getText(bucket, source)) as Manifest);
-  // pin があればそのバージョンに固定する (新しいバージョンに問題があったときの逃げ道)
-  return fromVersion(source, await open(r2Store(bucket, source), pin || "refs/heads/main"));
+const manifests = new Map<string, Promise<Resolved>>();
+
+/** 目録は手元の精度チェックで使い、中身は変わらないので、isolate の中で 1 回だけ読む */
+const fromManifestOnce = (bucket: R2Bucket, source: string): Promise<Resolved> => {
+  let found = manifests.get(source);
+  if (!found) {
+    const read = getText(bucket, source).then((t) =>
+      fromManifest(source, JSON.parse(t) as Manifest),
+    );
+    read.catch(() => manifests.delete(source));
+    manifests.set(source, read);
+    found = read;
+  }
+  return found;
 };
 
-/** 読む先を覚えておく時間。Sync のあと、遅くともこれだけたてば新しいバージョンを読む */
-const TTL_MS = 5 * 60 * 1000;
-const loaders = new Map<string, () => Promise<Resolved>>();
+const refs = new Map<string, { ref: Ref; last?: { id: string; resolved: Resolved } }>();
 
-/** 読む先。TTL_MS のあいだ覚え、読み直しに失敗したら前の読む先を使い続ける (refs を読めない一時の失敗で止めない) */
-export const resolveTables = (bucket: R2Bucket, source: string, pin = ""): Promise<Resolved> => {
+/**
+ * 読む先。pin があればそのバージョンに固定する (新しいバージョンに問題があったときの逃げ道)。
+ * 無ければ覚えている refs/heads/main のバージョンですぐ答え、refs は waitUntil で裏で読み直す。
+ * Sync で main が進めば次のリクエストから新しいバージョンを読み、読み直しに失敗したら前のバージョンを使い続ける
+ */
+export const resolveTables = async (
+  bucket: R2Bucket,
+  source: string,
+  pin = "",
+  waitUntil: (p: Promise<unknown>) => void = () => {},
+): Promise<Resolved> => {
+  if (source.endsWith(".json")) return fromManifestOnce(bucket, source);
   const key = source + "@" + pin;
-  let loader = loaders.get(key);
-  if (!loader) {
-    loader = refreshing(() => resolve(bucket, source, pin), TTL_MS, { onError: console.error });
-    loaders.set(key, loader);
+  let entry = refs.get(key);
+  if (!entry) {
+    entry = { ref: openRef(r2Store(bucket, source), pin || "refs/heads/main") };
+    refs.set(key, entry);
   }
-  return loader();
+  const e = entry;
+  const v = await e.ref.current();
+  if (!pin) waitUntil(e.ref.refresh().catch(console.error));
+  if (e.last?.id === v.record.id) return e.last.resolved;
+  const resolved = fromVersion(source, v);
+  e.last = { id: v.record.id, resolved };
+  return resolved;
 };
 
 /** Worker と一緒に置いたデータの目録 (pnpm build:data が public/data/ に書く)。キーは静的アセットのパス */

@@ -24,6 +24,8 @@ export type Suggestion = {
   prefecture_code: string;
   lg_code: string | null;
   machiaza_id: string | null;
+  /** lg_code と machiaza_id をつないだ 13 桁。/v1/codes/machiaza にそのまま渡せる */
+  machiaza_code: string | null;
   /** 街区符号か地番の本番 */
   number: string | null;
   postal_code: string | null;
@@ -110,6 +112,7 @@ const prefSuggestion = (p: PrefRow): Suggestion => ({
   prefecture_code: p.prefCode,
   lg_code: null,
   machiaza_id: null,
+  machiaza_code: null,
   number: null,
   postal_code: null,
   lat: p.lat,
@@ -122,6 +125,7 @@ const citySuggestion = (c: CityRow): Suggestion => ({
   prefecture_code: c.prefCode,
   lg_code: c.lgCode,
   machiaza_id: null,
+  machiaza_code: null,
   number: null,
   postal_code: null,
   lat: c.lat,
@@ -137,6 +141,7 @@ const townSuggestion = (t: BasicResult): Suggestion => ({
   prefecture_code: t.lgCode.slice(0, 2),
   lg_code: t.lgCode,
   machiaza_id: t.machiazaId,
+  machiaza_code: t.lgCode + t.machiazaId,
   number: null,
   postal_code: t.postCode ?? null,
   lat: t.lat,
