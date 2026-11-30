@@ -67,6 +67,7 @@ import {
 } from "./locate/index";
 import { atPref, type LocateDeps, withLocated } from "./locate/result";
 import { stepIf } from "./evidence";
+import type { CodeDeps, LinkRow, SmallAreaRow } from "./codes";
 
 export type ForwardEnv = {
   /**
@@ -123,6 +124,14 @@ const KEEP: Record<KeyedTable, { sortKey: string; columns: string[] }> = {
   parcel: { sortKey: "machiaza_key", columns: PARCEL_COLUMNS },
   town_name: { sortKey: "name_key", columns: TOWN_NAME_COLUMNS },
   former_city: { sortKey: "name_key", columns: FORMER_CITY_COLUMNS },
+  code_link: {
+    sortKey: "code",
+    columns: ["system", "code", "related_system", "related_code", "share"],
+  },
+  small_area: {
+    sortKey: "key_code",
+    columns: ["key_code", "city_code", "pref_name", "city_name", "area_name", "lng", "lat"],
+  },
 };
 
 /** 町字が決まった後に読む表 (市区町村ごとのファイル) */
@@ -183,6 +192,8 @@ type Built = {
   prefetch: boolean;
   /** 照合の索引 (match_area・match_number) があるか。無い目録では町字から先を引き直さない */
   hasIndex: boolean;
+  /** 地域コードの対応 (code_link・small_area) があるか。無いバージョンでは /v1/codes が答えない */
+  hasCodes: boolean;
 };
 
 let cached: { key: string; built: Promise<Built> } | null = null;
@@ -239,6 +250,7 @@ const build = async (opener: Opener, { tables }: Resolved, prefetch: boolean): P
     open,
     prefetch,
     hasIndex: tables.match_area.length > 0 && tables.match_number.length > 0,
+    hasCodes: tables.code_link.length > 0 && tables.small_area.length > 0,
   };
 };
 
@@ -291,6 +303,7 @@ type Session = {
   matcher: Impl;
   town: (lgCode: string, machiazaId: string) => Promise<BasicResult | null>;
   towns: (lgCode: string) => Promise<BasicResult[]>;
+  townsOf: (lgCodes: readonly string[]) => Promise<BasicResult[]>;
   rows: (lgCode: string, machiazaId: string) => Promise<RsdtdspRow[]>;
   names: (key: string) => Promise<TownNameRow[]>;
   formers: (key: string) => Promise<FormerCityRow[]>;
@@ -353,6 +366,7 @@ const session = (built: Built): Session => {
     },
     town,
     towns,
+    townsOf,
     rows: one(rsdt),
     names: byName<TownNameRow>("town_name"),
     formers: byName<FormerCityRow>("former_city"),
@@ -545,4 +559,31 @@ export const nearby = async (
   startRequest();
   const s = session(await builtFor(env));
   return nearestAddress(await s.towns(lgCode), s.rows, lat, lng);
+};
+
+/** コードの対応表が無いバージョン (表を足す前) を読んでいる */
+export class ErrNoCodeTables extends Error {}
+
+/** /v1/codes が読む口 (src/codes.ts)。対応は体系とコードの頭 2 桁、小地域は都道府県ごとのファイルから引く */
+export const codeDeps = async (env: ForwardEnv): Promise<CodeDeps> => {
+  startRequest();
+  const built = await builtFor(env);
+  if (!built.hasCodes) throw new ErrNoCodeTables("code_link と small_area がありません");
+  const s = session(built);
+  const files = built.files();
+  const links = rowsOf<LinkRow, string>(built, "code_link", files);
+  const areas = rowsOf<SmallAreaRow, string>(built, "small_area", files);
+  return {
+    links: (system, code) => links({ system, code_prefix: code.slice(0, 2) }, [code]),
+    towns: s.townsOf,
+    smallAreas: async (keyCodes) =>
+      (
+        await Promise.all(
+          [...Map.groupBy(keyCodes, prefOf)].map(([pref_code, codes]) =>
+            areas({ pref_code }, codes),
+          ),
+        )
+      ).flat(),
+    city: built.city,
+  };
 };

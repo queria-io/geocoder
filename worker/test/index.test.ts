@@ -195,10 +195,15 @@ describe("/docs", () => {
 });
 
 describe("/openapi.json", () => {
-  it("正引き・一括・逆引きの順に仕様を返す", async () => {
+  it("正引き・一括・逆引き・コードの変換の順に仕様を返す", async () => {
     const response = await exports.default.fetch("https://geocoder.test/openapi.json");
     const doc = (await response.json()) as { paths: Record<string, unknown> };
-    expect(Object.keys(doc.paths)).toEqual(["/v1/forward", "/v1/forward/batch", "/v1/reverse"]);
+    expect(Object.keys(doc.paths)).toEqual([
+      "/v1/forward",
+      "/v1/forward/batch",
+      "/v1/reverse",
+      "/v1/codes/{system}/{code}",
+    ]);
   });
 
   it("逆引きの lat・lng は数値として書く", async () => {

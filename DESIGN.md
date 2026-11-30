@@ -33,7 +33,7 @@ Workers の 1 リクエストのメモリ上限は 128MB である。辞書全�
 表の数を抑え、結合キーを 1 つに統一する。
 
 - 住所はすべて ABR の町字 ID（lg_code + machiaza_id）で結合する。出典が増えても新しい表や結合キーは作らず、`address_point_candidate` に出典ごとの行を追加する。出典間の優先順位は [`point_priority`](models/main/mart/point_priority.sql) で誤差を計測して決める
-- 町字 ID と他のコード（小地域・郵便番号・町字の形状）の対応表は japan_address_code を参照し、このリポジトリでは作らない。依存の向きは address_br → japan_address_code → geocoder に固定し、japan_address_code からジオコーダーを参照しない（循環依存を作らない）。japan_address_code に未収録の町字は、従来の方法で処理する
+- 町字 ID と他のコード（小地域・郵便番号・町字の形状）の対応表は japan_address_code を参照し、このリポジトリでは作らない。依存の向きは address_br → japan_address_code → geocoder に固定し、japan_address_code からジオコーダーを参照しない（循環依存を作らない）。japan_address_code に未収録の町字は、従来の方法で処理する。`/v1/codes` が読む `code_link` は japan_address_code の対応表を引く向きに並べ直してファイルを分けただけのもので、対応を新しく作らない
 - Worker に出典ごとの分岐を書かない。Worker は照合の索引（`match_area`・`match_number`）と町字・住居表示・地番の表だけを読む
 - 公開・再配布・商用利用が可能なデータだけを使い、行ごとに出典を記録する
 - 検証方法: 新しい出典を追加する PR で、Worker の変更が不要であることを確認する（必要な場合はその理由を記載する）
