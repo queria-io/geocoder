@@ -35,7 +35,7 @@ import {
   versionOf,
 } from "./answer";
 import { autocompleteDeps, dataVersion, geocode, nearby, type ForwardEnv } from "./forward";
-import { autocomplete, LEVELS } from "./autocomplete";
+import { autocomplete, LEVELS, MAX_LEVELS } from "./autocomplete";
 import { STEPS, type Step } from "./evidence";
 import { ErrAddressTooLong, ErrEmptyAddress } from "./normalize/input";
 import { type Level, resolveAreas, type TilePoint } from "./lookup";
@@ -278,16 +278,18 @@ const app = new OpenAPIHono<{ Bindings: Env }>({
                   ? "address を 1〜100 文字で渡してください"
                   : result.error.issues.some((i) => i.path.includes("limit"))
                     ? "limit は 1〜10 の整数で渡してください"
-                    : result.error.issues.some((i) => i.path.includes("format"))
-                      ? "format は json・geojson・csv のどれかで渡してください"
-                      : result.error.issues.some(
-                            (i) =>
-                              i.path.includes("prefecture_code") || i.path.includes("city_code"),
-                          )
-                        ? "prefecture_code は 2 桁、city_code は 5 桁か 6 桁の数字で渡してください"
-                        : result.error.issues.some((i) => i.path.includes("addresses"))
-                          ? `addresses に住所の文字列を 1〜${BATCH_MAX} 件の配列で渡してください`
-                          : "lat と lng を数値で渡してください",
+                    : result.error.issues.some((i) => i.path.includes("max_level"))
+                      ? `max_level は ${MAX_LEVELS.join("・")} のどれかで渡してください`
+                      : result.error.issues.some((i) => i.path.includes("format"))
+                        ? "format は json・geojson・csv のどれかで渡してください"
+                        : result.error.issues.some(
+                              (i) =>
+                                i.path.includes("prefecture_code") || i.path.includes("city_code"),
+                            )
+                          ? "prefecture_code は 2 桁、city_code は 5 桁か 6 桁の数字で渡してください"
+                          : result.error.issues.some((i) => i.path.includes("addresses"))
+                            ? `addresses に住所の文字列を 1〜${BATCH_MAX} 件の配列で渡してください`
+                            : "lat と lng を数値で渡してください",
           },
           "no-store",
         ),
@@ -1098,6 +1100,18 @@ const autocompleteRoute = createRoute({
           type: "integer",
           example: 10,
         } as never),
+      max_level: z
+        .enum(MAX_LEVELS)
+        .optional()
+        .openapi({
+          param: {
+            name: "max_level",
+            in: "query",
+            description:
+              "候補の深さの上限。pref は都道府県、city は市区町村、machiaza は町字まで。それより先まで書いてあれば、書いた住所を含むその階層の候補を返す (city なら「千代田区紀尾井町」に「東京都千代田区」)。省けば番地まで",
+          },
+          example: "city",
+        }),
     }),
   },
   responses: {
@@ -1131,10 +1145,10 @@ const autocompleteRoute = createRoute({
 });
 
 app.openapi(autocompleteRoute, async (c) => {
-  const { address, limit = 10 } = c.req.valid("query");
+  const { address, limit = 10, max_level } = c.req.valid("query");
   const answered = await tryCatchAsync(async () => ({
     version: await dataVersion(c.env),
-    results: await autocomplete(await autocompleteDeps(c.env), address, limit),
+    results: await autocomplete(await autocompleteDeps(c.env), address, limit, max_level),
   }));
   if (!answered.ok) {
     console.error("geocoder: autocomplete", answered.error);
