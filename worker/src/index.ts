@@ -34,7 +34,8 @@ import {
   toCsv,
   versionOf,
 } from "./answer";
-import { dataVersion, geocode, nearby, type ForwardEnv } from "./forward";
+import { autocompleteDeps, dataVersion, geocode, nearby, type ForwardEnv } from "./forward";
+import { autocomplete, LEVELS } from "./autocomplete";
 import { STEPS, type Step } from "./evidence";
 import { ErrAddressTooLong, ErrEmptyAddress } from "./normalize/input";
 import { type Level, resolveAreas, type TilePoint } from "./lookup";
@@ -854,6 +855,7 @@ app.doc31("/openapi.json", {
         `- \`POST /v1/forward/batch\`: 住所を ${BATCH_MAX} 件までまとめて変換する。結果は住所ごとに \`/v1/forward\` と同じ形`,
         "- `GET /v1/forward/batch`: POST と同じ一括変換を、住所をクエリに入れて呼ぶ。DuckDB の `read_json` のように URL しか読めないツール向け",
         "- `GET /v1/reverse`: 座標から市区町村・国勢調査の小地域のコードを取得する",
+        "- `GET /v1/autocomplete`: 途中まで書いた住所の続きの候補 (都道府県・市区町村・町字・番地) を返す",
       ].join("\n"),
       "結果に含める項目は `include` で選ぶ（例: `include=ids,codes,small_area`）。既定は座標と照合の結果だけ。",
       "1 つの IP アドレスから 1 分に 300 回まで（一括は 1 回の呼び出しで 1 回と数える）。結果を公開するときは `source.attribution` の出典も表示する。",
@@ -1034,9 +1036,121 @@ app.openapi(reverseRoute, async (c) => {
 });
 
 // ここは API と仕様書だけ。/ は仕様書を見せる
+const Suggestion = z
+  .object({
+    address: z.string().openapi({
+      description: "都道府県から書いた住所。番地は住居表示なら「○番」、地番なら「○番地」で終わる",
+    }),
+    level: z.enum(LEVELS).openapi({
+      description:
+        "候補の階層。pref は都道府県、city は市区町村、machiaza は町字、block は住居表示の街区、parcel は地番の本番",
+    }),
+    prefecture_code: z.string().openapi({ description: "都道府県コード (2 桁)" }),
+    lg_code: z.string().nullable().openapi({
+      description: "全国地方公共団体コード (6 桁、検査数字つき)。都道府県の候補は null",
+    }),
+    machiaza_id: z
+      .string()
+      .nullable()
+      .openapi({ description: "ABR の町字 ID (7 桁)。町字と番地の候補だけ" }),
+    number: z.string().nullable().openapi({ description: "街区符号か地番の本番。番地の候補だけ" }),
+    postal_code: z.string().nullable().openapi({
+      description: "町字の郵便番号 (7 桁)。町字と番地の候補で、町字に 1 つに決まるときだけ",
+    }),
+    lat: z.number().nullable().openapi({
+      description: "代表点の緯度。地番は同じ本番の筆の点の平均。点が無ければ null",
+    }),
+    lng: z.number().nullable().openapi({ description: "代表点の経度" }),
+  })
+  .openapi("Suggestion");
+
+const autocompleteRoute = createRoute({
+  method: "get",
+  path: "/v1/autocomplete",
+  summary: "途中まで書いた住所の続きの候補を返す",
+  description: [
+    "フォームの住所の入力補助向け。書いた住所の頭から、都道府県・市区町村・町字の名前と前方一致で比べ、続きの候補を返す。",
+    [
+      "- 都道府県・市区町村を書きかけなら、その名前で始まる都道府県と市区町村 (市区町村は人口の多い順)",
+      "- 市区町村まで書いてあれば、その市区町村の町字 (町字 ID の順)",
+      "- 町字まで書いてあれば、その町字と、続く番地 (住居表示の街区符号か地番の本番。数字の順)",
+    ].join("\n"),
+    "郡と京都の通り名は省いても比べる。全角の英数字・漢数字・「丁目」の書き方の違いは、照合と同じ規則でそろえる。市区町村名の無い住所と、番地より先 (号・枝番) は候補を返さない。駅や施設の名前は対象外。",
+  ].join("\n\n"),
+  request: {
+    query: z.object({
+      address: z
+        .string()
+        .trim()
+        .min(1)
+        .max(100)
+        .openapi({
+          param: { name: "address", in: "query", description: "途中まで書いた住所" },
+          example: "東京都千代田区紀尾",
+        }),
+      limit: z
+        .string()
+        .regex(/^\d+$/)
+        .transform(Number)
+        .pipe(z.number().int().min(1).max(10))
+        .optional()
+        .openapi({
+          param: { name: "limit", in: "query", description: "返す候補の数の上限 (1〜10、既定 10)" },
+          type: "integer",
+          example: 10,
+        } as never),
+    }),
+  },
+  responses: {
+    200: {
+      content: {
+        "application/json": {
+          schema: z
+            .object({
+              address: z.string().openapi({ description: "渡した住所" }),
+              results: z.array(Suggestion).openapi({ description: "候補。無ければ空の配列" }),
+              source: Source,
+            })
+            .openapi("AutocompleteResponse"),
+        },
+      },
+      description: "候補",
+    },
+    400: {
+      content: { "application/json": { schema: ErrorBody } },
+      description: "住所が空か 100 文字を超える、または limit が不正",
+    },
+    429: {
+      content: { "application/json": { schema: ErrorBody } },
+      description: "リクエストの回数が上限 (1 分に 300 回) を超えた",
+    },
+    502: {
+      content: { "application/json": { schema: ErrorBody } },
+      description: "住所のデータを読み込めない",
+    },
+  },
+});
+
+app.openapi(autocompleteRoute, async (c) => {
+  const { address, limit = 10 } = c.req.valid("query");
+  const answered = await tryCatchAsync(async () => ({
+    version: await dataVersion(c.env),
+    results: await autocomplete(await autocompleteDeps(c.env), address, limit),
+  }));
+  if (!answered.ok) {
+    console.error("geocoder: autocomplete", answered.error);
+    return json(c, 502, { error: "住所の表を読めませんでした" }, "no-store") as never;
+  }
+  const { version, results } = answered.value;
+  return c.json({ address, results, source: { version, attribution: [ABR_ATTRIBUTION] } }, 200, {
+    "Cache-Control": "public, max-age=86400",
+  }) as never;
+});
+
 app.get("/", (c) => c.redirect("/docs", 302));
 app.get("/docs", (c) => c.html(DOCS_HTML, 200, { "Cache-Control": "public, max-age=3600" }));
 
+app.all("/v1/autocomplete", (c) => c.body("Method Not Allowed", 405, { Allow: "GET" }));
 app.all("/v1/reverse", (c) => c.body("Method Not Allowed", 405, { Allow: "GET" }));
 app.all("/v1/forward", (c) => c.body("Method Not Allowed", 405, { Allow: "GET" }));
 app.all("/v1/forward/batch", (c) => c.body("Method Not Allowed", 405, { Allow: "GET, POST" }));
