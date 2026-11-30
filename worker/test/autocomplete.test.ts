@@ -289,7 +289,39 @@ describe("autocomplete", () => {
   });
 });
 
+describe("max_level", () => {
+  const capped = async (input: string, maxLevel: "pref" | "city" | "machiaza") =>
+    (await autocomplete(deps, input, 10, maxLevel)).map((s) => `${s.level}:${s.address}`);
+
+  it("machiaza なら番地を返さず、書いた町字を返す", async () => {
+    expect(await capped("千代田区紀尾井町", "machiaza")).toEqual([
+      "machiaza:東京都千代田区紀尾井町",
+    ]);
+    expect(await capped("千代田区紀尾井町1-3", "machiaza")).toEqual([
+      "machiaza:東京都千代田区紀尾井町",
+    ]);
+  });
+
+  it("city なら、町字まで書いてあっても市区町村を返す", async () => {
+    expect(await capped("東京都千代田区紀尾井町1", "city")).toEqual(["city:東京都千代田区"]);
+    expect(await capped("番町", "city")).toEqual(["city:東京都八王子市", "city:東京都千代田区"]);
+  });
+
+  it("pref なら都道府県を 1 つずつ返す", async () => {
+    expect(await capped("千代田区紀尾井町", "pref")).toEqual(["pref:東京都"]);
+    expect(await capped("府中市", "pref")).toEqual(["pref:東京都", "pref:広島県"]);
+  });
+});
+
 describe("/v1/autocomplete", () => {
+  it("max_level が無い値なら 400", async () => {
+    const response = await exports.default.fetch(
+      "https://geocoder.test/v1/autocomplete?address=%E6%9D%B1&max_level=block",
+    );
+    expect(response.status).toBe(400);
+    expect(((await response.json()) as { error: string }).error).toContain("max_level");
+  });
+
   it("住所が無ければ 400", async () => {
     const response = await exports.default.fetch("https://geocoder.test/v1/autocomplete");
     expect(response.status).toBe(400);
