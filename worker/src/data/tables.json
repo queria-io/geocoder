@@ -7,5 +7,7 @@
   "town_name": "town.town_name",
   "former_city": "town.former_city",
   "match_area": "town.match_area",
-  "match_number": "main.match_number"
+  "match_number": "main.match_number",
+  "code_link": "code.code_link",
+  "small_area": "code.small_area"
 }

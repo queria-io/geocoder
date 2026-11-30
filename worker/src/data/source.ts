@@ -20,7 +20,7 @@ export const TABLES = tables as Readonly<Record<keyof typeof tables, string>>;
 export type TableName = keyof typeof TABLES;
 
 /** ファイルを分ける列。パスの「列=値/」のうち、この列だけを読むファイルの選択に使う */
-const PARTITION_COLUMNS = ["pref_code", "lg_code", "name_bucket"] as const;
+const PARTITION_COLUMNS = ["pref_code", "lg_code", "name_bucket", "system", "code_prefix"] as const;
 const PARTITION_SEGMENT = new RegExp(`(?:^|/)(${PARTITION_COLUMNS.join("|")})=([^/]+)/`, "g");
 
 /** 分けたファイルのパスにある「列=値/」。読むファイルを列の値で選ぶ */
