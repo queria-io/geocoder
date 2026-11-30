@@ -554,7 +554,8 @@ export const nearby = async (
 export const autocompleteDeps = async (env: ForwardEnv): Promise<AutocompleteDeps> => {
   startRequest();
   const built = await builtFor(env);
-  const s = session(built);
+  // 入力補助は町字の表と住居表示・地番の表しか読まないので、照合の索引のファイルを先に開かない
+  const s = session({ ...built, prefetch: false });
   return {
     prefs: built.prefs,
     cities: built.cities,

@@ -1,10 +1,11 @@
 // 住所の入力補助 (/v1/autocomplete)。途中まで書いた住所から、続きの候補 (都道府県・市区町村・町字・番地) を返す。
-// 頭から順に、都道府県・市区町村・町字の名前と前方一致で比べるだけで、照合の規則 (forward.ts) は使わない。
+// 頭から順に、都道府県・市区町村・町字の名前と前方一致で照合するだけで、照合の規則 (forward.ts) は使わない。
 // 市区町村より先は、書かれた市区町村の町字と番号の表だけを読む
 import type { CityRow, PrefRow } from "./repository/memory";
 import type { ParcelRow } from "./repository/parcel";
 import type { RsdtdspRow } from "./repository/rsdtdsp";
 import type { BasicResult } from "./repository/types";
+import { NormalizeDashes } from "./normalize/dash";
 import { TextForDB } from "./transform/text";
 
 export const LEVELS = ["pref", "city", "machiaza", "block", "parcel"] as const;
@@ -34,17 +35,14 @@ export type AutocompleteDeps = {
 
 const join = (parts: readonly (string | null | undefined)[]) => parts.map((p) => p ?? "").join("");
 
-/** 入力をそろえる。全角の英数字は半角、空白と頭の郵便番号は外す */
+/** 入力を正規化する。全角の英数字は半角、ダッシュの異体は -、空白と頭の郵便番号は外す */
 export const normalizeInput = (s: string): string =>
-  s
-    .normalize("NFKC")
-    .replace(/\s+/g, "")
-    .replace(/^〒?\d{3}-?\d{4}/, "");
+  NormalizeDashes(s.normalize("NFKC").replace(/\s+/g, ""))[0].replace(/^〒?\d{3}-?\d{4}/, "");
 
-/** 町字の名前を比べる形。辞書の行と同じ変換 (数字・丁目・カナ) を書いた側にも通す。書きかけの「丁」は外す */
-const townKey = (s: string): string => TextForDB(s.replace(/丁$/, ""))[0];
+/** 書いた住所の町字より先を、辞書の行と同じ変換 (数字・丁目・カナ) に通す。書きかけの「丁」は外す */
+const inputKey = (s: string): string => TextForDB(s.replace(/丁$/, ""))[0];
 
-/** 市区町村の名前の書き方。郡を書かない住所も多いので、郡を省いた名前も比べる */
+/** 市区町村の名前の書き方。郡を書かない住所も多いので、郡を省いた名前も照合する */
 const cityNames = (c: CityRow) => [
   ...new Set([join([c.county, c.city, c.ward]), join([c.city, c.ward])]),
 ];
@@ -54,12 +52,40 @@ const townNames = (t: BasicResult) => [
   ...new Set([join([t.kyotoSt, t.oazaCho, t.chome, t.koaza]), join([t.oazaCho, t.chome, t.koaza])]),
 ];
 
-/** rest の頭に書かれた名前のうち最も長いもの。無ければ null */
-const longestHead = <T>(items: readonly T[], names: (t: T) => string[], rest: string) =>
-  items
-    .flatMap((item) => names(item).map((name) => ({ item, name })))
-    .filter(({ name }) => name !== "" && rest.startsWith(name))
-    .sort((a, b) => b.name.length - a.name.length)[0] ?? null;
+/**
+ * 町字の名前を照合する形。丁目は TextForDB で「1@」になるので、「丸の内1-1」のように丁目を - で書いた
+ * 住所にも当たるよう、「1-」の形も持つ
+ */
+const townKeys = (t: BasicResult): string[] => [
+  ...new Set(
+    townNames(t)
+      .map((n) => TextForDB(n)[0])
+      .flatMap((k) => [k, k.replaceAll("@", "-")]),
+  ),
+];
+
+/**
+ * rest の頭に書かれた名前のうち最も長いものと、その名前を持つすべての項目。無ければ null。
+ * 同じ名前の市区町村 (府中市) や、通り名を省いた京都の町字は、複数の項目が当たる
+ */
+const longestHead = <T>(
+  items: readonly T[],
+  names: (t: T) => string[],
+  rest: string,
+): { name: string; items: T[] } | null => {
+  const hits = items.flatMap((item) =>
+    names(item)
+      .filter((name) => name !== "" && rest.startsWith(name))
+      .map((name) => ({ item, name })),
+  );
+  const longest = Math.max(0, ...hits.map((h) => h.name.length));
+  const top = hits.filter((h) => h.name.length === longest);
+  const first = top[0];
+  if (first === undefined) return null;
+  return { name: first.name, items: [...new Set(top.map((h) => h.item))] };
+};
+
+const byPopulation = (a: CityRow, b: CityRow) => (b.population ?? 0) - (a.population ?? 0);
 
 const prefSuggestion = (p: PrefRow): Suggestion => ({
   address: p.prefName,
@@ -158,19 +184,22 @@ const typedNumber = (after: string): string | null => {
 /** 町字より先の候補 */
 const inCity = async (deps: AutocompleteDeps, c: CityRow, rest: string, limit: number) => {
   const towns = await deps.towns(c.lgCode);
-  const r = townKey(rest);
-  const keys = (t: BasicResult) => townNames(t).map(townKey);
+  const r = inputKey(rest);
+  const keyed = new Map(towns.map((t) => [t, townKeys(t)]));
+  const keys = (t: BasicResult) => keyed.get(t) ?? [];
   const partial = towns
     .filter((t) => keys(t).some((k) => k.startsWith(r)))
-    .sort((a, b) => (a.machiazaId < b.machiazaId ? -1 : 1))
+    .sort((a, b) => (a.machiazaId < b.machiazaId ? -1 : a.machiazaId > b.machiazaId ? 1 : 0))
     .map(townSuggestion);
   const head = r === "" ? null : longestHead(towns, keys, r);
   if (head === null) return partial;
   const typed = typedNumber(r.slice(head.name.length));
   if (typed === null) return partial;
-  // 町字の名前まで書いてあれば、町字の後に番地の候補を続ける (候補が limit を超えるときは番地を読まない)
+  // 町字の名前まで書いてあれば、町字の後に番地の候補を続ける (候補が limit を超えるときは番地を読まない)。
+  // 通り名を省いた京都の町字のように、同じ名前の町字が複数あれば、それぞれの番地を続ける
   if (partial.length >= limit) return partial;
-  return [...partial, ...(await numberSuggestions(deps, head.item, typed))];
+  const numbers = await Promise.all(head.items.map((t) => numberSuggestions(deps, t, typed)));
+  return [...partial, ...numbers.flat()];
 };
 
 /** 途中まで書いた住所の続きの候補を、都道府県・市区町村・町字・番地の順に limit 件まで返す */
@@ -180,22 +209,27 @@ export const autocomplete = async (
   limit: number,
 ): Promise<Suggestion[]> => {
   const q = normalizeInput(input);
-  const pref = longestHead(deps.prefs, (p) => [p.prefName], q);
-  const rest = pref ? q.slice(pref.name.length) : q;
-  const cities = deps.cities.filter((c) => !pref || c.prefCode === pref.item.prefCode);
-  const city = longestHead(cities, cityNames, rest);
+  const prefHead = longestHead(deps.prefs, (p) => [p.prefName], q);
+  const pref = prefHead?.items[0] ?? null;
+  const rest = prefHead ? q.slice(prefHead.name.length) : q;
+  const cities = deps.cities.filter((c) => !pref || c.prefCode === pref.prefCode);
+  const cityHead = longestHead(cities, cityNames, rest);
+  // 都道府県を書かず、同じ名前の市区町村が複数の都道府県にあれば (府中市)、市区町村を候補にする
+  if (cityHead !== null && new Set(cityHead.items.map((c) => c.prefCode)).size > 1)
+    return cityHead.items.sort(byPopulation).map(citySuggestion).slice(0, limit);
+  const city = cityHead?.items[0] ?? null;
   // 政令市の市の名前 (横浜市) で止まっていれば、区を候補にする (町字は区が持つ)
   const designated =
-    city !== null && !city.item.ward && cities.some((c) => c.ward && c.city === city.item.city);
-  if (city !== null && !designated)
-    return (await inCity(deps, city.item, rest.slice(city.name.length), limit)).slice(0, limit);
+    city !== null && !city.ward && cities.some((c) => c.ward && c.city === city.city);
+  if (cityHead !== null && city !== null && !designated)
+    return (await inCity(deps, city, rest.slice(cityHead.name.length), limit)).slice(0, limit);
   const prefs = pref || q === "" ? [] : deps.prefs.filter((p) => p.prefName.startsWith(q));
   const cityCandidates =
     pref || rest !== ""
       ? cities
           .filter((c) => cityNames(c).some((n) => n.startsWith(rest)))
           .filter((c) => !designated || c.ward)
-          .sort((a, b) => (b.population ?? 0) - (a.population ?? 0))
+          .sort(byPopulation)
       : [];
   return [...prefs.map(prefSuggestion), ...cityCandidates.map(citySuggestion)].slice(0, limit);
 };
