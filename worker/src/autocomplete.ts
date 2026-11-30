@@ -35,16 +35,25 @@ export type AutocompleteDeps = {
 
 const join = (parts: readonly (string | null | undefined)[]) => parts.map((p) => p ?? "").join("");
 
-/** 入力を正規化する。全角の英数字は半角、ダッシュの異体は -、空白と頭の郵便番号は外す */
-export const normalizeInput = (s: string): string =>
-  NormalizeDashes(s.normalize("NFKC").replace(/\s+/g, ""))[0].replace(/^〒?\d{3}-?\d{4}/, "");
+/** 都道府県と市区町村の名前を照合する形。「鎌ヶ谷市」と「鎌ケ谷市」のように書き方の分かれる小さい「ヶ」を「ケ」にする */
+const nameKey = (s: string): string => s.replace(/[ヶヵ]/g, "ケ");
 
-/** 書いた住所の町字より先を、辞書の行と同じ変換 (数字・丁目・カナ) に通す。書きかけの「丁」は外す */
-const inputKey = (s: string): string => TextForDB(s.replace(/丁$/, ""))[0];
+/** 入力を正規化する。全角の英数字は半角、ダッシュの異体は -、小さい「ヶ」は「ケ」、空白と頭の郵便番号は外す */
+export const normalizeInput = (s: string): string =>
+  nameKey(
+    NormalizeDashes(s.normalize("NFKC").replace(/\s+/g, ""))[0].replace(/^〒?\d{3}-?\d{4}/, ""),
+  );
+
+/**
+ * 書いた住所の町字より先を、辞書の行と同じ変換 (数字・丁目・カナ) に通す。数字の後の書きかけの「丁」は外す
+ * (「京町本丁」のように「丁」で終わる町字の名前は残す)
+ */
+const inputKey = (s: string): string =>
+  TextForDB(s.replace(/([\d一二三四五六七八九十百千])丁$/, "$1"))[0];
 
 /** 市区町村の名前の書き方。郡を書かない住所も多いので、郡を省いた名前も照合する */
 const cityNames = (c: CityRow) => [
-  ...new Set([join([c.county, c.city, c.ward]), join([c.city, c.ward])]),
+  ...new Set([join([c.county, c.city, c.ward]), join([c.city, c.ward])].map(nameKey)),
 ];
 
 /** 町字の名前の書き方。京都の通り名は書かないこともある */
@@ -187,8 +196,11 @@ const inCity = async (deps: AutocompleteDeps, c: CityRow, rest: string, limit: n
   const r = inputKey(rest);
   const keyed = new Map(towns.map((t) => [t, townKeys(t)]));
   const keys = (t: BasicResult) => keyed.get(t) ?? [];
+  // 書きかけの漢数字は変換すると頭が変わる (「二十」は 20、「二十一丁目」は 21@) ので、変換前の名前とも照合する
   const partial = towns
-    .filter((t) => keys(t).some((k) => k.startsWith(r)))
+    .filter(
+      (t) => keys(t).some((k) => k.startsWith(r)) || townNames(t).some((n) => n.startsWith(rest)),
+    )
     .sort((a, b) => (a.machiazaId < b.machiazaId ? -1 : a.machiazaId > b.machiazaId ? 1 : 0))
     .map(townSuggestion);
   const head = r === "" ? null : longestHead(towns, keys, r);
@@ -214,8 +226,8 @@ export const autocomplete = async (
   const rest = prefHead ? q.slice(prefHead.name.length) : q;
   const cities = deps.cities.filter((c) => !pref || c.prefCode === pref.prefCode);
   const cityHead = longestHead(cities, cityNames, rest);
-  // 都道府県を書かず、同じ名前の市区町村が複数の都道府県にあれば (府中市)、市区町村を候補にする
-  if (cityHead !== null && new Set(cityHead.items.map((c) => c.prefCode)).size > 1)
+  // 同じ名前の市区町村が複数あれば (都道府県を書かない府中市、郡を省いた同じ都道府県の町村)、市区町村を候補にする
+  if (cityHead !== null && cityHead.items.length > 1)
     return cityHead.items.sort(byPopulation).map(citySuggestion).slice(0, limit);
   const city = cityHead?.items[0] ?? null;
   // 政令市の市の名前 (横浜市) で止まっていれば、区を候補にする (町字は区が持つ)

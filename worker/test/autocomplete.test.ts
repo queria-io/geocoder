@@ -88,12 +88,20 @@ const TOWNS = [
   town("131016", "0011002", "丸の内", "二丁目"),
   town("131016", "0030000", "番町", null, { parcel: 3 }),
   town("131016", "0040000", "京町本丁", null, { parcel: 3 }),
+  town("131016", "0050000", "二十一", null),
   { ...town("261041", "0010000", "亀屋町", null, { parcel: 1 }), kyotoSt: "烏丸通御池上る" },
   { ...town("261041", "0020000", "亀屋町", null, { parcel: 1 }), kyotoSt: "室町通夷川上る" },
 ];
 
 const deps: AutocompleteDeps = {
-  prefs: [pref("13", "東京都"), pref("14", "神奈川県"), pref("26", "京都府"), pref("34", "広島県")],
+  prefs: [
+    pref("01", "北海道"),
+    pref("12", "千葉県"),
+    pref("13", "東京都"),
+    pref("14", "神奈川県"),
+    pref("26", "京都府"),
+    pref("34", "広島県"),
+  ],
   cities: [
     city("131016", "東京都", { city: "千代田区" }, 60000),
     city("132012", "東京都", { city: "八王子市" }, 580000),
@@ -104,6 +112,9 @@ const deps: AutocompleteDeps = {
     city("132063", "東京都", { city: "府中市" }, 50000),
     city("342084", "広島県", { city: "府中市" }, 37000),
     city("261041", "京都府", { city: "京都市", ward: "中京区" }, 110000),
+    city("122246", "千葉県", { city: "鎌ケ谷市" }, 100000),
+    city("014036", "北海道", { county: "古宇郡", city: "泊村" }, 1500),
+    city("016969", "北海道", { county: "国後郡", city: "泊村" }, 0),
   ],
   towns: async (lgCode) => TOWNS.filter((t) => t.lgCode === lgCode),
   blocks: async (_, m) =>
@@ -131,7 +142,7 @@ describe("autocomplete", () => {
     expect(await run("東京都", 2)).toEqual(["city:東京都八王子市", "city:東京都千代田区"]);
   });
 
-  it("都道府県を省いても市区町村を引ける。郡を省いた名前も比べる", async () => {
+  it("都道府県を省いても市区町村を引ける。郡を省いた名前も照合する", async () => {
     expect(await run("千代")).toEqual(["city:東京都千代田区"]);
     expect(await run("瑞穂")).toEqual(["city:東京都西多摩郡瑞穂町"]);
   });
@@ -190,6 +201,23 @@ describe("autocomplete", () => {
 
   it("「丁」で終わる町字の名前の後に番号を書いても地番を返す", async () => {
     expect(await run("千代田区京町本丁5")).toEqual(["parcel:東京都千代田区京町本丁5番地"]);
+    expect(await run("千代田区京町本丁")).toEqual([
+      "machiaza:東京都千代田区京町本丁",
+      "parcel:東京都千代田区京町本丁5番地",
+      "parcel:東京都千代田区京町本丁12番地",
+    ]);
+  });
+
+  it("書きかけの漢数字でも町字を返す", async () => {
+    expect(await run("千代田区二十")).toEqual(["machiaza:東京都千代田区二十一"]);
+  });
+
+  it("市区町村の名前の「ヶ」と「ケ」の違いは正規化する", async () => {
+    expect(await run("鎌ヶ谷")).toEqual(["city:千葉県鎌ケ谷市"]);
+  });
+
+  it("郡を省くと同じ都道府県で同じ名前になる町村は、その町村を返す", async () => {
+    expect(await run("北海道泊村")).toEqual(["city:北海道古宇郡泊村", "city:北海道国後郡泊村"]);
   });
 
   it("都道府県を書かず、複数の都道府県にある市区町村名を書けば、その市区町村を返す", async () => {
