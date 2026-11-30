@@ -68,6 +68,7 @@ import {
 import { atPref, type LocateDeps, withLocated } from "./locate/result";
 import { stepIf } from "./evidence";
 import type { CodeDeps, LinkRow, SmallAreaRow } from "./codes";
+import type { AutocompleteDeps } from "./autocomplete";
 
 export type ForwardEnv = {
   /**
@@ -304,6 +305,7 @@ type Session = {
   town: (lgCode: string, machiazaId: string) => Promise<BasicResult | null>;
   towns: (lgCode: string) => Promise<BasicResult[]>;
   townsOf: (lgCodes: readonly string[]) => Promise<BasicResult[]>;
+  parcels: (lgCode: string, machiazaId: string) => Promise<ParcelRow[]>;
   rows: (lgCode: string, machiazaId: string) => Promise<RsdtdspRow[]>;
   names: (key: string) => Promise<TownNameRow[]>;
   formers: (key: string) => Promise<FormerCityRow[]>;
@@ -367,6 +369,7 @@ const session = (built: Built): Session => {
     town,
     towns,
     townsOf,
+    parcels: one(parcels),
     rows: one(rsdt),
     names: byName<TownNameRow>("town_name"),
     formers: byName<FormerCityRow>("former_city"),
@@ -559,6 +562,22 @@ export const nearby = async (
   startRequest();
   const s = session(await builtFor(env));
   return nearestAddress(await s.towns(lgCode), s.rows, lat, lng);
+};
+
+/** /v1/autocomplete が読む口 (src/autocomplete.ts)。市区町村と都道府県は持っている表、町字と番号は市区町村のファイルから引く */
+export const autocompleteDeps = async (env: ForwardEnv): Promise<AutocompleteDeps> => {
+  startRequest();
+  const built = await builtFor(env);
+  // 入力補助は町字の表と住居表示・地番の表しか読まないので、照合の索引のファイルを先に開かない
+  const s = session({ ...built, prefetch: false });
+  return {
+    prefs: built.prefs,
+    cities: built.cities,
+    towns: s.towns,
+    blocks: s.rows,
+    parcels: s.parcels,
+    townNames: s.names,
+  };
 };
 
 /** コードの対応表が無いバージョン (表を足す前) を読んでいる */
