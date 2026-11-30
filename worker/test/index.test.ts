@@ -244,7 +244,7 @@ describe("/v1/forward", () => {
     );
     expect(response.status).toBe(400);
     expect(await response.json()).toEqual({
-      error: { code: "invalid_parameter", message: "limit は 1〜10 の整数で渡してください" },
+      error: { code: "invalid_request", message: "limit は 1〜10 の整数で渡してください" },
     });
   });
 
@@ -255,7 +255,7 @@ describe("/v1/forward", () => {
       expect(response.status).toBe(400);
       expect(await response.json()).toEqual({
         error: {
-          code: "invalid_parameter",
+          code: "invalid_request",
           message: "prefecture_code は 2 桁、city_code は 5 桁か 6 桁の数字で渡してください",
         },
       });
@@ -266,7 +266,7 @@ describe("/v1/forward", () => {
     const response = await exports.default.fetch("https://geocoder.test/v1/forward?address=%20");
     expect(response.status).toBe(400);
     expect(await response.json()).toEqual({
-      error: { code: "invalid_parameter", message: "address を 1〜100 文字で渡してください" },
+      error: { code: "invalid_request", message: "address を 1〜100 文字で渡してください" },
     });
   });
 });

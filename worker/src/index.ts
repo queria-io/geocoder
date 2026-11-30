@@ -106,7 +106,7 @@ const ATTRIBUTION: Record<Level, string> = {
 
 /** エラーの code。HTTP のステータスごとに 1 つで、一度出したら意味を変えない */
 const ERROR_CODES = {
-  400: "invalid_parameter",
+  400: "invalid_request",
   404: "not_found",
   405: "method_not_allowed",
   429: "rate_limited",
@@ -150,7 +150,7 @@ const ErrorBody = z
     error: z.object({
       code: z.enum(Object.values(ERROR_CODES)).openapi({
         description:
-          "エラーの種類。invalid_parameter は 400、not_found は 404、method_not_allowed は 405、rate_limited は 429、internal は 502",
+          "エラーの種類。invalid_request は 400、not_found は 404、method_not_allowed は 405、rate_limited は 429、internal は 502",
       }),
       message: z.string().openapi({ description: "人が読む説明" }),
     }),

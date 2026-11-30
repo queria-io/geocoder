@@ -96,7 +96,7 @@ API のバージョンは、仕様書の `info.version` と GeoJSON の `result_
 
 | ステータス | `code` | 意味 |
 |---|---|---|
-| 400 | `invalid_parameter` | パラメーターが無いか、形が不正 |
+| 400 | `invalid_request` | パラメーターが無いか、形が不正 |
 | 404 | `not_found` | コードがデータに無い、またはパスが無い |
 | 405 | `method_not_allowed` | 使えない HTTP メソッド（`Allow` ヘッダーに使えるものを書く） |
 | 429 | `rate_limited` | 呼び出しの回数が上限を超えた |
