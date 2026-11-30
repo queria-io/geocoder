@@ -31,7 +31,7 @@ export default defineConfig({
     pmtilesFixture,
     tsvText,
     cloudflareTest({
-      wrangler: { configPath: "./wrangler.jsonc" },
+      wrangler: { configPath: "./wrangler.test.jsonc" },
     }),
   ],
 });

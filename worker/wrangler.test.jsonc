@@ -1,0 +1,34 @@
+// テストの設定 (vitest.config.ts)。表は手元の R2 (DATA) に置いて読む。本番は wrangler.jsonc
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "queria-geocoder",
+  "main": "src/index.ts",
+  // アイコンと共有画像 (site/brand を pnpm build:web で public/ に置く)。/v1・/docs・/openapi.json は Worker が返す。
+  // 住所の表 (pnpm build:data で public/data/ に置く) は Worker が ASSETS から読む。外からは返さない
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/data/*"] },
+  "compatibility_date": "2025-12-01",
+  "account_id": "57c6a116efc637fc3f21d0affea15508",
+  // 無料で geocoder.queria.io で出す。workers.dev は計測用に残す
+  "workers_dev": true,
+  "routes": [{ "pattern": "geocoder.queria.io", "custom_domain": true }],
+  "preview_urls": true,
+  // 上流の表 (src/transform/special_chars.tsv) を文字列として読み込む
+  "rules": [{ "type": "Text", "globs": ["**/*.tsv"], "fallthrough": true }],
+  "r2_buckets": [
+    { "binding": "BUCKET", "bucket_name": "queria-assets" },
+    // data.queria.io の中身。geocoder の表 (town・city・pref) を読む
+    { "binding": "DATA", "bucket_name": "queria" },
+  ],
+  "vars": {
+    "BOUNDARY_TILES_FILE": "boundaries-20261027.pmtiles",
+    // geocoder の表の置き場 (FDL のリポジトリ)。refs/heads/main が指すバージョンを読む (src/data/source.ts)
+    "DATA_SOURCE": "78d98fba-a18d-44e1-b572-6346196f97fb/",
+    // バージョンを固定するときだけ ID を書く。空なら refs/heads/main に従う
+    "DATA_PIN": "",
+  },
+  // IP ごとの回数の上限 (src/index.ts)。費用を守るためのもので、ふつうの使い方では当たらない高さ
+  "ratelimits": [
+    { "name": "LIMITER", "namespace_id": "1001", "simple": { "limit": 300, "period": 60 } },
+  ],
+  "observability": { "enabled": true, "head_sampling_rate": 1 },
+}
