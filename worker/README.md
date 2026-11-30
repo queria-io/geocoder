@@ -28,7 +28,7 @@ GET /v1/forward?address=東京都千代田区紀尾井町1-3
     "coordinates_level": "rsdtdsp_rsdt",
     "lg_code": "131016"
   }],
-  "source": { "version": "geocoder-20261101", "attribution": ["「アドレス・ベース・レジストリ」（デジタル庁）…を加工して作成"] }
+  "source": { "dataset": "queria/geocoder", "version": "geocoder-20261101", "attribution": ["「アドレス・ベース・レジストリ」（デジタル庁）…を加工して作成"] }
 }
 ```
 
@@ -40,7 +40,7 @@ GET /v1/forward?address=東京都千代田区紀尾井町1-3
   `evidence` (照合の根拠。座標を取った点の出典と行の鍵、照合した区域と番号、上流の照合の後に使った段)
 - `format`: `json` (既定)・`geojson` (abr-geocoder の /geocode と同じ FeatureCollection、abr-geocoder の項目は全部入る)・
   `csv` (1 件 1 行、BOM 付き UTF-8。入れ子は `structured_address.pref` のような列にほどく。出典は `X-Attribution` ヘッダに URL エンコードで入れる)
-- `source.version` はデータのバージョン、`source.attribution` は出典表示。答えを載せるときは出典も一緒に載せる
+- `source.dataset` は結果に使った Queria のデータセット (所有者/名前)、`source.version` はそのバージョン、`source.attribution` は出典表示。答えを載せるときは出典も一緒に載せる
 
 住所は URL エンコードして渡す。日本語をそのまま URL に入れると、Worker に届く前に Cloudflare の入口が本文の無い 400 を返す。
 ブラウザや多くの HTTP ライブラリは自分で直すが、curl は直さない。
@@ -59,7 +59,7 @@ GET /v1/reverse?lat=35.6812&lng=139.7671
   "lg_code": "131016",
   "estat_small_area_code": "13101001001",
   "match_level": "small_area",
-  "source": { "version": "boundaries-20261027", "attribution": ["「国勢調査 境界データ（小地域）」（総務省統計局、e-Stat）を加工して作成"] }
+  "source": { "dataset": null, "version": "boundaries-20261027", "attribution": ["「国勢調査 境界データ（小地域）」（総務省統計局、e-Stat）を加工して作成"] }
 }
 ```
 
@@ -69,7 +69,55 @@ GET /v1/reverse?lat=35.6812&lng=139.7671
 - `include=codes` で都道府県・市区町村コードと地域メッシュを足す
 - `include=address` で近くの住所を足す。市区町村の町字の代表点から近い 3 つを選び、その町字の街区・住居の点まで寄せる
   (150m より遠ければ町字の代表点)。町字の形は持っていないので、境目の近くでは隣の町字を返すことがある
+- `source.dataset` は、`include=address` で住所を返したときだけ `queria/geocoder`。境界タイルだけを読んだときは null
 - 座標が数値でない・範囲外は 400
+
+```
+GET /v1/autocomplete?address=千代田区紀尾井町&limit=3
+```
+
+```json
+{
+  "address": "千代田区紀尾井町",
+  "results": [
+    { "address": "東京都千代田区紀尾井町", "level": "machiaza", "prefecture_code": "13", "lg_code": "131016", "machiaza_id": "0056000", "number": null, "postal_code": "1020094", "lat": 35.681411, "lng": 139.73495 },
+    { "address": "東京都千代田区紀尾井町1番", "level": "block", "number": "1", … },
+    { "address": "東京都千代田区紀尾井町2番", "level": "block", "number": "2", … }
+  ],
+  "source": { "dataset": "queria/geocoder", "version": "geocoder-…", "attribution": ["…"] }
+}
+```
+
+- 照合の規則 (`forward.ts`) は使わず、頭から都道府県・市区町村・町字の名前と前方一致で照合する (`src/autocomplete.ts`)。町字の名前は書いた側にも辞書と同じ変換 (`TextForDB`) を通すので、漢数字と「丁目」の書き方の違い (「丸の内1-1」の「1-」も含む) は正規化される
+- 市区町村より先は、書かれた市区町村の町字の表と、町字が決まれば住居表示・地番の表だけを読む
+- 番地は住居表示の町字なら街区符号 (`block`)、地番の町字なら地番の本番 (`parcel`、点は同じ本番の筆の点の平均)
+- 市区町村名の無い住所は、町名の索引 (`town_name`) でその町名を持つ市区町村を引き、人口の多い順に上限の数まで補う。町字を市区町村から 1 つずつ順に並べ、番地はその後。市区町村の候補が上限に足りないときも同じ方法で埋める
+- 番地の後 (号・枝番・建物名) まで書いてあれば、書いた町字と番地を返す。号の候補は返さない
+- `max_level` (`pref`・`city`・`machiaza`) は候補の深さの上限。それより先まで書いてあれば、書いた住所を含むその階層の候補を返す。上限より先の表は読まない
+
+```
+GET /v1/codes/postal_code/1020094
+```
+
+```json
+{
+  "system": "postal_code", "code": "1020094",
+  "name": null, "lat": null, "lng": null,
+  "prefecture_code": "13", "city_code": "13101", "lg_code": "131016",
+  "related": {
+    "machiaza": [{ "code": "1310160056000", "name": "東京都千代田区紀尾井町", "lat": 35.681411, "lng": 139.73495, "share": null }],
+    "postal_code": [], "small_area": [], "mesh_1km": []
+  },
+  "source": { "dataset": "queria/geocoder", "version": "geocoder-20261201-…", "attribution": ["…"] }
+}
+```
+
+- 体系は `machiaza` (町字 ID。lg_code 6 桁と machiaza_id 7 桁をつないだ 13 桁)・`postal_code`・`small_area`・`city` (5 桁か 6 桁)・`mesh_1km` (3 次メッシュ)
+- `related` は区域が重なる他の体系のコード。対応は直下の `code_link` (japan_address_code の town_small_area・town_postal_code・town_mesh・small_area_mesh を引く向きに並べ直したもの) を引くだけで、ここでは当てない。直接の対応表が無い組 (郵便番号と小地域、郵便番号とメッシュ) は返さない
+- `share` は渡したコードの区域のうち、そのコードの区域に入る割合。分からなければ null
+- 名前と代表点は、町字は `town`、小地域は `small_area`、市区町村は `city` の表から引く。メッシュは中心を計算し、郵便番号は名前も点も返さない。郵便番号とメッシュの `lg_code` は、対応する町字がすべて同じ市区町村にあるときだけ入る
+- 市区町村は名前と代表点だけを返し、`related` は空
+- 体系が無い・コードの形が合わないと 400、データに無いと 404
 
 ## ページ
 

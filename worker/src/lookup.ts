@@ -1,5 +1,7 @@
 // 座標 → 地域コードの判定。境界タイルの 1 枚を読み、
-// 点を含む多角形の code を返す。R2 や Worker に依らない純関数だけを置く
+// 点を含む多角形の code を返す。R2 や Worker に依らない純関数だけを置く。
+// プロファイル API (queria-io/profile の src/boundary.ts) も同じ境界タイルを同じ読み方で読む。
+// タイルの作り方・ズーム・レイヤー名を変えたら、向こうも直す
 import { VectorTile } from "@mapbox/vector-tile";
 import { PbfReader } from "pbf";
 

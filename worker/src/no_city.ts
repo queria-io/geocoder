@@ -57,7 +57,7 @@ export const numeralsOf = (s: string): string =>
  * 頭 2 文字の索引の鍵。住所が「北1条」なら、表の「北一条」の鍵「北一」も引く。
  * 1 文字の町名 (「栄3-20-29」の「栄」) の鍵として、頭の 1 文字も引く
  */
-const keysOf = (rest: string): string[] => {
+export const keysOf = (rest: string): string[] => {
   const key = rest.slice(0, 2);
   const kanji = key.replace(/[0-9]/g, (d) => KANJI[Number(d)]);
   return [...new Set([key, kanji, rest.slice(0, 1)])];

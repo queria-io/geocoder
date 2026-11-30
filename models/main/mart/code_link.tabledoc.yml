@@ -1,0 +1,33 @@
+$schema: https://tabledoc.queria.io/schemas/table/v1.json
+title: 地域コードの対応
+description: |-
+  町字・郵便番号・小地域・3 次メッシュのコードの対応です。1 行が、あるコードの区域と重なる別の体系のコードの 1 組です。ジオコーダーがコードから対応する他のコードを引くのに使います。
+
+  - 対応は japan_address_code の town_small_area・town_postal_code・town_mesh・small_area_mesh と同じです。引く向きの両方に行があります
+  - 郵便番号は、町字マスタの番号と、町域名が一致したか町域が細分されていて全部同じ番号のものだけを使います
+  - 形の無い小字のメッシュは、同じ大字・町のメッシュを使い、share は空です
+topics:
+  - 住所
+  - 町字
+  - 小地域
+  - 郵便番号
+  - 地域メッシュ
+sources: [dataset, gis, download]
+columns:
+  - name: system
+    title: 引くコードの体系
+    description: "machiaza（町字）・postal_code（郵便番号）・small_area（小地域）・mesh_1km（3 次メッシュ）"
+  - name: code
+    title: 引くコード
+    description: "町字は全国地方公共団体コード（6 桁）と町字 ID（7 桁）をつないだ 13 桁"
+  - name: related_system
+    title: 対応するコードの体系
+    description: "値は system と同じ"
+  - name: related_code
+    title: 対応するコード
+  - name: share
+    title: 割合
+    description: "引くコードの区域のうち、対応するコードの区域に入る割合。分からなければ空"
+  - name: code_prefix
+    title: コードの頭 2 桁
+    description: "ファイルを分ける列"

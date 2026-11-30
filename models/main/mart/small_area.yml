@@ -1,0 +1,22 @@
+version: 2
+
+models:
+  - name: small_area
+    access: public
+    columns:
+      - name: key_code
+        data_type: varchar
+      - name: pref_code
+        data_type: varchar
+      - name: city_code
+        data_type: varchar
+      - name: pref_name
+        data_type: varchar
+      - name: city_name
+        data_type: varchar
+      - name: area_name
+        data_type: varchar
+      - name: lng
+        data_type: double
+      - name: lat
+        data_type: double
