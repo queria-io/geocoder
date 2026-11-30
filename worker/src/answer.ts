@@ -78,6 +78,10 @@ const candidatesOf = (r: MatchedResult) => ({
   candidates: r.candidates ?? 1,
 });
 
+/** lg_code と machiaza_id をつないだ 13 桁。/v1/codes/machiaza に渡せる形 */
+const machiazaCode = (r: MatchedResult) =>
+  r.ids.lg_code && r.ids.machiaza_id ? r.ids.lg_code + r.ids.machiaza_id : null;
+
 /** 正引きの 1 件。頼まれた組だけ足す。組の中の項目は値が無くても null で入れる */
 export const forwardAnswer = (r: MatchedResult, include: ReadonlySet<Include>, x: Extras) => ({
   matched_address: r.matched_address,
@@ -90,7 +94,7 @@ export const forwardAnswer = (r: MatchedResult, include: ReadonlySet<Include>, x
   ...candidatesOf(r),
   ...(include.has("match") ? { score: r.score } : {}),
   ...(include.has("structured_address") ? { structured_address: r.structured_address } : {}),
-  ...(include.has("ids") ? { ids: r.ids } : {}),
+  ...(include.has("ids") ? { ids: { ...r.ids, machiaza_code: machiazaCode(r) } } : {}),
   ...(include.has("codes") ? { codes: codes(r, x) } : {}),
   ...(include.has("small_area") ? { estat_small_area_code: x.estat_small_area_code } : {}),
   ...(include.has("evidence") ? { evidence: evidenceOf(r) } : {}),

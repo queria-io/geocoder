@@ -2,7 +2,8 @@
 
 -- 地域コードの対応。1 行が「あるコード (system・code) の区域と重なる、別の体系のコード」の 1 組。
 -- /v1/codes がコードから対応する他のコードを引くのに使う。対応は japan_address_code の表をそのまま使い、
--- ここでは引く向きの両方に行を持たせて、引くコードの順に並べ直すだけにする。
+-- ここでは引く向きの両方に行を持たせて、引くコードの順に並べ直すだけにする。郵便番号と小地域・メッシュは
+-- 直接の対応表が無いので、町字を経由した組を作る。
 -- share は、引くコードの区域のうち、対応するコードの区域に入る割合 (分からなければ NULL)
 WITH town AS (
     SELECT lg_code, machiaza_id, lg_code || machiaza_id AS machiaza FROM {{ ref('town') }}
@@ -37,6 +38,15 @@ small_area_mesh AS (
     SELECT key_code, mesh_code, small_area_share, mesh_share
     FROM {{ ref('stg_japan_address_code_small_area_mesh') }}
 ),
+-- 郵便番号と小地域・メッシュは直接の対応表が無いので、町字を経由して作る。割合は分からない
+postal_small_area AS (
+    SELECT DISTINCT p.zipcode, s.key_code
+    FROM town_postal_code p JOIN town_small_area s USING (machiaza)
+),
+postal_mesh AS (
+    SELECT DISTINCT p.zipcode, m.mesh_code
+    FROM town_postal_code p JOIN town_mesh_filled m USING (machiaza)
+),
 links AS (
     SELECT 'machiaza' AS system, machiaza AS code, 'small_area' AS related_system, key_code AS related_code, town_share AS share FROM town_small_area
     UNION ALL
@@ -53,6 +63,14 @@ links AS (
     SELECT 'small_area', key_code, 'mesh_1km', mesh_code, small_area_share FROM small_area_mesh
     UNION ALL
     SELECT 'mesh_1km', mesh_code, 'small_area', key_code, mesh_share FROM small_area_mesh
+    UNION ALL
+    SELECT 'postal_code', zipcode, 'small_area', key_code, NULL FROM postal_small_area
+    UNION ALL
+    SELECT 'small_area', key_code, 'postal_code', zipcode, NULL FROM postal_small_area
+    UNION ALL
+    SELECT 'postal_code', zipcode, 'mesh_1km', mesh_code, NULL FROM postal_mesh
+    UNION ALL
+    SELECT 'mesh_1km', mesh_code, 'postal_code', zipcode, NULL FROM postal_mesh
 )
 SELECT
     system,

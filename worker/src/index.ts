@@ -375,22 +375,30 @@ const StructuredAddress = z
   )
   .openapi("StructuredAddress", { description: "住所の区切り。項目名は abr-geocoder と同じ" });
 
-const Ids = z
-  .object(
-    nullableStrings([
-      "lg_code",
-      "machiaza_id",
-      "rsdt_addr_flg",
-      "blk_id",
-      "rsdt_id",
-      "rsdt2_id",
-      "prc_id",
-    ]),
-  )
-  .openapi("Ids", {
+const AbrIds = z.object(
+  nullableStrings([
+    "lg_code",
+    "machiaza_id",
+    "rsdt_addr_flg",
+    "blk_id",
+    "rsdt_id",
+    "rsdt2_id",
+    "prc_id",
+  ]),
+);
+
+const IDS_DESCRIPTION =
+  "ABR の ID。rsdt_addr_flg は '1' が住居表示、'0' が地番の町字、決まらなければ null。丁目を省いた町名 (「学園南」) に照合したときの machiaza_id は、丁目の町字 ID の頭 4 桁 (大字・町) に 000 を付けたもので、ABR の町字の表には行が無いことがある";
+
+/** format=geojson の ids。abr-geocoder と同じ項目 */
+const AbrIdsSchema = AbrIds.openapi("AbrIds", { description: IDS_DESCRIPTION });
+
+const Ids = AbrIds.extend({
+  machiaza_code: z.string().nullable().openapi({
     description:
-      "ABR の ID。rsdt_addr_flg は '1' が住居表示、'0' が地番の町字、決まらなければ null。丁目を省いた町名 (「学園南」) に照合したときの machiaza_id は、丁目の町字 ID の頭 4 桁 (大字・町) に 000 を付けたもので、ABR の町字の表には行が無いことがある",
-  });
+      "lg_code と machiaza_id をつないだ 13 桁。/v1/codes/machiaza/{machiaza_code} にそのまま渡せる。町字まで照合できなければ null",
+  }),
+}).openapi("Ids", { description: IDS_DESCRIPTION });
 
 const MATCH_LEVELS = [
   "pref",
@@ -570,7 +578,7 @@ const GeocodeFeatureCollection = z
           score: z.number(),
           match_level: MatchLevel,
           coordinates_level: CoordinatesLevel.nullable(),
-          ids: Ids,
+          ids: AbrIdsSchema,
           structured_address: StructuredAddress,
           ambiguous: z.boolean(),
           candidates: z.number().int(),
@@ -1099,6 +1107,10 @@ const Suggestion = z
       .string()
       .nullable()
       .openapi({ description: "ABR の町字 ID (7 桁)。町字と番地の候補だけ" }),
+    machiaza_code: z.string().nullable().openapi({
+      description:
+        "lg_code と machiaza_id をつないだ 13 桁。/v1/codes/machiaza/{machiaza_code} にそのまま渡せる。町字と番地の候補だけ",
+    }),
     number: z.string().nullable().openapi({ description: "街区符号か地番の本番。番地の候補だけ" }),
     postal_code: z.string().nullable().openapi({
       description: "町字の郵便番号 (7 桁)。町字と番地の候補で、町字に 1 つに決まるときだけ",
@@ -1279,7 +1291,7 @@ const codesRoute = createRoute({
   description: [
     "町字 ID・郵便番号・小地域コード・市区町村コード・3 次メッシュのどれか 1 つを渡すと、名前と代表点、区域が重なる他の体系のコードを返す。",
     SYSTEMS.map((s) => `- ${s}: ${CODE_FORMATS[s]}`).join("\n"),
-    "対応は japan_address_code の対応表 (町字と小地域・郵便番号・3 次メッシュ、小地域と 3 次メッシュ) をそのまま引く。郵便番号は、ABR の町字マスタの番号と、町域名が一致したか町域が細分されていて全部同じ番号のものだけを使う。郵便番号と小地域のように直接の対応表が無い組は返さないので、町字を経由して引く。市区町村は名前と代表点だけを返す",
+    "対応は japan_address_code の対応表 (町字と小地域・郵便番号・3 次メッシュ、小地域と 3 次メッシュ) をそのまま引く。郵便番号は、ABR の町字マスタの番号と、町域名が一致したか町域が細分されていて全部同じ番号のものだけを使う。郵便番号と小地域・3 次メッシュは直接の対応表が無いので、町字を経由した組を返す (share は null)。町字のコードは /v1/forward の ids.machiaza_code と /v1/autocomplete の machiaza_code をそのまま渡せる。市区町村は名前と代表点だけを返す",
   ].join("\n\n"),
   request: {
     params: z.object({
