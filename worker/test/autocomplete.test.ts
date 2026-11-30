@@ -87,10 +87,13 @@ const TOWNS = [
   town("131016", "0011001", "丸の内", "一丁目", { rsdtdsp: 1 }),
   town("131016", "0011002", "丸の内", "二丁目"),
   town("131016", "0030000", "番町", null, { parcel: 3 }),
+  town("131016", "0040000", "京町本丁", null, { parcel: 3 }),
+  { ...town("261041", "0010000", "亀屋町", null, { parcel: 1 }), kyotoSt: "烏丸通御池上る" },
+  { ...town("261041", "0020000", "亀屋町", null, { parcel: 1 }), kyotoSt: "室町通夷川上る" },
 ];
 
 const deps: AutocompleteDeps = {
-  prefs: [pref("13", "東京都"), pref("14", "神奈川県"), pref("26", "京都府")],
+  prefs: [pref("13", "東京都"), pref("14", "神奈川県"), pref("26", "京都府"), pref("34", "広島県")],
   cities: [
     city("131016", "東京都", { city: "千代田区" }, 60000),
     city("132012", "東京都", { city: "八王子市" }, 580000),
@@ -98,6 +101,9 @@ const deps: AutocompleteDeps = {
     city("141003", "神奈川県", { city: "横浜市" }, 3700000),
     city("141011", "神奈川県", { city: "横浜市", ward: "鶴見区" }, 290000),
     city("141020", "神奈川県", { city: "横浜市", ward: "神奈川区" }, 240000),
+    city("132063", "東京都", { city: "府中市" }, 50000),
+    city("342084", "広島県", { city: "府中市" }, 37000),
+    city("261041", "京都府", { city: "京都市", ward: "中京区" }, 110000),
   ],
   towns: async (lgCode) => TOWNS.filter((t) => t.lgCode === lgCode),
   blocks: async (_, m) =>
@@ -111,13 +117,14 @@ const run = async (input: string, limit = 10) =>
 describe("normalizeInput", () => {
   it("全角の英数字を半角にし、空白と頭の郵便番号を外す", () => {
     expect(normalizeInput("〒102-0094 東京都 千代田区 紀尾井町１")).toBe("東京都千代田区紀尾井町1");
+    expect(normalizeInput("102ー0094東京都")).toBe("東京都");
   });
 });
 
 describe("autocomplete", () => {
   it("都道府県の書きかけは都道府県と市区町村を返す", async () => {
     expect(await run("東")).toEqual(["pref:東京都"]);
-    expect(await run("京都")).toEqual(["pref:京都府"]);
+    expect(await run("京都")).toEqual(["pref:京都府", "city:京都府京都市中京区"]);
   });
 
   it("都道府県まで書けば、その市区町村を人口の多い順に返す", async () => {
@@ -171,6 +178,27 @@ describe("autocomplete", () => {
         lat: 35.2,
       }),
     ]);
+  });
+
+  it("丁目を - で書いても町字と街区符号を返す", async () => {
+    expect(await run("千代田区丸の内1-")).toEqual([
+      "machiaza:東京都千代田区丸の内一丁目",
+      "block:東京都千代田区丸の内一丁目1番",
+    ]);
+    expect(await run("千代田区丸の内1-1")).toEqual(["block:東京都千代田区丸の内一丁目1番"]);
+  });
+
+  it("「丁」で終わる町字の名前の後に番号を書いても地番を返す", async () => {
+    expect(await run("千代田区京町本丁5")).toEqual(["parcel:東京都千代田区京町本丁5番地"]);
+  });
+
+  it("都道府県を書かず、複数の都道府県にある市区町村名を書けば、その市区町村を返す", async () => {
+    expect(await run("府中市")).toEqual(["city:東京都府中市", "city:広島県府中市"]);
+  });
+
+  it("通り名を省いた京都の町字は、同じ名前の町字それぞれの番地を返す", async () => {
+    const r = await autocomplete(deps, "京都市中京区亀屋町5", 10);
+    expect(r.map((s) => s.machiaza_id)).toEqual(["0010000", "0020000"]);
   });
 
   it("番地より先と、市区町村名の無い住所は候補を返さない", async () => {
