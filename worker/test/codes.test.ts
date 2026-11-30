@@ -146,7 +146,7 @@ describe("/v1/codes", () => {
   it("知らない体系は 400", async () => {
     const { status, body } = await get("zipcode/1020094");
     expect(status).toBe(400);
-    expect(body.error.code).toBe("invalid_parameter");
+    expect(body.error.code).toBe("invalid_request");
     expect(body.error.message).toContain("postal_code");
   });
 
