@@ -1,6 +1,6 @@
 // どの表をどのファイルから読むかを決める。Worker が知るのは置き場 (DATA_SOURCE) だけにする。
 //   - 「….json」: 目録。{ "version": "…", "tables": { "town": ["town.parquet"], … } }。
-//     パスは目録からの相対。セルフホストで自分の Parquet を読ませるときはこれを置く
+//     パスは目録からの相対。Worker と一緒に置いたデータ (ASSETS_MANIFEST) で使う
 //   - 「…/」: FDL のデータセット。refs/heads/main が指すバージョンの tables.json (表ごとのファイル一覧) を fdl-js で引く。
 //     Sync で main が進めば、デプロイなしで読む先が切り替わる
 import {

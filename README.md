@@ -16,7 +16,7 @@ curl -s -G https://geocoder.queria.io/v1/forward --data-urlencode "address=東�
 - 無料で提供している
 - 負荷を抑えるため、1 つの IP アドレスから 1 分に 300 回までに制限している。超えると 429 を返す
 - 結果を公開するときは、レスポンスの `source.attribution` に入っている出典も表示する
-- geocoder.queria.io は、入力された住所と照合の結果を記録し、照合の改善と地域ごとの利用状況の集計に使う。IP アドレスなど、入力した人を特定できる情報は記録しない。記録されたくない場合は、このリポジトリの Worker を自分の環境で動かす（記録先のシークレット `REQUEST_LOG_URL`・`REQUEST_LOG_TOKEN` を設定しなければ記録しない）
+- geocoder.queria.io は、入力された住所と照合の結果を記録し、照合の改善と地域ごとの利用状況の集計に使う。IP アドレスなど、入力した人を特定できる情報は記録しない
 
 ## 市区町村名のない住所
 
@@ -106,38 +106,9 @@ API のバージョンは、仕様書の `info.version` と GeoJSON の `result_
 
 本番に出した変更（API の追加、照合の結果の変化、データのバージョン）は [GitHub Releases](https://github.com/queria-io/geocoder/releases) に書く。
 
-## 手元で動かす
-
-Node.js と pnpm があれば、手元で API を動かせる。データは Queria が公開している `https://data.queria.io/datasets/queria/geocoder/` から HTTP の Range で読む。
-
-```bash
-cd worker
-pnpm install
-pnpm build:web
-npx wrangler dev -c wrangler.self-host.jsonc
-curl "http://localhost:8787/v1/forward?address=東京都千代田区千代田1-1"
-```
-
-## セルフホスト
-
-自分の Cloudflare アカウントの Worker として動かせる。Node.js と pnpm があれば、次のコマンドでデプロイできる。
-
-```bash
-cd worker
-pnpm install
-npx wrangler login
-pnpm self-host
-```
-
-`https://geocoder.<アカウントのサブドメイン>.workers.dev` で API が動く。データ (住所の表と境界タイル) は Queria が公開している `https://data.queria.io/datasets/queria/geocoder/` と `https://assets.queria.io/boundaries/` から HTTP の Range で読むので、データのコピーもバケットも要らない。住所の表は Queria の毎月の更新にそのまま追従する。境界タイルは設定の `BOUNDARY_TILES_FILE` が指すファイルに固定されるので、新しい境界を使うときはこの値を書き換えてデプロイし直す。入力の住所や座標は Queria に送られない。ただし Queria はファイルのどの範囲が読まれたかを受け取り、そこから問い合わせた市区町村 (正引き) やおおよその位置 (逆引きのタイル) が分かる。これも避けるときは、下の自分の R2 に取り込む形にする。
-
-設定は [`worker/wrangler.self-host.jsonc`](https://github.com/queria-io/geocoder/blob/main/worker/wrangler.self-host.jsonc) にある。
-
-- Queria に依存せずに動かすときは、R2 のバケットを作り (`npx wrangler r2 bucket create geocoder-data`)、設定の `r2_buckets` と `triggers` のコメントを外してデプロイし直す。毎日 1 回、新しいバージョンがあれば自分のバケットに取り込み (約 4GB)、そこから読む。取り込みが終わるまでは公開の URL から読む
-- トークンを付けずに読むと、data.queria.io の上限は IP ごとに 1 分 300 回のデータファイルの読みになる。足りないときは Queria の API トークンを secret の `QUERIA_TOKEN` に入れる (`npx wrangler secret put QUERIA_TOKEN -c wrangler.self-host.jsonc`)。上限がトークンごとになる
-- リクエストのログは記録しない。回数の上限 (IP ごと) も付けていない
-
 ## このリポジトリ
+
+Queria が運用する geocoder.queria.io の API とデータセットのソース。
 
 - 直下: ジオコーダーが読む表を作る Queria のデータセット `geocoder`（このページの以下）
 - [`worker/`](https://github.com/queria-io/geocoder/blob/main/worker/README.md): geocoder.queria.io を出す Cloudflare Worker（API と API の説明のページ）
