@@ -71,6 +71,27 @@ GET /v1/reverse?lat=35.6812&lng=139.7671
   (150m より遠ければ町字の代表点)。町字の形は持っていないので、境目の近くでは隣の町字を返すことがある
 - 座標が数値でない・範囲外は 400
 
+```
+GET /v1/autocomplete?address=千代田区紀尾井町&limit=3
+```
+
+```json
+{
+  "address": "千代田区紀尾井町",
+  "results": [
+    { "address": "東京都千代田区紀尾井町", "level": "machiaza", "prefecture_code": "13", "lg_code": "131016", "machiaza_id": "0056000", "number": null, "postal_code": "1020094", "lat": 35.681411, "lng": 139.73495 },
+    { "address": "東京都千代田区紀尾井町1番", "level": "block", "number": "1", … },
+    { "address": "東京都千代田区紀尾井町2番", "level": "block", "number": "2", … }
+  ],
+  "source": { "version": "geocoder-…", "attribution": ["…"] }
+}
+```
+
+- 照合の規則 (`forward.ts`) は使わず、頭から都道府県・市区町村・町字の名前と前方一致で比べる (`src/autocomplete.ts`)。町字の名前は書いた側にも辞書と同じ変換 (`TextForDB`) を通すので、漢数字と「丁目」の書き方の違いはそろう
+- 市区町村より先は、書かれた市区町村の町字の表と、町字が決まれば住居表示・地番の表だけを読む
+- 番地は住居表示の町字なら街区符号 (`block`)、地番の町字なら地番の本番 (`parcel`、点は同じ本番の筆の点の平均)
+- 市区町村名の無い住所と、番地より先は候補を返さない
+
 ## ページ
 
 出すのは API と仕様書だけ。`/` は `/docs` へ転送する。

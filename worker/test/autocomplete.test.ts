@@ -1,0 +1,194 @@
+import { exports } from "cloudflare:workers";
+import { describe, expect, it } from "vitest";
+
+import { type AutocompleteDeps, autocomplete, normalizeInput } from "../src/autocomplete";
+import type { CityRow, PrefRow } from "../src/repository/memory";
+import type { ParcelRow } from "../src/repository/parcel";
+import type { RsdtdspRow } from "../src/repository/rsdtdsp";
+import type { BasicResult } from "../src/repository/types";
+
+const pref = (prefCode: string, prefName: string): PrefRow => ({
+  lgCode: `${prefCode}0000`,
+  prefCode,
+  prefName,
+  lon: 139,
+  lat: 35,
+});
+
+const city = (
+  lgCode: string,
+  pref: string,
+  name: { county?: string; city: string; ward?: string },
+  population: number,
+): CityRow => ({
+  lgCode,
+  prefCode: lgCode.slice(0, 2),
+  pref,
+  county: name.county ?? null,
+  city: name.city,
+  ward: name.ward ?? null,
+  lon: 139,
+  lat: 35,
+  population,
+  normalizedAddress: "",
+});
+
+const town = (
+  lgCode: string,
+  machiazaId: string,
+  oazaCho: string,
+  chome: string | null,
+  counts: { rsdtdsp?: number; parcel?: number } = {},
+): BasicResult =>
+  ({
+    lgCode,
+    machiazaId,
+    pref: "東京都",
+    county: null,
+    city: "千代田区",
+    ward: null,
+    kyotoSt: null,
+    oazaCho,
+    chome,
+    koaza: null,
+    rsdtdspCount: counts.rsdtdsp ?? 0,
+    parcelCount: counts.parcel ?? 0,
+    postCode: "1020094",
+    lon: 139.73,
+    lat: 35.68,
+  }) as BasicResult;
+
+const block = (machiazaId: string, blk: string): RsdtdspRow => ({
+  lg_code: "131016",
+  machiaza_id: machiazaId,
+  blk_id: blk,
+  rsdt_id: null,
+  rsdt2_id: null,
+  blk_num: blk,
+  rsdt_num: null,
+  rsdt_num2: null,
+  lng: 139.7,
+  lat: 35.6,
+});
+
+const parcel = (machiazaId: string, n1: string, lat: number | null): ParcelRow => ({
+  lg_code: "131016",
+  machiaza_id: machiazaId,
+  prc_id: `${n1}-${lat}`,
+  prc_num1: n1,
+  prc_num2: null,
+  prc_num3: null,
+  lng: lat === null ? null : 139.7,
+  lat,
+});
+
+const TOWNS = [
+  town("131016", "0056000", "紀尾井町", null, { rsdtdsp: 3 }),
+  town("131016", "0011001", "丸の内", "一丁目", { rsdtdsp: 1 }),
+  town("131016", "0011002", "丸の内", "二丁目"),
+  town("131016", "0030000", "番町", null, { parcel: 3 }),
+];
+
+const deps: AutocompleteDeps = {
+  prefs: [pref("13", "東京都"), pref("14", "神奈川県"), pref("26", "京都府")],
+  cities: [
+    city("131016", "東京都", { city: "千代田区" }, 60000),
+    city("132012", "東京都", { city: "八王子市" }, 580000),
+    city("133035", "東京都", { county: "西多摩郡", city: "瑞穂町" }, 30000),
+    city("141003", "神奈川県", { city: "横浜市" }, 3700000),
+    city("141011", "神奈川県", { city: "横浜市", ward: "鶴見区" }, 290000),
+    city("141020", "神奈川県", { city: "横浜市", ward: "神奈川区" }, 240000),
+  ],
+  towns: async (lgCode) => TOWNS.filter((t) => t.lgCode === lgCode),
+  blocks: async (_, m) =>
+    m === "0056000" ? [block(m, "10"), block(m, "2"), block(m, "1")] : [block(m, "1")],
+  parcels: async (_, m) => [parcel(m, "5", 35.1), parcel(m, "5", 35.3), parcel(m, "12", null)],
+};
+
+const run = async (input: string, limit = 10) =>
+  (await autocomplete(deps, input, limit)).map((s) => `${s.level}:${s.address}`);
+
+describe("normalizeInput", () => {
+  it("全角の英数字を半角にし、空白と頭の郵便番号を外す", () => {
+    expect(normalizeInput("〒102-0094 東京都 千代田区 紀尾井町１")).toBe("東京都千代田区紀尾井町1");
+  });
+});
+
+describe("autocomplete", () => {
+  it("都道府県の書きかけは都道府県と市区町村を返す", async () => {
+    expect(await run("東")).toEqual(["pref:東京都"]);
+    expect(await run("京都")).toEqual(["pref:京都府"]);
+  });
+
+  it("都道府県まで書けば、その市区町村を人口の多い順に返す", async () => {
+    expect(await run("東京都", 2)).toEqual(["city:東京都八王子市", "city:東京都千代田区"]);
+  });
+
+  it("都道府県を省いても市区町村を引ける。郡を省いた名前も比べる", async () => {
+    expect(await run("千代")).toEqual(["city:東京都千代田区"]);
+    expect(await run("瑞穂")).toEqual(["city:東京都西多摩郡瑞穂町"]);
+  });
+
+  it("政令市の名前で止まっていれば区を返す", async () => {
+    expect(await run("神奈川県横浜市")).toEqual([
+      "city:神奈川県横浜市鶴見区",
+      "city:神奈川県横浜市神奈川区",
+    ]);
+    expect(await run("横浜市鶴")).toEqual(["city:神奈川県横浜市鶴見区"]);
+  });
+
+  it("市区町村まで書けば町字を返す。漢数字と丁目の書き方の違いはそろえる", async () => {
+    expect(await run("東京都千代田区丸の内")).toEqual([
+      "machiaza:東京都千代田区丸の内一丁目",
+      "machiaza:東京都千代田区丸の内二丁目",
+    ]);
+    expect(await run("千代田区丸の内2丁")).toEqual(["machiaza:東京都千代田区丸の内二丁目"]);
+  });
+
+  it("町字まで書けば町字と街区符号を数字の順に返す", async () => {
+    expect(await run("千代田区紀尾井町")).toEqual([
+      "machiaza:東京都千代田区紀尾井町",
+      "block:東京都千代田区紀尾井町1番",
+      "block:東京都千代田区紀尾井町2番",
+      "block:東京都千代田区紀尾井町10番",
+    ]);
+    expect(await run("千代田区紀尾井町1")).toEqual([
+      "block:東京都千代田区紀尾井町1番",
+      "block:東京都千代田区紀尾井町10番",
+    ]);
+    expect(await run("千代田区丸の内一丁目1-")).toEqual(["block:東京都千代田区丸の内一丁目1番"]);
+  });
+
+  it("地番の町字は本番を返し、点は同じ本番の筆の平均", async () => {
+    const r = await autocomplete(deps, "千代田区番町5", 10);
+    expect(r).toEqual([
+      expect.objectContaining({
+        address: "東京都千代田区番町5番地",
+        level: "parcel",
+        number: "5",
+        machiaza_id: "0030000",
+        postal_code: "1020094",
+        lat: 35.2,
+      }),
+    ]);
+  });
+
+  it("番地より先と、市区町村名の無い住所は候補を返さない", async () => {
+    expect(await run("千代田区紀尾井町1-3")).toEqual([]);
+    expect(await run("紀尾井町")).toEqual([]);
+  });
+});
+
+describe("/v1/autocomplete", () => {
+  it("住所が無ければ 400", async () => {
+    const response = await exports.default.fetch("https://geocoder.test/v1/autocomplete");
+    expect(response.status).toBe(400);
+  });
+
+  it("limit が範囲外なら 400", async () => {
+    const response = await exports.default.fetch(
+      "https://geocoder.test/v1/autocomplete?address=%E6%9D%B1&limit=11",
+    );
+    expect(response.status).toBe(400);
+  });
+});
