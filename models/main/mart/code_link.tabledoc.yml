@@ -6,6 +6,7 @@ description: |-
   - 対応は japan_address_code の town_small_area・town_postal_code・town_mesh・small_area_mesh と同じです。引く向きの両方に行があります
   - 郵便番号は、町字マスタの番号と、町域名が一致したか町域が細分されていて全部同じ番号のものだけを使います
   - 形の無い小字のメッシュは、同じ大字・町のメッシュを使い、share は空です
+  - 郵便番号と小地域・3 次メッシュは直接の対応表が無いので、町字を経由した組を持ちます。share は空です
 topics:
   - 住所
   - 町字

@@ -2,7 +2,7 @@
 // 誰が入力したかは残さない (IP アドレスは書かない)。
 // Cloudflare Pipelines のストリームの HTTP の口に 1 住所 1 件送り、数分ごとにまとめて R2 に Parquet で書かせる。
 // 送り先と鍵はシークレット (REQUEST_LOG_URL・REQUEST_LOG_TOKEN) に置き、リポジトリには書かない。
-// 無ければ何も送らない (自分の環境で動かすときは記録しない)。
+// 無ければ何も送らない (テストと精度チェックの bench/local では記録しない)。
 // ストリームの列は送る形と同じでなければ黙って捨てられるので、RequestLogEntry を変えたら
 // ストリームを作り直す (列の一覧は REQUEST_LOG_STREAM_SCHEMA)
 import type { MatchedResult } from "./model/model";

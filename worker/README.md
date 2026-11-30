@@ -35,7 +35,7 @@ GET /v1/forward?address=東京都千代田区紀尾井町1-3
 - `match_level` は住所がどこまで当たったか、`coordinates_level` は座標を取った点の段。番号まで当たってもその点に
   座標が無ければ町字の代表点で埋め、`coordinates_level` が `machiaza` になる。どれも代表点で、建物の位置ではない
 - 当たらなければ `results` は空。`limit` (1〜10、既定 1) まで強い順に返す
-- `include` (カンマ区切り): `match` (score)・`structured_address` (住所の区切り)・`ids` (ABR の ID)・
+- `include` (カンマ区切り): `match` (score)・`structured_address` (住所の区切り)・`ids` (ABR の ID と、`/v1/codes` に渡せる 13 桁の `machiaza_code`)・
   `codes` (都道府県・市区町村コード、郵便番号、地域メッシュ)・`small_area` (国勢調査の小地域コード。境界タイルを 1 枚読む)・
   `evidence` (照合の根拠。座標を取った点の出典と行の鍵、照合した区域と番号、上流の照合の後に使った段)
 - `format`: `json` (既定)・`geojson` (abr-geocoder の /geocode と同じ FeatureCollection、abr-geocoder の項目は全部入る)・
@@ -80,7 +80,7 @@ GET /v1/autocomplete?address=千代田区紀尾井町&limit=3
 {
   "address": "千代田区紀尾井町",
   "results": [
-    { "address": "東京都千代田区紀尾井町", "level": "machiaza", "prefecture_code": "13", "lg_code": "131016", "machiaza_id": "0056000", "number": null, "postal_code": "1020094", "lat": 35.681411, "lng": 139.73495 },
+    { "address": "東京都千代田区紀尾井町", "level": "machiaza", "prefecture_code": "13", "lg_code": "131016", "machiaza_id": "0056000", "machiaza_code": "1310160056000", "number": null, "postal_code": "1020094", "lat": 35.681411, "lng": 139.73495 },
     { "address": "東京都千代田区紀尾井町1番", "level": "block", "number": "1", … },
     { "address": "東京都千代田区紀尾井町2番", "level": "block", "number": "2", … }
   ],
@@ -113,7 +113,7 @@ GET /v1/codes/postal_code/1020094
 ```
 
 - 体系は `machiaza` (町字 ID。lg_code 6 桁と machiaza_id 7 桁をつないだ 13 桁)・`postal_code`・`small_area`・`city` (5 桁か 6 桁)・`mesh_1km` (3 次メッシュ)
-- `related` は区域が重なる他の体系のコード。対応は直下の `code_link` (japan_address_code の town_small_area・town_postal_code・town_mesh・small_area_mesh を引く向きに並べ直したもの) を引くだけで、ここでは当てない。直接の対応表が無い組 (郵便番号と小地域、郵便番号とメッシュ) は返さない
+- `related` は区域が重なる他の体系のコード。対応は直下の `code_link` (japan_address_code の town_small_area・town_postal_code・town_mesh・small_area_mesh を引く向きに並べ直したもの) を引くだけで、ここでは当てない。直接の対応表が無い組 (郵便番号と小地域、郵便番号とメッシュ) は、`code_link` を作るときに町字を経由して組にしてあり、`share` は null
 - `share` は渡したコードの区域のうち、そのコードの区域に入る割合。分からなければ null
 - 名前と代表点は、町字は `town`、小地域は `small_area`、市区町村は `city` の表から引く。メッシュは中心を計算し、郵便番号は名前も点も返さない。郵便番号とメッシュの `lg_code` は、対応する町字がすべて同じ市区町村にあるときだけ入る
 - 市区町村は名前と代表点だけを返し、`related` は空

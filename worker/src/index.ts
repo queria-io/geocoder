@@ -51,7 +51,7 @@ import { ErrAddressTooLong, ErrEmptyAddress } from "./normalize/input";
 import { type Level, resolveAreas, type TilePoint } from "./lookup";
 import { emptyIDs, emptyMachiaza, emptySA, type MatchedResult } from "./model/model";
 import { tryCatchAsync } from "./result";
-import { httpBucket } from "./self_host/http";
+import { httpBucket } from "./data/http";
 
 export interface Env extends ForwardEnv, RequestLogEnv {
   BUCKET: R2Bucket;
@@ -375,22 +375,30 @@ const StructuredAddress = z
   )
   .openapi("StructuredAddress", { description: "住所の区切り。項目名は abr-geocoder と同じ" });
 
-const Ids = z
-  .object(
-    nullableStrings([
-      "lg_code",
-      "machiaza_id",
-      "rsdt_addr_flg",
-      "blk_id",
-      "rsdt_id",
-      "rsdt2_id",
-      "prc_id",
-    ]),
-  )
-  .openapi("Ids", {
+const AbrIds = z.object(
+  nullableStrings([
+    "lg_code",
+    "machiaza_id",
+    "rsdt_addr_flg",
+    "blk_id",
+    "rsdt_id",
+    "rsdt2_id",
+    "prc_id",
+  ]),
+);
+
+const IDS_DESCRIPTION =
+  "ABR の ID。rsdt_addr_flg は '1' が住居表示、'0' が地番の町字、決まらなければ null。丁目を省いた町名 (「学園南」) に照合したときの machiaza_id は、丁目の町字 ID の頭 4 桁 (大字・町) に 000 を付けたもので、ABR の町字の表には行が無いことがある";
+
+/** format=geojson の ids。abr-geocoder と同じ項目 */
+const AbrIdsSchema = AbrIds.openapi("AbrIds", { description: IDS_DESCRIPTION });
+
+const Ids = AbrIds.extend({
+  machiaza_code: z.string().nullable().openapi({
     description:
-      "ABR の ID。rsdt_addr_flg は '1' が住居表示、'0' が地番の町字、決まらなければ null。丁目を省いた町名 (「学園南」) に照合したときの machiaza_id は、丁目の町字 ID の頭 4 桁 (大字・町) に 000 を付けたもので、ABR の町字の表には行が無いことがある",
-  });
+      "lg_code と machiaza_id をつないだ 13 桁。/v1/codes/machiaza/{machiaza_code} にそのまま渡せる。町字まで照合できなければ null",
+  }),
+}).openapi("Ids", { description: IDS_DESCRIPTION });
 
 const MATCH_LEVELS = [
   "pref",
@@ -570,7 +578,7 @@ const GeocodeFeatureCollection = z
           score: z.number(),
           match_level: MatchLevel,
           coordinates_level: CoordinatesLevel.nullable(),
-          ids: Ids,
+          ids: AbrIdsSchema,
           structured_address: StructuredAddress,
           ambiguous: z.boolean(),
           candidates: z.number().int(),
@@ -905,7 +913,7 @@ app.doc31("/openapi.json", {
       "結果に含める項目は `include` で選ぶ（例: `include=ids,codes,small_area`）。既定は座標と照合の結果だけ。",
       "1 つの IP アドレスから 1 分に 300 回まで（一括は 1 回の呼び出しで 1 回と数える）。結果を公開するときは `source.attribution` の出典も表示する。",
       "`info.version` はセマンティックバージョニングで付ける。1.0.0 より前は互換性を約束しない。1.0.0 からは、応答の項目と列挙の値を消さず、意味を変えない (足すことはある。知らない項目と値は無視する)。1.0.0 より前に変えるときも変更履歴に書く。照合の結果は、データの更新と照合の改善で変わる。互換性の約束と変更履歴は [GitHub](https://github.com/queria-io/geocoder#api-の互換性) にある。",
-      "概要と精度は [queria.io/geocoder](https://queria.io/geocoder)、ソースコードとセルフホストの手順は [GitHub](https://github.com/queria-io/geocoder) を参照。",
+      "概要と精度は [queria.io/geocoder](https://queria.io/geocoder)、ソースコードは [GitHub](https://github.com/queria-io/geocoder) を参照。",
     ].join("\n\n"),
   },
 });
@@ -1099,6 +1107,10 @@ const Suggestion = z
       .string()
       .nullable()
       .openapi({ description: "ABR の町字 ID (7 桁)。町字と番地の候補だけ" }),
+    machiaza_code: z.string().nullable().openapi({
+      description:
+        "lg_code と machiaza_id をつないだ 13 桁。/v1/codes/machiaza/{machiaza_code} にそのまま渡せる。町字と番地の候補だけ",
+    }),
     number: z.string().nullable().openapi({ description: "街区符号か地番の本番。番地の候補だけ" }),
     postal_code: z.string().nullable().openapi({
       description: "町字の郵便番号 (7 桁)。町字と番地の候補で、町字に 1 つに決まるときだけ",
@@ -1279,7 +1291,7 @@ const codesRoute = createRoute({
   description: [
     "町字 ID・郵便番号・小地域コード・市区町村コード・3 次メッシュのどれか 1 つを渡すと、名前と代表点、区域が重なる他の体系のコードを返す。",
     SYSTEMS.map((s) => `- ${s}: ${CODE_FORMATS[s]}`).join("\n"),
-    "対応は japan_address_code の対応表 (町字と小地域・郵便番号・3 次メッシュ、小地域と 3 次メッシュ) をそのまま引く。郵便番号は、ABR の町字マスタの番号と、町域名が一致したか町域が細分されていて全部同じ番号のものだけを使う。郵便番号と小地域のように直接の対応表が無い組は返さないので、町字を経由して引く。市区町村は名前と代表点だけを返す",
+    "対応は japan_address_code の対応表 (町字と小地域・郵便番号・3 次メッシュ、小地域と 3 次メッシュ) をそのまま引く。郵便番号は、ABR の町字マスタの番号と、町域名が一致したか町域が細分されていて全部同じ番号のものだけを使う。郵便番号と小地域・3 次メッシュは直接の対応表が無いので、町字を経由した組を返す (share は null)。町字のコードは /v1/forward の ids.machiaza_code と /v1/autocomplete の machiaza_code をそのまま渡せる。市区町村は名前と代表点だけを返す",
   ].join("\n\n"),
   request: {
     params: z.object({
@@ -1391,5 +1403,10 @@ const dataOf = (env: EntryEnv): R2Bucket => {
 };
 
 export default {
-  fetch: (request, env, ctx) => app.fetch(request, { ...env, DATA: dataOf(env) }, ctx),
+  fetch: (request, env, ctx) =>
+    app.fetch(
+      request,
+      { ...env, DATA: dataOf(env), waitUntil: (p: Promise<unknown>) => ctx.waitUntil(p) },
+      ctx,
+    ),
 } satisfies ExportedHandler<EntryEnv>;

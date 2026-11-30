@@ -91,6 +91,18 @@ describe("forwardAnswer", () => {
       mesh_1km: null,
     });
   });
+
+  it("ids の machiaza_code は lg_code と machiaza_id をつないだ 13 桁。町字が無ければ null", () => {
+    const ids = { ...emptyIDs(), lg_code: "131016", machiaza_id: "0056000" };
+    expect(forwardAnswer(result({ ids }), new Set(["ids"]), none).ids).toMatchObject({
+      machiaza_id: "0056000",
+      machiaza_code: "1310160056000",
+    });
+    const city = { ...emptyIDs(), lg_code: "131016" };
+    expect(
+      forwardAnswer(result({ ids: city }), new Set(["ids"]), none).ids?.machiaza_code,
+    ).toBeNull();
+  });
 });
 
 describe("evidence", () => {
