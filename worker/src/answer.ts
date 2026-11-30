@@ -45,6 +45,8 @@ export const ISJ_ATTRIBUTION = "「街区レベル位置参照情報」（国土
 export const SMALL_AREA_ATTRIBUTION =
   "「国勢調査 境界データ（小地域）」（総務省統計局、e-Stat）を加工して作成";
 
+export const POSTAL_ATTRIBUTION = "「郵便番号データ」（日本郵便）を加工して作成";
+
 export const INCLUDES = [
   "match",
   "structured_address",

@@ -66,6 +66,22 @@ models:
         town_name:
           <<: *by_prefecture
           +partitioned_by: name_bucket
+        # 地域コードの対応 (/v1/codes) は、1 つのコードで数十行までしか読まない。体系とコードの頭 2 桁ごとに
+        # ファイルを分け、行グループを 4,096 行にする
+        code_link: &by_code
+          +schema: code
+          +partitioned_by: [system, code_prefix]
+          +pre-hook:
+            - "CREATE SCHEMA IF NOT EXISTS geocoder.code"
+            - "CALL geocoder.set_option('parquet_row_group_size', 4096, schema => 'code')"
+            - "CALL geocoder.set_option('parquet_compression', 'zstd', schema => 'code')"
+            - "SET threads = 1"
+            - "SET partitioned_write_flush_threshold = 491520"
+          +post-hook: *reset_write
+        # 小地域の名前と代表点も、コードで絞って読む
+        small_area:
+          <<: *by_code
+          +partitioned_by: pref_code
         # 旧市区町村名の索引も、頭 2 文字で 1 つの行グループだけを読む
         former_city:
           +schema: town
