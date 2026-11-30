@@ -130,8 +130,8 @@ GET /v1/codes/postal_code/1020094
 Cloudflare の Workers Builds で、production ブランチへのマージで本番に出る (ルート `worker`、ビルド `pnpm build`、
 デプロイ `npx wrangler deploy`)。
 
-住所の表は data.queria.io のデータセット queria/geocoder を、Queria の API 用のトークン (`{"data":["service"]}` の権限を持つもの) を
-secret の `QUERIA_TOKEN` に入れて読む (`npx wrangler secret put QUERIA_TOKEN`)。R2 のバインディングでは読まない。
+住所の表は data.queria.io のデータセット queria/geocoder を、data-gateway へのサービスバインディング (`GATEWAY`、entrypoint は `Internal`) で読む。
+この入口は同じ Cloudflare アカウントの Worker 用で、トークンなしで公開データを読める。R2 のバインディングでは読まない。
 
 `pnpm build` は、アイコン (`pnpm build:web`) に加えて、住所の表を `public/data/` に置く (`pnpm build:data`)。
 data.queria.io の geocoder の refs/heads/main が指すバージョンのファイル (全部で約 2.5 GB) を取り、静的アセットとして

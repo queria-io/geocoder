@@ -1369,14 +1369,13 @@ app.all("/v1/forward/batch", (c) => methodNotAllowed(c, "GET, POST"));
 app.notFound((c) => fail(c, 404, "このパスはありません", "no-store"));
 
 /**
- * 入口が受ける env。表は DATA_URL (data.queria.io) を、Queria の API トークン (QUERIA_TOKEN) を付けて
- * data-gateway へのサービスバインディング (GATEWAY) で読む。同じゾーンの Worker からは data.queria.io を fetch で読めない。
+ * 入口が受ける env。表は DATA_URL (data.queria.io) を、data-gateway へのサービスバインディング (GATEWAY、
+ * entrypoint は Internal) で読む。同じゾーンの Worker からは data.queria.io を fetch で読めない。
  * テストは DATA_URL を置かず、DATA (手元の R2) に置いた表を読む
  */
 type EntryEnv = Omit<Env, "DATA"> & {
   DATA?: R2Bucket;
   DATA_URL?: string;
-  QUERIA_TOKEN?: string;
   GATEWAY?: Fetcher;
 };
 
@@ -1384,7 +1383,6 @@ const dataOf = (env: EntryEnv): R2Bucket => {
   if (env.DATA_URL) {
     const gateway = env.GATEWAY;
     return httpBucket(env.DATA_URL, {
-      token: env.QUERIA_TOKEN,
       fetch: gateway ? (input, init) => gateway.fetch(input, init) : undefined,
     });
   }

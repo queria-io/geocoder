@@ -14,9 +14,12 @@
   // 上流の表 (src/transform/special_chars.tsv) を文字列として読み込む
   "rules": [{ "type": "Text", "globs": ["**/*.tsv"], "fallthrough": true }],
   "r2_buckets": [{ "binding": "BUCKET", "bucket_name": "queria-assets" }],
-  // geocoder の表 (town・city・pref) は data.queria.io のデータセット queria/geocoder を、Queria の API トークン
-  // (secret の QUERIA_TOKEN) を付けて data-gateway へのサービスバインディングで読む。refs/heads/main が指すバージョンを読む (src/data/source.ts)
-  "services": [{ "binding": "GATEWAY", "service": "queria-data-gateway" }],
+  // geocoder の表 (town・city・pref) は data.queria.io のデータセット queria/geocoder を、data-gateway への
+  // サービスバインディングで読む。entrypoint の Internal は Queria の API の Worker 用の入口で、トークンなしで公開データを読める。
+  // refs/heads/main が指すバージョンを読む (src/data/source.ts)
+  "services": [
+    { "binding": "GATEWAY", "service": "queria-data-gateway", "entrypoint": "Internal" },
+  ],
   "vars": {
     "BOUNDARY_TILES_FILE": "boundaries-20261027.pmtiles",
     "DATA_URL": "https://data.queria.io/",
