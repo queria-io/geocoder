@@ -237,6 +237,14 @@ describe("autocomplete", () => {
     expect(r.map((s) => s.machiaza_id)).toEqual(["0010000", "0020000"]);
   });
 
+  it("町字と番地の候補は、/v1/codes に渡せる 13 桁の machiaza_code を持つ", async () => {
+    const r = await autocomplete(deps, "京都市中京区亀屋町5", 10);
+    expect(r.map((s) => s.machiaza_code)).toEqual(r.map((s) => `${s.lg_code}${s.machiaza_id}`));
+    expect(r.every((s) => s.machiaza_code?.length === 13)).toBe(true);
+    const [city] = await autocomplete(deps, "府中市", 10);
+    expect(city.machiaza_code).toBeNull();
+  });
+
   it("番地の後にも書いてあれば、書いた町字と番地を返す", async () => {
     expect(await run("千代田区紀尾井町1-3")).toEqual([
       "machiaza:東京都千代田区紀尾井町",
