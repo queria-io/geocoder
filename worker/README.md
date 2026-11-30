@@ -28,7 +28,7 @@ GET /v1/forward?address=東京都千代田区紀尾井町1-3
     "coordinates_level": "rsdtdsp_rsdt",
     "lg_code": "131016"
   }],
-  "source": { "version": "geocoder-20261101", "attribution": ["「アドレス・ベース・レジストリ」（デジタル庁）…を加工して作成"] }
+  "source": { "dataset": "queria/geocoder", "version": "geocoder-20261101", "attribution": ["「アドレス・ベース・レジストリ」（デジタル庁）…を加工して作成"] }
 }
 ```
 
@@ -40,7 +40,7 @@ GET /v1/forward?address=東京都千代田区紀尾井町1-3
   `evidence` (照合の根拠。座標を取った点の出典と行の鍵、照合した区域と番号、上流の照合の後に使った段)
 - `format`: `json` (既定)・`geojson` (abr-geocoder の /geocode と同じ FeatureCollection、abr-geocoder の項目は全部入る)・
   `csv` (1 件 1 行、BOM 付き UTF-8。入れ子は `structured_address.pref` のような列にほどく。出典は `X-Attribution` ヘッダに URL エンコードで入れる)
-- `source.version` はデータのバージョン、`source.attribution` は出典表示。答えを載せるときは出典も一緒に載せる
+- `source.dataset` は結果に使った Queria のデータセット (所有者/名前)、`source.version` はそのバージョン、`source.attribution` は出典表示。答えを載せるときは出典も一緒に載せる
 
 住所は URL エンコードして渡す。日本語をそのまま URL に入れると、Worker に届く前に Cloudflare の入口が本文の無い 400 を返す。
 ブラウザや多くの HTTP ライブラリは自分で直すが、curl は直さない。
@@ -59,7 +59,7 @@ GET /v1/reverse?lat=35.6812&lng=139.7671
   "lg_code": "131016",
   "estat_small_area_code": "13101001001",
   "match_level": "small_area",
-  "source": { "version": "boundaries-20261027", "attribution": ["「国勢調査 境界データ（小地域）」（総務省統計局、e-Stat）を加工して作成"] }
+  "source": { "dataset": null, "version": "boundaries-20261027", "attribution": ["「国勢調査 境界データ（小地域）」（総務省統計局、e-Stat）を加工して作成"] }
 }
 ```
 
@@ -69,6 +69,7 @@ GET /v1/reverse?lat=35.6812&lng=139.7671
 - `include=codes` で都道府県・市区町村コードと地域メッシュを足す
 - `include=address` で近くの住所を足す。市区町村の町字の代表点から近い 3 つを選び、その町字の街区・住居の点まで寄せる
   (150m より遠ければ町字の代表点)。町字の形は持っていないので、境目の近くでは隣の町字を返すことがある
+- `source.dataset` は、`include=address` で住所を返したときだけ `queria/geocoder`。境界タイルだけを読んだときは null
 - 座標が数値でない・範囲外は 400
 
 ```
@@ -83,7 +84,7 @@ GET /v1/autocomplete?address=千代田区紀尾井町&limit=3
     { "address": "東京都千代田区紀尾井町1番", "level": "block", "number": "1", … },
     { "address": "東京都千代田区紀尾井町2番", "level": "block", "number": "2", … }
   ],
-  "source": { "version": "geocoder-…", "attribution": ["…"] }
+  "source": { "dataset": "queria/geocoder", "version": "geocoder-…", "attribution": ["…"] }
 }
 ```
 
@@ -107,7 +108,7 @@ GET /v1/codes/postal_code/1020094
     "machiaza": [{ "code": "1310160056000", "name": "東京都千代田区紀尾井町", "lat": 35.681411, "lng": 139.73495, "share": null }],
     "postal_code": [], "small_area": [], "mesh_1km": []
   },
-  "source": { "version": "geocoder-20261201-…", "attribution": ["…"] }
+  "source": { "dataset": "queria/geocoder", "version": "geocoder-20261201-…", "attribution": ["…"] }
 }
 ```
 

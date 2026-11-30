@@ -83,12 +83,24 @@ WHERE key_code = '131010100'
 
 ## API の互換性
 
-API のバージョンは、仕様書の `info.version` と GeoJSON の `result_info.api_version` に出している（今は `0.2.0`）。バージョンはセマンティックバージョニングで付け、1.0.0 からは、`/v1` で次を守る。1.0.0 より前は互換性を約束しないが、下の「変えないもの」を変えるときは変更履歴に書く。
+API のバージョンは、仕様書の `info.version` と GeoJSON の `result_info.api_version` に出している（今は `0.3.0`）。バージョンはセマンティックバージョニングで付け、1.0.0 からは、`/v1` で次を守る。1.0.0 より前は互換性を約束しないが、下の「変えないもの」を変えるときは変更履歴に書く。
 
-- 変えないもの: パスとパラメーターの名前と意味、応答の項目の名前と型、列挙の値（`match_level`・`coordinates_level`・`evidence.point.point_type`・`evidence.steps` など）の意味、エラーの形（HTTP のステータスと `error`）
+- 変えないもの: パスとパラメーターの名前と意味、応答の項目の名前と型、列挙の値（`match_level`・`coordinates_level`・`evidence.point.point_type`・`evidence.steps` など）の意味、エラーの形（HTTP のステータスと `error.code`）
 - 足すことがあるもの: 応答の項目、`include` の名前、列挙の値。使う側は、知らない項目と値を無視する
 - 変わりうるもの: 照合の結果（座標、`match_level`、候補とその順）。データの毎月の更新と照合の改善で変わる。結果に使ったデータのバージョンは `source.version`（GeoJSON では `result_info.db_version`）に出す
 - 変えないものを変えるときは `/v2` を作り、`/v1` は告知してから止める
+
+## エラー
+
+エラーは `{"error": {"code": "…", "message": "…"}}` の形で返す。`code` は HTTP のステータスごとに次の 1 つで、`message` は人が読む説明。
+
+| ステータス | `code` | 意味 |
+|---|---|---|
+| 400 | `invalid_parameter` | パラメーターが無いか、形が不正 |
+| 404 | `not_found` | コードがデータに無い、またはパスが無い |
+| 405 | `method_not_allowed` | 使えない HTTP メソッド（`Allow` ヘッダーに使えるものを書く） |
+| 429 | `rate_limited` | 呼び出しの回数が上限を超えた |
+| 502 | `internal` | 住所や境界のデータを読めない |
 
 ## 変更履歴
 

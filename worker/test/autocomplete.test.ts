@@ -319,7 +319,9 @@ describe("/v1/autocomplete", () => {
       "https://geocoder.test/v1/autocomplete?address=%E6%9D%B1&max_level=block",
     );
     expect(response.status).toBe(400);
-    expect(((await response.json()) as { error: string }).error).toContain("max_level");
+    expect(((await response.json()) as { error: { message: string } }).error.message).toContain(
+      "max_level",
+    );
   });
 
   it("住所が無ければ 400", async () => {
@@ -329,8 +331,11 @@ describe("/v1/autocomplete", () => {
 
   it("limit が範囲外なら 400", async () => {
     const response = await exports.default.fetch(
-      "https://geocoder.test/v1/autocomplete?address=%E6%9D%B1&limit=11",
+      "https://geocoder.test/v1/autocomplete?address=%E6%9D%B1&limit=21",
     );
     expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({
+      error: { code: "invalid_parameter", message: "limit は 1〜20 の整数で渡してください" },
+    });
   });
 });
