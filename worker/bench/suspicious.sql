@@ -7,7 +7,7 @@
 -- 市区町村を推定した結果 (candidates が 2 以上) と、同じ名前の別の町に当てたものは文字では分からないので、
 -- candidates と、書き方の型ごとのベンチマーク (gate.ts) で見る。
 -- 拾った住所の書き方は、正解の座標を持つオープンデータで同じ書き方の住所を探し、ベンチマークに足す。
--- 使い方: duckdb -c "SET VARIABLE logs = 's3://queria-logs/geocoder/requests/**/*.parquet'; .read bench/suspicious.sql"
+-- 使い方: duckdb -c "SET VARIABLE logs = '<リクエストのログの Parquet のパス>'; .read bench/suspicious.sql"
 WITH logs AS (
   SELECT
     *,

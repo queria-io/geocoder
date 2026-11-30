@@ -13,15 +13,17 @@
   "preview_urls": true,
   // 上流の表 (src/transform/special_chars.tsv) を文字列として読み込む
   "rules": [{ "type": "Text", "globs": ["**/*.tsv"], "fallthrough": true }],
-  "r2_buckets": [
-    { "binding": "BUCKET", "bucket_name": "queria-assets" },
-    // data.queria.io の中身。geocoder の表 (town・city・pref) を読む
-    { "binding": "DATA", "bucket_name": "queria" },
+  "r2_buckets": [{ "binding": "BUCKET", "bucket_name": "queria-assets" }],
+  // geocoder の表 (town・city・pref) は data.queria.io のデータセット queria/geocoder を、data-gateway への
+  // サービスバインディングで読む。entrypoint の Internal は Queria の API の Worker 用の入口で、トークンなしで公開データを読める。
+  // refs/heads/main が指すバージョンを読む (src/data/source.ts)
+  "services": [
+    { "binding": "GATEWAY", "service": "queria-data-gateway", "entrypoint": "Internal" },
   ],
   "vars": {
     "BOUNDARY_TILES_FILE": "boundaries-20261027.pmtiles",
-    // geocoder の表の置き場 (FDL のリポジトリ)。refs/heads/main が指すバージョンを読む (src/data/source.ts)
-    "DATA_SOURCE": "78d98fba-a18d-44e1-b572-6346196f97fb/",
+    "DATA_URL": "https://data.queria.io/",
+    "DATA_SOURCE": "datasets/queria/geocoder/",
     // バージョンを固定するときだけ ID を書く。空なら refs/heads/main に従う
     "DATA_PIN": "",
   },

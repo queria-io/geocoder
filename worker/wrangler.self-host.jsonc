@@ -11,7 +11,7 @@
   "rules": [{ "type": "Text", "globs": ["**/*.tsv"], "fallthrough": true }],
   "vars": {
     "DATA_URL": "https://data.queria.io/",
-    "DATA_SOURCE": "geocoder/",
+    "DATA_SOURCE": "datasets/queria/geocoder/",
     "DATA_PIN": "",
     "ASSETS_URL": "https://assets.queria.io/",
     "BOUNDARY_TILES_FILE": "boundaries-20261027.pmtiles",

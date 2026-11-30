@@ -130,13 +130,16 @@ GET /v1/codes/postal_code/1020094
 Cloudflare の Workers Builds で、production ブランチへのマージで本番に出る (ルート `worker`、ビルド `pnpm build`、
 デプロイ `npx wrangler deploy`)。
 
+住所の表は data.queria.io のデータセット queria/geocoder を、data-gateway へのサービスバインディング (`GATEWAY`、entrypoint は `Internal`) で読む。
+この入口は同じ Cloudflare アカウントの Worker 用で、トークンなしで公開データを読める。R2 のバインディングでは読まない。
+
 `pnpm build` は、アイコン (`pnpm build:web`) に加えて、住所の表を `public/data/` に置く (`pnpm build:data`)。
 data.queria.io の geocoder の refs/heads/main が指すバージョンのファイル (全部で約 2.5 GB) を取り、静的アセットとして
 Worker と一緒にデプロイする。Worker は静的アセットに表があればそこからファイルを丸ごと読み (1 回 10 ミリ秒前後)、
-無ければ R2 から Range で読む (1 回 100 ミリ秒前後)。静的アセットは 1 ファイル 25 MiB までなので、それを超える
-ファイルのあるバージョンでは何も置かず、R2 から読む。静的アセットを読むのは、そのバージョンが R2 で今読むバージョン
+無ければ data.queria.io から Range で読む。静的アセットは 1 ファイル 25 MiB までなので、それを超える
+ファイルのあるバージョンでは何も置かず、data.queria.io から読む。静的アセットを読むのは、そのバージョンが data.queria.io で今読むバージョン
 (refs/heads/main か DATA_PIN) と同じときだけで、Sync で main が進んだときや DATA_PIN で固定したときは、デプロイし
-直すまで R2 から読む。Sync が成功すると、`.github/workflows/sync.yml` が本番のビルドの deploy hook
+直すまで data.queria.io から読む。Sync が成功すると、`.github/workflows/sync.yml` が本番のビルドの deploy hook
 (GitHub Actions の secret `GEOCODER_DEPLOY_HOOK_URL`) を呼び、新しいバージョンを静的アセットに置き直す。production 以外のブランチのビルドは止めてある (確認用のビルドは `wrangler preview` と
 設定の二重持ちが要るため)。PR では `.github/workflows/worker.yml` が試験・型・整形を見る。
 
