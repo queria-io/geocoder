@@ -51,6 +51,7 @@ import { ErrAddressTooLong, ErrEmptyAddress } from "./normalize/input";
 import { type Level, resolveAreas, type TilePoint } from "./lookup";
 import { emptyIDs, emptyMachiaza, emptySA, type MatchedResult } from "./model/model";
 import { tryCatchAsync } from "./result";
+import { httpBucket } from "./self_host/http";
 
 export interface Env extends ForwardEnv, RequestLogEnv {
   BUCKET: R2Bucket;
@@ -305,7 +306,7 @@ const reverse = async (lat: number, lng: number, groups: ReadonlySet<string>, en
   };
 };
 
-const app = new OpenAPIHono<{ Bindings: Env }>({
+export const app = new OpenAPIHono<{ Bindings: Env }>({
   defaultHook: (result, c) =>
     result.success
       ? undefined
@@ -1367,4 +1368,28 @@ app.all("/v1/forward", (c) => methodNotAllowed(c, "GET"));
 app.all("/v1/forward/batch", (c) => methodNotAllowed(c, "GET, POST"));
 app.notFound((c) => fail(c, 404, "このパスはありません", "no-store"));
 
-export default app satisfies ExportedHandler<Env>;
+/**
+ * 入口が受ける env。表は DATA_URL (data.queria.io) を、data-gateway へのサービスバインディング (GATEWAY、
+ * entrypoint は Internal) で読む。同じゾーンの Worker からは data.queria.io を fetch で読めない。
+ * テストは DATA_URL を置かず、DATA (手元の R2) に置いた表を読む
+ */
+type EntryEnv = Omit<Env, "DATA"> & {
+  DATA?: R2Bucket;
+  DATA_URL?: string;
+  GATEWAY?: Fetcher;
+};
+
+const dataOf = (env: EntryEnv): R2Bucket => {
+  if (env.DATA_URL) {
+    const gateway = env.GATEWAY;
+    return httpBucket(env.DATA_URL, {
+      fetch: gateway ? (input, init) => gateway.fetch(input, init) : undefined,
+    });
+  }
+  if (env.DATA) return env.DATA;
+  throw new Error("DATA_URL is not set");
+};
+
+export default {
+  fetch: (request, env, ctx) => app.fetch(request, { ...env, DATA: dataOf(env) }, ctx),
+} satisfies ExportedHandler<EntryEnv>;
