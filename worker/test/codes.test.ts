@@ -137,23 +137,29 @@ describe("lookupCode", () => {
 describe("/v1/codes", () => {
   const get = async (path: string) => {
     const response = await exports.default.fetch(`https://geocoder.test/v1/codes/${path}`);
-    return { status: response.status, body: (await response.json()) as { error?: string } };
+    return {
+      status: response.status,
+      body: (await response.json()) as { error: { code: string; message: string } },
+    };
   };
 
   it("知らない体系は 400", async () => {
     const { status, body } = await get("zipcode/1020094");
     expect(status).toBe(400);
-    expect(body.error).toContain("postal_code");
+    expect(body.error.code).toBe("invalid_request");
+    expect(body.error.message).toContain("postal_code");
   });
 
   it("コードの形が体系と合わなければ 400", async () => {
     const { status, body } = await get("machiaza/131016");
     expect(status).toBe(400);
-    expect(body.error).toContain("13 桁");
+    expect(body.error.message).toContain("13 桁");
   });
 
   it("表を読めなければ 502 (この試験の R2 には無い)", async () => {
-    expect((await get("postal_code/1020094")).status).toBe(502);
+    const { status, body } = await get("postal_code/1020094");
+    expect(status).toBe(502);
+    expect(body.error.code).toBe("internal");
   });
 
   it("GET のほかは 405", async () => {
@@ -161,5 +167,9 @@ describe("/v1/codes", () => {
       method: "POST",
     });
     expect(response.status).toBe(405);
+    expect(response.headers.get("Allow")).toBe("GET");
+    expect(await response.json()).toEqual({
+      error: { code: "method_not_allowed", message: "GET で呼んでください" },
+    });
   });
 });
