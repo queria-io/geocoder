@@ -1403,5 +1403,10 @@ const dataOf = (env: EntryEnv): R2Bucket => {
 };
 
 export default {
-  fetch: (request, env, ctx) => app.fetch(request, { ...env, DATA: dataOf(env) }, ctx),
+  fetch: (request, env, ctx) =>
+    app.fetch(
+      request,
+      { ...env, DATA: dataOf(env), waitUntil: (p: Promise<unknown>) => ctx.waitUntil(p) },
+      ctx,
+    ),
 } satisfies ExportedHandler<EntryEnv>;
