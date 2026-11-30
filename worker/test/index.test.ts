@@ -65,7 +65,7 @@ describe("/v1/reverse", () => {
       lg_code: "131016",
       estat_small_area_code: "131010010",
       match_level: "small_area",
-      source: { version: env.BOUNDARY_TILES_FILE.replace(".pmtiles", "") },
+      source: { dataset: null, version: env.BOUNDARY_TILES_FILE.replace(".pmtiles", "") },
     });
     expect(body).not.toHaveProperty("codes");
   });
@@ -120,6 +120,9 @@ describe("/v1/reverse", () => {
   it("ほかのパスは 404", async () => {
     const response = await exports.default.fetch("https://geocoder.test/v1/unknown");
     expect(response.status).toBe(404);
+    expect(await response.json()).toEqual({
+      error: { code: "not_found", message: "このパスはありません" },
+    });
   });
 
   it("GET 以外は 405", async () => {
@@ -145,14 +148,18 @@ describe("/v1/forward/batch", () => {
   it("26 件以上は 400 で、上限の件数を返す", async () => {
     const response = await post({ addresses: Array.from({ length: 26 }, () => "東京") });
     expect(response.status).toBe(400);
-    expect(((await response.json()) as { error: string }).error).toContain("1〜25 件");
+    expect(((await response.json()) as { error: { message: string } }).error.message).toContain(
+      "1〜25 件",
+    );
   });
 
   it("GET は address を繰り返して渡し、26 件以上は 400", async () => {
     const q = Array.from({ length: 26 }, () => "address=%E6%9D%B1%E4%BA%AC").join("&");
     const response = await exports.default.fetch(`https://geocoder.test/v1/forward/batch?${q}`);
     expect(response.status).toBe(400);
-    expect(((await response.json()) as { error: string }).error).toContain("1〜25 件");
+    expect(((await response.json()) as { error: { message: string } }).error.message).toContain(
+      "1〜25 件",
+    );
   });
 
   it("単発と一括で 1 件の答えの形 (ForwardItem) を共有する", async () => {
@@ -236,7 +243,9 @@ describe("/v1/forward", () => {
       "https://geocoder.test/v1/forward?address=%E6%9D%B1%E4%BA%AC&limit=11",
     );
     expect(response.status).toBe(400);
-    expect(await response.json()).toEqual({ error: "limit は 1〜10 の整数で渡してください" });
+    expect(await response.json()).toEqual({
+      error: { code: "invalid_parameter", message: "limit は 1〜10 の整数で渡してください" },
+    });
   });
 
   it("prefecture_code・city_code の形が違えば 400", async () => {
@@ -245,7 +254,10 @@ describe("/v1/forward", () => {
       const response = await exports.default.fetch(`${base}&${q}`);
       expect(response.status).toBe(400);
       expect(await response.json()).toEqual({
-        error: "prefecture_code は 2 桁、city_code は 5 桁か 6 桁の数字で渡してください",
+        error: {
+          code: "invalid_parameter",
+          message: "prefecture_code は 2 桁、city_code は 5 桁か 6 桁の数字で渡してください",
+        },
       });
     }
   });
@@ -253,6 +265,8 @@ describe("/v1/forward", () => {
   it("住所が空なら 400", async () => {
     const response = await exports.default.fetch("https://geocoder.test/v1/forward?address=%20");
     expect(response.status).toBe(400);
-    expect(await response.json()).toEqual({ error: "address を 1〜100 文字で渡してください" });
+    expect(await response.json()).toEqual({
+      error: { code: "invalid_parameter", message: "address を 1〜100 文字で渡してください" },
+    });
   });
 });
