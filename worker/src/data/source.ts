@@ -1,13 +1,10 @@
-// どの表をどのファイルから読むかを決める。Worker が知るのは置き場 (DATA_SOURCE) だけにする。
-//   - 「….json」: 目録。{ "version": "…", "tables": { "town": ["town.parquet"], … } }。
-//     パスは目録からの相対。セルフホストで自分の Parquet を読ませるときはこれを置く
-//   - 「…/」: FDL のデータセット。refs/heads/main が指すバージョンの tables.json (表ごとのファイル一覧) を fdl-js で引く。
-//     Sync で main が進めば、デプロイなしで読む先が切り替わる
+// どの表をどのファイルから読むかを決める。Worker が知るのは置き場 (DATA_SOURCE、FDL のデータセット) だけにする。
+// refs/heads/main が指すバージョンの tables.json (表ごとのファイル一覧) を fdl-js で引く。
+// Sync で main が進めば、デプロイなしで読む先が切り替わる
 import {
   open,
   r2Store,
   refreshing,
-  retryOnce,
   tableFiles,
   type DataFile,
   type Version,
@@ -46,35 +43,13 @@ export type FileSize = { bytes: number; footer: number };
 
 /**
  * 表ごとの R2 キー (読む順)。空の配列は「その段は流さない」。
- * sizes は FDL の tables.json にあるファイルの大きさ (目録には無い)
+ * sizes は FDL の tables.json にあるファイルの大きさ
  */
 export type Resolved = {
   version: string;
   tables: Record<TableName, string[]>;
   sizes: Record<string, FileSize>;
 };
-
-type Manifest = { version: string; tables: Partial<Record<TableName, string[]>> };
-
-const dirOf = (key: string) => key.slice(0, key.lastIndexOf("/") + 1);
-
-const getText = async (bucket: R2Bucket, key: string): Promise<string> => {
-  const o = await retryOnce(() => bucket.get(key));
-  if (!o) throw new Error(`not found: ${key}`);
-  return o.text();
-};
-
-const fill = (pick: (t: TableName) => string[]): Record<TableName, string[]> =>
-  Object.fromEntries((Object.keys(TABLES) as TableName[]).map((t) => [t, pick(t)])) as Record<
-    TableName,
-    string[]
-  >;
-
-export const fromManifest = (key: string, m: Manifest): Resolved => ({
-  version: m.version,
-  tables: fill((t) => (m.tables[t] ?? []).map((p) => dirOf(key) + p)),
-  sizes: {},
-});
 
 /**
  * 表のデータファイル。削除ファイルや列の改名がある表は、Parquet だけを読むこの Worker では正しく読めないので止める
@@ -109,8 +84,6 @@ export const fromVersion = (root: string, v: Version): Resolved => {
 };
 
 const resolve = async (bucket: R2Bucket, source: string, pin: string): Promise<Resolved> => {
-  if (source.endsWith(".json"))
-    return fromManifest(source, JSON.parse(await getText(bucket, source)) as Manifest);
   // pin があればそのバージョンに固定する (新しいバージョンに問題があったときの逃げ道)
   return fromVersion(source, await open(r2Store(bucket, source), pin || "refs/heads/main"));
 };
