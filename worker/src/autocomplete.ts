@@ -1,11 +1,13 @@
 // 住所の入力補助 (/v1/autocomplete)。途中まで書いた住所から、続きの候補 (都道府県・市区町村・町字・番地) を返す。
 // 頭から順に、都道府県・市区町村・町字の名前と前方一致で照合するだけで、照合の規則 (forward.ts) は使わない。
-// 市区町村より先は、書かれた市区町村の町字と番号の表だけを読む
+// 市区町村より先は、書かれた市区町村の町字と番号の表だけを読む。市区町村名が無ければ、町名の索引 (town_name) で市区町村を補う。
+// 候補を多く出すことを優先し、書いた住所に当たりうる候補は落とさない
 import type { CityRow, PrefRow } from "./repository/memory";
 import type { ParcelRow } from "./repository/parcel";
 import type { RsdtdspRow } from "./repository/rsdtdsp";
 import type { BasicResult } from "./repository/types";
 import { NormalizeDashes } from "./normalize/dash";
+import { keysOf, numeralsOf, townNameOf, type TownNameRow } from "./no_city";
 import { TextForDB } from "./transform/text";
 
 export const LEVELS = ["pref", "city", "machiaza", "block", "parcel"] as const;
@@ -31,6 +33,8 @@ export type AutocompleteDeps = {
   towns: (lgCode: string) => Promise<BasicResult[]>;
   blocks: (lgCode: string, machiazaId: string) => Promise<RsdtdspRow[]>;
   parcels: (lgCode: string, machiazaId: string) => Promise<ParcelRow[]>;
+  /** 町名の索引 (town_name) の、頭 2 文字が key の行。市区町村名の無い住所から市区町村を引く */
+  townNames: (key: string) => Promise<TownNameRow[]>;
 };
 
 const join = (parts: readonly (string | null | undefined)[]) => parts.map((p) => p ?? "").join("");
@@ -143,25 +147,28 @@ const byNumber = (a: string, b: string) =>
   Number.parseInt(a, 10) - Number.parseInt(b, 10) || (a < b ? -1 : a > b ? 1 : 0);
 
 /**
- * 町字の番地の候補。住居表示の町字は街区符号、地番の町字は地番の本番。typed は書きかけの番号 (数字だけ)。
+ * 町字の番地の候補。住居表示の町字は街区符号、地番の町字は地番の本番。typed は書いた番号 (数字だけ)で、
+ * 書きかけなら typed で始まる番号、号や枝番まで書いてあれば (exact) typed と同じ番号を返す。
  * 点は街区の点、地番は同じ本番の筆の点の平均
  */
 const numberSuggestions = async (
   deps: AutocompleteDeps,
   t: BasicResult,
   typed: string,
+  exact = false,
 ): Promise<Suggestion[]> => {
+  const hit = (n: string) => (exact ? n === typed : n.startsWith(typed));
   const town = townSuggestion(t);
   const [blocks, parcels] = await Promise.all([
     t.rsdtdspCount > 0 ? deps.blocks(t.lgCode, t.machiazaId) : [],
     t.parcelCount > 0 ? deps.parcels(t.lgCode, t.machiazaId) : [],
   ]);
   const block = blocks
-    .filter((r) => r.rsdt_id === null && r.blk_num !== null && r.blk_num.startsWith(typed))
+    .filter((r) => r.rsdt_id === null && r.blk_num !== null && hit(r.blk_num))
     .map((r) => [r.blk_num ?? "", [r]] as const);
   const parcel = [
     ...Map.groupBy(
-      parcels.filter((p) => p.prc_num1 !== null && p.prc_num1.startsWith(typed)),
+      parcels.filter((p) => p.prc_num1 !== null && hit(p.prc_num1)),
       (p) => p.prc_num1 ?? "",
     ),
   ];
@@ -184,10 +191,15 @@ const numberSuggestions = async (
   ];
 };
 
-/** 町字の名前の後に書かれた番号の頭。「1」「1-」「1番」「1番地」なら「1」。番号でなければ null */
-const typedNumber = (after: string): string | null => {
+/**
+ * 町字の名前の後に書かれた番号。「1」「1-」「1番」「1番地」なら書きかけの「1」、「1-3」「1番3号」「1 ビル名」のように
+ * 番地の後にも書いてあれば、番地の「1」を exact で返す。番号でなければ null
+ */
+const typedNumber = (after: string): { typed: string; exact: boolean } | null => {
   const m = /^-?(\d*)(?:番地?|-)?/.exec(after);
-  return m && m[0].length === after.length ? m[1] : null;
+  if (m === null) return null;
+  if (m[0].length === after.length) return { typed: m[1], exact: false };
+  return m[1] !== "" ? { typed: m[1], exact: true } : null;
 };
 
 /** 町字より先の候補 */
@@ -205,13 +217,56 @@ const inCity = async (deps: AutocompleteDeps, c: CityRow, rest: string, limit: n
     .map(townSuggestion);
   const head = r === "" ? null : longestHead(towns, keys, r);
   if (head === null) return partial;
-  const typed = typedNumber(r.slice(head.name.length));
-  if (typed === null) return partial;
+  const number = typedNumber(r.slice(head.name.length));
+  if (number === null) return partial;
   // 町字の名前まで書いてあれば、町字の後に番地の候補を続ける (候補が limit を超えるときは番地を読まない)。
   // 通り名を省いた京都の町字のように、同じ名前の町字が複数あれば、それぞれの番地を続ける
   if (partial.length >= limit) return partial;
-  const numbers = await Promise.all(head.items.map((t) => numberSuggestions(deps, t, typed)));
-  return [...partial, ...numbers.flat()];
+  const numbers = await Promise.all(
+    head.items.map((t) => numberSuggestions(deps, t, number.typed, number.exact)),
+  );
+  // 番地の後にも書いてあれば、書いた町字と番地を返す (号や建物の候補は返さない)
+  const written = number.exact ? head.items.map(townSuggestion) : partial;
+  return [...written, ...numbers.flat()];
+};
+
+/**
+ * 市区町村名を書かない住所 (「紀尾井町1」) の候補。町名の索引で、書いた町名を持つ市区町村を引き、
+ * 人口の多い順に limit の数の市区町村まで、市区町村名を補った住所として町字と番地の候補を返す。
+ * 町字の候補を先に、市区町村から 1 つずつ順に並べる
+ */
+const withoutCity = async (
+  deps: AutocompleteDeps,
+  cities: readonly CityRow[],
+  rest: string,
+  limit: number,
+): Promise<Suggestion[]> => {
+  const name = numeralsOf(townNameOf(rest));
+  if (name === "") return [];
+  const rows = (await Promise.all(keysOf(name).map(deps.townNames))).flat();
+  const lgCodes = new Set(
+    rows
+      .filter((row) => {
+        const n = numeralsOf(row.name);
+        return name.startsWith(n) || n.startsWith(name);
+      })
+      .map((row) => row.lg_code),
+  );
+  const found = cities
+    .filter((c) => lgCodes.has(c.lgCode))
+    .sort(byPopulation)
+    .slice(0, limit);
+  const each = await Promise.all(found.map((c) => inCity(deps, c, rest, limit)));
+  // 1 つの市区町村で埋まらないよう、市区町村から 1 つずつ順に取る。町字を先に、番地はその後に並べる
+  const rounds = (pick: (x: Suggestion) => boolean) => {
+    const lists = each.map((xs) => xs.filter(pick));
+    const longest = Math.max(0, ...lists.map((xs) => xs.length));
+    return Array.from({ length: longest }, (_, i) => lists.flatMap((xs) => xs[i] ?? []));
+  };
+  return [
+    ...rounds((x) => x.level === "machiaza"),
+    ...rounds((x) => x.level !== "machiaza"),
+  ].flat();
 };
 
 /** 途中まで書いた住所の続きの候補を、都道府県・市区町村・町字・番地の順に limit 件まで返す */
@@ -243,5 +298,8 @@ export const autocomplete = async (
           .filter((c) => !designated || c.ward)
           .sort(byPopulation)
       : [];
-  return [...prefs.map(prefSuggestion), ...cityCandidates.map(citySuggestion)].slice(0, limit);
+  const named = [...prefs.map(prefSuggestion), ...cityCandidates.map(citySuggestion)];
+  // 候補が limit に足りなければ、書いたものを町名とみなして、市区町村名を補った候補で埋める
+  if (named.length >= limit || designated || rest === "") return named.slice(0, limit);
+  return [...named, ...(await withoutCity(deps, cities, rest, limit))].slice(0, limit);
 };

@@ -89,6 +89,8 @@ const TOWNS = [
   town("131016", "0030000", "番町", null, { parcel: 3 }),
   town("131016", "0040000", "京町本丁", null, { parcel: 3 }),
   town("131016", "0050000", "二十一", null),
+  { ...town("132012", "0010000", "番町", null), city: "八王子市" },
+  { ...town("132012", "0020000", "府中町", null), city: "八王子市" },
   { ...town("261041", "0010000", "亀屋町", null, { parcel: 1 }), kyotoSt: "烏丸通御池上る" },
   { ...town("261041", "0020000", "亀屋町", null, { parcel: 1 }), kyotoSt: "室町通夷川上る" },
 ];
@@ -120,6 +122,12 @@ const deps: AutocompleteDeps = {
   blocks: async (_, m) =>
     m === "0056000" ? [block(m, "10"), block(m, "2"), block(m, "1")] : [block(m, "1")],
   parcels: async (_, m) => [parcel(m, "5", 35.1), parcel(m, "5", 35.3), parcel(m, "12", null)],
+  townNames: async (key) =>
+    TOWNS.map((t) => ({
+      name_key: t.oazaCho?.slice(0, 2) ?? "",
+      name: t.oazaCho ?? "",
+      lg_code: t.lgCode,
+    })).filter((r) => r.name_key === key),
 };
 
 const run = async (input: string, limit = 10) =>
@@ -229,9 +237,55 @@ describe("autocomplete", () => {
     expect(r.map((s) => s.machiaza_id)).toEqual(["0010000", "0020000"]);
   });
 
-  it("番地より先と、市区町村名の無い住所は候補を返さない", async () => {
-    expect(await run("千代田区紀尾井町1-3")).toEqual([]);
-    expect(await run("紀尾井町")).toEqual([]);
+  it("番地の後にも書いてあれば、書いた町字と番地を返す", async () => {
+    expect(await run("千代田区紀尾井町1-3")).toEqual([
+      "machiaza:東京都千代田区紀尾井町",
+      "block:東京都千代田区紀尾井町1番",
+    ]);
+    expect(await run("千代田区番町5番地2")).toEqual([
+      "machiaza:東京都千代田区番町",
+      "parcel:東京都千代田区番町5番地",
+    ]);
+    expect(await run("千代田区紀尾井町1-ビル")).toEqual([
+      "machiaza:東京都千代田区紀尾井町",
+      "block:東京都千代田区紀尾井町1番",
+    ]);
+    expect(await run("千代田区紀尾井町ビル")).toEqual([]);
+  });
+
+  it("市区町村名の無い住所は、町名を持つ市区町村を補って返す", async () => {
+    expect(await run("紀尾井町")).toEqual([
+      "machiaza:東京都千代田区紀尾井町",
+      "block:東京都千代田区紀尾井町1番",
+      "block:東京都千代田区紀尾井町2番",
+      "block:東京都千代田区紀尾井町10番",
+    ]);
+    expect(await run("東京都紀尾井")).toEqual(["machiaza:東京都千代田区紀尾井町"]);
+    expect(await run("神奈川県紀尾井")).toEqual([]);
+  });
+
+  it("市区町村名の無い住所は、市区町村から 1 つずつ順に取り、町字を番地より先に並べる", async () => {
+    expect(await run("番町", 3)).toEqual([
+      "machiaza:東京都八王子市番町",
+      "machiaza:東京都千代田区番町",
+      "parcel:東京都千代田区番町5番地",
+    ]);
+  });
+
+  it("同じ市区町村の同じ町名は、どちらの町字も番地より先に並べる", async () => {
+    expect(await run("亀屋町", 3)).toEqual([
+      "machiaza:東京都千代田区烏丸通御池上る亀屋町",
+      "machiaza:東京都千代田区室町通夷川上る亀屋町",
+      "parcel:東京都千代田区烏丸通御池上る亀屋町5番地",
+    ]);
+  });
+
+  it("市区町村の候補が limit に足りなければ、町名の候補で埋める", async () => {
+    expect(await run("府中")).toEqual([
+      "city:東京都府中市",
+      "city:広島県府中市",
+      "machiaza:東京都八王子市府中町",
+    ]);
   });
 });
 
