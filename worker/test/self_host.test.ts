@@ -157,4 +157,15 @@ describe("httpBucket", () => {
     );
     expect(await (await b.get("geocoder/x"))?.text()).toBe("abcdefghij");
   });
+
+  it("渡した fetch で読み、トークンを Bearer で付ける", async () => {
+    const seen: Request[] = [];
+    const f = async (url: RequestInfo | URL, init?: RequestInit) => {
+      seen.push(new Request(url, init));
+      return new Response("ab", { status: 206, headers: { "Content-Range": "bytes 0-1/10" } });
+    };
+    const b = httpBucket("https://data.example/", { token: "qk_x", fetch: f as typeof fetch });
+    await b.get("geocoder/x", { range: { offset: 0, length: 2 } });
+    expect(seen[0].headers.get("Authorization")).toBe("Bearer qk_x");
+  });
 });

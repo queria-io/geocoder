@@ -1,6 +1,6 @@
 // ジオコーダーが読む表を public/data/ に置き、Worker の静的アセットとして一緒にデプロイする。
 // 静的アセットは Cloudflare の各拠点に配られるので、R2 より速く読める (1 回 10 ミリ秒前後)。
-// FDL のリポジトリ (既定は data.queria.io/geocoder) の refs/heads/main が指すバージョンを取る。
+// FDL のリポジトリ (既定は data.queria.io/datasets/queria/geocoder) の refs/heads/main が指すバージョンを取る。
 // 使い方: node scripts/build-data.mjs [リポジトリの URL]
 import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, join, relative, sep } from "node:path";
@@ -11,7 +11,7 @@ import { httpStore, open, tableFiles } from "@queria-io/fdl-js";
 const repo = (
   process.argv[2] ??
   process.env.GEOCODER_DATA_URL ??
-  "https://data.queria.io/geocoder/"
+  "https://data.queria.io/datasets/queria/geocoder/"
 ).replace(/\/?$/, "/");
 const out = new URL("../public/", import.meta.url);
 // 静的アセットの 1 ファイルの上限
