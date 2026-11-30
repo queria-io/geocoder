@@ -94,6 +94,30 @@ GET /v1/autocomplete?address=千代田区紀尾井町&limit=3
 - 番地の後 (号・枝番・建物名) まで書いてあれば、書いた町字と番地を返す。号の候補は返さない
 - `max_level` (`pref`・`city`・`machiaza`) は候補の深さの上限。それより先まで書いてあれば、書いた住所を含むその階層の候補を返す。上限より先の表は読まない
 
+```
+GET /v1/codes/postal_code/1020094
+```
+
+```json
+{
+  "system": "postal_code", "code": "1020094",
+  "name": null, "lat": null, "lng": null,
+  "prefecture_code": "13", "city_code": "13101", "lg_code": "131016",
+  "related": {
+    "machiaza": [{ "code": "1310160056000", "name": "東京都千代田区紀尾井町", "lat": 35.681411, "lng": 139.73495, "share": null }],
+    "postal_code": [], "small_area": [], "mesh_1km": []
+  },
+  "source": { "version": "geocoder-20261201-…", "attribution": ["…"] }
+}
+```
+
+- 体系は `machiaza` (町字 ID。lg_code 6 桁と machiaza_id 7 桁をつないだ 13 桁)・`postal_code`・`small_area`・`city` (5 桁か 6 桁)・`mesh_1km` (3 次メッシュ)
+- `related` は区域が重なる他の体系のコード。対応は直下の `code_link` (japan_address_code の town_small_area・town_postal_code・town_mesh・small_area_mesh を引く向きに並べ直したもの) を引くだけで、ここでは当てない。直接の対応表が無い組 (郵便番号と小地域、郵便番号とメッシュ) は返さない
+- `share` は渡したコードの区域のうち、そのコードの区域に入る割合。分からなければ null
+- 名前と代表点は、町字は `town`、小地域は `small_area`、市区町村は `city` の表から引く。メッシュは中心を計算し、郵便番号は名前も点も返さない。郵便番号とメッシュの `lg_code` は、対応する町字がすべて同じ市区町村にあるときだけ入る
+- 市区町村は名前と代表点だけを返し、`related` は空
+- 体系が無い・コードの形が合わないと 400、データに無いと 404
+
 ## ページ
 
 出すのは API と仕様書だけ。`/` は `/docs` へ転送する。
