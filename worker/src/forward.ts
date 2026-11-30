@@ -562,5 +562,6 @@ export const autocompleteDeps = async (env: ForwardEnv): Promise<AutocompleteDep
     towns: s.towns,
     blocks: s.rows,
     parcels: s.parcels,
+    townNames: s.names,
   };
 };
