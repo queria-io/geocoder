@@ -2,16 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Version } from "@queria-io/fdl-js";
 
-import { filesFor, fromManifest, fromVersion, nameBucket } from "../src/data/source";
-
-describe("fromManifest", () => {
-  it("目録からの相対パスにし、無い表は空にする", () => {
-    const r = fromManifest("geo/manifest.json", { version: "v1", tables: { town: ["t.parquet"] } });
-    expect(r.version).toBe("v1");
-    expect(r.tables.town).toEqual(["geo/t.parquet"]);
-    expect(r.tables.parcel).toEqual([]);
-  });
-});
+import { filesFor, fromVersion, nameBucket } from "../src/data/source";
 
 describe("fromVersion", () => {
   const record = { id: "01a196c3-445e-72dd-a258-2c4a98588ebd", created_at: "2026-11-01T11:04:40Z" };
