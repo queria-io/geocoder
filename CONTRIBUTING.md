@@ -21,7 +21,7 @@ pnpm dev
 curl -G http://localhost:8787/v1/forward --data-urlencode "address=東京都千代田区千代田1-1"
 ```
 
-手元の設定は `worker/wrangler.dev.jsonc` です。住所の表は `https://data.queria.io/datasets/queria/geocoder/` から、境界タイルは `https://assets.queria.io/boundaries/` から、HTTP の Range で読みます。data.queria.io の上限は IP アドレスごとに 1 分 300 回のファイルの読みです。
+手元の設定は、セルフホストと同じ `worker/wrangler.self-host.jsonc` です。住所の表は `https://data.queria.io/datasets/queria/geocoder/` から、境界タイルは `https://assets.queria.io/boundaries/` から、HTTP の Range で読みます。data.queria.io の上限は IP アドレスごとに 1 分 300 回のファイルの読みです。
 
 - 住所の正規化（`worker/src/normalize/`）は [abr-geocoder](https://github.com/digital-go-jp/abr-geocoder) の写しです。上流と同じファイル名・規則名・順番を保ちます（[`worker/upstream/`](worker/upstream/README.md)）
 - PR では、GitHub Actions の精度チェック（`.github/workflows/accuracy.yml`）が住所の一覧を照合し、本番の結果より悪くなっていれば失敗にします。結果はジョブの Summary に出ます
