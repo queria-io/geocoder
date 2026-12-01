@@ -365,7 +365,12 @@ app.use("*", cors({ origin: "*", allowMethods: ["GET", "POST"] }));
 // API キーと Origin を照合し、上限を数える (keys.ts)。データを読む前に断る
 app.use("/v1/*", async (c, next) => {
   if (c.req.method === "OPTIONS") return next();
-  const checked = await checkKey(c.env.KEYS, "geocoder", c.req.raw);
+  // 照合の Worker が落ちたときも、ほかの失敗と同じ JSON で返す
+  const checked = await checkKey(c.env.KEYS, "geocoder", c.req.raw).catch((e: unknown) => {
+    console.error("key check failed", e);
+    return null;
+  });
+  if (checked === null) return fail(c, 502, "API キーを照合できませんでした", "no-store");
   if (!checked.ok) {
     return c.json({ error: { code: checked.code, message: checked.message } }, checked.status, {
       "Cache-Control": "no-store",
