@@ -31,11 +31,15 @@ function GEOCODE(addresses) {
   );
 }
 
+// API キーはスクリプト プロパティ QUERIA_API_KEY に入れる (プロジェクトの設定 > スクリプト プロパティ)
+const API_KEY = PropertiesService.getScriptProperties().getProperty("QUERIA_API_KEY");
+
 function request(addresses) {
   return {
     url: "https://geocoder.queria.io/v1/forward/batch",
     method: "post",
     contentType: "application/json",
+    headers: API_KEY ? { Authorization: "Bearer " + API_KEY } : {},
     payload: JSON.stringify({
       addresses,
       include: "ids,codes,small_area",
