@@ -13,6 +13,11 @@ describe("keyOf", () => {
     expect(keyOf(new Request("https://x.test/v1"))).toBeNull();
   });
 
+  it("Bearer でない Authorization は、キーなしにせずそのまま渡す", () => {
+    const token = { headers: { Authorization: "Token qa_b" } };
+    expect(keyOf(new Request("https://x.test/v1", token))).toBe("Token qa_b");
+  });
+
   it("キャッシュの鍵から key を外す", () => {
     expect(withoutKey(new URL("https://x.test/v1?a=1&key=qa_a")).toString()).toBe(
       "https://x.test/v1?a=1",
@@ -49,6 +54,18 @@ describe("キーの照合", () => {
     expect(response.status).toBe(403);
     expect(await response.json()).toEqual({ error: { code: "origin_not_allowed", message: "no" } });
     expect(seen).toEqual([{ api: "geocoder", key: "qa_x", origin: "https://a.example", ip: null }]);
+  });
+
+  it("照合の Worker が落ちたら、CORS つきの JSON で 502 を返す", async () => {
+    const KEYS = {
+      check: async (): Promise<KeyCheckResult> => {
+        throw new Error("down");
+      },
+    };
+    const response = await app.request("/v1/reverse?lat=35.68&lng=139.76", {}, { ...env, KEYS });
+    expect(response.status).toBe(502);
+    expect(response.headers.get("access-control-allow-origin")).toBe("*");
+    expect(await response.json()).toMatchObject({ error: { code: "internal" } });
   });
 
   it("仕様書は照合しない", async () => {
