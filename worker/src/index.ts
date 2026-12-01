@@ -1383,12 +1383,16 @@ app.notFound((c) => fail(c, 404, "このパスはありません", "no-store"));
 /**
  * 入口が受ける env。表は DATA_URL (data.queria.io) を、data-gateway へのサービスバインディング (GATEWAY、
  * entrypoint は Internal) で読む。同じゾーンの Worker からは data.queria.io を fetch で読めない。
+ * 手元の開発 (wrangler.dev.jsonc) は GATEWAY を置かず、DATA_URL を公開の URL として読む。
  * テストは DATA_URL を置かず、DATA (手元の R2) に置いた表を読む
  */
-type EntryEnv = Omit<Env, "DATA"> & {
+type EntryEnv = Omit<Env, "DATA" | "BUCKET"> & {
   DATA?: R2Bucket;
   DATA_URL?: string;
   GATEWAY?: Fetcher;
+  BUCKET?: R2Bucket;
+  /** 境界タイル (boundaries/…) を R2 の BUCKET でなく URL から読むとき (手元の開発用、wrangler.dev.jsonc) */
+  ASSETS_URL?: string;
 };
 
 const dataOf = (env: EntryEnv): R2Bucket => {
@@ -1402,11 +1406,22 @@ const dataOf = (env: EntryEnv): R2Bucket => {
   throw new Error("DATA_URL is not set");
 };
 
+const bucketOf = (env: EntryEnv): R2Bucket => {
+  if (env.ASSETS_URL) return httpBucket(env.ASSETS_URL);
+  if (env.BUCKET) return env.BUCKET;
+  throw new Error("BUCKET is not bound");
+};
+
 export default {
   fetch: (request, env, ctx) =>
     app.fetch(
       request,
-      { ...env, DATA: dataOf(env), waitUntil: (p: Promise<unknown>) => ctx.waitUntil(p) },
+      {
+        ...env,
+        DATA: dataOf(env),
+        BUCKET: bucketOf(env),
+        waitUntil: (p: Promise<unknown>) => ctx.waitUntil(p),
+      },
       ctx,
     ),
 } satisfies ExportedHandler<EntryEnv>;
