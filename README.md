@@ -114,7 +114,7 @@ API のバージョンは、仕様書の `info.version` と GeoJSON の `result_
 - [`worker/`](https://github.com/queria-io/geocoder/blob/main/worker/README.md): geocoder.queria.io を出す Cloudflare Worker（API と API の説明のページ）
 - [`examples/addresses.csv`](https://github.com/queria-io/geocoder/blob/main/examples/addresses.csv): `POST /v1/forward/batch` を試すための住所の CSV（役所などの住所と、郡や都道府県を省いたものなど書き方を変えたもの）
 
-開発への参加の手順（試験の実行、手元で API を動かす方法）は [CONTRIBUTING.md](https://github.com/queria-io/geocoder/blob/main/CONTRIBUTING.md) にある。
+開発への参加の手順（テストの実行、手元で API を動かす方法）は [CONTRIBUTING.md](https://github.com/queria-io/geocoder/blob/main/CONTRIBUTING.md) にある。
 
 ライセンスは [MIT](https://github.com/queria-io/geocoder/blob/main/LICENSE)。住所の照合の規則は [abr-geocoder](https://github.com/digital-go-jp/abr-geocoder)（デジタル庁、MIT ライセンス）を元にしている（[`worker/upstream/`](https://github.com/queria-io/geocoder/blob/main/worker/upstream/README.md)）。
 

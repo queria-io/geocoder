@@ -9,7 +9,7 @@ Node.js と pnpm を使います。
 ```bash
 cd worker
 pnpm install
-pnpm test        # 試験。手元の小さなデータ（test/ のフィクスチャ）で動き、外に接続しない
+pnpm test        # テスト。手元の小さなデータ（test/ のフィクスチャ）で動き、外に接続しない
 pnpm typecheck
 pnpm check       # oxlint と oxfmt
 ```
