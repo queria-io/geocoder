@@ -1,3 +1,4 @@
+import { WorkerEntrypoint } from "cloudflare:workers";
 // 座標から都道府県・市区町村・町丁目のコードを返す逆ジオコーダー (README.md)。
 //
 // DuckDB もデータベースも使わない。地図用に R2 へ置いた境界の PMTiles から、点の入るタイルを
@@ -52,13 +53,14 @@ import { type Level, resolveAreas, type TilePoint } from "./lookup";
 import { emptyIDs, emptyMachiaza, emptySA, type MatchedResult } from "./model/model";
 import { tryCatchAsync } from "./result";
 import { httpBucket } from "./data/http";
+import { checkKey, type KeyService } from "./keys";
 
 export interface Env extends ForwardEnv, RequestLogEnv {
   BUCKET: R2Bucket;
   /** R2 の boundaries/ に置いた境界タイルのファイル名 */
   BOUNDARY_TILES_FILE: string;
-  /** IP ごとの回数の上限。費用を守るためのもので、ふつうの使い方では当たらない高さにする */
-  LIMITER?: RateLimit;
+  /** API キーの照合 (keys.ts)。無いときは照合しない */
+  KEYS?: KeyService;
 }
 
 /** R2 のオブジェクトを PMTiles の Source として読む */
@@ -114,6 +116,9 @@ const ERROR_CODES = {
   502: "internal",
 } as const;
 
+/** キーの照合で断ったときの code (keys.ts)。401 と 403 はここからだけ返る */
+const KEY_ERROR_CODES = ["invalid_key", "key_suspended", "origin_not_allowed"] as const;
+
 const fail = <S extends keyof typeof ERROR_CODES>(
   c: Context,
   status: S,
@@ -149,14 +154,32 @@ const Level = z.enum(["prefecture", "city", "small_area"]).nullable();
 const ErrorBody = z
   .object({
     error: z.object({
-      code: z.enum(Object.values(ERROR_CODES)).openapi({
+      code: z.enum([...Object.values(ERROR_CODES), ...KEY_ERROR_CODES]).openapi({
         description:
-          "エラーの種類。invalid_request は 400、not_found は 404、method_not_allowed は 405、rate_limited は 429、internal は 502",
+          "エラーの種類。invalid_request は 400、invalid_key は 401、key_suspended と origin_not_allowed は 403、not_found は 404、method_not_allowed は 405、rate_limited は 429、internal は 502",
       }),
       message: z.string().openapi({ description: "人が読む説明" }),
     }),
   })
   .openapi("Error");
+
+/** キーの照合で返すことのある応答。どの /v1 の口にも付く */
+const KEY_RESPONSES = {
+  401: {
+    content: { "application/json": { schema: ErrorBody } },
+    description: "API キーが正しくない (invalid_key)",
+  },
+  403: {
+    content: { "application/json": { schema: ErrorBody } },
+    description:
+      "キーが止められている (key_suspended) か、キーに登録していない Origin から呼んだ (origin_not_allowed)",
+  },
+  429: {
+    content: { "application/json": { schema: ErrorBody } },
+    description:
+      "呼び出しの回数が上限を超えた。無料のキーは 1 分に 300 回・1 日 5 万回、Pro のキーは 1 分に 3,000 回、キーなしは IP アドレスごとに 1 分に 10 回・1 日 100 回",
+  },
+} as const;
 
 /** 結果に使った Queria のデータセット (所有者/名前) */
 const DATASET = "queria/geocoder";
@@ -260,10 +283,7 @@ const reverseRoute = createRoute({
       content: { "application/json": { schema: ErrorBody } },
       description: "座標が範囲外か数値でない",
     },
-    429: {
-      content: { "application/json": { schema: ErrorBody } },
-      description: "リクエストの回数が上限 (1 分に 300 回) を超えた",
-    },
+    ...KEY_RESPONSES,
     502: {
       content: { "application/json": { schema: ErrorBody } },
       description: "境界か住所のデータを読み込めない",
@@ -342,11 +362,20 @@ export const app = new OpenAPIHono<{ Bindings: Env }>({
 
 app.use("*", cors({ origin: "*", allowMethods: ["GET", "POST"] }));
 
-// 鍵は呼んだ元の IP。上限は Cloudflare の拠点ごとに数えるので目安
+// API キーと Origin を照合し、上限を数える (keys.ts)。データを読む前に断る
 app.use("/v1/*", async (c, next) => {
-  const ip = c.req.header("cf-connecting-ip");
-  if (c.env.LIMITER && ip && !(await c.env.LIMITER.limit({ key: ip })).success)
-    return fail(c, 429, "呼び出しが多すぎます。少し待ってから呼んでください", "no-store");
+  if (c.req.method === "OPTIONS") return next();
+  // 照合の Worker が落ちたときも、ほかの失敗と同じ JSON で返す
+  const checked = await checkKey(c.env.KEYS, "geocoder", c.req.raw).catch((e: unknown) => {
+    console.error("key check failed", e);
+    return null;
+  });
+  if (checked === null) return fail(c, 502, "API キーを照合できませんでした", "no-store");
+  if (!checked.ok) {
+    return c.json({ error: { code: checked.code, message: checked.message } }, checked.status, {
+      "Cache-Control": "no-store",
+    });
+  }
   return next();
 });
 
@@ -701,10 +730,7 @@ const forwardRoute = createRoute({
       content: { "application/json": { schema: ErrorBody } },
       description: "住所が空か 100 文字を超える、またはパラメータが不正",
     },
-    429: {
-      content: { "application/json": { schema: ErrorBody } },
-      description: "リクエストの回数が上限 (1 分に 300 回) を超えた",
-    },
+    ...KEY_RESPONSES,
     502: {
       content: { "application/json": { schema: ErrorBody } },
       description: "住所のデータを読み込めない",
@@ -895,13 +921,24 @@ app.openapi(forwardRoute, async (c) => {
   return c.json({ address, results, source }, 200, headers) as never;
 });
 
+app.openAPIRegistry.registerComponent("securitySchemes", "ApiKeyQuery", {
+  type: "apiKey",
+  in: "query",
+  name: "key",
+});
+app.openAPIRegistry.registerComponent("securitySchemes", "ApiKeyBearer", {
+  type: "http",
+  scheme: "bearer",
+});
+
 app.doc31("/openapi.json", {
   openapi: "3.1.0",
+  security: [{ ApiKeyQuery: [] }, { ApiKeyBearer: [] }, {}],
   info: {
     title: "Queria Geocoder",
     version: API_VERSION,
     description: [
-      "日本の住所と座標・地域コードを相互に変換する無料の API。API キーは不要。",
+      "日本の住所と座標・地域コードを相互に変換する API。",
       [
         "- `GET /v1/forward`: 住所 1 件を座標と地域コードに変換する",
         `- \`POST /v1/forward/batch\`: 住所を ${BATCH_MAX} 件までまとめて変換する。結果は住所ごとに \`/v1/forward\` と同じ形`,
@@ -911,7 +948,7 @@ app.doc31("/openapi.json", {
         "- `GET /v1/codes/{system}/{code}`: 町字 ID・郵便番号・小地域コード・市区町村コード・3 次メッシュを、名前・代表点と他の体系のコードに変換する",
       ].join("\n"),
       "結果に含める項目は `include` で選ぶ（例: `include=ids,codes,small_area`）。既定は座標と照合の結果だけ。",
-      "1 つの IP アドレスから 1 分に 300 回まで（一括は 1 回の呼び出しで 1 回と数える）。結果を公開するときは `source.attribution` の出典も表示する。",
+      "API キーを `key` のクエリか `Authorization: Bearer` で渡す。キーは [queria.io](https://queria.io/settings/developer-keys) でログインして発行する。ブラウザから呼ぶときは、呼び出し元の Origin をキーに登録する。呼び出しの回数の上限は、無料のキーが 1 分に 300 回・1 日 5 万回、Pro のキーが 1 分に 3,000 回、キーなしの試用が IP アドレスごとに 1 分に 10 回・1 日 100 回（一括は 1 回の呼び出しで 1 回と数える）。無料のキーで結果を公開するときは `source.attribution` の出典も表示する。",
       "`info.version` はセマンティックバージョニングで付ける。1.0.0 より前は互換性を約束しない。1.0.0 からは、応答の項目と列挙の値を消さず、意味を変えない (足すことはある。知らない項目と値は無視する)。1.0.0 より前に変えるときも変更履歴に書く。照合の結果は、データの更新と照合の改善で変わる。互換性の約束と変更履歴は [GitHub](https://github.com/queria-io/geocoder#api-の互換性) にある。",
       "概要と精度は [queria.io/geocoder](https://queria.io/geocoder)、ソースコードは [GitHub](https://github.com/queria-io/geocoder) を参照。",
     ].join("\n\n"),
@@ -935,10 +972,7 @@ const BATCH_RESPONSES = {
     description: "住所ごとに、/v1/forward と同じ results を返す。limit も同じく効く",
   },
   400: { content: { "application/json": { schema: ErrorBody } }, description: "パラメータが不正" },
-  429: {
-    content: { "application/json": { schema: ErrorBody } },
-    description: "リクエストの回数が上限 (1 分に 300 回) を超えた",
-  },
+  ...KEY_RESPONSES,
   502: {
     content: { "application/json": { schema: ErrorBody } },
     description: "住所のデータを読み込めない",
@@ -1194,10 +1228,7 @@ const autocompleteRoute = createRoute({
       content: { "application/json": { schema: ErrorBody } },
       description: "住所が空か 100 文字を超える、または limit が不正",
     },
-    429: {
-      content: { "application/json": { schema: ErrorBody } },
-      description: "リクエストの回数が上限 (1 分に 300 回) を超えた",
-    },
+    ...KEY_RESPONSES,
     502: {
       content: { "application/json": { schema: ErrorBody } },
       description: "住所のデータを読み込めない",
@@ -1311,10 +1342,7 @@ const codesRoute = createRoute({
       content: { "application/json": { schema: ErrorBody } },
       description: "コードがデータに無い",
     },
-    429: {
-      content: { "application/json": { schema: ErrorBody } },
-      description: "リクエストの回数が上限 (1 分に 300 回) を超えた",
-    },
+    ...KEY_RESPONSES,
     502: {
       content: { "application/json": { schema: ErrorBody } },
       description: "コードの対応表を読み込めない",
@@ -1412,16 +1440,27 @@ const bucketOf = (env: EntryEnv): R2Bucket => {
   throw new Error("BUCKET is not bound");
 };
 
-export default {
-  fetch: (request, env, ctx) =>
-    app.fetch(
-      request,
-      {
-        ...env,
-        DATA: dataOf(env),
-        BUCKET: bucketOf(env),
-        waitUntil: (p: Promise<unknown>) => ctx.waitUntil(p),
-      },
-      ctx,
-    ),
-} satisfies ExportedHandler<EntryEnv>;
+const handle = (request: Request, env: EntryEnv, ctx: ExecutionContext) =>
+  app.fetch(
+    request,
+    {
+      ...env,
+      DATA: dataOf(env),
+      BUCKET: bucketOf(env),
+      waitUntil: (p: Promise<unknown>) => ctx.waitUntil(p),
+    },
+    ctx,
+  );
+
+export default { fetch: handle } satisfies ExportedHandler<EntryEnv>;
+
+/**
+ * Queria の Worker (places-search の住所の候補) が service binding (entrypoint: "Internal") で呼ぶ口。
+ * 呼んだ側が自分の入口でキーを照合して数えているので、ここではキーを照合しない。
+ * service binding は同じ Cloudflare のアカウントの Worker からしか呼べない
+ */
+export class Internal extends WorkerEntrypoint<EntryEnv> {
+  override fetch(request: Request) {
+    return handle(request, { ...this.env, KEYS: undefined }, this.ctx);
+  }
+}
