@@ -49,7 +49,7 @@ import {
 } from "./forward";
 import { autocomplete, LEVELS, MAX_LEVELS } from "./autocomplete";
 import { LINKED, lookupCode, normalizeCode, SYSTEMS } from "./codes";
-import { regroup } from "./city_history";
+import { MAX_KEYS, regroup } from "./city_history";
 import { STEPS, type Step } from "./evidence";
 import { ErrAddressTooLong, ErrEmptyAddress } from "./normalize/input";
 import { type Level, resolveAreas, type TilePoint } from "./lookup";
@@ -336,29 +336,31 @@ export const app = new OpenAPIHono<{ Bindings: Env }>({
       : fail(
           c,
           400,
-          c.req.path.startsWith("/v1/codes/")
-            ? CODES_PARAM_ERROR
-            : c.req.path.endsWith("/batch") &&
-                result.error.issues.some(
-                  (i) => i.path.includes("address") || i.path.includes("addresses"),
-                )
-              ? `住所を 1〜${BATCH_MAX} 件渡してください (POST は addresses の配列、GET は address の繰り返し)`
-              : result.error.issues.some((i) => i.path.includes("address"))
-                ? "address を 1〜100 文字で渡してください"
-                : result.error.issues.some((i) => i.path.includes("limit"))
-                  ? `limit は 1〜${c.req.path === "/v1/autocomplete" ? AUTOCOMPLETE_MAX : 10} の整数で渡してください`
-                  : result.error.issues.some((i) => i.path.includes("max_level"))
-                    ? `max_level は ${MAX_LEVELS.join("・")} のどれかで渡してください`
-                    : result.error.issues.some((i) => i.path.includes("format"))
-                      ? "format は json・geojson・csv のどれかで渡してください"
-                      : result.error.issues.some(
-                            (i) =>
-                              i.path.includes("prefecture_code") || i.path.includes("city_code"),
-                          )
-                        ? "prefecture_code は 2 桁、city_code は 5 桁か 6 桁の数字で渡してください"
-                        : result.error.issues.some((i) => i.path.includes("addresses"))
-                          ? `addresses に住所の文字列を 1〜${BATCH_MAX} 件の配列で渡してください`
-                          : "lat と lng を数値で渡してください",
+          c.req.path === "/v1/codes/city/current"
+            ? `rows に code (文字列) と values (数値か null の項目) の組を 1〜${REGROUP_MAX} 件の配列で渡してください`
+            : c.req.path.startsWith("/v1/codes/")
+              ? CODES_PARAM_ERROR
+              : c.req.path.endsWith("/batch") &&
+                  result.error.issues.some(
+                    (i) => i.path.includes("address") || i.path.includes("addresses"),
+                  )
+                ? `住所を 1〜${BATCH_MAX} 件渡してください (POST は addresses の配列、GET は address の繰り返し)`
+                : result.error.issues.some((i) => i.path.includes("address"))
+                  ? "address を 1〜100 文字で渡してください"
+                  : result.error.issues.some((i) => i.path.includes("limit"))
+                    ? `limit は 1〜${c.req.path === "/v1/autocomplete" ? AUTOCOMPLETE_MAX : 10} の整数で渡してください`
+                    : result.error.issues.some((i) => i.path.includes("max_level"))
+                      ? `max_level は ${MAX_LEVELS.join("・")} のどれかで渡してください`
+                      : result.error.issues.some((i) => i.path.includes("format"))
+                        ? "format は json・geojson・csv のどれかで渡してください"
+                        : result.error.issues.some(
+                              (i) =>
+                                i.path.includes("prefecture_code") || i.path.includes("city_code"),
+                            )
+                          ? "prefecture_code は 2 桁、city_code は 5 桁か 6 桁の数字で渡してください"
+                          : result.error.issues.some((i) => i.path.includes("addresses"))
+                            ? `addresses に住所の文字列を 1〜${BATCH_MAX} 件の配列で渡してください`
+                            : "lat と lng を数値で渡してください",
           "no-store",
         ),
 });
@@ -1387,13 +1389,15 @@ const codesRoute = createRoute({
 /** 結果に使ったデータの出典。小地域と郵便番号は、その体系が結果に入るときだけ */
 const codesAttribution = (systems: ReadonlySet<string>) => [
   ABR_ATTRIBUTION,
-  ...(systems.has("city") ? [CITY_HISTORY_ATTRIBUTION] : []),
+  ...(systems.has("city_history") ? [CITY_HISTORY_ATTRIBUTION] : []),
   ...(systems.has("small_area") ? [SMALL_AREA_ATTRIBUTION] : []),
   ...(systems.has("postal_code") ? [POSTAL_ATTRIBUTION] : []),
 ];
 
 app.openapi(codesRoute, async (c) => {
   const { system, code: raw } = c.req.valid("param");
+  // /v1/codes/city/current は POST だけの口。GET はコードの形の誤りではなく 405 で返す
+  if (system === "city" && raw === "current") return methodNotAllowed(c, "POST") as never;
   const code = normalizeCode(system, raw);
   if (code === null)
     return fail(
@@ -1422,7 +1426,11 @@ app.openapi(codesRoute, async (c) => {
       `${system} の ${code} はデータにありません`,
       "public, max-age=3600",
     ) as never;
-  const systems = new Set([found.system, ...LINKED.filter((s) => found.related[s].length > 0)]);
+  const systems = new Set<string>([
+    found.system,
+    ...LINKED.filter((s) => found.related[s].length > 0),
+    ...(found.history === null ? [] : ["city_history"]),
+  ]);
   return c.json(
     { ...found, source: { dataset: DATASET, version, attribution: codesAttribution(systems) } },
     200,
@@ -1439,16 +1447,17 @@ const regroupRoute = createRoute({
   path: "/v1/codes/city/current",
   summary: "旧市区町村の値を今の市区町村の合計に組み替える",
   description: [
-    `市区町村コードごとの値を、今の市区町村ごとの合計にする。合併前の年の統計を今の市区町村で比べるのに使う。1 回に ${REGROUP_MAX} 行まで。回数の上限は 1 回の呼び出しで 1 回と数える。`,
-    "- コードは 1970 年 4 月以降の全国地方公共団体コード (5 桁か、検査数字つきの 6 桁)。今も使われているコードはそのまま、合併・編入で使われなくなったコードは区域を引き継いだ今の市区町村に足す",
-    "- 結果は市区町村の単位 (政令指定都市は市) で返す。区の値は市に足す。政令指定都市とその区を両方渡すと二重に数えるので 400 を返す",
-    "- 値は足せる量 (人口・世帯数・件数・金額) だけを渡す。率や平均は、分子と分母を別の項目で渡して、組み替えた後に割る",
-    "- 足す行のどれかで値が null か項目が無ければ、その市区町村のその項目は null にする",
-    "- データに無いコード (reason: unknown) と、区域が複数の市区町村に分かれて引き継ぎ先が 1 つに決まらないコード (reason: split) は unallocated に返し、どこにも足さない",
+    `市区町村コードごとの値を、今の市区町村ごとの合計にする。合併前の年の統計を今の市区町村で比べるのに使う。1 回に ${REGROUP_MAX} 行、values の項目は全部の行で合わせて ${MAX_KEYS} 種類まで。回数の上限は 1 回の呼び出しで 1 回と数える。`,
+    "- コードは 1970 年 4 月以降の全国地方公共団体コード (5 桁か、検査数字つきの 6 桁)。今も使われているコードはそのまま、合併・編入で使われなくなったコードは区域を引き継いだ今の市区町村に合算する",
+    "- 結果は市区町村の単位 (政令指定都市は市) で返す。区の値は市に合算する。政令指定都市とその区を両方渡すと二重に数えるので 400 を返す",
+    "- 値は合算できる量 (人口・世帯数・件数・金額) だけを渡す。率や平均は、分子と分母を別の項目で渡して、組み替えた後に割る",
+    "- 合算する行のどれかで値が null か項目が無ければ、その市区町村のその項目は null にする",
+    "- データに無いコード (reason: unknown) と、区域が複数の市区町村に分かれて引き継ぎ先が 1 つに決まらないコード (reason: split) は unallocated に返し、どの市区町村にも合算しない",
     "- 区域の一部だけが別の市区町村へ移った境界変更は反映しない。コードごとの引き継ぎ先は GET /v1/codes/city/{code} の history で確認できる",
   ].join("\n"),
   request: {
     body: {
+      required: true,
       content: {
         "application/json": {
           schema: z
@@ -1481,7 +1490,7 @@ const regroupRoute = createRoute({
                   NamedCity.extend({
                     values: z.record(z.string(), z.number().nullable()),
                     from: z.array(z.string()).openapi({
-                      description: "この市区町村に足したコード (6 桁)",
+                      description: "この市区町村に合算したコード (6 桁)",
                     }),
                   }),
                 )
@@ -1496,7 +1505,7 @@ const regroupRoute = createRoute({
                     }),
                   }),
                 )
-                .openapi({ description: "どこにも足さなかった行" }),
+                .openapi({ description: "どの市区町村にも合算しなかった行" }),
               source: Source,
             })
             .openapi("RegroupResponse"),
