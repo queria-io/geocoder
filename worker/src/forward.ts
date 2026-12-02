@@ -68,6 +68,12 @@ import {
 import { atPref, type LocateDeps, withLocated } from "./locate/result";
 import { stepIf } from "./evidence";
 import type { CodeDeps, LinkRow, SmallAreaRow } from "./codes";
+import {
+  CITY_HISTORY_COLUMNS,
+  type CityHistory,
+  cityHistory,
+  type CityHistoryRow,
+} from "./city_history";
 import type { AutocompleteDeps } from "./autocomplete";
 
 export type ForwardEnv = {
@@ -116,7 +122,7 @@ const startRequest = () => {
 type Files = { store: Store; opened: Map<string, Promise<ParquetFile>> };
 
 /** 行を絞って読む表 (市区町村と都道府県の表は丸ごと読む) */
-type KeyedTable = Exclude<TableName, "city" | "pref">;
+type KeyedTable = Exclude<TableName, "city" | "pref" | "city_history">;
 
 /** 表ごとの、行グループを絞る列と読む列 */
 const KEEP: Record<KeyedTable, { sortKey: string; columns: string[] }> = {
@@ -197,6 +203,8 @@ type Built = {
   hasIndex: boolean;
   /** 地域コードの対応 (code_link・small_area) があるか。無いバージョンでは /v1/codes が答えない */
   hasCodes: boolean;
+  /** 市区町村コードの履歴 (4,000 行ほど) を丸ごと読む。isolate の中で 1 回だけ読む。表が無いバージョンでは null */
+  cityHistory: () => Promise<CityHistory | null>;
 };
 
 let cached: { key: string; built: Promise<Built> } | null = null;
@@ -254,6 +262,26 @@ const build = async (opener: Opener, { tables }: Resolved, prefetch: boolean): P
     prefetch,
     hasIndex: tables.match_area.length > 0 && tables.match_number.length > 0,
     hasCodes: tables.code_link.length > 0 && tables.small_area.length > 0,
+    cityHistory: onceOnly(async () => {
+      if (tables.city_history.length === 0) return null;
+      const files = await open("city_history", {}, opener.files());
+      const rows = await Promise.all(
+        files.map((t) => readRows<CityHistoryRow>(t, { columns: CITY_HISTORY_COLUMNS })),
+      );
+      return cityHistory(rows.flat());
+    }),
+  };
+};
+
+/** 引数なしで一度だけ読む口。失敗したら次に呼ばれたときに読み直す */
+const onceOnly = <V>(load: () => Promise<V>): (() => Promise<V>) => {
+  let kept: Promise<V> | null = null;
+  return () => {
+    if (kept) return kept;
+    const p = load();
+    p.catch(() => (kept = null));
+    kept = p;
+    return p;
   };
 };
 
@@ -606,5 +634,14 @@ export const codeDeps = async (env: ForwardEnv): Promise<CodeDeps> => {
         )
       ).flat(),
     city: built.city,
+    history: built.cityHistory,
   };
+};
+
+/** /v1/codes/city/current が読む口。履歴の表が無いバージョンでは ErrNoCodeTables */
+export const cityHistoryOf = async (env: ForwardEnv): Promise<CityHistory> => {
+  startRequest();
+  const h = await (await builtFor(env)).cityHistory();
+  if (h === null) throw new ErrNoCodeTables("city_history がありません");
+  return h;
 };
