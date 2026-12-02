@@ -73,7 +73,7 @@ curl -s https://geocoder.queria.io/v1/codes/postal_code/1020094
 ```bash
 curl -s https://geocoder.queria.io/v1/codes/city/current \
   -H "Authorization: Bearer $QUERIA_API_KEY" -H "Content-Type: application/json" \
-  -d '{"rows":[{"code":"05201","values":{"population":311948}},{"code":"05362","values":{"population":9727}},{"code":"05363","values":{"population":8064}}]}'
+  -d '{"rows":[{"code":"05201","values":{"population":300000}},{"code":"05362","values":{"population":9000}},{"code":"05363","values":{"population":8000}}]}'
 ```
 
 - コードは 1970 年 4 月以降の全国地方公共団体コード（5 桁か 6 桁）。合併・編入で使われなくなったコードは、区域を引き継いだ今の市区町村に足す。引き継ぎ先は e-Stat「市区町村を探す」の廃置分合の記録をたどったもの（`city_history`）
