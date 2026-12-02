@@ -64,7 +64,32 @@ curl -s https://geocoder.queria.io/v1/codes/postal_code/1020094
 - 対応は japan_address_code の対応表（町字と小地域・郵便番号・3 次メッシュ、小地域と 3 次メッシュ）と同じ。郵便番号と小地域・3 次メッシュは直接の対応表が無いので、町字を経由した組を返す（`share` は null）
 - 郵便番号は、ABR の町字マスタの番号と、町域名が一致したか町域が細分されていて全部同じ番号のものだけを使う。町域名の前方一致で当てた番号と、市区町村全体の番号（「以下に掲載がない場合」）は返さない
 - `share` は、渡したコードの区域のうち、そのコードの区域に入る割合（面積か、町字と小地域の対応の種類から）。分からなければ null
-- 市区町村は名前と代表点だけを返す
+- 市区町村は名前と代表点と、コードの履歴（`history`）を返す。1970 年 4 月以降に合併などで使われなくなったコードも引け、区域を引き継いだ今の市区町村が `history.current` に、この市区町村が引き継いだ旧市区町村が `history.former` に入る
+
+## 旧市区町村の値を今の市区町村に組み替える
+
+`POST /v1/codes/city/current` は、市区町村コードごとの値を、今の市区町村ごとの合計にする。合併前の年の統計を今の市区町村で比べるのに使う。
+
+```bash
+curl -s https://geocoder.queria.io/v1/codes/city/current \
+  -H "Authorization: Bearer $QUERIA_API_KEY" -H "Content-Type: application/json" \
+  -d '{"rows":[{"code":"05201","values":{"population":311948}},{"code":"05362","values":{"population":9727}},{"code":"05363","values":{"population":8064}}]}'
+```
+
+- コードは 1970 年 4 月以降の全国地方公共団体コード（5 桁か 6 桁）。合併・編入で使われなくなったコードは、区域を引き継いだ今の市区町村に足す。引き継ぎ先は e-Stat「市区町村を探す」の廃置分合の記録をたどったもの（`city_history`）
+- 結果は市区町村の単位（政令指定都市は市）で返す。区の値は市に足す。政令指定都市とその区を両方渡すと 400
+- 値は足せる量（人口・世帯数・件数・金額）だけを渡す。率や平均は分子と分母を別の項目で渡し、組み替えた後に割る。足す行のどれかで値が null なら、その項目は null
+- データに無いコード（`unknown`）と、区域が複数の市区町村に分かれたコード（`split`）は `unallocated` に返し、どこにも足さない
+- 区域の一部だけが別の市区町村へ移った境界変更は反映しない
+
+SQL で組み替えるときは `geocoder.code.city_history` を結合する。
+
+```sql
+SELECT h.current_lg_code, sum(t.value) AS value
+FROM my_table t
+JOIN geocoder.code.city_history h ON h.lg_code = t.lg_code
+GROUP BY h.current_lg_code
+```
 
 ## 照合が苦手な住所
 
