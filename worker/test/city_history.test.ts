@@ -82,6 +82,14 @@ describe("regroup", () => {
     expect(out.ok && out.rows[0].values).toEqual({ population: 317_000, households: null });
   });
 
+  it("Object.prototype と同じ名前の項目も、無い行があれば null", () => {
+    const out = regroup(H, [
+      { code: "05201", values: { constructor: 1, toString: 2 } },
+      { code: "05362", values: {} },
+    ]);
+    expect(out.ok && out.rows[0].values).toEqual({ constructor: null, toString: null });
+  });
+
   it("区は市に足す", () => {
     const out = regroup(H, [
       { code: "22131", values: { n: 1 } },
@@ -126,6 +134,8 @@ describe("regroup", () => {
       ]).ok,
     ).toBe(false);
     expect(regroup(H, [{ code: "abc", values: {} }]).ok).toBe(false);
+    const many = Object.fromEntries(Array.from({ length: 51 }, (_, i) => [`k${i}`, 1]));
+    expect(regroup(H, [{ code: "05201", values: many }]).ok).toBe(false);
   });
 });
 
@@ -141,9 +151,25 @@ describe("/v1/codes/city/current", () => {
     expect((await post({ rows: [] })).status).toBe(400);
   });
 
+  it("本文が無ければ、rows の形を伝える 400", async () => {
+    const response = await exports.default.fetch("https://geocoder.test/v1/codes/city/current", {
+      method: "POST",
+    });
+    expect(response.status).toBe(400);
+    expect(((await response.json()) as { error: { message: string } }).error.message).toMatch(
+      /^rows に/,
+    );
+  });
+
   it("表を読めなければ 502 (この試験の R2 には無い)", async () => {
     const response = await post({ rows: [{ code: "05201", values: { n: 1 } }] });
     expect(response.status).toBe(502);
+  });
+
+  it("GET も 405 (コードの形の誤りにしない)", async () => {
+    const response = await exports.default.fetch("https://geocoder.test/v1/codes/city/current");
+    expect(response.status).toBe(405);
+    expect(response.headers.get("Allow")).toBe("POST");
   });
 
   it("POST のほかは 405", async () => {

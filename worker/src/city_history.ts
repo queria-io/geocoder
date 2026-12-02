@@ -1,6 +1,6 @@
 // 市区町村コードの履歴 (直下のデータセットの city_history)。1970 年 4 月以降のコードと、その区域を引き継いだ今の市区町村。
 // /v1/codes/city で旧市区町村のコードを引くのと、旧市区町村の統計を今の市区町村の合計に組み替える
-// (/v1/codes/city/current) のに使う。引き継ぎ先は表に列として作ってあり、ここでは引いて足すだけにする
+// (/v1/codes/city/current) のに使う。引き継ぎ先は表に列として作ってあり、ここでは引いて合算するだけにする
 import { lgCodeOf } from "./answer";
 
 export type CityHistoryRow = {
@@ -74,6 +74,9 @@ export const historyOf = (h: CityHistory, lgCode: string): CityHistoryAnswer | n
 export const cityCode = (code: string): string | null =>
   /^\d{5}$/.test(code) ? lgCodeOf(code) : /^\d{6}$/.test(code) ? code : null;
 
+/** 1 回で合算する項目の種類の上限。結果の大きさは市区町村の数とこの数の積になる */
+export const MAX_KEYS = 50;
+
 export type RegroupInput = { code: string; values: Record<string, number | null> };
 
 export type RegroupRow = {
@@ -90,8 +93,8 @@ export type Regrouped =
   | { ok: false; error: string };
 
 /**
- * 市区町村ごとの値を、今の市区町村ごとの合計にする。値は足せる量 (人口・件数・金額) だけを渡す。
- * 足す行のどれかで値が無ければ (null か項目が無い)、その市区町村のその項目は null にする (一部だけの合計を返さない)。
+ * 市区町村ごとの値を、今の市区町村ごとの合計にする。値は合算できる量 (人口・件数・金額) だけを渡す。
+ * 合算する行のどれかで値が無ければ (null か項目が無い)、その市区町村のその項目は null にする (一部だけの合計を返さない)。
  * データに無いコードと、区域が分かれて引き継ぎ先が 1 つに決まらないコードは unallocated に返す
  */
 export const regroup = (h: CityHistory, input: readonly RegroupInput[]): Regrouped => {
@@ -126,13 +129,19 @@ export const regroup = (h: CityHistory, input: readonly RegroupInput[]): Regroup
       error: `政令指定都市とその区を両方渡しています (${mixed[0]})。どちらか一方にしてください`,
     };
   const keys = [...new Set(input.flatMap((r) => Object.keys(r.values)))];
+  if (keys.length > MAX_KEYS)
+    return {
+      ok: false,
+      error: `values の項目は全部の行で合わせて ${MAX_KEYS} 種類までにしてください`,
+    };
   const rows = [...targets]
     .map(([lgCode, t]) => ({
       lg_code: lgCode,
       name: named(h, lgCode)?.name ?? "",
       values: Object.fromEntries(
         keys.map((k) => {
-          const vs = t.rows.map((r) => r.values[k]);
+          // 項目が無い行は null と同じに扱う。constructor などの名前で Object.prototype の値を拾わない
+          const vs = t.rows.map((r) => (Object.hasOwn(r.values, k) ? r.values[k] : null));
           return [k, vs.some((v) => v === null || v === undefined) ? null : sum(vs as number[])];
         }),
       ),
