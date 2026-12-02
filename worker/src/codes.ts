@@ -2,6 +2,7 @@
 // 名前・代表点と、区域が重なる他の体系のコードを返す。対応は直下のデータセットの code_link (japan_address_code の
 // 対応表を引く向きに並べ直したもの) を引くだけで、ここでは当てない
 import { lgCodeOf } from "./answer";
+import { type CityHistory, type CityHistoryAnswer, historyName, historyOf } from "./city_history";
 import type { BasicResult, CityResult } from "./repository/types";
 
 export const SYSTEMS = ["machiaza", "postal_code", "small_area", "city", "mesh_1km"] as const;
@@ -51,6 +52,8 @@ export type CodeDeps = {
   towns: (lgCodes: readonly string[]) => Promise<BasicResult[]>;
   smallAreas: (keyCodes: readonly string[]) => Promise<SmallAreaRow[]>;
   city: (lgCode: string) => CityResult | undefined;
+  /** 市区町村コードの履歴。表が無いバージョンでは null */
+  history: () => Promise<CityHistory | null>;
 };
 
 export type Related = {
@@ -71,6 +74,8 @@ export type CodeAnswer = {
   city_code: string | null;
   lg_code: string | null;
   related: Record<Linked, Related[]>;
+  /** 市区町村を渡したときだけ。履歴の表に無ければ null */
+  history: CityHistoryAnswer | null;
 };
 
 const join = (parts: readonly (string | null | undefined)[]) => parts.map((p) => p ?? "").join("");
@@ -174,15 +179,22 @@ export const lookupCode = async (
 ): Promise<CodeAnswer | null> => {
   if (system === "city") {
     const lgCode = code.length === 5 ? lgCodeOf(code) : code;
-    const c = lgCode === null ? undefined : deps.city(lgCode);
-    if (!c) return null;
+    if (lgCode === null) return null;
+    const h = await deps.history();
+    const history = h === null ? null : historyOf(h, lgCode);
+    const c = deps.city(lgCode);
+    // 今は無い市区町村は、履歴の表から名前だけを返す (代表点は無い)
+    const old = h?.get(lgCode);
+    const name = c ? cityName(c) : old ? historyName(old) : null;
+    if (name === null) return null;
     return {
       system,
       code,
-      name: cityName(c),
-      ...point(c.lat, c.lon),
-      ...areaCodes(c.lgCode),
+      name,
+      ...(c ? point(c.lat, c.lon) : point(null, null)),
+      ...areaCodes(lgCode),
       related: EMPTY,
+      history,
     };
   }
   const rows = await deps.links(system, code);
@@ -198,6 +210,7 @@ export const lookupCode = async (
       ...point(t?.lat, t?.lon),
       ...areaCodes(lgCode),
       related,
+      history: null,
     };
   }
   if (system === "small_area") {
@@ -209,6 +222,7 @@ export const lookupCode = async (
       ...point(a?.lat, a?.lng),
       ...areaCodes(a ? lgCodeOf(a.city_code) : null),
       related,
+      history: null,
     };
   }
   if (rows.length === 0) return null;
@@ -222,5 +236,6 @@ export const lookupCode = async (
     city_code: lgCode?.slice(0, 5) ?? null,
     lg_code: lgCode,
     related,
+    history: null,
   };
 };
