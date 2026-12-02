@@ -9,5 +9,6 @@
   "match_area": "town.match_area",
   "match_number": "main.match_number",
   "code_link": "code.code_link",
-  "small_area": "code.small_area"
+  "small_area": "code.small_area",
+  "city_history": "code.city_history"
 }

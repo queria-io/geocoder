@@ -211,6 +211,7 @@ describe("/openapi.json", () => {
       "/v1/reverse",
       "/v1/autocomplete",
       "/v1/codes/{system}/{code}",
+      "/v1/codes/city/current",
     ]);
   });
 

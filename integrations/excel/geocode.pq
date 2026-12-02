@@ -1,5 +1,7 @@
 // Power Query: 「住所」という名前のテーブル (列「住所」) を Queria Geocoder で変換する
 let
+    // API キー。queria.io の設定の「APIキー」で発行したものに置き換える
+    ApiKey = "qa_...",
     Source = Excel.CurrentWorkbook(){[Name = "住所"]}[Content],
     // 1 回の呼び出しに 25 件まで。API は住所と同じ順・同じ数で返し、空の住所は結果が空になる
     Post = (batch as list) as list =>
@@ -9,6 +11,7 @@ let
                     "https://geocoder.queria.io/v1/forward/batch",
                     [
                         Headers = [#"Content-Type" = "application/json"],
+                        Query = [key = ApiKey],
                         Content = Json.FromValue(
                             [
                                 addresses = batch,
