@@ -46,6 +46,8 @@ export const SMALL_AREA_ATTRIBUTION =
   "「国勢調査 境界データ（小地域）」（総務省統計局、e-Stat）を加工して作成";
 
 export const POSTAL_ATTRIBUTION = "「郵便番号データ」（日本郵便）を加工して作成";
+export const CITY_HISTORY_ATTRIBUTION =
+  "「市区町村を探す」（総務省統計局、e-Stat）（https://www.e-stat.go.jp/municipalities/cities）を加工して作成";
 
 export const INCLUDES = [
   "match",

@@ -82,6 +82,13 @@ models:
         small_area:
           <<: *by_code
           +partitioned_by: pref_code
+        # 市区町村コードの履歴は 4,000 行ほどで、Worker が丸ごと読む。分けずに 1 ファイルにする
+        city_history:
+          +schema: code
+          +pre-hook:
+            - "CREATE SCHEMA IF NOT EXISTS geocoder.code"
+            - "CALL geocoder.set_option('parquet_row_group_size', 4096, schema => 'code')"
+            - "CALL geocoder.set_option('parquet_compression', 'zstd', schema => 'code')"
         # 旧市区町村名の索引も、頭 2 文字で 1 つの行グループだけを読む
         former_city:
           +schema: town

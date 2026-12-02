@@ -122,7 +122,7 @@ API のバージョンは、仕様書の `info.version` と GeoJSON の `result_
 
 ## データセット
 
-元にするのは Queria の公開データセット [address_br](https://github.com/queria-io/dataset-address-br)（アドレス・ベース・レジストリ）、e_stat（国勢調査の小地域境界）、nlftp（国交省の街区・大字町丁目レベル位置参照情報）、codh（CODH の歴史的行政区域データセット）、japan_address_code（町字と小地域・郵便番号・3 次メッシュの対応表）。取得はせず、それを読んで次の表を作る。
+元にするのは Queria の公開データセット [address_br](https://github.com/queria-io/dataset-address-br)（アドレス・ベース・レジストリ）、e_stat（国勢調査の小地域境界）、nlftp（国交省の街区・大字町丁目レベル位置参照情報）、codh（CODH の歴史的行政区域データセット）、e_stat（市区町村コードの履歴）、japan_address_code（町字と小地域・郵便番号・3 次メッシュの対応表）。取得はせず、それを読んで次の表を作る。
 
 | 表 | 中身 |
 |---|---|
@@ -139,6 +139,7 @@ API のバージョンは、仕様書の `info.version` と GeoJSON の `result_
 | `match_area` | 住所の照合に使う区域の索引。大字・町、丁目、小字を連結した名前を、ABR と位置参照情報（過去の版を含む）の表記のまま持つ。丁目に分かれた大字・町は、丁目を省いた名前も持つ |
 | `code_link` | 町字・郵便番号・小地域・3 次メッシュのコードの対応。japan_address_code の対応表を、引く向きの両方に並べ直したもの。`/v1/codes` が読む |
 | `small_area` | 国勢調査の小地域の名前と代表点。`/v1/codes` が読む |
+| `city_history` | 1970 年 4 月以降の市区町村コード（今は無いものを含む）と、その区域を引き継いだ今の市区町村（政令指定都市の区は市にまとめる）。`/v1/codes` が旧市区町村のコードを引くのと、統計を今の市区町村に組み替えるのに読む |
 | `match_number` | 住所の照合に使う番号の索引のうち、町字の表に無い番号の点（番号を振る区域で引く地番、地番の親番、位置参照情報の街区・地番）。区域・番号・出典ごとに 1 行 |
 
 住居表示・地番のテーブルと番号の索引（`rsdtdsp`・`parcel`・`match_number`）は市区町村（`lg_code`）ごと、町字のテーブルと照合の区域（`town`・`match_area`）は都道府県（`pref_code`）ごと、町名の索引（`town_name`）は名前の 1 文字目の文字コードを 64 で割った余り（`name_bucket`）ごと、コードの対応（`code_link`）は体系とコードの頭 2 桁（`system`・`code_prefix`）ごと、小地域（`small_area`）は都道府県ごとにファイルを分けてある。ファイルの中は、町字のテーブルと `match_area` は `lg_code` の順、住居表示・地番のテーブルは町字ごとのキーの順、`match_number` は `area_id` の順、`town_name` は `name_key` の順に並べてある。市区町村や町字で絞って読むと、Parquet のフッターの統計から当たる行グループだけを読めばよい。行グループの大きさは `dbt_project.yml` で決めている。座標は `geometry` ではなく `lng` / `lat` の数値の列で持つ。
