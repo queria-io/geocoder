@@ -64,7 +64,32 @@ curl -s https://geocoder.queria.io/v1/codes/postal_code/1020094
 - 対応は japan_address_code の対応表（町字と小地域・郵便番号・3 次メッシュ、小地域と 3 次メッシュ）と同じ。郵便番号と小地域・3 次メッシュは直接の対応表が無いので、町字を経由した組を返す（`share` は null）
 - 郵便番号は、ABR の町字マスタの番号と、町域名が一致したか町域が細分されていて全部同じ番号のものだけを使う。町域名の前方一致で当てた番号と、市区町村全体の番号（「以下に掲載がない場合」）は返さない
 - `share` は、渡したコードの区域のうち、そのコードの区域に入る割合（面積か、町字と小地域の対応の種類から）。分からなければ null
-- 市区町村は名前と代表点だけを返す
+- 市区町村は名前と代表点と、コードの履歴（`history`）を返す。1970 年 4 月以降に合併などで使われなくなったコードも引け、区域を引き継いだ今の市区町村が `history.current` に、この市区町村が引き継いだ旧市区町村が `history.former` に入る
+
+## 旧市区町村の値を今の市区町村に組み替える
+
+`POST /v1/codes/city/current` は、市区町村コードごとの値を、今の市区町村ごとの合計にする。合併前の年の統計を今の市区町村で比べるのに使う。
+
+```bash
+curl -s https://geocoder.queria.io/v1/codes/city/current \
+  -H "Authorization: Bearer $QUERIA_API_KEY" -H "Content-Type: application/json" \
+  -d '{"rows":[{"code":"05201","values":{"population":300000}},{"code":"05362","values":{"population":9000}},{"code":"05363","values":{"population":8000}}]}'
+```
+
+- コードは 1970 年 4 月以降の全国地方公共団体コード（5 桁か 6 桁）。合併・編入で使われなくなったコードは、区域を引き継いだ今の市区町村に合算する。引き継ぎ先は e-Stat「市区町村を探す」の廃置分合の記録をたどったもの（`city_history`）
+- 結果は市区町村の単位（政令指定都市は市）で返す。区の値は市に合算する。政令指定都市とその区を両方渡すと 400
+- 値は合算できる量（人口・世帯数・件数・金額）だけを渡す。率や平均は分子と分母を別の項目で渡し、組み替えた後に割る。合算する行のどれかで値が null なら、その項目は null
+- データに無いコード（`unknown`）と、区域が複数の市区町村に分かれたコード（`split`）は `unallocated` に返し、どの市区町村にも合算しない
+- 区域の一部だけが別の市区町村へ移った境界変更は反映しない
+
+SQL で組み替えるときは `geocoder.code.city_history` を結合する。
+
+```sql
+SELECT h.current_lg_code, sum(t.value) AS value
+FROM my_table t
+JOIN geocoder.code.city_history h ON h.lg_code = t.lg_code
+GROUP BY h.current_lg_code
+```
 
 ## 照合が苦手な住所
 
@@ -122,7 +147,7 @@ API のバージョンは、仕様書の `info.version` と GeoJSON の `result_
 
 ## データセット
 
-元にするのは Queria の公開データセット [address_br](https://github.com/queria-io/dataset-address-br)（アドレス・ベース・レジストリ）、e_stat（国勢調査の小地域境界）、nlftp（国交省の街区・大字町丁目レベル位置参照情報）、codh（CODH の歴史的行政区域データセット）、japan_address_code（町字と小地域・郵便番号・3 次メッシュの対応表）。取得はせず、それを読んで次の表を作る。
+元にするのは Queria の公開データセット [address_br](https://github.com/queria-io/dataset-address-br)（アドレス・ベース・レジストリ）、e_stat（国勢調査の小地域境界と市区町村コードの履歴）、nlftp（国交省の街区・大字町丁目レベル位置参照情報）、codh（CODH の歴史的行政区域データセット）、japan_address_code（町字と小地域・郵便番号・3 次メッシュの対応表）。取得はせず、それを読んで次の表を作る。
 
 | 表 | 中身 |
 |---|---|
@@ -139,6 +164,7 @@ API のバージョンは、仕様書の `info.version` と GeoJSON の `result_
 | `match_area` | 住所の照合に使う区域の索引。大字・町、丁目、小字を連結した名前を、ABR と位置参照情報（過去の版を含む）の表記のまま持つ。丁目に分かれた大字・町は、丁目を省いた名前も持つ |
 | `code_link` | 町字・郵便番号・小地域・3 次メッシュのコードの対応。japan_address_code の対応表を、引く向きの両方に並べ直したもの。`/v1/codes` が読む |
 | `small_area` | 国勢調査の小地域の名前と代表点。`/v1/codes` が読む |
+| `city_history` | 1970 年 4 月以降の市区町村コード（今は無いものを含む）と、その区域を引き継いだ今の市区町村（政令指定都市の区は市にまとめる）。`/v1/codes` が旧市区町村のコードを引くのと、統計を今の市区町村に組み替えるのに読む |
 | `match_number` | 住所の照合に使う番号の索引のうち、町字の表に無い番号の点（番号を振る区域で引く地番、地番の親番、位置参照情報の街区・地番）。区域・番号・出典ごとに 1 行 |
 
 住居表示・地番のテーブルと番号の索引（`rsdtdsp`・`parcel`・`match_number`）は市区町村（`lg_code`）ごと、町字のテーブルと照合の区域（`town`・`match_area`）は都道府県（`pref_code`）ごと、町名の索引（`town_name`）は名前の 1 文字目の文字コードを 64 で割った余り（`name_bucket`）ごと、コードの対応（`code_link`）は体系とコードの頭 2 桁（`system`・`code_prefix`）ごと、小地域（`small_area`）は都道府県ごとにファイルを分けてある。ファイルの中は、町字のテーブルと `match_area` は `lg_code` の順、住居表示・地番のテーブルは町字ごとのキーの順、`match_number` は `area_id` の順、`town_name` は `name_key` の順に並べてある。市区町村や町字で絞って読むと、Parquet のフッターの統計から当たる行グループだけを読めばよい。行グループの大きさは `dbt_project.yml` で決めている。座標は `geometry` ではなく `lng` / `lat` の数値の列で持つ。

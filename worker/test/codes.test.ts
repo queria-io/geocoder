@@ -4,6 +4,25 @@ import { describe, expect, it } from "vitest";
 import { meshCodes } from "../src/answer";
 import { type CodeDeps, type LinkRow, lookupCode, meshCenter, normalizeCode } from "../src/codes";
 import type { BasicResult, CityResult } from "../src/repository/types";
+import { cityHistory, type CityHistoryRow } from "../src/city_history";
+
+const historyRow = (
+  lg_code: string,
+  pref_name: string,
+  parent_name: string | null,
+  name: string,
+  current_lg_code: string | null,
+  valid_to: string | null = null,
+): CityHistoryRow => ({
+  lg_code,
+  pref_name,
+  parent_name,
+  name,
+  area_kind: "municipality",
+  valid_from: "1970-04-01",
+  valid_to,
+  current_lg_code,
+});
 
 const town = (lgCode: string, machiazaId: string, oazaCho: string, lat: number): BasicResult =>
   ({
@@ -70,6 +89,11 @@ const deps: CodeDeps = {
         ]
       : [],
   city: (lgCode) => (lgCode === "131016" ? CITY : undefined),
+  history: async () =>
+    cityHistory([
+      historyRow("131016", "東京都", null, "千代田区", "131016"),
+      historyRow("133001", "東京都", null, "旧町", "131016", "2001-04-01"),
+    ]),
 };
 
 describe("normalizeCode", () => {
@@ -125,6 +149,26 @@ describe("lookupCode", () => {
     expect(five).toMatchObject({ name: "東京都千代田区", lg_code: "131016" });
     expect(five?.related.machiaza).toEqual([]);
     expect(await lookupCode(deps, "city", "131016")).toEqual(five && { ...five, code: "131016" });
+  });
+
+  it("市区町村は履歴と、区域を引き継いだ旧市区町村を返す", async () => {
+    const r = await lookupCode(deps, "city", "131016");
+    expect(r?.history).toEqual({
+      valid_from: "1970-04-01",
+      valid_to: null,
+      current: { lg_code: "131016", name: "東京都千代田区" },
+      former: [{ lg_code: "133001", name: "東京都旧町", valid_to: "2001-04-01" }],
+    });
+  });
+
+  it("今は無い市区町村は、履歴の表の名前と引き継ぎ先を返す", async () => {
+    const r = await lookupCode(deps, "city", "133001");
+    expect(r).toMatchObject({ name: "東京都旧町", lat: null, lg_code: "133001" });
+    expect(r?.history?.current).toEqual({ lg_code: "131016", name: "東京都千代田区" });
+  });
+
+  it("町字などの体系は履歴を返さない", async () => {
+    expect((await lookupCode(deps, "small_area", "131010100"))?.history).toBeNull();
   });
 
   it("データに無いコードは null", async () => {
