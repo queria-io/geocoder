@@ -955,7 +955,7 @@ app.doc31("/openapi.json", {
       "結果に含める項目は `include` で選ぶ（例: `include=ids,codes,small_area`）。既定は座標と照合の結果だけ。",
       "API キーを `key` のクエリか `Authorization: Bearer` で渡す。キーは [queria.io](https://queria.io/settings/developer-keys) でログインして発行する。ブラウザから呼ぶときは、呼び出し元の Origin をキーに登録する。呼び出しの回数の上限は、無料のキーが 1 分に 300 回・1 日 5 万回、Pro のキーが 1 分に 3,000 回、キーなしの試用が IP アドレスごとに 1 分に 10 回・1 日 100 回（一括は 1 回の呼び出しで 1 回と数える）。無料のキーで結果を公開するときは `source.attribution` の出典も表示する。",
       "`info.version` はセマンティックバージョニングで付ける。1.0.0 より前は互換性を約束しない。1.0.0 からは、応答の項目と列挙の値を消さず、意味を変えない (足すことはある。知らない項目と値は無視する)。1.0.0 より前に変えるときも変更履歴に書く。照合の結果は、データの更新と照合の改善で変わる。互換性の約束と変更履歴は [GitHub](https://github.com/queria-io/geocoder#api-の互換性) にある。",
-      "概要と精度は [queria.io/geocoder](https://queria.io/geocoder)、ソースコードは [GitHub](https://github.com/queria-io/geocoder) を参照。",
+      "概要と精度は [queria.io/geocoder](https://queria.io/geocoder)、ソースコードとセルフホストの手順は [GitHub](https://github.com/queria-io/geocoder) を参照。",
     ].join("\n\n"),
   },
 });
@@ -1572,24 +1572,29 @@ app.notFound((c) => fail(c, 404, "このパスはありません", "no-store"));
 /**
  * 入口が受ける env。表は DATA_URL (data.queria.io) を、data-gateway へのサービスバインディング (GATEWAY、
  * entrypoint は Internal) で読む。同じゾーンの Worker からは data.queria.io を fetch で読めない。
- * 手元の開発 (wrangler.dev.jsonc) は GATEWAY を置かず、DATA_URL を公開の URL として読む。
+ * セルフホストと手元の開発 (wrangler.self-host.jsonc) は GATEWAY を置かず、DATA_URL を公開の URL として読む。
  * テストは DATA_URL を置かず、DATA (手元の R2) に置いた表を読む
  */
 type EntryEnv = Omit<Env, "DATA" | "BUCKET"> & {
   DATA?: R2Bucket;
   DATA_URL?: string;
   GATEWAY?: Fetcher;
+  /** Queria の API トークン (任意、secret)。公開の URL から読むときに名乗り、data.queria.io の上限をトークンごとにする */
+  QUERIA_TOKEN?: string;
   BUCKET?: R2Bucket;
-  /** 境界タイル (boundaries/…) を R2 の BUCKET でなく URL から読むとき (手元の開発用、wrangler.dev.jsonc) */
+  /** 境界タイル (boundaries/…) を R2 の BUCKET でなく URL から読むとき (wrangler.self-host.jsonc) */
   ASSETS_URL?: string;
 };
 
 const dataOf = (env: EntryEnv): R2Bucket => {
   if (env.DATA_URL) {
     const gateway = env.GATEWAY;
-    return httpBucket(env.DATA_URL, {
-      fetch: gateway ? (input, init) => gateway.fetch(input, init) : undefined,
-    });
+    return httpBucket(
+      env.DATA_URL,
+      gateway
+        ? { fetch: (input, init) => gateway.fetch(input, init) }
+        : { token: env.QUERIA_TOKEN },
+    );
   }
   if (env.DATA) return env.DATA;
   throw new Error("DATA_URL is not set");

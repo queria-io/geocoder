@@ -2,7 +2,7 @@
 
 日本の住所を緯度・経度と地域コード（市区町村コード・国勢調査の小地域コード・地域メッシュコード）に変えるジオコーダーです。地図上の点から住所を調べること、フォームの住所の入力補助（書きかけの住所の続きの候補）、町字 ID・郵便番号・小地域コード・3 次メッシュを互いに変換することもできます。
 
-このリポジトリは、Queria が運用する API（geocoder.queria.io）のソースです。
+このリポジトリは、Queria が運用する API（geocoder.queria.io）のソースです。自分の Cloudflare アカウントで同じ API を動かすこともできます（[セルフホスト](#セルフホスト)）。
 
 - API の説明: https://geocoder.queria.io/docs
 - API 仕様（OpenAPI）: https://geocoder.queria.io/openapi.json
@@ -134,6 +134,26 @@ API のバージョンは、仕様書の `info.version` と GeoJSON の `result_
 ## 変更履歴
 
 本番に出した変更（API の追加、照合の結果の変化、データのバージョン）は [GitHub Releases](https://github.com/queria-io/geocoder/releases) に書く。
+
+## セルフホスト
+
+自分の Cloudflare アカウントの Worker として、同じ API を動かせる。Node.js と pnpm があれば、次のコマンドでデプロイできる。
+
+```bash
+cd worker
+pnpm install
+npx wrangler login
+pnpm self-host
+```
+
+`https://geocoder.<アカウントのサブドメイン>.workers.dev` で API が動く。設定は [`worker/wrangler.self-host.jsonc`](https://github.com/queria-io/geocoder/blob/main/worker/wrangler.self-host.jsonc) にある。
+
+- 住所の表は Queria が公開しているデータセット（`https://data.queria.io/datasets/queria/geocoder/`）から、境界タイルは `https://assets.queria.io/boundaries/` から HTTP の Range で読む。データのコピーもバケットも要らない。住所の表は Queria の毎月の更新にそのまま追従する
+- 境界タイルは設定の `BOUNDARY_TILES_FILE` が指すファイルに固定される。新しい境界を使うときは、本番の `worker/wrangler.jsonc` と同じ値に書き換えてデプロイし直す
+- data.queria.io の上限は IP アドレスごとに 1 分 300 回のデータファイルの読み。足りないときは、Queria の API トークン（`qk_`）を secret の `QUERIA_TOKEN` に入れる（`npx wrangler secret put QUERIA_TOKEN -c wrangler.self-host.jsonc`）。上限がトークンごとに 1 分 3,000 回になる
+- API キーの照合と回数の上限は付けていない。外に公開するときは、Cloudflare の WAF のレート制限などで上限をかける
+- 入力の住所と座標は Queria に送られない。ただし Queria はファイルのどの範囲が読まれたかを受け取るので、そこから問い合わせた市区町村（正引き）やおおよその位置（逆引き）が分かる
+- リクエストのログは記録しない（記録先の secret `REQUEST_LOG_URL`・`REQUEST_LOG_TOKEN` を設定したときだけ記録する）
 
 ## このリポジトリ
 
