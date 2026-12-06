@@ -10,7 +10,7 @@
     "DATA_SOURCE": "geocoder.json",
     "DATA_PIN": "",
     "LOCAL_DATA": "http://127.0.0.1:8788/",
-    // 境界タイル (boundaries/…) は公開の経路から読む (wrangler.dev.jsonc と同じ)
+    // 境界タイル (boundaries/…) は公開の経路から読む (wrangler.self-host.jsonc と同じ)
     "ASSETS_URL": "https://assets.queria.io/",
   },
 }

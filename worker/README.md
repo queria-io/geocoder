@@ -2,7 +2,7 @@
 
 日本の住所と座標・地域コードを相互に引く API。geocoder.queria.io で出している。API のバージョンが 1.0.0 より前は答えの形を変えることがある (変えるときは変更履歴に書く)。
 
-`/v1/*` は API キーを照合してから処理する (`src/keys.ts`)。キーは `key` のクエリか `Authorization: Bearer` で受け、照合と回数の上限は queria.io の照合の Worker (`queria-api-keys`) を service binding (`KEYS`) で呼んで決める。無効なキーは 401、止めたキーと登録していない Origin は 403、上限を超えると 429 で、どれもデータを読む前に返す。`KEYS` が無いとき (`pnpm dev`・試験) は照合しない。places-search は entrypoint `Internal` で呼び、places-search の入口で照合した呼び出しをここでは数えない。
+`/v1/*` は API キーを照合してから処理する (`src/keys.ts`)。キーは `key` のクエリか `Authorization: Bearer` で受け、照合と回数の上限は queria.io の照合の Worker (`queria-api-keys`) を service binding (`KEYS`) で呼んで決める。無効なキーは 401、止めたキーと登録していない Origin は 403、上限を超えると 429 で、どれもデータを読む前に返す。`KEYS` が無いとき (セルフホスト・`pnpm dev`・試験) は照合しない。places-search は entrypoint `Internal` で呼び、places-search の入口で照合した呼び出しをここでは数えない。
 
 DuckDB もデータベースも使わない。地図用に R2 (`queria-assets`) へ置いた境界の PMTiles
 から、点の入るタイルを Range で 1 枚だけ読み、点を含む多角形を

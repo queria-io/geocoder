@@ -41,4 +41,15 @@ describe("httpBucket", () => {
     await b.get("geocoder/x", { range: { offset: 0, length: 2 } });
     expect(seen[0].url).toBe("https://data.example/geocoder/x");
   });
+
+  it("token を渡すと Authorization: Bearer で名乗る", async () => {
+    const seen: Request[] = [];
+    vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+      seen.push(new Request(url, init));
+      return new Response("ab", { status: 206, headers: { "Content-Range": "bytes 0-1/10" } });
+    });
+    await httpBucket("https://data.example/", { token: "qk_x" }).head("geocoder/x");
+    await httpBucket("https://data.example/").head("geocoder/x");
+    expect(seen.map((r) => r.headers.get("Authorization"))).toEqual(["Bearer qk_x", null]);
+  });
 });
