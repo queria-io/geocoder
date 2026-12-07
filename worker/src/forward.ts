@@ -1,9 +1,8 @@
-// 住所 → 町字の正引き。geocoder の表の Parquet を読み、abr-geocoder から写した当て方 (matching/) に渡す。
+// 住所 → 町字の正引き。geocoder の表の Parquet を読み、名前の木 (read.ts) と照合の索引 (locate/) で引く。
 // 表は Worker の静的アセットにあればそこから丸ごと、無ければ R2 から Range で読む。
 // 町字と照合の区域は都道府県ごと、住居表示・地番・番号は市区町村ごと、町名の索引は頭の文字ごとのファイルに
 // 分かれていて、要るファイルだけを開く。開いたファイル (フッター)、読んだ行、静的アセットから取ったファイルの
 // 中身は問い合わせが終われば手放す (isolate には残さない)
-import { preNormalize } from "./matching/pre_normalize";
 import {
   type FooterCache,
   memoryFooterCache,
@@ -14,10 +13,6 @@ import {
 } from "@queria-io/fdl-js";
 
 import { assetsStore, openFile, readWhere, valueOf } from "./data/parquet";
-import { Match } from "./matching/match_core";
-import { NewMatcher, type Impl } from "./matching/matcher";
-import { Detail, type MatchedResult } from "./model/model";
-import { lazyRepository } from "./repository/lazy";
 import {
   TOWN_COLUMNS,
   toBasic,
@@ -39,25 +34,10 @@ import {
 } from "./data/source";
 import { machiazaKey, RSDTDSP_COLUMNS, type RsdtdspRow } from "./repository/rsdtdsp";
 import type { BasicResult, CityResult } from "./repository/types";
-import type { CityRow, PrefRow } from "./repository/memory";
+import type { CityRow, PrefRow } from "./repository/types";
 import { nearestAddress, type Nearby } from "./nearby";
-import { withNumberTail } from "./number_tail";
-import { withAzaSkipped } from "./skip_aza";
-import { withOazaChome } from "./oaza_chome";
-import { withRenamedWard } from "./renamed_ward";
-import {
-  FORMER_CITY_COLUMNS,
-  type FormerCityRow,
-  formerOrTown,
-  withFormerCity,
-} from "./former_city";
-import {
-  MAX_LIMIT,
-  orderCandidates,
-  TOWN_NAME_COLUMNS,
-  type TownNameRow,
-  withoutCity,
-} from "./no_city";
+import { FORMER_CITY_COLUMNS, type FormerCityRow } from "./names";
+import { TOWN_NAME_COLUMNS, type TownNameRow } from "./names";
 import {
   cityIndex,
   MATCH_AREA_COLUMNS,
@@ -65,11 +45,10 @@ import {
   type MatchAreaRow,
   type MatchNumberRow,
 } from "./locate/index";
-import { atPref, type LocateDeps, locateIn, resultOf, withLocated } from "./locate/result";
+import { atPref, type LocateDeps, locateIn, resultOf } from "./locate/result";
 import { read, treeOf, type Tree } from "./read";
 import { norm } from "./locate/norm";
-import { emptyIDs, emptyMachiaza, emptySA, FormatAddress } from "./model/model";
-import { stepIf } from "./evidence";
+import { emptyIDs, emptyMachiaza, emptySA, FormatAddress, type MatchedResult } from "./model/model";
 import type { CodeDeps, LinkRow, SmallAreaRow } from "./codes";
 import {
   CITY_HISTORY_COLUMNS,
@@ -93,8 +72,6 @@ export type ForwardEnv = {
   DATA_SOURCE: string;
   /** FDL のバージョンを固定するときの ID。空なら refs/heads/main に従う */
   DATA_PIN?: string;
-  /** "upstream" なら abr-geocoder の移植で読む (比較用)。既定は名前の木 (src/read.ts) */
-  READER?: string;
   /** 応答のあとも裏の処理を続ける (ctx.waitUntil) */
   waitUntil?: (p: Promise<unknown>) => void;
 };
@@ -191,8 +168,6 @@ const assetsOpener = (assets: Fetcher, sizes: Resolved["sizes"]): Opener => ({
 
 /** isolate の中で使い回すもの。表のファイルが変われば作り直す */
 type Built = {
-  /** 当て方の辞書 (市区町村の表から作る)。町字を読む口は問い合わせごとに差し替える */
-  base: Impl;
   cities: CityRow[];
   prefs: PrefRow[];
   city: (lgCode: string) => CityResult | undefined;
@@ -256,10 +231,6 @@ const build = async (opener: Opener, { tables }: Resolved, prefetch: boolean): P
   const cityByCode = new Map(cities.map((c) => [c.lgCode, c]));
   const prefByCode = new Map(prefs.map((p) => [p.lgCode, p]));
   return {
-    base: NewMatcher(
-      lazyRepository(async () => [], cities, prefs),
-      cities,
-    ),
     cities,
     prefs,
     city: (lgCode) => cityByCode.get(lgCode),
@@ -345,7 +316,6 @@ const rowsOf = <T extends Record<string, unknown>, V extends string | number>(
 
 /** 1 件の問い合わせの間に使う、町字・番号を読む口と当て方 */
 type Session = {
-  matcher: Impl;
   town: (lgCode: string, machiazaId: string) => Promise<BasicResult | null>;
   towns: (lgCode: string) => Promise<BasicResult[]>;
   townsOf: (lgCodes: readonly string[]) => Promise<BasicResult[]>;
@@ -406,10 +376,6 @@ const session = (built: Built): Session => {
     (lgCode: string, machiazaId: string) =>
       read(lgCode, [machiazaId]);
   return {
-    matcher: {
-      ...built.base,
-      repo: lazyRepository(townsOf, built.cities, built.prefs, one(rsdt), one(parcels)),
-    },
     town,
     towns,
     townsOf,
@@ -498,129 +464,34 @@ export const geocode = async (
   const cold = cached === null;
   const built = await builtFor(env);
   const s = session(built);
-  const match = (a: string, n = limit) =>
-    Match(s.matcher, { address: preNormalize(a), category: "all", pref: "", limit: n });
-  // 照合の索引の無い目録では、引き直すと町字の答えがすべて市区町村に落ちるので、上流の答えのまま返す
-  const located = built.hasIndex
-    ? (r: MatchedResult, a: string) => withLocated(r, r.former_address ?? a, s.locate)
-    : async (r: MatchedResult) => [r];
   const inArea = areaFilter(built.cities, area);
-  const cities = built.cities.filter((c) => inArea(c.lgCode));
-  if (env.READER !== "upstream") {
-    const found = (
-      await read(
-        {
-          tree: await built.tree(),
-          names: s.names,
-          locate: (code, rest) => locateIn(code, rest, s.locate),
-          result: (r, f, code, rest) => resultOf(r, f, code, rest, s.locate),
-        },
-        address,
-      )
-    ).filter((x) => inArea(x.ids.lg_code));
-    console.log(JSON.stringify({ geocode: true, cold, ...stats }));
-    const a = norm(address);
-    const pref = built.prefs.find((p) => a.includes(norm(p.prefName)));
-    const results =
-      found.length > 0
-        ? found.slice(0, limit)
-        : pref && inArea(pref.lgCode)
-          ? [atPref(prefOnly(pref.lgCode, pref.prefName), pref)]
-          : [];
-    const postalCode = async (r: MatchedResult) =>
-      r.ids.lg_code && r.ids.machiaza_id
-        ? ((await s.town(r.ids.lg_code, r.ids.machiaza_id))?.postCode ?? null)
-        : null;
-    return { results, postalCode };
-  }
-  // 地域で絞るときは、地域の外の候補で limit が埋まらないよう、上流からは上限まで受け取る
-  const upstream = await match(address, area === undefined ? limit : MAX_LIMIT);
-  // 旧市区町村名からの読み直しは、上流の候補ごとに同じ住所を照合し直すことがあるので、住所ごとに 1 回だけ流す
-  const rematched = new Map<string, Promise<MatchedResult[]>>();
-  const rematch = (a: string) => {
-    const hit = rematched.get(a);
-    if (hit !== undefined) return hit;
-    const p = match(a);
-    rematched.set(a, p);
-    return p;
-  };
-  // 上流の結果ごとに、市区町村を補った候補の組を作る
-  const all = await Promise.all(
-    upstream.map(async (r) => {
-      const reread = stepIf(
-        r,
-        await withFormerCity(r, address, s.formers, built.city, rematch),
-        "former_city",
-      );
-      const { n, byTown } = await formerOrTown(r, reread, () =>
-        withoutCity(r, address, s.names, cities, match, located),
-      );
-      // 市区町村まで決まった地域の外の結果は、この後の段で地域の中に移らない
-      if (Detail(n.match_level) >= Detail("city") && !inArea(n.ids.lg_code)) return [];
-      // 旧市区町村名を読み替えたら、この後の段は読み替えた後の住所から読む
-      const read = n.former_address ?? address;
-      // 候補は座標を引いてから並べ直すので、limit ではなく上限まで残す
-      const candidates = (
-        byTown ?? (await withoutCity(n, read, s.names, cities, match, located))
-      ).slice(0, MAX_LIMIT);
-      const retried = await Promise.all(
-        candidates.map(async (c) => {
-          // 段ごとに、結果が変わったら使った段として steps に足す (include=evidence)
-          const ward = stepIf(c, await withRenamedWard(c, read, match), "renamed_ward");
-          const oaza = stepIf(ward, await withOazaChome(ward, read, match), "oaza_omitted");
-          const skipped = stepIf(oaza, await withAzaSkipped(oaza, match), "aza_skipped");
-          // 市区町村を推定した候補は、番号まで再照合すると並びが変わり別の市区町村が勝つので、再照合しない
-          const out =
-            (c.candidates ?? 1) > 1
-              ? skipped
-              : stepIf(skipped, await withNumberTail(skipped, read, match), "number_tail");
-          // 当て直した結果に、市区町村を推定した候補の数と、読み替えた後の住所を引き継ぐ
-          if (out === c) return out;
-          return {
-            ...out,
-            ...(c.candidates === undefined ? {} : { candidates: c.candidates }),
-            ...(c.former_address === undefined ? {} : { former_address: c.former_address }),
-          };
-        }),
-      );
-      // 当たらなかったもの (都道府県も決まらない) は返さない
-      return retried.filter((x) => x.match_level !== "unknown" && inArea(x.ids.lg_code));
-    }),
-  );
-  // 上流の候補のいくつかを同じ旧市区町村名から読み直すと同じ結果が並ぶので、2 つ目からは外す
-  const seen = new Set<string>();
-  const groups = all.filter((g) => {
-    const head = g[0];
-    if (head?.former_address === undefined) return true;
-    const key = `${head.former_address}\t${head.matched_address}\t${head.ids.lg_code}`;
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
+  const found = (
+    await read(
+      {
+        tree: await built.tree(),
+        names: s.names,
+        locate: (code, rest) => locateIn(code, rest, s.locate),
+        result: (r, f, code, rest) => resultOf(r, f, code, rest, s.locate),
+      },
+      address,
+    )
+  ).filter((x) => inArea(x.ids.lg_code));
   // ログには住所を書かない。読んだ量と時間だけ (住所と結果は src/request_log.ts で別に記録する)
   console.log(JSON.stringify({ geocode: true, cold, ...stats }));
-  // 都道府県だけ当たった答えは、都道府県の代表点を付ける
-  const withPoint = (r: MatchedResult) =>
-    r.match_level === "pref"
-      ? Promise.resolve([atPref(r, built.pref(r.ids.lg_code ?? ""))])
-      : located(r, address);
-  // 市区町村を推定した組は、座標を引いてから点の細かい順に並べる。ほかの結果は頭の limit 件だけ座標を引く
-  const ordered: MatchedResult[] = [];
-  for (const g of groups) {
-    if (ordered.length >= limit) break;
-    if (g.length > 1 && g.some((x) => (x.candidates ?? 1) > 1))
-      ordered.push(...orderCandidates((await Promise.all(g.map(withPoint))).flat()));
-    else
-      ordered.push(
-        ...(await Promise.all(g.slice(0, limit - ordered.length).map(withPoint))).flat(),
-      );
-  }
-  const found = ordered.slice(0, limit);
+  // 市区町村まで読めなければ、住所に書かれた都道府県の代表点を返す
+  const a = norm(address);
+  const pref = built.prefs.find((p) => a.includes(norm(p.prefName)));
+  const results =
+    found.length > 0
+      ? found.slice(0, limit)
+      : pref && inArea(pref.lgCode)
+        ? [atPref(prefOnly(pref.lgCode, pref.prefName), pref)]
+        : [];
   const postalCode = async (r: MatchedResult) =>
     r.ids.lg_code && r.ids.machiaza_id
       ? ((await s.town(r.ids.lg_code, r.ids.machiaza_id))?.postCode ?? null)
       : null;
-  return { results: found, postalCode };
+  return { results, postalCode };
 };
 
 const prefOnly = (lgCode: string, prefName: string): MatchedResult => {

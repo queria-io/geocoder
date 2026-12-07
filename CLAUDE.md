@@ -6,7 +6,7 @@ Queria のジオコーダー。住所と座標・地域コードを相互に引�
 - 直下: ジオコーダーが読む表を作る dbt のデータセット (Queria の `geocoder`)。address_br・e_stat・nlftp を読んで
   lg_code 順の Parquet にする (行グループは町字の表が 4,096 行、ほかは 30,720 行)。毎月 `.github/workflows/sync.yml` が作り直す
 - `worker/`: Cloudflare Workers の API。DuckDB もデータベースも使わない。逆引き (`/v1/reverse`) は R2 の境界 PMTiles、
-  正引き (予定) は直下のデータセットの Parquet を Range で読む
+  正引きは直下のデータセットの Parquet を Range で読む
 
 改修では [DESIGN.md](DESIGN.md) の 5 つの観点（精度・処理速度・メモリ使用量・データモデル・説明可能性）で影響を確認し、PR に記載する。
 
@@ -47,13 +47,10 @@ pnpm typecheck
 pnpm check                  # oxlint + oxfmt --check
 ```
 
-## abr-geocoder の取り込み
+## 正引きの照合
 
-住所の正規化はデジタル庁の abr-geocoder の写し。手順は `worker/upstream/README.md`。
-
-- `worker/src/normalize/` は上流の `abrg/internal/normalize/` と同じファイル名・規則名・順番を保つ。こちらの都合で並べ替えない
-- 上流の試験は `worker/upstream/cases.json` をそのまま流す。試験を書き直さない
-- 毎週月曜に定期の作業が上流の差分と issue を見て、取り込みの PR を作る
+住所は都道府県・郡・市区町村・区の名前の木で頭から読み (`worker/src/read.ts`)、町字から先は照合の索引 (`worker/src/locate/`) で引く。
+規則は BENCHMARK.md の「照合の規則」に 1 文ずつ書いたものだけにする。照合に失敗したときだけ動く段は足さない。
 
 ## 変更の出し方
 

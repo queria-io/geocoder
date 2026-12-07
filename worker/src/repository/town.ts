@@ -1,6 +1,6 @@
 // geocoder の town・city・pref の表 (直下の models/main/mart) の行を、当て方が読む形にする
 import { TextForDB } from "../transform/text";
-import type { CityRow, PrefRow } from "./memory";
+import type { CityRow, PrefRow } from "./types";
 import type { BasicResult } from "./types";
 
 export type TownRow = {

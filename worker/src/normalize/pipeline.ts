@@ -1,4 +1,4 @@
-// abrg/internal/normalize/pipeline.go の写し (upstream/UPSTREAM のコミット)
+// abrg/internal/normalize/pipeline.go の写し
 import { removeComments } from "./comment";
 import { NormalizeDashes } from "./dash";
 import { RemoveDefaultIgnorable } from "./default_ignorable";

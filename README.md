@@ -93,7 +93,7 @@ GROUP BY h.current_lg_code
 
 ## 照合が苦手な住所
 
-- 誤記は、上流の abr-geocoder と同じ範囲でしか直さない。市区町村（都道府県が分かるとき）と町字は、完全に一致するものが無ければ編集距離で近い名前のものを探すが、番号の書き損じや、市区町村名を 2 度書いた住所は、照合できた階層までの結果になる。近い名前を探した結果は、別の市区町村や町字になることがある
+- 誤記は、市区町村名の書き損じだけを、前後の都道府県名・区名から市区町村が 1 つに決まるときに読み飛ばして照合する（「兵庫県戸市東灘区」）。町字と番号の書き損じは、照合できた階層までの結果になる
 - 合併などで無くなった市区町村の名前で書いた住所は、範囲を引き継いだ今の市区町村に読み替えて照合する。町字まで照合できないものは、市区町村か都道府県までの結果になる
 - 建物名・部屋番号は照合しない。番号より後ろの文字は `unmatched_address` に残す
 - 座標は住所の代表点（号・街区・地番・町字の点）で、建物の位置ではない。番号の点がデータに無い町字は、町字の代表点になる（`coordinates_level` で分かる）
@@ -181,7 +181,7 @@ pnpm self-host
 
 開発への参加の手順（テストの実行、手元で API を動かす方法）は [CONTRIBUTING.md](https://github.com/queria-io/geocoder/blob/main/CONTRIBUTING.md) にある。
 
-ライセンスは [MIT](https://github.com/queria-io/geocoder/blob/main/LICENSE)。住所の照合の規則は [abr-geocoder](https://github.com/digital-go-jp/abr-geocoder)（デジタル庁、MIT ライセンス）を元にしている（[`worker/upstream/`](https://github.com/queria-io/geocoder/blob/main/worker/upstream/README.md)）。
+ライセンスは [MIT](https://github.com/queria-io/geocoder/blob/main/LICENSE)。答えの項目名と形式は [abr-geocoder](https://github.com/digital-go-jp/abr-geocoder)（デジタル庁）にそろえている。
 
 ## データセット
 

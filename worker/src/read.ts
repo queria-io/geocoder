@@ -9,9 +9,9 @@ import { emptyIDs, emptyMachiaza, emptySA, FormatAddress, type MatchedResult } f
 import type { CityResult } from "./repository/types";
 import type { Located } from "./locate/locate";
 import { norm } from "./locate/norm";
-import { keysOf, MAX_LIMIT, townNameOf, type TownNameRow } from "./no_city";
-import type { FormerCityRow } from "./former_city";
-import { RENAMED_WARDS } from "./renamed_ward";
+import { keysOf, MAX_LIMIT, townNameOf, type TownNameRow } from "./names";
+import type { FormerCityRow } from "./names";
+import { RENAMED_WARDS } from "./names";
 import type { Step } from "./evidence";
 
 /** 木の名前 1 つが指す市区町村 (区のある市は区)。alt は名前の後ろを読まずに残す長さ (旧町村名は町字名の頭に残る) */
