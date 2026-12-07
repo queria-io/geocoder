@@ -1,4 +1,4 @@
-// abrg/internal/repository の型と変換の写し (upstream/UPSTREAM のコミット)。町字までの分だけ
+// 町字・市区町村・都道府県の行の型と、答えの形への変換
 import {
   DetermineMatchLevel,
   emptyIDs,
@@ -11,8 +11,6 @@ import {
   type Str,
   type StructuredAddress,
 } from "../model/model";
-import type { ParcelFilter, ParcelRow } from "./parcel";
-import type { ResidentialBestResult, ResidentialFilter } from "./rsdtdsp";
 import type { Roma } from "../english";
 
 /** 町字の 1 行。normalizedAddress は 郡・市区町村・区・通り名・大字町・丁目・小字 を TextForDB に通したもの */
@@ -60,40 +58,13 @@ export type CityResult = {
 
 export type PrefectureResult = { lgCode: string; prefName: string; roma?: Roma };
 
-export type CityRecordParams = { cityPart: string; prefCode: string };
-export type CityFuzzyParams = { cityPart: string; prefCode: string; maxEditDistance: number };
-export type BasicSearchParams = { address: string; prefCode: string; limit: number };
-export type LevenshteinParams = {
-  searchAddr: string;
+/** 市区町村の行 */
+export type CityRow = CityResult & { prefCode: string; normalizedAddress: string };
+/** 都道府県の行。代表点は都道府県だけ当たった答えに付ける */
+export type PrefRow = PrefectureResult & {
   prefCode: string;
-  lgCode: string;
-  machiazaId: string;
-  lgCodes: string[];
-  limit: number;
-};
-export type PrefixParams = { baseAddr: string; prefCode: string; limit: number };
-export type CitySearchParams = { cityAddr: string; lgCode: string; prefCode: string };
-
-/** 当て方が読む表。上流は DuckDB の SQL、こちらは町字の行を持つ実装 (repository/memory.ts) に差し替える */
-export type Repository = {
-  FindCityRecord: (p: CityRecordParams) => Promise<CityResult | null>;
-  FindCityRecordFuzzy: (p: CityFuzzyParams) => Promise<CityResult | null>;
-  FindCandidateLgCodes: (p: CityFuzzyParams) => Promise<string[]>;
-  FindPrefecture: (prefCode: string) => Promise<PrefectureResult | null>;
-  FindBasicByAddress: (p: BasicSearchParams) => Promise<BasicResult[]>;
-  FindBasicByLevenshtein: (p: LevenshteinParams) => Promise<BasicResult[]>;
-  FindBasicByPrefix: (p: PrefixParams) => Promise<BasicResult[]>;
-  FindCityByAddress: (p: CitySearchParams) => Promise<CityResult | null>;
-  FindResidentialBestMatch: (
-    lgCode: string,
-    machiazaId: string,
-    filter: ResidentialFilter,
-  ) => Promise<ResidentialBestResult | null>;
-  FindParcelExact: (
-    lgCode: string,
-    machiazaId: string,
-    filter: ParcelFilter,
-  ) => Promise<ParcelRow | null>;
+  lon: number | null;
+  lat: number | null;
 };
 
 const coords = (lon: number | null, lat: number | null): [number, number] | null =>

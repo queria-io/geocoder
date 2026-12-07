@@ -1,4 +1,4 @@
-// abrg/internal/util/address.go の写し (upstream/UPSTREAM のコミット)
+// abrg/internal/util/address.go の写し
 import { IsASCIIDigit } from "../char/char";
 import { IsAddressNumberRune } from "./char";
 

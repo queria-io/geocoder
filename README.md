@@ -93,7 +93,7 @@ GROUP BY h.current_lg_code
 
 ## 照合が苦手な住所
 
-- 誤記は、上流の abr-geocoder と同じ範囲でしか直さない。市区町村（都道府県が分かるとき）と町字は、完全に一致するものが無ければ編集距離で近い名前のものを探すが、番号の書き損じや、市区町村名を 2 度書いた住所は、照合できた階層までの結果になる。近い名前を探した結果は、別の市区町村や町字になることがある
+- 誤記は、市区町村名の書き損じだけを、前後の都道府県名・区名から市区町村が 1 つに決まるときに読み飛ばして照合する（「兵庫県戸市東灘区」）。町字と番号の書き損じは、照合できた階層までの結果になる
 - 合併などで無くなった市区町村の名前で書いた住所は、範囲を引き継いだ今の市区町村に読み替えて照合する。町字まで照合できないものは、市区町村か都道府県までの結果になる
 - 建物名・部屋番号は照合しない。番号より後ろの文字は `unmatched_address` に残す
 - 座標は住所の代表点（号・街区・地番・町字の点）で、建物の位置ではない。番号の点がデータに無い町字は、町字の代表点になる（`coordinates_level` で分かる）
@@ -139,14 +139,19 @@ API のバージョンは、仕様書の `info.version` と GeoJSON の `result_
 
 自分の Cloudflare アカウントの Worker として、同じ API を動かせる。API は、自分の R2 バケットにコピーしたデータを読む。data.queria.io から取るのはコピーするときだけで、API を呼ぶたびには取らない。Node.js・pnpm・[uv](https://docs.astral.sh/uv/) が要る。
 
+Workers の[有料プラン](https://developers.cloudflare.com/workers/platform/pricing/)（月 5 ドル）が要る。住所の照合は 1 回に数百 ms〜2 秒ほどの CPU 時間を使うので、無料プランの上限（1 回 10 ms）を超え、多くのリクエストがエラー（1102）になる。R2 には約 7 GB を置くので、保管料もかかる。
+
 ```bash
 cd worker
 pnpm install
 npx wrangler login
-npx wrangler r2 bucket create geocoder-data
+export CLOUDFLARE_ACCOUNT_ID=…   # アカウントが複数あるときだけ。ダッシュボードの右側に出るアカウント ID
+npx wrangler r2 bucket create geocoder-data --location apac
 ```
 
-R2 の [API トークン](https://developers.cloudflare.com/r2/api/tokens/)（S3 互換）を作り、環境変数に入れる。
+`--location apac` で、バケットをアジア太平洋に置く。日本から使うなら、こちらのほうが速い。
+
+ダッシュボードの R2 の「API トークンの管理」で、[API トークン](https://developers.cloudflare.com/r2/api/tokens/)（S3 互換の鍵）を作る。wrangler では作れない。権限は「オブジェクトの読み取りと書き込み」、対象は作ったバケットだけでよい。表示された鍵を環境変数に入れる。
 
 ```bash
 export AWS_ENDPOINT_URL=https://<アカウント ID>.r2.cloudflarestorage.com
@@ -158,16 +163,17 @@ export AWS_SECRET_ACCESS_KEY=…
 
 ```bash
 pnpm mirror
-curl -fLO https://assets.queria.io/boundaries/boundaries-20261027.pmtiles
-npx wrangler r2 object put geocoder-data/boundaries/boundaries-20261027.pmtiles --file boundaries-20261027.pmtiles --remote
+curl -fL -o /tmp/boundaries-20261027.pmtiles https://assets.queria.io/boundaries/boundaries-20261027.pmtiles
+npx wrangler r2 object put geocoder-data/boundaries/boundaries-20261027.pmtiles --file /tmp/boundaries-20261027.pmtiles --remote
+rm /tmp/boundaries-20261027.pmtiles
 pnpm self-host
 ```
 
 `https://geocoder.<アカウントのサブドメイン>.workers.dev` で API が動く。設定は [`worker/wrangler.self-host.jsonc`](https://github.com/queria-io/geocoder/blob/main/worker/wrangler.self-host.jsonc) にある。
 
 - `pnpm mirror` は [`fdl mirror`](https://fdl.queria.io/reference/cli#fdl-mirror) で、`https://data.queria.io/datasets/queria/geocoder/` の今のバージョンを `s3://geocoder-data/datasets/queria/geocoder/` にコピーする。コピーしたバージョンの表は、データセットのバージョンが変わるまで同じ。バケット名を変えるときは `R2_BUCKET` に入れ、`wrangler.self-host.jsonc` の `bucket_name` も合わせる
-- データの更新は月に 1 回ほど（Queria の更新に合わせる）。最新のデータにするときは `pnpm mirror` をもう一度実行する。コピー済みのファイルは飛ばすので、新しいファイルだけをコピーする。自分でデータを更新するので、API を呼ぶときに Queria のサーバーは使わず、料金もかからない。`pnpm mirror --prune` で、今のバージョンが使わない古いファイルをバケットから消せる
-- `pnpm mirror` は data.queria.io への要求を 1 分に 200 回までに間引くので、トークンなしの上限（IP アドレスごとに 1 分 300 回）の中でコピーできる。数 GB のコピーには数分から数十分かかる
+- データの更新は月に 1 回ほど（Queria の更新に合わせる）。最新のデータにするときは `pnpm mirror` をもう一度実行する。コピー済みのファイルは飛ばすので、新しいファイルだけをコピーする。自分でデータを更新するので、API を呼ぶときに Queria のサーバーは使わず、Queria への料金もかからない。`pnpm mirror --prune` で、今のバージョンが使わない古いファイルをバケットから消せる
+- `pnpm mirror` は data.queria.io への要求を 1 分に 200 回までに間引くので、トークンなしの上限（IP アドレスごとに 1 分 300 回）の中でコピーできる。最初のコピーは約 4,900 ファイル・約 7 GB で、1 時間ほどかかる。読み込みが途中で止まったファイルは何度か取り直す。それでも止まったら、もう一度実行すれば続きからコピーする
 - 境界タイルは設定の `BOUNDARY_TILES_FILE` が指すファイルに固定される。新しい境界を使うときは、本番の `worker/wrangler.jsonc` と同じ値に書き換え、そのファイルを同じ手順でバケットに置いてデプロイし直す
 - API キーの照合と回数の上限は付けていない。外に公開するときは、Cloudflare の WAF のレート制限などで上限をかける
 - 入力の住所と座標は Queria に送られない。API の呼び出しで Queria に届く通信はない
@@ -181,7 +187,7 @@ pnpm self-host
 
 開発への参加の手順（テストの実行、手元で API を動かす方法）は [CONTRIBUTING.md](https://github.com/queria-io/geocoder/blob/main/CONTRIBUTING.md) にある。
 
-ライセンスは [MIT](https://github.com/queria-io/geocoder/blob/main/LICENSE)。住所の照合の規則は [abr-geocoder](https://github.com/digital-go-jp/abr-geocoder)（デジタル庁、MIT ライセンス）を元にしている（[`worker/upstream/`](https://github.com/queria-io/geocoder/blob/main/worker/upstream/README.md)）。
+ライセンスは [MIT](https://github.com/queria-io/geocoder/blob/main/LICENSE)。答えの項目名と形式は [abr-geocoder](https://github.com/digital-go-jp/abr-geocoder)（デジタル庁）にそろえている。
 
 ## データセット
 

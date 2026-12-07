@@ -1,4 +1,4 @@
-// abrg/internal/transform/hokkaido.go の写し (upstream/UPSTREAM のコミット)
+// abrg/internal/transform/hokkaido.go の写し
 // 北海道の殖民地割 (「N線M号」) の扱い
 import { IsASCIIDigit } from "../char/char";
 

@@ -296,6 +296,38 @@ describe("locate", () => {
   });
 });
 
+describe("名前の無い区域", () => {
+  // 町字の無い市区町村。名前の無い区域 (市区町村そのもの) と、起番の小字「東山」
+  const index = cityIndex([area(1, "", null, [140, 40]), area(2, "東山", "0000001", [141, 41])]);
+  const row = (id: number, num: string, lng: number) => ({
+    area_id: id,
+    num,
+    point_type: "parcel",
+    source: "abr",
+    rank: 1,
+    machiaza_id: null,
+    lng,
+    lat: 40,
+  });
+  const nums = new Map<string, Numbers>([
+    ["", numbersOf({ rsdt: [], parcel: [], numbers: [row(1, "123", 140.5)] })],
+    ["東山", numbersOf({ rsdt: [], parcel: [], numbers: [row(2, "123", 141.5)] })],
+  ]);
+  const at = (rest: string) =>
+    locate(norm(rest, true), index.areas, (k) => nums.get(k) ?? EMPTY_NUMBERS);
+
+  it("市区町村名のすぐ後ろの番号を引く", () => {
+    expect(at("123")?.point).toEqual([140.5, 40]);
+  });
+  it("文字を読み飛ばして番号を引かず、途中から読む区域を試す", () => {
+    expect(at("上東山123")?.point).toEqual([141.5, 40]);
+  });
+  it("番号が無ければ名前の無い区域の点を返さない", () => {
+    expect(at("")).toBeNull();
+    expect(at("未知")).toBeNull();
+  });
+});
+
 describe("numbersOf", () => {
   it("点の無い地番は、親の番号の点で照合する", () => {
     const parcel = (prc_id: string, n2: string | null, pt: [number, number] | null) => ({

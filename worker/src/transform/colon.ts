@@ -1,4 +1,4 @@
-// abrg/internal/transform/colon.go の写し (upstream/UPSTREAM のコミット)
+// abrg/internal/transform/colon.go の写し
 import { IsASCIIDigit, IsKatakanaNumberChar, KatakanaNumberChars } from "../char/char";
 import { ApplyFirstMatch, type ReplaceRule } from "../normalize/pipeline";
 import { isHokkaidoSenPattern } from "./hokkaido";

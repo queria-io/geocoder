@@ -1,4 +1,4 @@
-// abrg/internal/char/char.go の写し (upstream/UPSTREAM のコミット)
+// abrg/internal/char/char.go の写し
 
 /** ASCII の数字 ('0'〜'9') か */
 export const IsASCIIDigit = (c: string): boolean => c >= "0" && c <= "9" && c.length === 1;

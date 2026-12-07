@@ -4,6 +4,8 @@
 # - kaigo: 介護サービス事業所 (厚労省)。事業者が入れた住所で、表記がいちばん揺れる
 # - school: 学校 (国土数値情報)。開校中のものだけ
 # - shougai: 障害福祉サービス事業所 (厚労省)。事業者が入れた住所
+# - wikidata: Wikidata の日本の項目 (queria/wikidata) の所在地 (P6375、日本語) と座標 (P625)。市区町村は所在地の
+#   行政区画 (P131) を 2 段までたどった全国地方公共団体コード (P429)。人が入れた住所で、施設名や郵便番号が混じる
 # 座標はどれも建物や土地の位置で、こちらが返す代表点とは同じ点ではない。誤差はその差も含む。
 #
 # 住所を書き方の型 (pattern) に分け、出典と型の組ごとに最大 k 件を選ぶ。無作為に選ぶと、よくある書き方
@@ -71,7 +73,7 @@ pattern = "CASE " + " ".join(f"WHEN {cond} THEN '{name}'" for name, cond in PATT
 
 c = duckdb.connect()
 c.sql("INSTALL ducklake; INSTALL httpfs; INSTALL spatial; LOAD spatial")
-for name in ["reinfolib", "gsi", "mhlw", "nlftp", "address_br"]:
+for name in ["reinfolib", "gsi", "mhlw", "nlftp", "address_br", "wikidata"]:
     c.sql(f"ATTACH 'ducklake:{data}/{name}/metadata.db' AS {name} (READ_ONLY)")
 c.sql(f"""
 COPY (
@@ -112,9 +114,37 @@ COPY (
     WHERE s.address_detail IS NOT NULL AND s.latitude IS NOT NULL AND s.longitude IS NOT NULL
     QUALIFY row_number() OVER (PARTITION BY s.establishment_number ORDER BY s.service_type) = 1
   ),
+  wd AS (
+    SELECT id, property, value, latitude, longitude, language, ordinal, rank
+    FROM wikidata.items.statement
+    WHERE property IN ('P6375', 'P625', 'P131', 'P429') AND rank <> 'deprecated' AND snak_type = 'value'
+  ),
+  -- 市区町村の全国地方公共団体コード (6 桁の頭 5 桁)。都道府県のコード (「130001」) は除く
+  wd_city AS (
+    SELECT id, left(value, 5) AS city_code FROM wd
+    WHERE property = 'P429' AND substr(value, 3, 3) <> '000'
+  ),
+  wd_in AS (
+    SELECT id, value AS parent, ordinal, rank FROM wd WHERE property = 'P131'
+  ),
+  wikidata AS (
+    SELECT 'wikidata', a.id, a.value, p.latitude, p.longitude,
+      coalesce(c1.city_code, c2.city_code)
+    FROM wd a
+    JOIN wd p ON p.id = a.id AND p.property = 'P625'
+    JOIN wd_in i ON i.id = a.id
+    LEFT JOIN wd_city c1 ON c1.id = i.parent
+    LEFT JOIN wd_in j ON c1.id IS NULL AND j.id = i.parent
+    LEFT JOIN wd_city c2 ON c2.id = j.parent
+    WHERE a.property = 'P6375' AND a.language LIKE 'ja%' AND coalesce(c1.city_code, c2.city_code) IS NOT NULL
+    QUALIFY row_number() OVER (PARTITION BY a.id
+      ORDER BY a.rank = 'preferred' DESC, a.ordinal, p.rank = 'preferred' DESC, p.ordinal,
+        i.rank = 'preferred' DESC, i.ordinal, c1.city_code IS NULL, j.ordinal,
+        coalesce(c1.city_code, c2.city_code), a.value, p.latitude, p.longitude) = 1
+  ),
   rows AS (
     SELECT * FROM land UNION ALL SELECT * FROM shelter UNION ALL SELECT * FROM kaigo
-    UNION ALL SELECT * FROM school UNION ALL SELECT * FROM shougai
+    UNION ALL SELECT * FROM school UNION ALL SELECT * FROM shougai UNION ALL SELECT * FROM wikidata
   ),
   town AS (
     SELECT DISTINCT left(lg_code, 5) AS city5, lg_code,
