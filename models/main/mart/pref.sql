@@ -6,6 +6,7 @@ SELECT
     pref_code,
     pref_name,
     ST_X(geometry) AS lng,
-    ST_Y(geometry) AS lat
+    ST_Y(geometry) AS lat,
+    pref_name_roma
 FROM {{ ref('stg_address_br_pref') }}
 ORDER BY lg_code

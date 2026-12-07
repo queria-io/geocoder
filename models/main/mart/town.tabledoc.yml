@@ -91,3 +91,27 @@ columns:
   - name: pref_code
     title: 都道府県コード
     description: "lg_code の頭 2 桁。ファイルはこの値ごとに分かれる"
+  - name: pref_name_roma
+    title: 都道府県名のローマ字
+    description: "「Tokyo」「Hokkaido」"
+  - name: county_name_roma
+    title: 郡名のローマ字
+    description: "「Ishikari-gun」"
+  - name: city_name_roma
+    title: 市区町村名のローマ字
+    description: "「Chiyoda-ku」「Sapporo-shi」"
+  - name: ward_name_roma
+    title: 政令市区名のローマ字
+    description: "「Chuo-ku」"
+  - name: oaza_cho_roma
+    title: 大字・町名のローマ字
+    description: "アドレス・ベース・レジストリの値。無ければ読み（カナ）から変換した値（roma_from_kana）。読みも無ければ NULL"
+  - name: chome_number
+    title: 丁目の数字
+    description: "「1」のような半角数字"
+  - name: koaza_roma
+    title: 小字名のローマ字
+    description: "アドレス・ベース・レジストリの値。無ければ読み（カナ）から変換した値（roma_from_kana）。読みも無ければ NULL"
+  - name: roma_from_kana
+    title: ローマ字を読みから変換した
+    description: "true は oaza_cho_roma か koaza_roma をアドレス・ベース・レジストリの読み（カナ）から変換したもの。ヘボン式で長音を書かず、語の区切りが無いので 1 語になる（「Samuraihamachoyokonuma」）"

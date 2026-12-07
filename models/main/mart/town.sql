@@ -182,7 +182,17 @@ SELECT
     ST_Y(t.point) AS lat,
     t.point_level,
     s.small_area_code,
-    left(t.lg_code, 2) AS pref_code
+    left(t.lg_code, 2) AS pref_code,
+    t.pref_name_roma,
+    t.county_name_roma,
+    t.city_name_roma,
+    t.ward_name_roma,
+    -- The registry has no romaji for about a fifth of the oaza and most koaza. Those are written from the reading
+    coalesce(t.oaza_cho_roma, {{ kana_romaji('t.oaza_cho_kana', 't.oaza_cho') }}) AS oaza_cho_roma,
+    t.chome_number,
+    coalesce(t.koaza_roma, {{ kana_romaji('t.koaza_kana', 't.koaza') }}) AS koaza_roma,
+    (t.oaza_cho_roma IS NULL AND t.oaza_cho_kana IS NOT NULL)
+        OR (t.koaza_roma IS NULL AND t.koaza_kana IS NOT NULL) AS roma_from_kana
 FROM located t
 LEFT JOIN oaza_has_chome h ON h.lg_code = t.lg_code AND h.oaza_cho = t.oaza_cho
 LEFT JOIN rsdtdsp_count c ON c.lg_code = t.lg_code AND c.machiaza_id = t.machiaza_id

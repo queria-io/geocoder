@@ -1,11 +1,13 @@
 // 座標 → 近くの住所。市区町村の町字の代表点から近いものを選び、その町字の街区・住居の点まで寄せる。
 // 町字の形は持っていないので、境目の近くでは隣の町字を返すことがある。返すのは「いちばん近い点の住所」
+import { englishAddress } from "./english";
 import { DetermineMatchLevel, FormatAddress, type MatchLevel } from "./model/model";
 import type { RsdtdspRow } from "./repository/rsdtdsp";
 import { BasicResultToNormalized, type BasicResult } from "./repository/types";
 
 export type Nearby = {
   matched_address: string;
+  matched_address_en: string | null;
   match_level: MatchLevel;
   /** 寄せた先の点 */
   lat: number;
@@ -70,6 +72,7 @@ export const nearestAddress = async (
     const r = BasicResultToNormalized(town);
     return {
       matched_address: r.matched_address,
+      matched_address_en: englishAddress(r.structured_address, town.roma ?? {}),
       match_level: r.match_level,
       lat: town.lat,
       lng: town.lng,
@@ -79,13 +82,15 @@ export const nearestAddress = async (
   }
   const base = BasicResultToNormalized(best.town);
   const { row } = best;
+  const sa = {
+    ...base.structured_address,
+    blk_num: row.blk_num,
+    rsdt_num: row.rsdt_num,
+    rsdt_num2: row.rsdt_num2,
+  };
   return {
-    matched_address: FormatAddress({
-      ...base.structured_address,
-      blk_num: row.blk_num,
-      rsdt_num: row.rsdt_num,
-      rsdt_num2: row.rsdt_num2,
-    }),
+    matched_address: FormatAddress(sa),
+    matched_address_en: englishAddress(sa, best.town.roma ?? {}),
     match_level: DetermineMatchLevel({
       ...base.ids,
       blk_id: row.blk_id,

@@ -24,6 +24,7 @@ GET /v1/forward?address=東京都千代田区紀尾井町1-3
 {
   "results": [{
     "matched_address": "東京都千代田区紀尾井町1-3",
+    "matched_address_en": "1-3 Kioicho, Chiyoda-ku, Tokyo",
     "unmatched_address": null,
     "lat": 35.679107, "lng": 139.736395,
     "match_level": "rsdtdsp_rsdt",
