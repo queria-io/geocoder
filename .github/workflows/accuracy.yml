@@ -1,8 +1,8 @@
 name: Accuracy
 
 # マージ前の精度チェック: PR の Worker とデータで住所の一覧 (地価公示・指定避難所・介護サービス事業所) を
-# 照合し、本番の結果より悪くなっていれば失敗にする。本番の結果は、本番が変わったときに Bench (bench.yml) が
-# 残したものを使い、PR ごとには本番に送らない。
+# 照合し、本番の結果より悪くなっていれば失敗にする。基準は production のコードと同じ公開データを
+# 使うローカル Worker で測る。比較元と PR には同じ住所の一覧を送る。
 #
 # データは、PR でモデルを変えたときだけ全部のモデルを作り直し、変えていなければ本番のファイルを読む。
 # 作り直したテーブルはランナーの中に置くだけで、どこにも上げない。Worker はランナーの中で動かす (bench/local/)
@@ -23,9 +23,11 @@ concurrency:
 jobs:
   gate:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    # キャッシュが無いと公開索引の取得だけで約 25 分かかる。全モデルのビルドと照合の時間を残す。
+    timeout-minutes: 120
     permissions:
       actions: read
+      checks: read
       contents: read
     env:
       # 公開のデータセットだけを読むので、トークンを渡さず匿名で読む。PR のジョブは
@@ -57,39 +59,87 @@ jobs:
           cache: pnpm
           cache-dependency-path: worker/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
-      - name: 本番の結果を取得する
-        id: base
+      - name: 比較する本番コードと公開データを確定する
+        id: published
+        working-directory: .
         env:
           GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
         run: |
-          # Bench が main で最後に残した本番の結果。住所の一覧がこの PR と同じときだけ基準に使う。
-          # 最新の実行が失敗・実行中なら、本番はその前の成功した実行から変わっているかもしれないので使わない
-          run=$(gh run list --workflow bench.yml --branch main --limit 20 --json databaseId,conclusion \
-            --jq '[.[] | select(.conclusion != "skipped")][0] | select(.conclusion == "success") | .databaseId')
-          if [ -n "$run" ] && gh run download "$run" --dir bench/base-run \
-            && cmp -s "$(find bench/base-run -name truth-forward.csv | head -1)" bench/golden/truth-forward.csv; then
-            cp "$(find bench/base-run -name forward.jsonl | head -1)" bench/base.jsonl
-            echo "found=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "::warning::住所の一覧が同じ Bench の結果が無いので、本番にも住所を送る"
-            echo "found=false" >> "$GITHUB_OUTPUT"
+          git fetch --no-tags origin refs/heads/production
+          production_sha=$(git rev-parse FETCH_HEAD)
+          # production の先頭のビルドが終わるまでは、実際に出ているコードと比較できない。
+          status=$(gh api "repos/$REPO/commits/$production_sha/check-runs" -X GET \
+            -f check_name="Workers Builds: queria-geocoder" --jq '.check_runs[0].conclusion // ""')
+          if [ "$status" != success ]; then
+            echo "::error::production $production_sha の配信ビルドは成功が確認できない"
+            exit 1
           fi
+          production="$RUNNER_TEMP/geocoder-production"
+          git worktree add --detach "$production" "$production_sha"
+          pnpm --dir "$production/worker" install --frozen-lockfile
+
+          # Sync と同じく、fdl は最新版を使う。clone の state.json から、実際に参照した公開のバージョンを取る。
+          uv lock --upgrade-package fdl-cli
+          uv sync
+          (here="$PWD"; cd "$(mktemp -d)" && uv run --project "$here" fdl clone https://data.queria.io/datasets/queria/geocoder/ "$here/.fdl/work.sqlite")
+          data=.fdl/work.sqlite.fdl/data
+          [ -d "$data" ] || data=.fdl/work.sqlite.data
+          state=.fdl/work.sqlite.fdl/state.json
+          [ -f "$state" ] || state=.fdl/work.sqlite.fdl.json
+          pin=$(jq -er '.base | select(test("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"))' "$state")
+          tables=$(sha256sum "$production/worker/src/data/tables.json" | cut -d' ' -f1)
+          printf 'PRODUCTION_SHA=%s\nPRODUCTION_WORKER=%s\nFDL_LOCAL_DATA=%s\nPUBLISHED_PIN=%s\n' "$production_sha" "$production/worker" "$data" "$pin" >> "$GITHUB_ENV"
+          printf 'pin=%s\ntables=%s\n' "$pin" "$tables" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@v4
+        id: published-cache
+        with:
+          path: ${{ runner.temp }}/geocoder-published
+          key: geocoder-published-v1-${{ steps.published.outputs.pin }}-${{ steps.published.outputs.tables }}
+      - name: 公開済みの照合データを取得する
+        timeout-minutes: 45
+        env:
+          GEOCODER_BENCH_OUT: ${{ runner.temp }}/geocoder-published
+        run: |
+          GEOCODER_BENCH_PIN="$PUBLISHED_PIN" GEOCODER_BENCH_TABLES="$PRODUCTION_WORKER/src/data/tables.json" \
+            node scripts/build-data.mjs https://data.queria.io/datasets/queria/geocoder/
+      - uses: actions/cache/save@v4
+        if: steps.published-cache.outputs.cache-hit != 'true'
+        with:
+          path: ${{ runner.temp }}/geocoder-published
+          key: geocoder-published-v1-${{ steps.published.outputs.pin }}-${{ steps.published.outputs.tables }}
+      - name: 本番と同じコードで基準を測る
+        timeout-minutes: 15
+        env:
+          CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV: "false"
+          WRANGLER_SEND_METRICS: "false"
+          GEOCODER_BENCH_OUT: ${{ runner.temp }}/geocoder-published
+        run: |
+          pids=()
+          trap 'for pid in "${pids[@]}"; do kill "$pid" 2>/dev/null || true; done' EXIT
+          pnpm exec tsx bench/local/serve.ts "$GEOCODER_BENCH_OUT" 8789 &
+          pids+=("$!")
+          mkdir -p bench
+          : > "$RUNNER_TEMP/geocoder-empty.env"
+          pnpm --dir "$PRODUCTION_WORKER" exec wrangler dev -c bench/local/wrangler.jsonc --local --ip 127.0.0.1 --port 8790 \
+            --inspector-port 0 --env-file "$RUNNER_TEMP/geocoder-empty.env" --persist-to "$RUNNER_TEMP/geocoder-baseline-state" \
+            --var "LOCAL_DATA:http://127.0.0.1:8789/" --var "ASSETS_URL:http://127.0.0.1:8789/" \
+            --var "DATA_SOURCE:geocoder.json" --var "DATA_PIN:" > bench/wrangler-base.log 2>&1 &
+          pids+=("$!")
+          for _ in $(seq 1 60); do curl -sf -o /dev/null http://127.0.0.1:8790/openapi.json && break; sleep 2; done
+          curl -sf -o /dev/null http://127.0.0.1:8790/openapi.json
+          BASE=http://127.0.0.1:8790 LANES=4 pnpm exec tsx bench/forward-eval.ts bench/golden/truth-forward.csv bench/base.jsonl > bench/base.md
+          printf 'production=%s\npublished=%s\nfixture=%s\nevaluator=%s\n' \
+            "$PRODUCTION_SHA" "$PUBLISHED_PIN" "$(sha256sum bench/golden/truth-forward.csv | cut -d' ' -f1)" \
+            "$(sha256sum bench/forward-eval.ts | cut -d' ' -f1)" > bench/base-provenance.txt
+      - name: 基準に使ったファイルを片付ける
+        run: rm -rf -- "$RUNNER_TEMP/geocoder-published"
       - name: PR で変えたモデルとその下流を作り直す
         working-directory: .
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
-          # Sync と同じく、fdl は最新版を使う
-          uv lock --upgrade-package fdl-cli
-          uv sync
-          # 本番のバージョンを作業場に取り出す。作り直さない表は本番のファイルを指したまま残る
-          # fdl clone はバージョンの説明 (dataset.json と README.md など) を実行したフォルダに書き、
-          # 同じ名前のファイルがあると止まる。説明はこのリポジトリの tabledoc.yml なので、空のフォルダで実行する
-          (here="$PWD"; cd "$(mktemp -d)" && uv run --project "$here" fdl clone https://data.queria.io/datasets/queria/geocoder/ "$here/.fdl/work.sqlite")
-          # fdl clone が新しいデータファイルを置くフォルダ。今の fdl は work.sqlite.fdl/data/、0.34 までは work.sqlite.data/
-          data=.fdl/work.sqlite.fdl/data
-          [ -d "$data" ] || data=.fdl/work.sqlite.data
-          echo "FDL_LOCAL_DATA=$data" >> "$GITHUB_ENV"
+          data="$FDL_LOCAL_DATA"
           export FDL_WORKING="$PWD/.fdl/work.sqlite" FDL_DATA_PATH="$PWD/$data/"
           # 上流のデータセットは、いまのバージョンのカタログを読む。main のカタログを読むと、
           # 作り直している間に上流が新しいバージョンを出したときに DuckDB が壊れたカタログを読んで落ちる
@@ -109,20 +159,22 @@ jobs:
           uv run python scripts/local-version.py .fdl/work.sqlite "$FDL_DATA_PATH"
       - name: PR の Worker とデータで住所を照合して評価する
         env:
-          FOUND: ${{ steps.base.outputs.found }}
+          CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV: "false"
+          WRANGLER_SEND_METRICS: "false"
         run: |
-          pnpm exec tsx bench/local/serve.ts "../$FDL_LOCAL_DATA" 8788 &
-          pnpm exec wrangler dev -c bench/local/wrangler.jsonc --port 8787 > bench/wrangler.log 2>&1 &
-          for _ in $(seq 1 60); do curl -sf -o /dev/null http://127.0.0.1:8787/openapi.json && break; sleep 2; done
-          BASE=http://127.0.0.1:8787 pnpm exec vitest run -c bench/vitest.config.ts bench/local/prefecture.test.ts
           pids=()
-          if [ "$FOUND" != true ]; then
-            BASE=https://geocoder.queria.io BATCH=5 LANES=4 pnpm exec tsx bench/forward-eval.ts bench/golden/truth-forward.csv bench/base.jsonl > bench/base.md &
-            pids+=($!)
-          fi
-          BASE=http://127.0.0.1:8787 LANES=4 pnpm exec tsx bench/forward-eval.ts bench/golden/truth-forward.csv bench/head.jsonl > bench/head.md &
-          pids+=($!)
-          for pid in "${pids[@]}"; do wait "$pid"; done
+          trap 'for pid in "${pids[@]}"; do kill "$pid" 2>/dev/null || true; done' EXIT
+          pnpm exec tsx bench/local/serve.ts "../$FDL_LOCAL_DATA" 8788 &
+          pids+=("$!")
+          : > "$RUNNER_TEMP/geocoder-empty.env"
+          pnpm exec wrangler dev -c bench/local/wrangler.jsonc --local --ip 127.0.0.1 --port 8787 \
+            --inspector-port 0 --env-file "$RUNNER_TEMP/geocoder-empty.env" --persist-to "$RUNNER_TEMP/geocoder-head-state" \
+            > bench/wrangler.log 2>&1 &
+          pids+=("$!")
+          for _ in $(seq 1 60); do curl -sf -o /dev/null http://127.0.0.1:8787/openapi.json && break; sleep 2; done
+          curl -sf -o /dev/null http://127.0.0.1:8787/openapi.json
+          BASE=http://127.0.0.1:8787 pnpm exec vitest run -c bench/vitest.config.ts bench/local/prefecture.test.ts
+          BASE=http://127.0.0.1:8787 LANES=4 pnpm exec tsx bench/forward-eval.ts bench/golden/truth-forward.csv bench/head.jsonl > bench/head.md
       - name: 本番の精度と比較して判定する
         run: pnpm exec tsx bench/gate.ts bench/base.jsonl bench/head.jsonl | tee -a "$GITHUB_STEP_SUMMARY"; exit "${PIPESTATUS[0]}"
       - if: always()
@@ -131,5 +183,6 @@ jobs:
           name: accuracy-${{ github.event.pull_request.number }}-${{ github.run_id }}
           path: |
             worker/bench/*.jsonl
-            worker/bench/wrangler.log
+            worker/bench/wrangler*.log
+            worker/bench/base-provenance.txt
           retention-days: 30
