@@ -1,4 +1,4 @@
-// マージ前の精度チェック。同じ住所を本番 (基準) と PR のプレビューに送った 2 つの JSONL を比較し、
+// マージ前の精度チェック。同じ住所を main (基準) と PR の Worker とデータで照合した 2 つの JSONL を比較し、
 // 悪くなっていれば 1 で終わる。表と、遠ざかった住所の一覧を Markdown で出す
 // 使い方: pnpm tsx bench/gate.ts 基準.jsonl PR.jsonl
 import { readFileSync } from "node:fs";
@@ -48,7 +48,7 @@ const better = moved.filter(
 );
 
 const [s0, s1] = [stats(base), stats(head)];
-// 誤差の中央値と 1km 超の割合は、本番で座標を返した住所だけで比較する。本番で答えなしだった住所に答えるようになった分は、
+// 誤差の中央値と 1km 超の割合は、main で座標を返した住所だけで比較する。main で答えなしだった住所に答えるようになった分は、
 // 下の「新たに答えた住所」に分けて載せる (回答率を上げる変更で、新しい答えの外れを悪化と数えない)
 const locatedInBase = moved.filter(({ b }) => b.error_m !== null);
 const [k0, k1] = [stats(locatedInBase.map(({ b }) => b)), stats(locatedInBase.map(({ h }) => h))];
@@ -57,14 +57,14 @@ const [k0, k1] = [stats(locatedInBase.map(({ b }) => b)), stats(locatedInBase.ma
 const failures = [
   s1.answered < s0.answered - 0.1 && "回答率が下がった",
   s1.located < s0.located - 0.1 && "座標付与率が下がった",
-  k1.median > k0.median + 2 && "本番で座標を返した住所の誤差の中央値が、2m を超えて悪くなった",
-  k1.over1km > k0.over1km + 0.2 && "本番で座標を返した住所のうち、1km 超の割合が増えた",
+  k1.median > k0.median + 2 && "main で座標を返した住所の誤差の中央値が、2m を超えて悪くなった",
+  k1.over1km > k0.over1km + 0.2 && "main で座標を返した住所のうち、1km 超の割合が増えた",
   worse.length > better.length && `${FAR}m 以上遠ざかった住所が、近づいた住所より多い`,
 ].filter((f): f is string => f !== false);
 
 // 誤照合: 座標を返したが、正解から 1km を超えて離れているもの。間違った場所を返すと利用者は気づけないので、
-// 本番で 1km 以内だった住所が 1 件でも誤照合になったら失敗にする (「字」を読み飛ばして別の町字に当てるなど)。
-// 本番で答えなしだった住所の答えは、当たり外れを「新たに答えた住所」に載せるだけにする。
+// main で 1km 以内だった住所が 1 件でも誤照合になったら失敗にする (「字」を読み飛ばして別の町字に当てるなど)。
+// main で答えなしだった住所の答えは、当たり外れを「新たに答えた住所」に載せるだけにする。
 // 件数の増減で判定すると、同じ型の別の住所が直った分だけ新しい誤照合が隠れるので、住所ごとに比較する
 const MISS = 1000;
 const isMiss = (r: Row) => r.error_m !== null && r.error_m > MISS;
@@ -86,7 +86,7 @@ failures.push(
     .filter((m) => m.added > 0)
     .map(
       (m) =>
-        `書き方の型「${m.pattern}」で、本番で ${MISS / 1000}km 以内だった住所が ${m.added} 件誤照合になった`,
+        `書き方の型「${m.pattern}」で、main で ${MISS / 1000}km 以内だった住所が ${m.added} 件誤照合になった`,
     ),
 );
 
@@ -103,19 +103,19 @@ console.log(
     "",
     "| | 回答率 | 座標付与率 | 地番・街区レベル以上 | 誤差の中央値 (m) | 1km 超 |",
     "|---|---|---|---|---|---|",
-    line("本番", s0),
+    line("main", s0),
     line("この PR", s1),
     "",
     "書き方の型ごとの誤照合 (座標を返したが正解から 1km 超)",
     "",
-    "| 型 | 件数 | 本番 | この PR | 1km 以内から誤照合になった |",
+    "| 型 | 件数 | main | この PR | 1km 以内から誤照合になった |",
     "|---|---|---|---|---|",
     ...misses.map((m) => `| ${m.pattern} | ${m.count} | ${m.base} | ${m.head} | ${m.added} |`),
     "",
     ...(newMisses.length === 0
       ? []
       : [
-          "| 1km 以内から誤照合になった住所 | 型 | 本番 | この PR |",
+          "| 1km 以内から誤照合になった住所 | 型 | main | この PR |",
           "|---|---|---|---|",
           ...newMisses
             .slice(0, 50)
@@ -128,7 +128,7 @@ console.log(
     ...(newAnswers.length === 0
       ? []
       : [
-          `本番で答えなしだった住所のうち、この PR で座標を返した ${newAnswers.length} 件 (うち ${MISS / 1000}km 以内 ${newAnswers.filter(({ h }) => !isMiss(h)).length} 件)`,
+          `main で答えなしだった住所のうち、この PR で座標を返した ${newAnswers.length} 件 (うち ${MISS / 1000}km 以内 ${newAnswers.filter(({ h }) => !isMiss(h)).length} 件)`,
           "",
           "| 新たに答えた住所 | 型 | この PR |",
           "|---|---|---|",
@@ -140,12 +140,12 @@ console.log(
             ),
           "",
         ]),
-    `本番で座標を返した住所のうち、${FAR}m 以上 近づいた ${better.length} 件、遠ざかった ${worse.length} 件 (座標を失ったものを含む)`,
+    `main で座標を返した住所のうち、${FAR}m 以上 近づいた ${better.length} 件、遠ざかった ${worse.length} 件 (座標を失ったものを含む)`,
     "",
     ...(worse.length === 0
       ? []
       : [
-          "| 住所 | 本番 | この PR |",
+          "| 住所 | main | この PR |",
           "|---|---|---|",
           ...worse
             .slice(0, 50)
