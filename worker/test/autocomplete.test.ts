@@ -1,7 +1,12 @@
 import { exports } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 
-import { type AutocompleteDeps, autocomplete, normalizeInput } from "../src/autocomplete";
+import {
+  type AutocompleteDeps,
+  autocomplete,
+  normalizeInput,
+  prefixKey,
+} from "../src/autocomplete";
 import type { CityRow, PrefRow } from "../src/repository/types";
 import type { ParcelRow } from "../src/repository/parcel";
 import type { RsdtdspRow } from "../src/repository/rsdtdsp";
@@ -30,7 +35,6 @@ const city = (
   lon: 139,
   lat: 35,
   population,
-  normalizedAddress: "",
 });
 
 const town = (
@@ -137,6 +141,13 @@ describe("normalizeInput", () => {
   it("全角の英数字を半角にし、空白と頭の郵便番号を外す", () => {
     expect(normalizeInput("〒102-0094 東京都 千代田区 紀尾井町１")).toBe("東京都千代田区紀尾井町1");
     expect(normalizeInput("102ー0094東京都")).toBe("東京都");
+  });
+
+  it("keeps optional characters so a name typed halfway still starts its full name", () => {
+    expect(prefixKey("丸の")).toBe("丸ノ");
+    expect(prefixKey("丸の内一丁目")).toBe("丸ノ内1-");
+    expect(prefixKey("大字霞ヶ澤字北")).toBe("霞ケ沢北");
+    expect(prefixKey("十字")).toBe("10字");
   });
 });
 

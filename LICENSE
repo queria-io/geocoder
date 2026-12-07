@@ -20,6 +20,6 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-Portions of worker/src (normalize, transform, matching, char, util) are
-derived from abr-geocoder by the Digital Agency of Japan, also under the MIT
-License. See worker/upstream/LICENSE for its notice.
+Portions of worker/src (char, model) are derived from abr-geocoder
+(https://github.com/digital-go-jp/abr-geocoder) by the Digital Agency of
+Japan, also under the MIT License.

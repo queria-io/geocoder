@@ -1,5 +1,4 @@
 // geocoder の town・city・pref の表 (直下の models/main/mart) の行を、当て方が読む形にする
-import { TextForDB } from "../transform/text";
 import type { CityRow, PrefRow } from "./types";
 import type { Roma } from "../english";
 import type { BasicResult } from "./types";
@@ -107,9 +106,7 @@ export type PrefTableRow = {
 export const toBasic = (t: TownRow): BasicResult => {
   const kyotoSt = t.kyoto_street ? t.koaza : null;
   const koaza = t.kyoto_street ? null : t.koaza;
-  const parts = [t.county_name, t.city_name, t.ward_name, kyotoSt, t.oaza_cho, t.chome, koaza];
   return {
-    normalizedAddress: TextForDB(parts.map((p) => p ?? "").join(""))[0],
     lgCode: t.lg_code,
     machiazaId: t.machiaza_id,
     // 一部だけ住居表示の町字は、住居表示と地番のどちらか決まらない (上流は 2 行あって印を null にする)
@@ -147,7 +144,6 @@ export const toCity = (c: CityTableRow): CityRow => ({
   lat: c.lat ?? null,
   population: c.population == null ? null : Number(c.population),
   roma: romaOf(c),
-  normalizedAddress: TextForDB((c.county_name ?? "") + c.city_name + (c.ward_name ?? ""))[0],
 });
 
 export const toPref = (p: PrefTableRow): PrefRow => ({

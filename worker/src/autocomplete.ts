@@ -6,9 +6,8 @@ import type { CityRow, PrefRow } from "./repository/types";
 import type { ParcelRow } from "./repository/parcel";
 import type { RsdtdspRow } from "./repository/rsdtdsp";
 import type { BasicResult } from "./repository/types";
-import { NormalizeDashes } from "./normalize/dash";
+import { foldVariants, kanjiNumerals } from "./locate/norm";
 import { keysOf, numeralsOf, townNameOf, type TownNameRow } from "./names";
-import { TextForDB } from "./transform/text";
 
 export const LEVELS = ["pref", "city", "machiaza", "block", "parcel"] as const;
 export type Level = (typeof LEVELS)[number];
@@ -48,18 +47,36 @@ const join = (parts: readonly (string | null | undefined)[]) => parts.map((p) =>
 /** 都道府県と市区町村の名前を照合する形。「鎌ヶ谷市」と「鎌ケ谷市」のように書き方の分かれる小さい「ヶ」を「ケ」にする */
 const nameKey = (s: string): string => s.replace(/[ヶヵ]/g, "ケ");
 
+/** Dash variants become "-", and so does a long vowel mark between digits ("1ー2") */
+const dashes = (s: string): string =>
+  s.replace(/[‐‑‒–—―−─━➖﹣－⁻₋⁃〜〰]/g, "-").replace(/(?<=\d)[ーｰ](?=\d)/g, "-");
+
 /** 入力を正規化する。全角の英数字は半角、ダッシュの異体は -、小さい「ヶ」は「ケ」、空白と頭の郵便番号は外す */
 export const normalizeInput = (s: string): string =>
-  nameKey(
-    NormalizeDashes(s.normalize("NFKC").replace(/\s+/g, ""))[0].replace(/^〒?\d{3}-?\d{4}/, ""),
-  );
+  nameKey(dashes(s.normalize("NFKC").replace(/\s+/g, "")).replace(/^〒?\d{3}-?\d{4}/, ""));
+
+const toKatakana = (s: string): string =>
+  s.replace(/\p{Script=Hiragana}/gu, (c) => String.fromCodePoint((c.codePointAt(0) ?? 0) + 0x60));
 
 /**
- * 書いた住所の町字より先を、辞書の行と同じ変換 (数字・丁目・カナ) に通す。数字の後の書きかけの「丁」は外す
+ * The form town names and the typed rest of the address are compared in, by prefix. Unlike the
+ * matching form (locate/norm.ts), it keeps optional characters such as "ノ" and "ケ", so a name typed
+ * halfway ("丸の") still starts its full name. Folds variant kanji, drops "大字", "小字" and a lone "字",
+ * turns hiragana into katakana and kanji numerals into digits, and writes "丁目" after a number as "-"
+ * ("丸の内一丁目" and "丸の内1-" are both "丸ノ内1-")
+ */
+export const prefixKey = (s: string): string =>
+  toKatakana(kanjiNumerals(foldVariants(normalizeInput(s))))
+    .replace(/大字|小字/g, "")
+    .replace(/(?<![0-9])字/g, "")
+    .replace(/(?<=[0-9])丁目/g, "-");
+
+/**
+ * 書いた住所の町字より先を、町字の名前と同じ形にする。数字の後の書きかけの「丁」は外す
  * (「京町本丁」のように「丁」で終わる町字の名前は残す)
  */
 const inputKey = (s: string): string =>
-  TextForDB(s.replace(/([\d一二三四五六七八九十百千])丁$/, "$1"))[0];
+  prefixKey(s.replace(/([\d一二三四五六七八九十百千])丁$/, "$1"));
 
 /** 市区町村の名前の書き方。郡を書かない住所も多いので、郡を省いた名前も照合する */
 const cityNames = (c: CityRow) => [
@@ -71,17 +88,8 @@ const townNames = (t: BasicResult) => [
   ...new Set([join([t.kyotoSt, t.oazaCho, t.chome, t.koaza]), join([t.oazaCho, t.chome, t.koaza])]),
 ];
 
-/**
- * 町字の名前を照合する形。丁目は TextForDB で「1@」になるので、「丸の内1-1」のように丁目を - で書いた
- * 住所にも当たるよう、「1-」の形も持つ
- */
-const townKeys = (t: BasicResult): string[] => [
-  ...new Set(
-    townNames(t)
-      .map((n) => TextForDB(n)[0])
-      .flatMap((k) => [k, k.replaceAll("@", "-")]),
-  ),
-];
+/** 町字の名前を照合する形 */
+const townKeys = (t: BasicResult): string[] => [...new Set(townNames(t).map(prefixKey))];
 
 /**
  * rest の頭に書かれた名前のうち最も長いものと、その名前を持つすべての項目。無ければ null。
