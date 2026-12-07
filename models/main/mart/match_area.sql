@@ -4,9 +4,14 @@
 -- Worker は市区町村 1 つ分の行を読み、住所と同じ正規化を名前に当てて最長一致で引く。
 -- 番号は match_number を区域の番号 (area_id) で引く。区域の点は、番号まで読めなかったときに返す点
 -- 大字・町の無い町字 (町字の無い市区町村の町字と、市区町村のすぐ下の小字) も入れる。大字・町の名前は空として扱い、
--- 町字の無い市区町村の町字は名前の無い区域になる (住所の市区町村名のすぐ後ろの番号をこの区域で引く)
+-- 町字の無い市区町村の町字は名前の無い区域になる (住所の市区町村名のすぐ後ろの番号をこの区域で引く)。
+-- 大字・町のある市区町村では、小字から名前の無い区域を作らない (どの住所の頭にも当たってしまうため)
 WITH town AS (
-    SELECT * REPLACE (coalesce(oaza_cho, '') AS oaza_cho) FROM {{ ref('town') }}
+    SELECT
+        * REPLACE (coalesce(oaza_cho, '') AS oaza_cho),
+        -- 大字・町の無い市区町村か。こうした市区町村だけ、小字の地番を市区町村 (名前の無い区域) で振る
+        NOT bool_or(oaza_cho IS NOT NULL) OVER (PARTITION BY lg_code) AS no_oaza_city
+    FROM {{ ref('town') }}
 ),
 abr AS (
     -- 京都の通り名の町字は、小字の欄に通り名を書く。区域の名前には入れない
@@ -16,7 +21,7 @@ abr AS (
         oaza_cho || coalesce(chome, '') || CASE WHEN kyoto_street THEN '' ELSE coalesce(koaza, '') END AS name,
         -- 起番でない小字の地番は、大字・町（丁目まで）の区域で振られている
         CASE
-            WHEN koaza IS NOT NULL AND NOT kyoto_street AND wake_num_flg <> '1'
+            WHEN koaza IS NOT NULL AND NOT kyoto_street AND wake_num_flg <> '1' AND (oaza_cho <> '' OR no_oaza_city)
             THEN oaza_cho || coalesce(chome, '')
         END AS numbering_name,
         point_level = 'town' AS own_point,
@@ -52,7 +57,8 @@ parent AS (
         avg(lng) AS lng,
         avg(lat) AS lat
     FROM town
-    WHERE koaza IS NOT NULL AND NOT kyoto_street
+    -- 大字・町のある市区町村では、そのすぐ下の小字から名前の無い区域を作らない
+    WHERE koaza IS NOT NULL AND NOT kyoto_street AND (oaza_cho <> '' OR no_oaza_city)
     GROUP BY lg_code, oaza_cho || coalesce(chome, '')
 ),
 -- 位置参照情報（過去の版を含む）にだけある名前も区域にする。点は持たず、番号の点だけを引く

@@ -87,6 +87,24 @@ describe("read", () => {
     expect(r?.steps).toEqual(["name_skipped"]);
     const [f] = await read(deps, "岐阜県馬瀬村馬瀬西村");
     expect(f?.steps).toEqual(["former_city"]);
+    // 住所の頭 (郵便番号) を読み飛ばしても、名前の間を読み飛ばしていなければ name_skipped は付けない
+    const [p] = await read(deps, "〒658-0053兵庫県神戸市東灘区住吉宮町1");
+    expect(p?.steps).toEqual([]);
+  });
+  it("skips a street name with a numeral before the town name", async () => {
+    // 「四条通」は正規化で「4条通」になる。番号でない数字の後ろの町名も探す
+    const kyoto = treeOf([city("261068", "京都府", "京都市", { ward: "下京区" })], []);
+    const hit = await read(
+      {
+        tree: kyoto,
+        names: async (k) =>
+          "長刀鉾町".startsWith(k) ? [{ name_key: k, name: "長刀鉾町", lg_code: "261068" }] : [],
+        locate: async (_c, rest) => (rest.startsWith("長刀鉾町") ? at("長刀鉾町", "", null) : null),
+        result: deps.result,
+      },
+      "四条通烏丸東入長刀鉾町10",
+    );
+    expect(hit.map((r) => r.ids.lg_code)).toEqual(["261068"]);
   });
   it("reads only the cities it is allowed to", async () => {
     const only = await read({ ...deps, allow: (c) => c === "373249" }, "西村甲1450");

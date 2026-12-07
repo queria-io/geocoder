@@ -180,8 +180,6 @@ type Built = {
   /** 町字を読むときに、町字から先で読む表のファイルも開いておくか。R2 では開くのはフッターだけなので読みを
    * 並べられる。静的アセットでは開くとファイルを丸ごと取るので、要るときまで開かない */
   prefetch: boolean;
-  /** 照合の索引 (match_area・match_number) があるか。無い目録では町字から先を引き直さない */
-  hasIndex: boolean;
   /** 地域コードの対応 (code_link・small_area) があるか。無いバージョンでは /v1/codes が答えない */
   hasCodes: boolean;
   /** 名前の木 (市区町村と旧市区町村名)。isolate の中で 1 回だけ作る */
@@ -235,7 +233,6 @@ const build = async (opener: Opener, { tables }: Resolved, prefetch: boolean): P
     files: opener.files,
     open,
     prefetch,
-    hasIndex: tables.match_area.length > 0 && tables.match_number.length > 0,
     hasCodes: tables.code_link.length > 0 && tables.small_area.length > 0,
     tree: onceOnly(async () => {
       const files = await open("former_city", {}, opener.files());

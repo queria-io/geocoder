@@ -148,18 +148,19 @@ export const heads = (tree: Tree, a: string): Head[] => {
   let skipped = 0;
   let steps: Step[] = [];
   for (let hit = next(0, null); hit; hit = next(hit.e, codes)) {
-    skipped += hit.s - (out.at(-1)?.end ?? 0);
+    // 前の名前との間で読み飛ばした文字数 (最初の名前なら、住所の頭から名前の前まで)
+    const gap = hit.s - (out.at(-1)?.end ?? 0);
+    skipped += gap;
     steps = [
       ...new Set([
         ...steps,
         ...stepOf(tree, a.slice(hit.s, hit.e)),
-        ...(skipped > 0 && (out.at(-1)?.cover ?? 0) > 0 ? (["name_skipped"] as const) : []),
+        ...(gap > 0 && (out.at(-1)?.cover ?? 0) > 0 ? (["name_skipped"] as const) : []),
       ]),
     ];
     cover += hit.e - hit.s;
     codes = hit.next;
     // 名前を全部町字名に残す読み方は、前を読み飛ばしてまでは採らない (町名を住所のどこからでも探すことになる)
-    const gap = hit.s - (out.at(-1)?.end ?? 0);
     for (const alt of hit.node.alt)
       if (hit.e - alt > hit.s || gap === 0)
         out.push({ codes, end: hit.e - alt, cover: cover - alt, skipped, steps });
@@ -298,8 +299,10 @@ export const read = async (deps: ReadDeps, address: string): Promise<MatchedResu
     const codes = many
       ? await byTown(deps, address.slice(rawAt(address, head.end)), rest, head.codes)
       : [...(head.codes as ReadonlySet<string>)].filter((c) => deps.allow?.(c) ?? true);
-    for (const code of codes) {
-      const hit = await deps.locate(code, rest);
+    // 市区町村ごとの区域の照合は並べて読む (候補の市区町村ごとに索引を読むので、順に待つと遅い)
+    const hits = await Promise.all(codes.map((code) => deps.locate(code, rest)));
+    for (const [i, code] of codes.entries()) {
+      const hit = hits[i] ?? null;
       const found = hit && !skipsName(deps.tree, rest, hit) ? hit : null;
       const c = consumed(rest, found);
       tried.push({
@@ -326,8 +329,9 @@ export const read = async (deps: ReadDeps, address: string): Promise<MatchedResu
   const toNumber = () => tried.some((t) => t.found?.number);
   if (!tried.some((t) => t.found !== null && t.head.codes?.size === 1) && !toNumber() && last) {
     const rest = a.slice(last.end);
-    // 町名は番号より前に書かれるので、最初の数字より前の位置だけを試す
-    const digit = rest.search(/[0-9]/);
+    // 町名は番号より前に書かれるので、最初の番号より前の位置だけを試す。正規化で漢数字も数字になるので、
+    // 名前の中の数字 (「四条通」の 4、「八幡町」の 8) ではなく、区切りか末尾が続く数字を番号とみる
+    const digit = rest.search(/[0-9]+(?=[-=]|$)/);
     const found = await Promise.all(
       Array.from({ length: Math.max(0, (digit < 0 ? rest.length : digit) - 1) }, async (_, i) => {
         const p = i + 1;
@@ -367,7 +371,8 @@ export const read = async (deps: ReadDeps, address: string): Promise<MatchedResu
   const best = sorted[0] as Tried;
   // 人口だけが違う読み方は、市区町村を決められないので候補として全部返す
   const ties = sorted.filter((t) => cmp(t.score.slice(0, 4), best.score.slice(0, 4)) === 0);
-  const uniq = [...new Map(ties.map((t) => [t.code, t])).values()];
+  // 同じ市区町村の読み方が並べば、並べ替えた順で先のものを採る
+  const uniq = ties.filter((t, i) => ties.findIndex((u) => u.code === t.code) === i);
   const out = await Promise.all(
     uniq.map(async (t) => {
       const city = deps.tree.cities.get(t.code) as CityResult;
@@ -375,5 +380,8 @@ export const read = async (deps: ReadDeps, address: string): Promise<MatchedResu
     }),
   );
   const flat = out.flat();
-  return uniq.length > 1 ? flat.map((x) => ({ ...x, candidates: uniq.length })) : flat;
+  // 市区町村の候補の数に、市区町村ごとの番号の候補の数 (甲乙丙丁の違いだけ) を掛ける
+  return uniq.length > 1
+    ? flat.map((x) => ({ ...x, candidates: uniq.length * (x.candidates ?? 1) }))
+    : flat;
 };
