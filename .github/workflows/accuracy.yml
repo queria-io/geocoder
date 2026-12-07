@@ -114,6 +114,7 @@ jobs:
           pnpm exec tsx bench/local/serve.ts "../$FDL_LOCAL_DATA" 8788 &
           pnpm exec wrangler dev -c bench/local/wrangler.jsonc --port 8787 > bench/wrangler.log 2>&1 &
           for _ in $(seq 1 60); do curl -sf -o /dev/null http://127.0.0.1:8787/openapi.json && break; sleep 2; done
+          BASE=http://127.0.0.1:8787 pnpm exec vitest run -c bench/vitest.config.ts bench/local/prefecture.test.ts
           pids=()
           if [ "$FOUND" != true ]; then
             BASE=https://geocoder.queria.io BATCH=5 LANES=4 pnpm exec tsx bench/forward-eval.ts bench/golden/truth-forward.csv bench/base.jsonl > bench/base.md &

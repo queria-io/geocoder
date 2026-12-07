@@ -465,32 +465,37 @@ export const geocode = async (
   const built = await builtFor(env);
   const s = session(built);
   const inArea = areaFilter(built.cities, area);
-  const found = (
-    await read(
-      {
-        tree: await built.tree(),
-        allow: inArea,
-        names: s.names,
-        locate: (code, rest) => locateIn(code, rest, s.locate),
-        result: (r, f, code, rest) => resultOf(r, f, code, rest, s.locate),
-      },
-      address,
-    )
-  ).filter((x) => inArea(x.ids.lg_code));
+  const a = norm(address);
+  // 住所のいちばん前に書かれた都道府県名。住所全体と一致したら、市区町村以下は推定しない
+  const pref = built.prefs
+    .map((p) => {
+      const name = norm(p.prefName);
+      return { p, at: a.indexOf(name), exact: a === name };
+    })
+    .filter((x) => x.at >= 0)
+    .sort((x, y) => x.at - y.at)[0];
+  const found = pref?.exact
+    ? []
+    : (
+        await read(
+          {
+            tree: await built.tree(),
+            allow: inArea,
+            names: s.names,
+            locate: (code, rest) => locateIn(code, rest, s.locate),
+            result: (r, f, code, rest) => resultOf(r, f, code, rest, s.locate),
+          },
+          address,
+        )
+      ).filter((x) => inArea(x.ids.lg_code));
   // ログには住所を書かない。読んだ量と時間だけ (住所と結果は src/request_log.ts で別に記録する)
   console.log(JSON.stringify({ geocode: true, cold, ...stats }));
   // 市区町村まで読めなければ、住所に書かれた都道府県の代表点を返す
-  const a = norm(address);
-  // 住所のいちばん前に書かれた都道府県名
-  const pref = built.prefs
-    .map((p) => ({ p, at: a.indexOf(norm(p.prefName)) }))
-    .filter((x) => x.at >= 0)
-    .sort((x, y) => x.at - y.at)[0]?.p;
   const results =
     found.length > 0
       ? found.slice(0, limit)
-      : pref && inArea(pref.lgCode)
-        ? [atPref(prefOnly(pref.lgCode, pref.prefName), pref)]
+      : pref && inArea(pref.p.lgCode)
+        ? [atPref(prefOnly(pref.p.lgCode, pref.p.prefName), pref.p)]
         : [];
   const postalCode = async (r: MatchedResult) =>
     r.ids.lg_code && r.ids.machiaza_id
