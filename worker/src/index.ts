@@ -42,6 +42,8 @@ import {
   cityHistoryOf,
   codeDeps,
   dataVersion,
+  ErrAddressTooLong,
+  ErrEmptyAddress,
   ErrNoCodeTables,
   geocode,
   nearby,
@@ -51,7 +53,6 @@ import { autocomplete, LEVELS, MAX_LEVELS } from "./autocomplete";
 import { LINKED, lookupCode, normalizeCode, SYSTEMS } from "./codes";
 import { MAX_KEYS, regroup } from "./city_history";
 import { STEPS, type Step } from "./evidence";
-import { ErrAddressTooLong, ErrEmptyAddress } from "./normalize/input";
 import { type Level, resolveAreas, type TilePoint } from "./lookup";
 import { emptyIDs, emptyMachiaza, emptySA, type MatchedResult } from "./model/model";
 import { tryCatchAsync } from "./result";

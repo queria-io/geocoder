@@ -13,9 +13,8 @@ import {
 } from "../model/model";
 import type { Roma } from "../english";
 
-/** 町字の 1 行。normalizedAddress は 郡・市区町村・区・通り名・大字町・丁目・小字 を TextForDB に通したもの */
+/** 町字の 1 行 */
 export type BasicResult = {
-  normalizedAddress: string;
   lgCode: string;
   machiazaId: string;
   rsdtAddrFlg: Str;
@@ -59,7 +58,7 @@ export type CityResult = {
 export type PrefectureResult = { lgCode: string; prefName: string; roma?: Roma };
 
 /** 市区町村の行 */
-export type CityRow = CityResult & { prefCode: string; normalizedAddress: string };
+export type CityRow = CityResult & { prefCode: string };
 /** 都道府県の行。代表点は都道府県だけ当たった答えに付ける */
 export type PrefRow = PrefectureResult & {
   prefCode: string;

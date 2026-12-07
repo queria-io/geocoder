@@ -12,7 +12,6 @@ import {
   type Store,
 } from "@queria-io/fdl-js";
 import { englishAddress, type Roma } from "./english";
-import { BasicNormalizeInput } from "./normalize/input";
 
 import { assetsStore, openFile, readWhere, valueOf } from "./data/parquet";
 import {
@@ -460,7 +459,7 @@ export const geocode = async (
   english: (r: MatchedResult) => Promise<string | null>;
 }> => {
   // 空の住所と長すぎる住所は照合しない (一括の住所は API で長さを検証しない。照合の計算量は住所の長さの 3 乗で増える)
-  BasicNormalizeInput(address);
+  checkAddress(address);
   startRequest();
   const cold = cached === null;
   const built = await builtFor(env);
@@ -551,6 +550,27 @@ export const autocompleteDeps = async (env: ForwardEnv): Promise<AutocompleteDep
 };
 
 /** コードの対応表が無いバージョン (表を足す前) を読んでいる */
+export const MAX_ADDRESS_LENGTH = 100;
+
+export class ErrEmptyAddress extends Error {
+  constructor() {
+    super("address cannot be empty");
+  }
+}
+
+export class ErrAddressTooLong extends Error {
+  constructor() {
+    super(`address too long: max ${MAX_ADDRESS_LENGTH} characters`);
+  }
+}
+
+/** Rejects an address that is empty or longer than MAX_ADDRESS_LENGTH characters, spaces collapsed */
+const checkAddress = (address: string): void => {
+  const s = address.normalize("NFKC").replace(/\s+/g, " ").trim();
+  if (s === "") throw new ErrEmptyAddress();
+  if (Array.from(s).length > MAX_ADDRESS_LENGTH) throw new ErrAddressTooLong();
+};
+
 export class ErrNoCodeTables extends Error {}
 
 /** /v1/codes が読む口 (src/codes.ts)。対応は体系とコードの頭 2 桁、小地域は都道府県ごとのファイルから引く */
