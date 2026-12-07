@@ -8,6 +8,8 @@ import {
   forwardAnswer,
   meshCodes,
   parseInclude,
+  QUERIA_ATTRIBUTION,
+  withQueria,
 } from "../src/answer";
 import { emptyIDs, emptyMachiaza, emptySA, type MatchedResult } from "../src/model/model";
 
@@ -200,5 +202,14 @@ describe("parseInclude", () => {
     );
     expect(parseInclude(undefined)).toEqual(new Set());
     expect(parseInclude("structured_address,foo")).toBeNull();
+  });
+});
+
+describe("withQueria", () => {
+  it("元データの出典の前に Queria を付ける", () => {
+    expect(withQueria(["a"])).toEqual([QUERIA_ATTRIBUTION, "a"]);
+  });
+  it("出典が無ければ空のまま", () => {
+    expect(withQueria([])).toEqual([]);
   });
 });

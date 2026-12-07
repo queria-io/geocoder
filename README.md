@@ -19,7 +19,7 @@ curl -s -G https://geocoder.queria.io/v1/forward --data-urlencode "address=東�
 - API キーを `key` のクエリか `Authorization: Bearer` で渡す。キーは [queria.io](https://queria.io/settings/developer-keys) でログインして発行する。ブラウザから呼ぶときは、呼び出し元の Origin をキーに登録する
 - 呼び出しの回数の上限は、無料のキーが 1 分に 300 回・1 日 5 万回、Pro のキーが 1 分に 3,000 回。キーなしでも IP アドレスごとに 1 分に 10 回・1 日 100 回まで試せる。超えると 429 を返す
 - 無効なキーは 401、止めたキーと登録していない Origin からの呼び出しは 403 を返す
-- 無料のキーで結果を公開するときは、レスポンスの `source.attribution` に入っている出典も表示する
+- 結果を公開するときは、レスポンスの `source.attribution` に入っている出典（Queria と元データ）を、アプリやページのどこか（クレジットの画面など）に表示する
 - geocoder.queria.io は、入力された住所と照合の結果を記録し、照合の改善と地域ごとの利用状況の集計に使う。IP アドレスなど、入力した人を特定できる情報は記録しない
 
 ## 市区町村名のない住所

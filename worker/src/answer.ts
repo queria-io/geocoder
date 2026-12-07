@@ -37,6 +37,12 @@ export const meshCodes = (lat: number, lng: number) => {
 export const coordinatesLevel = (r: MatchedResult): CoordinateLevel | null =>
   r.coordinates === null ? null : (r.coordinate_level ?? r.match_level);
 
+/** 住所の表を作った Queria。元データの出典と一緒に、どの答えにも先頭に付ける */
+export const QUERIA_ATTRIBUTION = "Queria（https://queria.io）";
+
+/** 元データの出典があるときだけ、先頭に Queria を付ける (何も見つからない答えは空のまま) */
+export const withQueria = (xs: readonly string[]): string[] =>
+  xs.length === 0 ? [] : [QUERIA_ATTRIBUTION, ...xs];
 export const ABR_ATTRIBUTION =
   "「アドレス・ベース・レジストリ」（デジタル庁）（https://dataset.address-br.digital.go.jp/）を加工して作成";
 export const FORMER_CITY_ATTRIBUTION =

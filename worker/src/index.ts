@@ -20,6 +20,8 @@ import { cors } from "hono/cors";
 import {
   ABR_ATTRIBUTION,
   ISJ_ATTRIBUTION,
+  QUERIA_ATTRIBUTION,
+  withQueria,
   FORMER_CITY_ATTRIBUTION,
   csvColumns,
   type Extras,
@@ -321,10 +323,10 @@ const reverse = async (lat: number, lng: number, groups: ReadonlySet<string>, en
     source: {
       dataset: address ? DATASET : null,
       version: versionOf(env.BOUNDARY_TILES_FILE),
-      attribution: [
+      attribution: withQueria([
         ...(level === null ? [] : [ATTRIBUTION[level]]),
         ...(address ? [ABR_ATTRIBUTION] : []),
-      ],
+      ]),
     },
   };
 };
@@ -792,6 +794,7 @@ const usesIsj = (r: MatchedResult) => r.coordinate_source === "isj";
 
 /** isj は位置参照情報の点を使った答えがあるか。あればその出典も足す */
 const attributionFor = (groups: ReadonlySet<Include>, isj: boolean, former = false) => [
+  QUERIA_ATTRIBUTION,
   ABR_ATTRIBUTION,
   ...(isj ? [ISJ_ATTRIBUTION] : []),
   ...(former ? [FORMER_CITY_ATTRIBUTION] : []),
@@ -953,7 +956,7 @@ app.doc31("/openapi.json", {
         "- `GET /v1/codes/{system}/{code}`: 町字 ID・郵便番号・小地域コード・市区町村コード・3 次メッシュを、名前・代表点と他の体系のコードに変換する",
       ].join("\n"),
       "結果に含める項目は `include` で選ぶ（例: `include=ids,codes,small_area`）。既定は座標と照合の結果だけ。",
-      "API キーを `key` のクエリか `Authorization: Bearer` で渡す。キーは [queria.io](https://queria.io/settings/developer-keys) でログインして発行する。ブラウザから呼ぶときは、呼び出し元の Origin をキーに登録する。呼び出しの回数の上限は、無料のキーが 1 分に 300 回・1 日 5 万回、Pro のキーが 1 分に 3,000 回、キーなしの試用が IP アドレスごとに 1 分に 10 回・1 日 100 回（一括は 1 回の呼び出しで 1 回と数える）。無料のキーで結果を公開するときは `source.attribution` の出典も表示する。",
+      "API キーを `key` のクエリか `Authorization: Bearer` で渡す。キーは [queria.io](https://queria.io/settings/developer-keys) でログインして発行する。ブラウザから呼ぶときは、呼び出し元の Origin をキーに登録する。呼び出しの回数の上限は、無料のキーが 1 分に 300 回・1 日 5 万回、Pro のキーが 1 分に 3,000 回、キーなしの試用が IP アドレスごとに 1 分に 10 回・1 日 100 回（一括は 1 回の呼び出しで 1 回と数える）。結果を公開するときは `source.attribution` の出典（Queria と元データ）をアプリやページのどこかに表示する。",
       "`info.version` はセマンティックバージョニングで付ける。1.0.0 より前は互換性を約束しない。1.0.0 からは、応答の項目と列挙の値を消さず、意味を変えない (足すことはある。知らない項目と値は無視する)。1.0.0 より前に変えるときも変更履歴に書く。照合の結果は、データの更新と照合の改善で変わる。互換性の約束と変更履歴は [GitHub](https://github.com/queria-io/geocoder#api-の互換性) にある。",
       "概要と精度は [queria.io/geocoder](https://queria.io/geocoder)、ソースコードとセルフホストの手順は [GitHub](https://github.com/queria-io/geocoder) を参照。",
     ].join("\n\n"),
@@ -1253,7 +1256,11 @@ app.openapi(autocompleteRoute, async (c) => {
   }
   const { version, results } = answered.value;
   return c.json(
-    { address, results, source: { dataset: DATASET, version, attribution: [ABR_ATTRIBUTION] } },
+    {
+      address,
+      results,
+      source: { dataset: DATASET, version, attribution: [QUERIA_ATTRIBUTION, ABR_ATTRIBUTION] },
+    },
     200,
     {
       "Cache-Control": "public, max-age=86400",
@@ -1432,7 +1439,14 @@ app.openapi(codesRoute, async (c) => {
     ...(found.history === null ? [] : ["city_history"]),
   ]);
   return c.json(
-    { ...found, source: { dataset: DATASET, version, attribution: codesAttribution(systems) } },
+    {
+      ...found,
+      source: {
+        dataset: DATASET,
+        version,
+        attribution: [QUERIA_ATTRIBUTION, ...codesAttribution(systems)],
+      },
+    },
     200,
     {
       "Cache-Control": "public, max-age=86400",
@@ -1549,7 +1563,7 @@ app.openapi(regroupRoute, async (c) => {
       source: {
         dataset: DATASET,
         version: loaded.value.version,
-        attribution: [CITY_HISTORY_ATTRIBUTION],
+        attribution: [QUERIA_ATTRIBUTION, CITY_HISTORY_ATTRIBUTION],
       },
     },
     200,
