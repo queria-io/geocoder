@@ -22,3 +22,11 @@ models:
         data_type: double
       - name: population
         data_type: bigint
+      - name: pref_name_roma
+        data_type: varchar
+      - name: county_name_roma
+        data_type: varchar
+      - name: city_name_roma
+        data_type: varchar
+      - name: ward_name_roma
+        data_type: varchar

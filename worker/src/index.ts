@@ -232,6 +232,9 @@ const REVERSE_INCLUDES = ["address", "codes"] as const;
 const ReverseAddress = z
   .object({
     matched_address: z.string().openapi({ description: "近くの点の住所" }),
+    matched_address_en: z.string().nullable().openapi({
+      description: "matched_address のローマ字表記。ABR にローマ字の無い名前を含む住所は null",
+    }),
     match_level: z.string().openapi({
       description: "住所がどこまで細かいか (machiaza・machiaza_detail・rsdtdsp_blk・rsdtdsp_rsdt)",
     }),
@@ -539,6 +542,10 @@ const Evidence = z
 const GeocodeResult = z
   .object({
     matched_address: z.string().openapi({ description: "照合できた住所の表記" }),
+    matched_address_en: z.string().nullable().openapi({
+      description:
+        "matched_address のローマ字表記 (「1-1-1 Marunouchi, Chiyoda-ku, Tokyo」)。小さい単位から書き、カンマで区切る。ABR にローマ字の無い名前 (町字の約 2 割、京都の通り名) を含む住所は null",
+    }),
     unmatched_address: z
       .array(z.string())
       .nullable()
@@ -608,6 +615,7 @@ const GeocodeFeatureCollection = z
           .nullable(),
         properties: z.object({
           matched_address: z.string(),
+          matched_address_en: z.string().nullable(),
           unmatched_address: z.array(z.string()).nullable(),
           score: z.number(),
           match_level: MatchLevel,
@@ -753,7 +761,11 @@ const EMPTY_RESULT: MatchedResult = {
   coordinates: null,
   machiaza: emptyMachiaza(),
 };
-const NO_EXTRAS: Extras = { postal_code: null, estat_small_area_code: null };
+const NO_EXTRAS: Extras = {
+  postal_code: null,
+  estat_small_area_code: null,
+  matched_address_en: null,
+};
 
 const smallAreaOf = async (env: Env, r: MatchedResult) =>
   r.coordinates === null
@@ -769,11 +781,12 @@ const answer = async (
   groups: ReadonlySet<Include>,
   area?: string,
 ) => {
-  const { results, postalCode } = await geocode(env, address, limit, area);
+  const { results, postalCode, english } = await geocode(env, address, limit, area);
   const extras = await Promise.all(
     results.map(async (r): Promise<Extras> => ({
       postal_code: groups.has("codes") ? await postalCode(r) : null,
       estat_small_area_code: groups.has("small_area") ? await smallAreaOf(env, r) : null,
+      matched_address_en: await english(r),
     })),
   );
   return results.map((r, i) => [r, extras[i]] as const);

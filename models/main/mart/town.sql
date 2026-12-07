@@ -182,7 +182,14 @@ SELECT
     ST_Y(t.point) AS lat,
     t.point_level,
     s.small_area_code,
-    left(t.lg_code, 2) AS pref_code
+    left(t.lg_code, 2) AS pref_code,
+    t.pref_name_roma,
+    t.county_name_roma,
+    t.city_name_roma,
+    t.ward_name_roma,
+    t.oaza_cho_roma,
+    t.chome_number,
+    t.koaza_roma
 FROM located t
 LEFT JOIN oaza_has_chome h ON h.lg_code = t.lg_code AND h.oaza_cho = t.oaza_cho
 LEFT JOIN rsdtdsp_count c ON c.lg_code = t.lg_code AND c.machiaza_id = t.machiaza_id

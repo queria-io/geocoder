@@ -20,3 +20,6 @@ columns:
   - name: lat
     title: 緯度
     description: "代表点の緯度"
+  - name: pref_name_roma
+    title: 都道府県名のローマ字
+    description: "「Tokyo」「Hokkaido」"

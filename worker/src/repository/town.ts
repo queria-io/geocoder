@@ -1,6 +1,7 @@
 // geocoder の town・city・pref の表 (直下の models/main/mart) の行を、当て方が読む形にする
 import { TextForDB } from "../transform/text";
 import type { CityRow, PrefRow } from "./memory";
+import type { Roma } from "../english";
 import type { BasicResult } from "./types";
 
 export type TownRow = {
@@ -28,7 +29,28 @@ export type TownRow = {
   parcel_unique?: boolean | null;
   lng?: number | null;
   lat?: number | null;
+} & RomaColumns;
+
+/** Romaji columns. Tables built before they were added lack them */
+type RomaColumns = {
+  pref_name_roma?: string | null;
+  county_name_roma?: string | null;
+  city_name_roma?: string | null;
+  ward_name_roma?: string | null;
+  oaza_cho_roma?: string | null;
+  chome_number?: string | null;
+  koaza_roma?: string | null;
 };
+
+const romaOf = (r: RomaColumns): Roma => ({
+  pref: r.pref_name_roma ?? null,
+  county: r.county_name_roma ?? null,
+  city: r.city_name_roma ?? null,
+  ward: r.ward_name_roma ?? null,
+  oaza_cho: r.oaza_cho_roma ?? null,
+  chome: r.chome_number ?? null,
+  koaza: r.koaza_roma ?? null,
+});
 
 export const TOWN_COLUMNS = [
   "lg_code",
@@ -52,6 +74,13 @@ export const TOWN_COLUMNS = [
   "parcel_unique",
   "lng",
   "lat",
+  "pref_name_roma",
+  "county_name_roma",
+  "city_name_roma",
+  "ward_name_roma",
+  "oaza_cho_roma",
+  "chome_number",
+  "koaza_roma",
 ];
 
 export type CityTableRow = {
@@ -64,7 +93,7 @@ export type CityTableRow = {
   lng?: number | null;
   lat?: number | null;
   population?: number | bigint | null;
-};
+} & RomaColumns;
 
 export type PrefTableRow = {
   lg_code: string;
@@ -72,7 +101,7 @@ export type PrefTableRow = {
   pref_name: string;
   lng: number | null;
   lat: number | null;
-};
+} & RomaColumns;
 
 /** 町字 1 行を上流の cache_machiaza の 1 行に。京都の通り名は koaza から kyoto_st へ移す */
 export const toBasic = (t: TownRow): BasicResult => {
@@ -102,6 +131,8 @@ export const toBasic = (t: TownRow): BasicResult => {
     parcelUnique: t.parcel_unique ?? false,
     lon: t.lng ?? null,
     lat: t.lat ?? null,
+    // In a Kyoto street row, koaza is the street name, not a koaza with romaji
+    roma: { ...romaOf(t), koaza: t.kyoto_street ? null : (t.koaza_roma ?? null) },
   };
 };
 
@@ -115,6 +146,7 @@ export const toCity = (c: CityTableRow): CityRow => ({
   lon: c.lng ?? null,
   lat: c.lat ?? null,
   population: c.population == null ? null : Number(c.population),
+  roma: romaOf(c),
   normalizedAddress: TextForDB((c.county_name ?? "") + c.city_name + (c.ward_name ?? ""))[0],
 });
 
@@ -124,4 +156,5 @@ export const toPref = (p: PrefTableRow): PrefRow => ({
   prefName: p.pref_name,
   lon: p.lng ?? null,
   lat: p.lat ?? null,
+  roma: romaOf(p),
 });
