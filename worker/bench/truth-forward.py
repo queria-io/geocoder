@@ -139,7 +139,8 @@ COPY (
     WHERE a.property = 'P6375' AND a.language LIKE 'ja%' AND coalesce(c1.city_code, c2.city_code) IS NOT NULL
     QUALIFY row_number() OVER (PARTITION BY a.id
       ORDER BY a.rank = 'preferred' DESC, a.ordinal, p.rank = 'preferred' DESC, p.ordinal,
-        i.rank = 'preferred' DESC, i.ordinal, c1.city_code IS NULL, j.ordinal) = 1
+        i.rank = 'preferred' DESC, i.ordinal, c1.city_code IS NULL, j.ordinal,
+        coalesce(c1.city_code, c2.city_code), a.value, p.latitude, p.longitude) = 1
   ),
   rows AS (
     SELECT * FROM land UNION ALL SELECT * FROM shelter UNION ALL SELECT * FROM kaigo
