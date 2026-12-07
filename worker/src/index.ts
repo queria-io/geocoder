@@ -233,7 +233,7 @@ const ReverseAddress = z
   .object({
     matched_address: z.string().openapi({ description: "近くの点の住所" }),
     matched_address_en: z.string().nullable().openapi({
-      description: "matched_address のローマ字表記。ABR にローマ字の無い名前を含む住所は null",
+      description: "matched_address のローマ字表記。作り方は正引きの matched_address_en と同じ",
     }),
     match_level: z.string().openapi({
       description: "住所がどこまで細かいか (machiaza・machiaza_detail・rsdtdsp_blk・rsdtdsp_rsdt)",
@@ -544,7 +544,7 @@ const GeocodeResult = z
     matched_address: z.string().openapi({ description: "照合できた住所の表記" }),
     matched_address_en: z.string().nullable().openapi({
       description:
-        "matched_address のローマ字表記 (「1-1-1 Marunouchi, Chiyoda-ku, Tokyo」)。小さい単位から書き、カンマで区切る。ABR にローマ字の無い名前 (町字の約 2 割、京都の通り名) を含む住所は null",
+        "matched_address のローマ字表記 (「1-3 Kioicho, Chiyoda-ku, Tokyo」)。小さい単位から書き、カンマで区切る。ABR のローマ字を使い、ABR にローマ字の無い町字は ABR の読み (カナ) からヘボン式で変換する (長音は書かない)。読みも無い名前や京都の通り名を含む住所は null",
     }),
     unmatched_address: z
       .array(z.string())

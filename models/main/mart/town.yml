@@ -76,3 +76,5 @@ models:
         data_type: varchar
       - name: koaza_roma
         data_type: varchar
+      - name: roma_from_kana
+        data_type: boolean
