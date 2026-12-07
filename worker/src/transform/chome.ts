@@ -1,4 +1,4 @@
-// abrg/internal/transform/chome.go の写し (upstream/UPSTREAM のコミット)
+// abrg/internal/transform/chome.go の写し
 
 const chomePattern = /(\d+)丁目/g;
 

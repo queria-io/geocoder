@@ -2,12 +2,12 @@
 // 頭から順に、都道府県・市区町村・町字の名前と前方一致で照合するだけで、照合の規則 (forward.ts) は使わない。
 // 市区町村より先は、書かれた市区町村の町字と番号の表だけを読む。市区町村名が無ければ、町名の索引 (town_name) で市区町村を補う。
 // 候補を多く出すことを優先し、書いた住所に当たりうる候補は落とさない
-import type { CityRow, PrefRow } from "./repository/memory";
+import type { CityRow, PrefRow } from "./repository/types";
 import type { ParcelRow } from "./repository/parcel";
 import type { RsdtdspRow } from "./repository/rsdtdsp";
 import type { BasicResult } from "./repository/types";
 import { NormalizeDashes } from "./normalize/dash";
-import { keysOf, numeralsOf, townNameOf, type TownNameRow } from "./no_city";
+import { keysOf, numeralsOf, townNameOf, type TownNameRow } from "./names";
 import { TextForDB } from "./transform/text";
 
 export const LEVELS = ["pref", "city", "machiaza", "block", "parcel"] as const;

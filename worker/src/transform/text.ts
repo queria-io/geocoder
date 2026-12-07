@@ -1,4 +1,4 @@
-// abrg/internal/transform/text.go の写し (upstream/UPSTREAM のコミット)
+// abrg/internal/transform/text.go の写し
 import { NormalizeDashes } from "../normalize/dash";
 import { RemoveDefaultIgnorable } from "../normalize/default_ignorable";
 import { NFKCNormalize } from "../normalize/nfkc";

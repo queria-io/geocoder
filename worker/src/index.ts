@@ -532,7 +532,7 @@ const Evidence = z
       })
       .openapi({ description: "住所のどこをどの区域・番号に照合したか" }),
     steps: z.array(z.enum(Object.keys(STEPS) as [Step, ...Step[]])).openapi({
-      description: `上流 (abr-geocoder) の照合の後に使った段 (使った順)。${Object.entries(STEPS)
+      description: `照合で使った段 (使った順)。${Object.entries(STEPS)
         .map(([k, v]) => `${k}: ${v}`)
         .join("。")}`,
     }),

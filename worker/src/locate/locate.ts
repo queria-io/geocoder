@@ -87,8 +87,8 @@ const better = (a: Option["score"], b: Option["score"]): boolean => {
 
 /** 区域の名前の頭の部分で、区域になっているもの (長い順) */
 const parentAreas = (k: string, areas: ReadonlyMap<string, Area>): string[] =>
-  Array.from({ length: k.length - 1 }, (_, i) => k.slice(0, k.length - 1 - i)).filter((p) =>
-    areas.has(p),
+  Array.from({ length: Math.max(0, k.length - 1) }, (_, i) => k.slice(0, k.length - 1 - i)).filter(
+    (p) => areas.has(p),
   );
 
 const options = (
@@ -108,7 +108,10 @@ const options = (
   const direct = nums[0]?.[1] === "" ? NUM.exec(t) : null;
   const at = direct ? -1 : (nums.find((x) => x[1] === "")?.index ?? -1);
   // 読み飛ばす文字が建物名 (片仮名の続く名前や英字。「グランドハイツ」) なら、後ろの番号は部屋番号なので読まない
+  // 名前の無い区域 (町字の無い市区町村そのもの) は、市区町村名のすぐ後ろの番号だけを引く。文字を読み飛ばすと、
+  // 頭から番号まで読めたことになり、途中から読む区域 (「上東山123」の「東山」) を試さなくなる
   const skip =
+    k !== "" &&
     !direct &&
     at >= 0 &&
     !BUILDING.test(t.slice(0, at)) &&
@@ -177,7 +180,8 @@ const options = (
       if (hits.length > 0) break;
     }
   }
-  if (s === 0 || hits.length > 0) {
+  // 名前の無い区域の点 (小字の点の平均) は、番号が無ければ返さない (市区町村の点を返す)
+  if ((s === 0 && k !== "") || hits.length > 0) {
     const chain = [k, ...parentAreas(k, areas)];
     const own = chain.find((kk) => areas.get(kk)?.point && areas.get(kk)?.own);
     const any = own ?? chain.find((kk) => areas.get(kk)?.point);
@@ -236,7 +240,8 @@ export const locate = (
     if (s === 1 && best?.located.number) break;
     // 頭から読んだ区域の名前の途中から始まる区域 (「東本町」の「本町」) は読まない
     if (s > 0 && s < head) continue;
-    for (let e = r.length; e > s; e--) {
+    // 名前の無い区域 (町字の無い市区町村の、市区町村そのものの区域) は住所の頭でだけ読む
+    for (let e = r.length; e > s || (s === 0 && e === 0); e--) {
       if (!areas.has(r.slice(s, e))) continue;
       for (const o of options(r, marked, s, e, areas, numbers))
         if (best === null || better(o.score, best.score)) best = o;
@@ -250,7 +255,7 @@ export const candidates = (rest: string, areas: ReadonlyMap<string, Area>): stri
   const { marked, plain: r } = prepared(rest);
   const keys = new Set<string>();
   for (let s = 0; s < r.length; s++)
-    for (let e = r.length; e > s; e--) {
+    for (let e = r.length; e > s || (s === 0 && e === 0); e--) {
       const k = r.slice(s, e);
       const a = areas.get(k);
       // 後ろに丁目の印の無い数字が無ければ番号を引かない (options は丁目と書かれた数字を番号として読まない)
