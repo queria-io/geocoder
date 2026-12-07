@@ -219,11 +219,6 @@ export const atPref = (r: MatchedResult, pref: PrefRow | undefined): MatchedResu
         evidence_point: prefPoint(pref.lgCode),
       };
 
-/**
- * 市区町村まで決まった答え r の、町字から先を住所 address から引き直す。
- * 区域に当たらなければ市区町村の点を返す。住所の書き方から 1 つに決められない番号 (甲乙丙丁の違いだけ) は、
- * 候補をすべて返し、candidates にその数を入れる
- */
 /** 市区町村 lgCode の中で、住所の残り rest から区域と番号を引く (市区町村名より後ろをもう切り出したもの) */
 export const locateIn = async (
   lgCode: string,
@@ -242,16 +237,20 @@ export const locateIn = async (
   return kept;
 };
 
-/** locateIn で引いた区域と番号を答えの形に。r は市区町村まで決めた答え */
+/**
+ * locateIn で引いた区域と番号を答えの形に。r は市区町村まで決めた答え。区域に当たらなければ (found が null)
+ * 市区町村の点を返す
+ */
 export const resultOf = async (
   r: MatchedResult,
-  found: Located,
+  found: Located | null,
   lgCode: string,
   rest: string,
   deps: LocateDeps,
 ): Promise<MatchedResult[]> => {
-  const index = await deps.index(lgCode);
   const plain = rest.replaceAll(CHOME, "-");
+  if (found === null) return [atCity(r, deps.city(lgCode), plain.replace(/^-+|-+$/g, ""))];
+  const index = await deps.index(lgCode);
   const all = [found, ...(found.others ?? [])].map((f) => withTown(f, index));
   const results = await Promise.all(
     all.map((f) => toResult(r, f, deps, lgCode, plain, index.areas.get(f.area)?.name ?? null)),
@@ -274,6 +273,11 @@ const withTown = (f: Located, index: CityIndex): Located => {
   return f;
 };
 
+/**
+ * 市区町村まで決まった答え r の、町字から先を住所 address から引き直す。
+ * 区域に当たらなければ市区町村の点を返す。住所の書き方から 1 つに決められない番号 (甲乙丙丁の違いだけ) は、
+ * 候補をすべて返し、candidates にその数を入れる
+ */
 export const withLocated = async (
   r: MatchedResult,
   address: string,

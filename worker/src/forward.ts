@@ -468,6 +468,7 @@ export const geocode = async (
     await read(
       {
         tree: await built.tree(),
+        allow: inArea,
         names: s.names,
         locate: (code, rest) => locateIn(code, rest, s.locate),
         result: (r, f, code, rest) => resultOf(r, f, code, rest, s.locate),
@@ -479,7 +480,11 @@ export const geocode = async (
   console.log(JSON.stringify({ geocode: true, cold, ...stats }));
   // 市区町村まで読めなければ、住所に書かれた都道府県の代表点を返す
   const a = norm(address);
-  const pref = built.prefs.find((p) => a.includes(norm(p.prefName)));
+  // 住所のいちばん前に書かれた都道府県名
+  const pref = built.prefs
+    .map((p) => ({ p, at: a.indexOf(norm(p.prefName)) }))
+    .filter((x) => x.at >= 0)
+    .sort((x, y) => x.at - y.at)[0]?.p;
   const results =
     found.length > 0
       ? found.slice(0, limit)

@@ -170,14 +170,16 @@ export const heads = (tree: Tree, a: string): Head[] => {
 
 export type ReadDeps = {
   tree: Tree;
+  /** 答えに含めてよい市区町村 (地域で絞るとき)。無ければすべて */
+  allow?: (lgCode: string) => boolean;
   /** 町名の索引 (頭 2 文字の鍵) */
   names: (key: string) => Promise<TownNameRow[]>;
   /** 市区町村 lgCode の中で、住所の残り rest から区域と番号を引く */
   locate: (lgCode: string, rest: string) => Promise<Located | null>;
-  /** 引いた区域と番号を答えの形に */
+  /** 引いた区域と番号を答えの形に。found が null なら市区町村の点 */
   result: (
     r: MatchedResult,
-    found: Located,
+    found: Located | null,
     lgCode: string,
     rest: string,
   ) => Promise<MatchedResult[]>;
@@ -207,7 +209,12 @@ const townHits = async (
   const plain = rest.replaceAll("=", "-");
   const hits = rows.flatMap((r) => {
     const name = norm(r.name);
-    if (!plain.startsWith(name) || (codes !== null && !codes.has(r.lg_code))) return [];
+    if (
+      !plain.startsWith(name) ||
+      (codes !== null && !codes.has(r.lg_code)) ||
+      !(deps.allow?.(r.lg_code) ?? true)
+    )
+      return [];
     const n = /^-?([0-9]+)/.exec(plain.slice(name.length))?.[1];
     return [
       {
@@ -290,7 +297,7 @@ export const read = async (deps: ReadDeps, address: string): Promise<MatchedResu
     const many = head.codes === null || head.codes.size > 1;
     const codes = many
       ? await byTown(deps, address.slice(rawAt(address, head.end)), rest, head.codes)
-      : [...(head.codes as ReadonlySet<string>)];
+      : [...(head.codes as ReadonlySet<string>)].filter((c) => deps.allow?.(c) ?? true);
     for (const code of codes) {
       const hit = await deps.locate(code, rest);
       const found = hit && !skipsName(deps.tree, rest, hit) ? hit : null;
@@ -319,8 +326,10 @@ export const read = async (deps: ReadDeps, address: string): Promise<MatchedResu
   const toNumber = () => tried.some((t) => t.found?.number);
   if (!tried.some((t) => t.found !== null && t.head.codes?.size === 1) && !toNumber() && last) {
     const rest = a.slice(last.end);
+    // 町名は番号より前に書かれるので、最初の数字より前の位置だけを試す
+    const digit = rest.search(/[0-9]/);
     const found = await Promise.all(
-      Array.from({ length: Math.max(0, rest.length - 1) }, async (_, i) => {
+      Array.from({ length: Math.max(0, (digit < 0 ? rest.length : digit) - 1) }, async (_, i) => {
         const p = i + 1;
         const raw = address.slice(rawAt(address, last.end + p));
         return (await townHits(deps, raw, rest.slice(p), last.codes)).map((h) => ({ ...h, p }));
@@ -362,10 +371,7 @@ export const read = async (deps: ReadDeps, address: string): Promise<MatchedResu
   const out = await Promise.all(
     uniq.map(async (t) => {
       const city = deps.tree.cities.get(t.code) as CityResult;
-      const base = { ...atCity(city), steps: t.steps };
-      if (t.found === null)
-        return [{ ...base, unmatched_address: t.rest === "" ? null : [t.rest] }];
-      return deps.result(base, t.found, t.code, t.rest);
+      return deps.result({ ...atCity(city), steps: t.steps }, t.found, t.code, t.rest);
     }),
   );
   const flat = out.flat();

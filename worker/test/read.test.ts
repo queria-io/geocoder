@@ -67,7 +67,7 @@ const deps: ReadDeps = {
       ? at(area, "", n ?? null)
       : at(area, rest.slice(area.length), null);
   },
-  result: async (r, f) => [{ ...r, matched_address: (r.matched_address ?? "") + f.area }],
+  result: async (r, f) => [{ ...r, matched_address: (r.matched_address ?? "") + (f?.area ?? "") }],
 };
 const first = async (a: string) => (await read(deps, a))[0]?.matched_address;
 
@@ -87,6 +87,11 @@ describe("read", () => {
     expect(r?.steps).toEqual(["name_skipped"]);
     const [f] = await read(deps, "岐阜県馬瀬村馬瀬西村");
     expect(f?.steps).toEqual(["former_city"]);
+  });
+  it("reads only the cities it is allowed to", async () => {
+    const only = await read({ ...deps, allow: (c) => c === "373249" }, "西村甲1450");
+    expect(only.map((r) => r.ids.lg_code)).toEqual(["373249"]);
+    expect(await read({ ...deps, allow: () => false }, "下呂市馬瀬西村1450")).toEqual([]);
   });
   it("does not skip a city name to reach a town of another city", async () => {
     // 「大分」は飯塚市の町名だが、「県日田市」を読み飛ばさないと番号に届かない
