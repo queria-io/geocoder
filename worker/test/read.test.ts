@@ -106,6 +106,20 @@ describe("read", () => {
     );
     expect(hit.map((r) => r.ids.lg_code)).toEqual(["261068"]);
   });
+  it("looks for a town only right after a street name ends, not inside other text", async () => {
+    const kyoto = treeOf([city("261068", "京都府", "京都市", { ward: "下京区" })], []);
+    const hit = await read(
+      {
+        tree: kyoto,
+        names: async (k) =>
+          "社".startsWith(k) ? [{ name_key: k, name: "社", lg_code: "261068" }] : [],
+        locate: async (_c, rest) => (rest.startsWith("社") ? at("社", "", null) : null),
+        result: deps.result,
+      },
+      "株式会社テスト本社ビル3階",
+    );
+    expect(hit).toEqual([]);
+  });
   it("returns the designated city when no ward and no town of its wards is written", async () => {
     const kobe = treeOf(
       [
