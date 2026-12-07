@@ -137,7 +137,7 @@ API のバージョンは、仕様書の `info.version` と GeoJSON の `result_
 
 ## セルフホスト
 
-自分の Cloudflare アカウントの Worker として、同じ API を動かせる。データは自分の R2 バケットに写して読む。写すのは更新のときだけで、API を呼ぶたびに data.queria.io を読むことはない。Node.js と pnpm が要る。
+自分の Cloudflare アカウントの Worker として、同じ API を動かせる。データは自分の R2 バケットに写して読む。写すのは更新のときだけで、API を呼ぶたびに data.queria.io を読むことはない。Node.js・pnpm・[uv](https://docs.astral.sh/uv/) が要る。
 
 ```bash
 cd worker
@@ -165,7 +165,7 @@ pnpm self-host
 
 `https://geocoder.<アカウントのサブドメイン>.workers.dev` で API が動く。設定は [`worker/wrangler.self-host.jsonc`](https://github.com/queria-io/geocoder/blob/main/worker/wrangler.self-host.jsonc) にある。
 
-- `pnpm mirror` は [`fdl-js mirror`](https://github.com/queria-io/fdl-js#copying-a-dataset-to-your-own-bucket) で、`https://data.queria.io/datasets/queria/geocoder/` の今のバージョンを `s3://geocoder-data/datasets/queria/geocoder/` に写す。写したバージョンの表は、データセットのバージョンが変わるまで同じ。バケット名を変えるときは `R2_BUCKET` に入れ、`wrangler.self-host.jsonc` の `bucket_name` も合わせる
+- `pnpm mirror` は [`fdl mirror`](https://fdl.queria.io/reference/cli#fdl-mirror) で、`https://data.queria.io/datasets/queria/geocoder/` の今のバージョンを `s3://geocoder-data/datasets/queria/geocoder/` に写す。写したバージョンの表は、データセットのバージョンが変わるまで同じ。バケット名を変えるときは `R2_BUCKET` に入れ、`wrangler.self-host.jsonc` の `bucket_name` も合わせる
 - データの更新は月に 1 回ほど（Queria の更新に合わせる）。更新に追従するときは `pnpm mirror` をもう一度実行する。写してあるファイルは飛ばすので、新しいファイルだけが写る。データの更新を引き受ける代わりに、API の呼び出しに Queria への依存も料金もない。`pnpm mirror --prune` で、今のバージョンが使わない古いファイルをバケットから消せる
 - `pnpm mirror` は data.queria.io への要求を 1 分に 200 回までに間引くので、トークンなしの上限（IP アドレスごとに 1 分 300 回）の中で写せる。数 GB の写しには数分から数十分かかる
 - 境界タイルは設定の `BOUNDARY_TILES_FILE` が指すファイルに固定される。新しい境界を使うときは、本番の `worker/wrangler.jsonc` と同じ値に書き換え、そのファイルを同じ手順でバケットに置いてデプロイし直す
