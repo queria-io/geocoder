@@ -11,6 +11,18 @@ describe("norm", () => {
     expect(norm("霞が関一丁目２番３号")).toBe("霞関1-2-3-");
     expect(norm("１ー２")).toBe("1-2");
   });
+  it("旧字体・簡体字・部首の文字は今の字にそろえる", () => {
+    expect(norm("蓬萊町")).toBe(norm("蓬莱町"));
+    expect(norm("皆與志町")).toBe(norm("皆与志町"));
+    expect(norm("吉滨町")).toBe(norm("吉浜町"));
+    expect(norm("辰⺒")).toBe(norm("辰巳"));
+    expect(norm("大廐")).toBe(norm("大厩"));
+    expect(norm("薭田野町")).toBe(norm("稗田野町"));
+    expect(norm("萓田")).toBe(norm("萱田"));
+    expect(norm("皷岡")).toBe(norm("鼓岡"));
+    expect(norm("下鶯野")).toBe(norm("下鴬野"));
+    expect(norm("弥富通")).toBe(norm("彌富通"));
+  });
   it("漢数字の間の「の」は区切り", () => expect(norm("本町三の五")).toBe("本町3-5"));
   it("住所では丁目に印を付けられる", () =>
     expect(norm("松戸字三丁目１７９１番１", true)).toBe("松戸3=1791-1"));
