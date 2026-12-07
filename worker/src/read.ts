@@ -90,13 +90,16 @@ export const treeOf = (cities: readonly CityResult[], formers: readonly FormerCi
   };
 };
 
-/** 文字列に今の都道府県・郡・市区町村の名前を含むか (読み飛ばしてよいかの判定) */
-const named = (tree: Tree, s: string) =>
-  Array.from(s, (_, i) => i).some((i) =>
-    Array.from({ length: Math.min(s.length, i + tree.longest) - i }, (_, j) =>
-      s.slice(i, i + j + 1),
-    ).some((x) => tree.current.has(x)),
-  );
+/** s の from から to までの文字に掛かる、今の都道府県・郡・市区町村の名前があるか (読み飛ばしてよいかの判定) */
+const named = (tree: Tree, s: string, from: number, to: number) =>
+  to > from &&
+  Array.from({ length: to }, (_, i) => i)
+    .filter((i) => i + tree.longest > from)
+    .some((i) =>
+      Array.from({ length: Math.min(s.length, i + tree.longest) - i }, (_, j) => i + j + 1)
+        .filter((e) => e > from)
+        .some((e) => tree.current.has(s.slice(i, e))),
+    );
 
 /** 住所の頭の市区町村の部分の読み方。end は読んだ所 (正規化した住所の位置)、cover は一致した文字数 */
 type Head = {
@@ -268,8 +271,10 @@ const consumed = (rest: string, f: Located | null) => {
 };
 
 /** 区域の前と、区域と番号の間で読み飛ばした文字に木の名前があるか */
-const skipsName = (tree: Tree, rest: string, f: Located) =>
-  named(tree, rest.slice(0, f.via.start) + "\u0000" + f.via.skipped);
+const skipsName = (tree: Tree, rest: string, f: Located) => {
+  const at = f.via.start + f.area.length;
+  return named(tree, rest, 0, f.via.start) || named(tree, rest, at, at + f.via.skipped.length);
+};
 
 const keyOf = (codes: ReadonlySet<string> | null) =>
   codes === null ? "" : [...codes].sort().join();
@@ -327,8 +332,7 @@ export const read = async (deps: ReadDeps, address: string): Promise<MatchedResu
     for (const h of hits.filter((x) => rankOf(x) === top).slice(0, MAX_LIMIT)) {
       const r = rest.slice(h.p);
       const f = await deps.locate(h.code, r);
-      if (f === null || named(deps.tree, rest.slice(0, h.p)) || skipsName(deps.tree, r, f))
-        continue;
+      if (f === null || named(deps.tree, rest, 0, h.p) || skipsName(deps.tree, r, f)) continue;
       tried.push({
         code: h.code,
         head: { ...last, skipped: last.skipped + h.p },
