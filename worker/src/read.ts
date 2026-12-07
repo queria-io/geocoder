@@ -357,7 +357,12 @@ export const read = async (deps: ReadDeps, address: string): Promise<MatchedResu
           deps.tree.cities.get(code)?.population ?? 0,
         ],
       });
-      if (found !== null && head.skipped === 0 && head.cover > 0) readTo = keyOf(head.codes);
+      // 市区町村を 1 つに決めた読み方も、区域が引けなくても止める。短い読み方 (都道府県まで、何も読まない) が勝つには、
+      // 読んだ郡・市区町村の名前を町名として読むことになり、規則 3 で採らないため。試すと全国の町名の索引を読む
+      // 旧市区町村名で読んだだけなら止めない (旧村名「福村」と同じ名前の町字が他の市区町村にある)
+      const current = !head.steps.includes("former_city") && !head.steps.includes("renamed_ward");
+      if (head.skipped === 0 && head.cover > 0 && (found !== null || (!many && current)))
+        readTo = keyOf(head.codes);
     }
   }
   // 市区町村が決まらず番号まで読めなければ、京都の通り名 (「四条通烏丸東入」) を読み飛ばして町名を探す。
