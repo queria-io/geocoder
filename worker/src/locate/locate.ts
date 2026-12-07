@@ -87,8 +87,8 @@ const better = (a: Option["score"], b: Option["score"]): boolean => {
 
 /** 区域の名前の頭の部分で、区域になっているもの (長い順) */
 const parentAreas = (k: string, areas: ReadonlyMap<string, Area>): string[] =>
-  Array.from({ length: k.length - 1 }, (_, i) => k.slice(0, k.length - 1 - i)).filter((p) =>
-    areas.has(p),
+  Array.from({ length: Math.max(0, k.length - 1) }, (_, i) => k.slice(0, k.length - 1 - i)).filter(
+    (p) => areas.has(p),
   );
 
 const options = (
@@ -236,7 +236,8 @@ export const locate = (
     if (s === 1 && best?.located.number) break;
     // 頭から読んだ区域の名前の途中から始まる区域 (「東本町」の「本町」) は読まない
     if (s > 0 && s < head) continue;
-    for (let e = r.length; e > s; e--) {
+    // 名前の無い区域 (町字の無い市区町村の、市区町村そのものの区域) は住所の頭でだけ読む
+    for (let e = r.length; e > s || (s === 0 && e === 0); e--) {
       if (!areas.has(r.slice(s, e))) continue;
       for (const o of options(r, marked, s, e, areas, numbers))
         if (best === null || better(o.score, best.score)) best = o;
@@ -250,7 +251,7 @@ export const candidates = (rest: string, areas: ReadonlyMap<string, Area>): stri
   const { marked, plain: r } = prepared(rest);
   const keys = new Set<string>();
   for (let s = 0; s < r.length; s++)
-    for (let e = r.length; e > s; e--) {
+    for (let e = r.length; e > s || (s === 0 && e === 0); e--) {
       const k = r.slice(s, e);
       const a = areas.get(k);
       // 後ろに丁目の印の無い数字が無ければ番号を引かない (options は丁目と書かれた数字を番号として読まない)

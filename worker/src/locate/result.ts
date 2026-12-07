@@ -224,6 +224,56 @@ export const atPref = (r: MatchedResult, pref: PrefRow | undefined): MatchedResu
  * 区域に当たらなければ市区町村の点を返す。住所の書き方から 1 つに決められない番号 (甲乙丙丁の違いだけ) は、
  * 候補をすべて返し、candidates にその数を入れる
  */
+/** 市区町村 lgCode の中で、住所の残り rest から区域と番号を引く (市区町村名より後ろをもう切り出したもの) */
+export const locateIn = async (
+  lgCode: string,
+  rest: string,
+  deps: LocateDeps,
+): Promise<Located | null> => {
+  const index = await deps.index(lgCode);
+  const key = `${lgCode}\t${rest}`;
+  const run = async () => {
+    const keys = candidates(rest, index.areas);
+    const loaded = await loadNumbers(deps, index, lgCode, keys);
+    return locate(rest, index.areas, (k) => loaded.get(k) ?? EMPTY_NUMBERS);
+  };
+  const kept = deps.memo?.get(key) ?? run();
+  deps.memo?.set(key, kept);
+  return kept;
+};
+
+/** locateIn で引いた区域と番号を答えの形に。r は市区町村まで決めた答え */
+export const resultOf = async (
+  r: MatchedResult,
+  found: Located,
+  lgCode: string,
+  rest: string,
+  deps: LocateDeps,
+): Promise<MatchedResult[]> => {
+  const index = await deps.index(lgCode);
+  const plain = rest.replaceAll(CHOME, "-");
+  const all = [found, ...(found.others ?? [])].map((f) => withTown(f, index));
+  const results = await Promise.all(
+    all.map((f) => toResult(r, f, deps, lgCode, plain, index.areas.get(f.area)?.name ?? null)),
+  );
+  return all.length > 1
+    ? results.map((x) => ({ ...x, candidates: (r.candidates ?? 1) * all.length }))
+    : results;
+};
+
+/**
+ * 町字に結び付かない区域 (位置参照情報にだけある小字「千波町中山」など) は、名前の頭が一致する最も長い町字の区域
+ * (「千波町」) の町字にする
+ */
+const withTown = (f: Located, index: CityIndex): Located => {
+  if (f.machiazaId !== null) return f;
+  for (let i = f.area.length - 1; i > 0; i--) {
+    const m = index.areas.get(f.area.slice(0, i))?.machiazaId;
+    if (m) return { ...f, machiazaId: m };
+  }
+  return f;
+};
+
 export const withLocated = async (
   r: MatchedResult,
   address: string,
@@ -247,7 +297,7 @@ export const withLocated = async (
   // 照合できなかった部分には丁目の印を残さない
   const plain = rest.replaceAll(CHOME, "-");
   if (found === null) return [atCity(r, city, plain.replace(/^-+|-+$/g, ""))];
-  const all = [found, ...(found.others ?? [])];
+  const all = [found, ...(found.others ?? [])].map((f) => withTown(f, index));
   const results = await Promise.all(
     all.map((f) => toResult(r, f, deps, lgCode, plain, index.areas.get(f.area)?.name ?? null)),
   );

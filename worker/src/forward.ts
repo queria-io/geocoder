@@ -65,7 +65,10 @@ import {
   type MatchAreaRow,
   type MatchNumberRow,
 } from "./locate/index";
-import { atPref, type LocateDeps, withLocated } from "./locate/result";
+import { atPref, type LocateDeps, locateIn, resultOf, withLocated } from "./locate/result";
+import { read, treeOf, type Tree } from "./read";
+import { norm } from "./locate/norm";
+import { emptyIDs, emptyMachiaza, emptySA, FormatAddress } from "./model/model";
 import { stepIf } from "./evidence";
 import type { CodeDeps, LinkRow, SmallAreaRow } from "./codes";
 import {
@@ -90,6 +93,8 @@ export type ForwardEnv = {
   DATA_SOURCE: string;
   /** FDL のバージョンを固定するときの ID。空なら refs/heads/main に従う */
   DATA_PIN?: string;
+  /** "upstream" なら abr-geocoder の移植で読む (比較用)。既定は名前の木 (src/read.ts) */
+  READER?: string;
   /** 応答のあとも裏の処理を続ける (ctx.waitUntil) */
   waitUntil?: (p: Promise<unknown>) => void;
 };
@@ -203,6 +208,8 @@ type Built = {
   hasIndex: boolean;
   /** 地域コードの対応 (code_link・small_area) があるか。無いバージョンでは /v1/codes が答えない */
   hasCodes: boolean;
+  /** 名前の木 (市区町村と旧市区町村名)。isolate の中で 1 回だけ作る */
+  tree: () => Promise<Tree>;
   /** 市区町村コードの履歴 (4,000 行ほど) を丸ごと読む。isolate の中で 1 回だけ読む。表が無いバージョンでは null */
   cityHistory: () => Promise<CityHistory | null>;
 };
@@ -262,6 +269,13 @@ const build = async (opener: Opener, { tables }: Resolved, prefetch: boolean): P
     prefetch,
     hasIndex: tables.match_area.length > 0 && tables.match_number.length > 0,
     hasCodes: tables.code_link.length > 0 && tables.small_area.length > 0,
+    tree: onceOnly(async () => {
+      const files = await open("former_city", {}, opener.files());
+      const rows = await Promise.all(
+        files.map((t) => readRows<FormerCityRow>(t, { columns: FORMER_CITY_COLUMNS })),
+      );
+      return treeOf(cities, rows.flat());
+    }),
     cityHistory: onceOnly(async () => {
       if (tables.city_history.length === 0) return null;
       const files = await open("city_history", {}, opener.files());
@@ -492,6 +506,33 @@ export const geocode = async (
     : async (r: MatchedResult) => [r];
   const inArea = areaFilter(built.cities, area);
   const cities = built.cities.filter((c) => inArea(c.lgCode));
+  if (env.READER !== "upstream") {
+    const found = (
+      await read(
+        {
+          tree: await built.tree(),
+          names: s.names,
+          locate: (code, rest) => locateIn(code, rest, s.locate),
+          result: (r, f, code, rest) => resultOf(r, f, code, rest, s.locate),
+        },
+        address,
+      )
+    ).filter((x) => inArea(x.ids.lg_code));
+    console.log(JSON.stringify({ geocode: true, cold, ...stats }));
+    const a = norm(address);
+    const pref = built.prefs.find((p) => a.includes(norm(p.prefName)));
+    const results =
+      found.length > 0
+        ? found.slice(0, limit)
+        : pref && inArea(pref.lgCode)
+          ? [atPref(prefOnly(pref.lgCode, pref.prefName), pref)]
+          : [];
+    const postalCode = async (r: MatchedResult) =>
+      r.ids.lg_code && r.ids.machiaza_id
+        ? ((await s.town(r.ids.lg_code, r.ids.machiaza_id))?.postCode ?? null)
+        : null;
+    return { results, postalCode };
+  }
   // 地域で絞るときは、地域の外の候補で limit が埋まらないよう、上流からは上限まで受け取る
   const upstream = await match(address, area === undefined ? limit : MAX_LIMIT);
   // 旧市区町村名からの読み直しは、上流の候補ごとに同じ住所を照合し直すことがあるので、住所ごとに 1 回だけ流す
@@ -580,6 +621,20 @@ export const geocode = async (
       ? ((await s.town(r.ids.lg_code, r.ids.machiaza_id))?.postCode ?? null)
       : null;
   return { results: found, postalCode };
+};
+
+const prefOnly = (lgCode: string, prefName: string): MatchedResult => {
+  const sa = { ...emptySA(), pref: prefName };
+  return {
+    matched_address: FormatAddress(sa),
+    unmatched_address: null,
+    match_level: "pref",
+    score: 0,
+    ids: { ...emptyIDs(), lg_code: lgCode },
+    structured_address: sa,
+    coordinates: null,
+    machiaza: emptyMachiaza(),
+  };
 };
 
 /** 座標の近くの住所。lgCode は境界タイルで決めた市区町村 (6 桁) */

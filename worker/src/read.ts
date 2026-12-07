@@ -1,0 +1,369 @@
+// 住所を名前の木で読む。木は 都道府県 > 郡 > 市 > 区 > 区域 (大字・丁目・小字) > 番号。規則は次の 4 つだけ:
+//   1. 住所と木の名前の両方に同じ正規化 (locate/norm.ts) を当て、文字列の一致で引く
+//   2. 住所を頭から読み、木を上から下へたどる。どの階層も省いてよい (省いた上の階層は下の名前から決まる)。
+//      旧市区町村名・旧区名は今の市区町村の別名として木に載せる
+//   3. 木に無い文字は読み飛ばしてよい。今の都道府県・郡・市区町村の名前を含む文字は読み飛ばさない
+//   4. 読み方が複数あれば、一致した文字数の多いもの、読み飛ばしの少ないもの、細かい階層まで読めたもの、点の優先順の高いもの、
+//      人口の多い市区町村の順に採る。市区町村だけが違って同じ強さの読み方は、全部を候補として返す
+import { emptyIDs, emptyMachiaza, emptySA, FormatAddress, type MatchedResult } from "./model/model";
+import type { CityResult } from "./repository/types";
+import type { Located } from "./locate/locate";
+import { norm } from "./locate/norm";
+import { keysOf, MAX_LIMIT, townNameOf, type TownNameRow } from "./no_city";
+import type { FormerCityRow } from "./former_city";
+import { RENAMED_WARDS } from "./renamed_ward";
+import type { Step } from "./evidence";
+
+/** 木の名前 1 つが指す市区町村 (区のある市は区)。alt は名前の後ろを読まずに残す長さ (旧町村名は町字名の頭に残る) */
+type Node = { codes: ReadonlySet<string>; alt: number[] };
+
+export type Tree = {
+  names: ReadonlyMap<string, Node>;
+  /** 今の都道府県・郡・市区町村の名前 (読み飛ばさない名前) */
+  current: ReadonlySet<string>;
+  /** 浜松市の旧区名 */
+  renamed: ReadonlySet<string>;
+  longest: number;
+  cities: ReadonlyMap<string, CityResult>;
+};
+
+const add = (m: Map<string, Node>, name: string | null, codes: readonly string[], alt = 0) => {
+  const k = norm(name);
+  if (k === "" || codes.length === 0) return;
+  const prev = m.get(k);
+  m.set(k, {
+    codes: new Set([...(prev?.codes ?? []), ...codes]),
+    alt: [...new Set([...(prev?.alt ?? []), ...(alt > 0 ? [alt] : [])])],
+  });
+};
+
+/** 市区町村の表と旧市区町村名の表から木の名前を作る。区のある市の行 (区の無い行) は区に置き換える */
+export const treeOf = (cities: readonly CityResult[], formers: readonly FormerCityRow[]): Tree => {
+  const withWards = new Set(cities.filter((c) => c.ward).map((c) => c.pref + c.city));
+  const leaves = cities.filter((c) => c.ward || !withWards.has(c.pref + c.city));
+  const codesBy = (key: (c: CityResult) => string | null) =>
+    Map.groupBy(
+      leaves.filter((c) => key(c)),
+      (c) => key(c) as string,
+    );
+  const m = new Map<string, Node>();
+  for (const [k, cs] of codesBy((c) => c.pref))
+    add(
+      m,
+      k,
+      cs.map((c) => c.lgCode),
+    );
+  for (const [k, cs] of codesBy((c) => c.county))
+    add(
+      m,
+      k,
+      cs.map((c) => c.lgCode),
+    );
+  for (const [k, cs] of codesBy((c) => c.city))
+    add(
+      m,
+      k,
+      cs.map((c) => c.lgCode),
+    );
+  for (const [k, cs] of codesBy((c) => c.ward))
+    add(
+      m,
+      k,
+      cs.map((c) => c.lgCode),
+    );
+  const current = new Set(m.keys());
+  const byCode = new Map(leaves.map((c) => [c.lgCode, c]));
+  for (const f of formers)
+    add(m, f.name, byCode.has(f.lg_code) ? [f.lg_code] : [], norm(f.town_prefix).length);
+  for (const [old, now] of RENAMED_WARDS)
+    add(
+      m,
+      old,
+      leaves.filter((c) => now.includes(c.city + (c.ward ?? ""))).map((c) => c.lgCode),
+    );
+  return {
+    names: m,
+    current,
+    renamed: new Set([...RENAMED_WARDS.keys()].map((old) => norm(old))),
+    longest: Math.max(...[...m.keys()].map((k) => k.length)),
+    cities: byCode,
+  };
+};
+
+/** 文字列に今の都道府県・郡・市区町村の名前を含むか (読み飛ばしてよいかの判定) */
+const named = (tree: Tree, s: string) =>
+  Array.from(s, (_, i) => i).some((i) =>
+    Array.from({ length: Math.min(s.length, i + tree.longest) - i }, (_, j) =>
+      s.slice(i, i + j + 1),
+    ).some((x) => tree.current.has(x)),
+  );
+
+/** 住所の頭の市区町村の部分の読み方。end は読んだ所 (正規化した住所の位置)、cover は一致した文字数 */
+type Head = {
+  codes: ReadonlySet<string> | null;
+  end: number;
+  cover: number;
+  skipped: number;
+  /** 読み替えた名前の種類と、名前の間の読み飛ばし (根拠の段) */
+  steps: Step[];
+};
+
+/** 名前 1 つを読んだときの根拠の段。今の名前なら無し */
+const stepOf = (tree: Tree, name: string): Step[] =>
+  tree.current.has(name) ? [] : tree.renamed.has(name) ? ["renamed_ward"] : ["former_city"];
+
+const intersect = (a: ReadonlySet<string> | null, b: ReadonlySet<string>) =>
+  a === null ? b : new Set([...b].filter((x) => a.has(x)));
+
+/** 最も長く一致する名前で、今の市区町村の候補と重なるもの */
+const longestAt = (tree: Tree, a: string, s: number, codes: ReadonlySet<string> | null) => {
+  for (let e = Math.min(a.length, s + tree.longest); e > s; e--) {
+    const node = tree.names.get(a.slice(s, e));
+    if (!node) continue;
+    const next = intersect(codes, node.codes);
+    if (next.size > 0) return { e, node, next };
+  }
+  return null;
+};
+
+/**
+ * 頭の市区町村の部分の読み方を全部。名前は続けて書かれたものをたどり、名前の前の文字と、市区町村が 1 つに
+ * 決まる前の名前の間の文字 (「兵庫県戸市東灘区」の「戸市」) は読み飛ばしてよい
+ */
+export const heads = (tree: Tree, a: string): Head[] => {
+  const out: Head[] = [{ codes: null, end: 0, cover: 0, skipped: 0, steps: [] }];
+  const next = (from: number, codes: ReadonlySet<string> | null) => {
+    for (let s = from; s < a.length; s++) {
+      const hit = longestAt(tree, a, s, codes);
+      if (hit) return { s, ...hit };
+      if (codes?.size === 1) return null;
+    }
+    return null;
+  };
+  let codes: ReadonlySet<string> | null = null;
+  let cover = 0;
+  let skipped = 0;
+  let steps: Step[] = [];
+  for (let hit = next(0, null); hit; hit = next(hit.e, codes)) {
+    skipped += hit.s - (out.at(-1)?.end ?? 0);
+    steps = [
+      ...new Set([
+        ...steps,
+        ...stepOf(tree, a.slice(hit.s, hit.e)),
+        ...(skipped > 0 && (out.at(-1)?.cover ?? 0) > 0 ? (["name_skipped"] as const) : []),
+      ]),
+    ];
+    cover += hit.e - hit.s;
+    codes = hit.next;
+    // 名前を全部町字名に残す読み方は、前を読み飛ばしてまでは採らない (町名を住所のどこからでも探すことになる)
+    const gap = hit.s - (out.at(-1)?.end ?? 0);
+    for (const alt of hit.node.alt)
+      if (hit.e - alt > hit.s || gap === 0)
+        out.push({ codes, end: hit.e - alt, cover: cover - alt, skipped, steps });
+    out.push({ codes, end: hit.e, cover, skipped, steps });
+  }
+  return out;
+};
+
+export type ReadDeps = {
+  tree: Tree;
+  /** 町名の索引 (頭 2 文字の鍵) */
+  names: (key: string) => Promise<TownNameRow[]>;
+  /** 市区町村 lgCode の中で、住所の残り rest から区域と番号を引く */
+  locate: (lgCode: string, rest: string) => Promise<Located | null>;
+  /** 引いた区域と番号を答えの形に */
+  result: (
+    r: MatchedResult,
+    found: Located,
+    lgCode: string,
+    rest: string,
+  ) => Promise<MatchedResult[]>;
+};
+
+/** 正規化した住所の位置 end に当たる、元の住所の位置 */
+const rawAt = (raw: string, end: number) => {
+  for (let i = 0; i <= raw.length; i++) if (norm(raw.slice(0, i), true).length >= end) return i;
+  return raw.length;
+};
+
+/**
+ * 市区町村が 1 つに決まらないとき、続く町名を持つ市区町村に絞る (町名の索引)。町名の後ろの番号がその町にある
+ * 市区町村、人口の多い市区町村の順に MAX_LIMIT まで
+ */
+type TownHit = { code: string; len: number; num: boolean };
+
+const townHits = async (
+  deps: ReadDeps,
+  raw: string,
+  rest: string,
+  codes: ReadonlySet<string> | null,
+): Promise<TownHit[]> => {
+  const head = townNameOf(raw);
+  const keys = [...new Set([...keysOf(head), ...keysOf(head.replace(/^(小字|字)/, ""))])];
+  const rows = (await Promise.all(keys.map(deps.names))).flat();
+  const plain = rest.replaceAll("=", "-");
+  const hits = rows.flatMap((r) => {
+    const name = norm(r.name);
+    if (!plain.startsWith(name) || (codes !== null && !codes.has(r.lg_code))) return [];
+    const n = /^-?([0-9]+)/.exec(plain.slice(name.length))?.[1];
+    return [
+      {
+        code: r.lg_code,
+        len: name.length,
+        num: n !== undefined && (r.numbers ?? []).includes(Number(n)),
+      },
+    ];
+  });
+  const pop = (c: string) => deps.tree.cities.get(c)?.population ?? 0;
+  const best = [...Map.groupBy(hits, (h) => h.code)].map(([code, hs]) => ({
+    code,
+    len: Math.max(...hs.map((h) => h.len)),
+    num: hs.some((h) => h.num),
+  }));
+  return best.toSorted(
+    (x, y) => Number(y.num) - Number(x.num) || y.len - x.len || pop(y.code) - pop(x.code),
+  );
+};
+
+/**
+ * 市区町村が 1 つに決まらないとき、続く町名を持つ市区町村に絞る (町名の索引)。町名の後ろの番号がその町にある
+ * 市区町村、長い町名の市区町村、人口の多い市区町村の順に MAX_LIMIT まで
+ */
+const byTown = async (
+  deps: ReadDeps,
+  raw: string,
+  rest: string,
+  codes: ReadonlySet<string> | null,
+): Promise<string[]> =>
+  (await townHits(deps, raw, rest, codes)).slice(0, MAX_LIMIT).map((h) => h.code);
+
+const atCity = (c: CityResult): MatchedResult => {
+  const sa = { ...emptySA(), pref: c.pref, county: c.county, city: c.city, ward: c.ward };
+  return {
+    matched_address: FormatAddress(sa),
+    unmatched_address: null,
+    match_level: "city",
+    score: 0,
+    ids: { ...emptyIDs(), lg_code: c.lgCode },
+    structured_address: sa,
+    coordinates: c.lon != null && c.lat != null ? [c.lon, c.lat] : null,
+    coordinate_level: "city",
+    machiaza: emptyMachiaza(),
+  };
+};
+
+type Tried = {
+  code: string;
+  head: Head;
+  rest: string;
+  found: Located | null;
+  score: number[];
+  steps: Step[];
+};
+
+/** 一致した文字数 (区域と番号)。住所の残りのうち、読み飛ばした文字と後ろの読まなかった部分を除いたもの */
+const consumed = (rest: string, f: Located | null) => {
+  const len = (x: string) => x.replace(/^-+|-+$/g, "").length;
+  return f === null ? 0 : len(rest) - len(f.rest) - f.via.skipped.length - f.via.start;
+};
+
+/** 区域の前と、区域と番号の間で読み飛ばした文字に木の名前があるか */
+const skipsName = (tree: Tree, rest: string, f: Located) =>
+  named(tree, rest.slice(0, f.via.start) + "\u0000" + f.via.skipped);
+
+const keyOf = (codes: ReadonlySet<string> | null) =>
+  codes === null ? "" : [...codes].sort().join();
+
+export const read = async (deps: ReadDeps, address: string): Promise<MatchedResult[]> => {
+  const a = norm(address, true);
+  const tried: Tried[] = [];
+  // 頭の市区町村の部分を長く読めた読み方から試し、読み飛ばし無しで区域まで読めたら、それより短い読み方は試さない
+  let readTo: string | undefined;
+  for (const head of heads(deps.tree, a).toReversed()) {
+    if (readTo !== undefined && keyOf(head.codes) !== readTo) continue;
+    const rest = a.slice(head.end);
+    const many = head.codes === null || head.codes.size > 1;
+    const codes = many
+      ? await byTown(deps, address.slice(rawAt(address, head.end)), rest, head.codes)
+      : [...(head.codes as ReadonlySet<string>)];
+    for (const code of codes) {
+      const hit = await deps.locate(code, rest);
+      const found = hit && !skipsName(deps.tree, rest, hit) ? hit : null;
+      const c = consumed(rest, found);
+      tried.push({
+        code,
+        head,
+        rest,
+        found,
+        steps: [...head.steps, ...(many ? (["city_inferred"] as const) : [])],
+        score: [
+          head.cover + c,
+          -(head.skipped + (found?.via.skipped.length ?? 0) + (found?.via.start ?? 0)),
+          found === null ? 0 : found.number === null ? 1 : 2,
+          -(found?.number?.rank ?? 9),
+          deps.tree.cities.get(code)?.population ?? 0,
+        ],
+      });
+      if (found !== null && head.skipped === 0 && head.cover > 0) readTo = keyOf(head.codes);
+    }
+  }
+  // 市区町村が決まらず番号まで読めなければ、町名の前の文字 (京都の通り名など) を読み飛ばして町名を探す
+  const last = heads(deps.tree, a)
+    .filter((h) => h.codes === null || h.codes.size > 1)
+    .at(-1);
+  const toNumber = () => tried.some((t) => t.found?.number);
+  if (!tried.some((t) => t.found !== null && t.head.codes?.size === 1) && !toNumber() && last) {
+    const rest = a.slice(last.end);
+    const found = await Promise.all(
+      Array.from({ length: Math.max(0, rest.length - 1) }, async (_, i) => {
+        const p = i + 1;
+        const raw = address.slice(rawAt(address, last.end + p));
+        return (await townHits(deps, raw, rest.slice(p), last.codes)).map((h) => ({ ...h, p }));
+      }),
+    );
+    const hits = found.flat();
+    const rankOf = (h: TownHit) => Number(h.num) * 1000 + h.len;
+    const top = Math.max(...hits.map(rankOf));
+    for (const h of hits.filter((x) => rankOf(x) === top).slice(0, MAX_LIMIT)) {
+      const r = rest.slice(h.p);
+      const f = await deps.locate(h.code, r);
+      if (f === null || named(deps.tree, rest.slice(0, h.p)) || skipsName(deps.tree, r, f))
+        continue;
+      tried.push({
+        code: h.code,
+        head: { ...last, skipped: last.skipped + h.p },
+        steps: [...last.steps, "city_inferred", "kyoto_street_skipped"],
+        rest: r,
+        found: f,
+        score: [
+          last.cover + consumed(r, f),
+          -(last.skipped + h.p + f.via.skipped.length + f.via.start),
+          f.number === null ? 1 : 2,
+          -(f.number?.rank ?? 9),
+          deps.tree.cities.get(h.code)?.population ?? 0,
+        ],
+      });
+    }
+  }
+  if (tried.length === 0) return [];
+  const cmp = (x: number[], y: number[]) => {
+    const i = x.findIndex((v, j) => v !== y[j]);
+    return i < 0 ? 0 : y[i] - x[i];
+  };
+  const sorted = tried.toSorted((x, y) => cmp(x.score, y.score));
+  const best = sorted[0] as Tried;
+  // 人口だけが違う読み方は、市区町村を決められないので候補として全部返す
+  const ties = sorted.filter((t) => cmp(t.score.slice(0, 4), best.score.slice(0, 4)) === 0);
+  const uniq = [...new Map(ties.map((t) => [t.code, t])).values()];
+  const out = await Promise.all(
+    uniq.map(async (t) => {
+      const city = deps.tree.cities.get(t.code) as CityResult;
+      const base = { ...atCity(city), steps: t.steps };
+      if (t.found === null)
+        return [{ ...base, unmatched_address: t.rest === "" ? null : [t.rest] }];
+      return deps.result(base, t.found, t.code, t.rest);
+    }),
+  );
+  const flat = out.flat();
+  return uniq.length > 1 ? flat.map((x) => ({ ...x, candidates: uniq.length })) : flat;
+};
