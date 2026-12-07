@@ -20,6 +20,8 @@ describe("norm", () => {
     expect(norm("薭田野町")).toBe(norm("稗田野町"));
     expect(norm("萓田")).toBe(norm("萱田"));
     expect(norm("皷岡")).toBe(norm("鼓岡"));
+    expect(norm("下鶯野")).toBe(norm("下鴬野"));
+    expect(norm("弥富通")).toBe(norm("彌富通"));
   });
   it("漢数字の間の「の」は区切り", () => expect(norm("本町三の五")).toBe("本町3-5"));
   it("住所では丁目に印を付けられる", () =>
