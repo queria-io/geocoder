@@ -91,6 +91,12 @@ const kanjiNumber = (s: string): string => {
 };
 
 const KANJI_RUN = /[〇一二三四五六七八九十百千]+/g;
+
+/** Folds variant, old-form, simplified and radical kanji into the common form */
+export const foldVariants = (s: string): string => s.replace(ITAI_CHARS, (c) => ITAI[c]);
+
+/** Turns every run of kanji numerals into Arabic digits */
+export const kanjiNumerals = (s: string): string => s.replace(KANJI_RUN, kanjiNumber);
 // 「=」も区切りとして読む。「=」は丁目の印 (CHOME) に使うので、住所に書かれた「=」「＝」を印として読まない
 const DASH = /[-‐‑–—―−ー－ｰ﹣=]/g;
 const SEP_AFTER_DIGIT =

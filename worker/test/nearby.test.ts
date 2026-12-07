@@ -11,7 +11,6 @@ const town = (
   lon: number,
   rsdtdspCount = 0,
 ): BasicResult => ({
-  normalizedAddress: "",
   lgCode: "131016",
   machiazaId,
   rsdtAddrFlg: "1",
