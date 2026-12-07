@@ -1,4 +1,4 @@
-// abrg/internal/transform/kana.go の写し (upstream/UPSTREAM のコミット)
+// abrg/internal/transform/kana.go の写し
 
 // Go の unicode.Hiragana と同じ、Unicode の Hiragana の用字
 const hiragana = /\p{Script=Hiragana}/gu;

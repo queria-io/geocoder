@@ -1,4 +1,4 @@
-// abrg/internal/transform/kanji_numbers.go の写し (upstream/UPSTREAM のコミット)
+// abrg/internal/transform/kanji_numbers.go の写し
 import { IsKanjiNumeral } from "../util/char";
 
 const formalKanji: Record<string, string> = {

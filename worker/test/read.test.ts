@@ -1,0 +1,135 @@
+import { describe, expect, it } from "vitest";
+
+import type { Located } from "../src/locate/locate";
+import { heads, read, treeOf, type ReadDeps } from "../src/read";
+import type { CityResult } from "../src/repository/types";
+
+const city = (lgCode: string, pref: string, name: string, over: Partial<CityResult> = {}) => ({
+  lgCode,
+  pref,
+  county: null,
+  city: name,
+  ward: null,
+  lon: 0,
+  lat: 0,
+  population: 1,
+  ...over,
+});
+const CITIES: CityResult[] = [
+  city("281000", "兵庫県", "神戸市"),
+  city("281018", "兵庫県", "神戸市", { ward: "東灘区" }),
+  city("282014", "兵庫県", "姫路市"),
+  city("442011", "大分県", "大分市", { population: 5 }),
+  city("442046", "大分県", "日田市"),
+  city("402052", "福岡県", "飯塚市"),
+  city("212202", "岐阜県", "下呂市"),
+  city("373249", "香川県", "小豆島町", { county: "小豆郡" }),
+];
+const FORMERS = [
+  { name: "馬瀬村", town_prefix: "馬瀬", lg_code: "212202" },
+  { name: "西村", town_prefix: "西村", lg_code: "373249" },
+].map((f) => ({ ...f, name_key: "", pref_code: "", share: 1 }));
+const tree = treeOf(CITIES, FORMERS);
+
+/** 市区町村ごとの区域と、番号のある区域の番号 */
+const AREAS: Record<string, Record<string, string[]>> = {
+  "281018": { 住吉宮町: ["1"] },
+  "402052": { 大分: ["213"] },
+  "212202": { 馬瀬西村: [] },
+  "373249": { 西村甲: ["1450"] },
+};
+const at = (area: string, rest: string, number: string | null): Located => ({
+  point: [0, 0],
+  area,
+  machiazaId: null,
+  number:
+    number === null
+      ? null
+      : {
+          rank: 1,
+          point: [0, 0],
+          machiazaId: null,
+          pointType: "parcel",
+          source: "test",
+          parts: [number],
+        },
+  rest,
+  via: { start: 0, skipped: "", dropped: false, added: false, own: true },
+});
+const deps: ReadDeps = {
+  tree,
+  names: async () => [],
+  locate: async (code, rest) => {
+    const area = Object.keys(AREAS[code] ?? {}).find((a) => rest.startsWith(a));
+    if (area === undefined) return null;
+    const n = /^-?([0-9]+)/.exec(rest.slice(area.length))?.[1];
+    return (AREAS[code]?.[area] ?? []).includes(n ?? "")
+      ? at(area, "", n ?? null)
+      : at(area, rest.slice(area.length), null);
+  },
+  result: async (r, f) => [{ ...r, matched_address: (r.matched_address ?? "") + (f?.area ?? "") }],
+};
+const first = async (a: string) => (await read(deps, a))[0]?.matched_address;
+
+describe("heads", () => {
+  it("skips text between names until the city is one (a typo in the city name)", () => {
+    const h = heads(tree, "兵庫県戸市東灘区住吉宮町");
+    expect(h.at(-1)).toMatchObject({ codes: new Set(["281018"]), end: 8, skipped: 2 });
+  });
+});
+
+describe("read", () => {
+  it("reads the area and number under the city", async () => {
+    expect(await first("兵庫県神戸市東灘区住吉宮町1")).toBe("兵庫県神戸市東灘区住吉宮町");
+  });
+  it("returns the steps it used", async () => {
+    const [r] = await read(deps, "兵庫県戸市東灘区住吉宮町1");
+    expect(r?.steps).toEqual(["name_skipped"]);
+    const [f] = await read(deps, "岐阜県馬瀬村馬瀬西村");
+    expect(f?.steps).toEqual(["former_city"]);
+    // 住所の頭 (郵便番号) を読み飛ばしても、名前の間を読み飛ばしていなければ name_skipped は付けない
+    const [p] = await read(deps, "〒658-0053兵庫県神戸市東灘区住吉宮町1");
+    expect(p?.steps).toEqual([]);
+  });
+  it("skips a street name with a numeral before the town name", async () => {
+    // 「四条通」は正規化で「4条通」になる。番号でない数字の後ろの町名も探す
+    const kyoto = treeOf([city("261068", "京都府", "京都市", { ward: "下京区" })], []);
+    const hit = await read(
+      {
+        tree: kyoto,
+        names: async (k) =>
+          "長刀鉾町".startsWith(k) ? [{ name_key: k, name: "長刀鉾町", lg_code: "261068" }] : [],
+        locate: async (_c, rest) => (rest.startsWith("長刀鉾町") ? at("長刀鉾町", "", null) : null),
+        result: deps.result,
+      },
+      "四条通烏丸東入長刀鉾町10",
+    );
+    expect(hit.map((r) => r.ids.lg_code)).toEqual(["261068"]);
+  });
+  it("returns the designated city when no ward and no town of its wards is written", async () => {
+    const kobe = treeOf(
+      [
+        city("281000", "兵庫県", "神戸市"),
+        city("281018", "兵庫県", "神戸市", { ward: "東灘区" }),
+        city("281026", "兵庫県", "神戸市", { ward: "灘区" }),
+      ],
+      [],
+    );
+    const got = await read({ ...deps, tree: kobe }, "兵庫県神戸市");
+    expect(got.map((r) => r.ids.lg_code)).toEqual(["281000"]);
+    expect(await read({ ...deps, tree: kobe, allow: (c) => c !== "281000" }, "神戸市")).toEqual([]);
+  });
+  it("reads only the cities it is allowed to", async () => {
+    const only = await read({ ...deps, allow: (c) => c === "373249" }, "西村甲1450");
+    expect(only.map((r) => r.ids.lg_code)).toEqual(["373249"]);
+    expect(await read({ ...deps, allow: () => false }, "下呂市馬瀬西村1450")).toEqual([]);
+  });
+  it("does not skip a city name to reach a town of another city", async () => {
+    // 「大分」は飯塚市の町名だが、「県日田市」を読み飛ばさないと番号に届かない
+    expect(await first("大分県日田市藤山町213")).toBe("大分県日田市");
+  });
+  it("does not skip text before a former name that is wholly kept for the town name", async () => {
+    // 「西村」は小豆島町の旧村名で町名の頭にも残る。「馬瀬」を読み飛ばして読まない
+    expect(await first("下呂市馬瀬西村1450")).toBe("岐阜県下呂市馬瀬西村");
+  });
+});

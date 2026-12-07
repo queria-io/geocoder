@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { cityPoint, keptSteps, locateSteps, pointOf, stepIf, withStep } from "../src/evidence";
+import { cityPoint, locateSteps, pointOf } from "../src/evidence";
 import type { Located } from "../src/locate/locate";
 import { atPref } from "../src/locate/result";
 import { emptyIDs, emptyMachiaza, emptySA, type MatchedResult } from "../src/model/model";
@@ -20,19 +20,6 @@ const result = (over: Partial<MatchedResult> = {}): MatchedResult => ({
 const via = { start: 0, skipped: "", dropped: false, added: false, own: null };
 
 describe("steps", () => {
-  it("同じ段は 1 回だけ足す", () => {
-    const r = withStep(result(), "city_inferred");
-    expect(withStep(r, "city_inferred")).toBe(r);
-    expect(withStep(r, "number_tail").steps).toEqual(["city_inferred", "number_tail"]);
-  });
-
-  it("結果が変わらなければ段を足さず、変われば前の段を引き継いで足す", () => {
-    const before = result({ steps: ["city_inferred"] });
-    expect(stepIf(before, before, "aza_skipped")).toBe(before);
-    const after = result({ score: 0.9 });
-    expect(stepIf(before, after, "aza_skipped").steps).toEqual(["city_inferred", "aza_skipped"]);
-  });
-
   it("区域の照合で使った段を、読み方から決める", () => {
     expect(locateSteps({ via } as Located)).toEqual([]);
     expect(
@@ -98,16 +85,6 @@ describe("pointOf", () => {
       }) as Located;
     expect(pointOf(area(true), "011011", "0001000")?.point_type).toBe("machiaza");
     expect(pointOf(area(false), "011011", "0001000")?.point_type).toBe("machiaza_derived");
-  });
-});
-
-describe("keptSteps", () => {
-  it("区域と番号を当て直す段は、索引で引き直したら外す", () => {
-    expect(keptSteps(["former_city", "aza_skipped", "city_inferred", "number_tail"])).toEqual([
-      "former_city",
-      "city_inferred",
-    ]);
-    expect(keptSteps(undefined)).toEqual([]);
   });
 });
 

@@ -1,4 +1,4 @@
-// abrg/internal/util/char.go の写し (upstream/UPSTREAM のコミット)
+// abrg/internal/util/char.go の写し
 import { IsASCIIDigit, IsKatakanaNumberChar } from "../char/char";
 
 const kanjiNumerals = new Set(Array.from("一二三四五六七八九十〇零百千壱弐参肆伍陸漆捌玖拾"));

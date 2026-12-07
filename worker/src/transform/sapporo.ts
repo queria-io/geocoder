@@ -1,4 +1,4 @@
-// abrg/internal/transform/sapporo.go の写し (upstream/UPSTREAM のコミット)
+// abrg/internal/transform/sapporo.go の写し
 import { AddColon } from "./colon";
 
 // 札幌の「北N西M」「南N東M」は「北N条西M丁目」の略。書き手が残した丁目や、略で丁目の代わりに置いた

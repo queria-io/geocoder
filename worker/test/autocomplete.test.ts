@@ -2,7 +2,7 @@ import { exports } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 
 import { type AutocompleteDeps, autocomplete, normalizeInput } from "../src/autocomplete";
-import type { CityRow, PrefRow } from "../src/repository/memory";
+import type { CityRow, PrefRow } from "../src/repository/types";
 import type { ParcelRow } from "../src/repository/parcel";
 import type { RsdtdspRow } from "../src/repository/rsdtdsp";
 import type { BasicResult } from "../src/repository/types";

@@ -1,4 +1,4 @@
-// abrg/internal/transform/special_chars.go の写し (upstream/UPSTREAM のコミット)
+// abrg/internal/transform/special_chars.go の写し
 // NFKC が扱わない文字と異体字をそろえる
 import specialCharsData from "./special_chars.tsv";
 
