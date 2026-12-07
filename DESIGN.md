@@ -9,7 +9,7 @@ Queria Geocoder の改修で守る 5 つの観点と、それぞれの検証方�
 - 市区町村までの照合は、都道府県・郡・市区町村・区の名前の木で住所を読む（[`worker/src/read.ts`](worker/src/read.ts)）。規則は [BENCHMARK.md](BENCHMARK.md#queria-geocoder-の照合の規則) の 4 つだけにし、照合に失敗したときだけ実行する段は追加しない
 - 市区町村より後（町字・番号・座標）は、照合の索引（`match_area`・`match_number`）を [`worker/src/locate/`](worker/src/locate/locate.ts) の規則で引く。規則の一覧は [BENCHMARK.md](BENCHMARK.md#queria-geocoder-の照合の規則) にある。規則を追加するときは、この一覧に 1 文で追加できるものに限る
 - 代表点が不足している箇所は、照合規則より先にオープンデータの点の追加で補う
-- 検証方法: Worker またはデータのモデルを変更する PR は、精度チェック（[`accuracy.yml`](.github/workflows/accuracy.yml)）を通す。変更したモデルとその下流の表だけを再構築し、PR の Worker でベンチマークの住所を照合して本番の結果と比較する
+- 検証方法: Worker またはデータのモデルを変更する PR は、精度チェック（[`accuracy.yml`](.github/workflows/accuracy.yml)）を通す。モデルを変更した PR では表を再構築し、PR の Worker でベンチマークの住所を照合して、main で最後に計測した結果と比較する
 
 ## 2. 処理速度
 
