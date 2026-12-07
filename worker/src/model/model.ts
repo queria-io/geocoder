@@ -17,7 +17,6 @@ export const UnknownMachiazaID = "0000000";
 export const MaxChomeNumber = 100;
 
 export type Category = "all" | "basic" | "rsdtdsp" | "parcel";
-export type { NormalizeCategory } from "../normalize/address_type";
 
 export type MatchQuery = { address: string; category: Category; pref: string; limit: number };
 

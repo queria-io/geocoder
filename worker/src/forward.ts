@@ -12,7 +12,6 @@ import {
   type Store,
 } from "@queria-io/fdl-js";
 import { englishAddress, type Roma } from "./english";
-import { BasicNormalizeInput } from "./normalize/input";
 
 import { assetsStore, openFile, readWhere, valueOf } from "./data/parquet";
 import {
@@ -460,38 +459,43 @@ export const geocode = async (
   english: (r: MatchedResult) => Promise<string | null>;
 }> => {
   // 空の住所と長すぎる住所は照合しない (一括の住所は API で長さを検証しない。照合の計算量は住所の長さの 3 乗で増える)
-  BasicNormalizeInput(address);
+  checkAddress(address);
   startRequest();
   const cold = cached === null;
   const built = await builtFor(env);
   const s = session(built);
   const inArea = areaFilter(built.cities, area);
-  const found = (
-    await read(
-      {
-        tree: await built.tree(),
-        allow: inArea,
-        names: s.names,
-        locate: (code, rest) => locateIn(code, rest, s.locate),
-        result: (r, f, code, rest) => resultOf(r, f, code, rest, s.locate),
-      },
-      address,
-    )
-  ).filter((x) => inArea(x.ids.lg_code));
+  const a = norm(address);
+  // 住所のいちばん前に書かれた都道府県名。住所全体と一致したら、市区町村以下は推定しない
+  const pref = built.prefs
+    .map((p) => {
+      const name = norm(p.prefName);
+      return { p, at: a.indexOf(name), exact: a === name };
+    })
+    .filter((x) => x.at >= 0)
+    .sort((x, y) => x.at - y.at)[0];
+  const found = pref?.exact
+    ? []
+    : (
+        await read(
+          {
+            tree: await built.tree(),
+            allow: inArea,
+            names: s.names,
+            locate: (code, rest) => locateIn(code, rest, s.locate),
+            result: (r, f, code, rest) => resultOf(r, f, code, rest, s.locate),
+          },
+          address,
+        )
+      ).filter((x) => inArea(x.ids.lg_code));
   // ログには住所を書かない。読んだ量と時間だけ (住所と結果は src/request_log.ts で別に記録する)
   console.log(JSON.stringify({ geocode: true, cold, ...stats }));
   // 市区町村まで読めなければ、住所に書かれた都道府県の代表点を返す
-  const a = norm(address);
-  // 住所のいちばん前に書かれた都道府県名
-  const pref = built.prefs
-    .map((p) => ({ p, at: a.indexOf(norm(p.prefName)) }))
-    .filter((x) => x.at >= 0)
-    .sort((x, y) => x.at - y.at)[0]?.p;
   const results =
     found.length > 0
       ? found.slice(0, limit)
-      : pref && inArea(pref.lgCode)
-        ? [atPref(prefOnly(pref.lgCode, pref.prefName), pref)]
+      : pref && inArea(pref.p.lgCode)
+        ? [atPref(prefOnly(pref.p.lgCode, pref.p.prefName), pref.p)]
         : [];
   const postalCode = async (r: MatchedResult) =>
     r.ids.lg_code && r.ids.machiaza_id
@@ -551,6 +555,27 @@ export const autocompleteDeps = async (env: ForwardEnv): Promise<AutocompleteDep
 };
 
 /** コードの対応表が無いバージョン (表を足す前) を読んでいる */
+export const MAX_ADDRESS_LENGTH = 100;
+
+export class ErrEmptyAddress extends Error {
+  constructor() {
+    super("address cannot be empty");
+  }
+}
+
+export class ErrAddressTooLong extends Error {
+  constructor() {
+    super(`address too long: max ${MAX_ADDRESS_LENGTH} characters`);
+  }
+}
+
+/** Rejects an address that is empty or longer than MAX_ADDRESS_LENGTH characters, spaces collapsed */
+const checkAddress = (address: string): void => {
+  const s = address.normalize("NFKC").replace(/\s+/g, " ").trim();
+  if (s === "") throw new ErrEmptyAddress();
+  if (Array.from(s).length > MAX_ADDRESS_LENGTH) throw new ErrAddressTooLong();
+};
+
 export class ErrNoCodeTables extends Error {}
 
 /** /v1/codes が読む口 (src/codes.ts)。対応は体系とコードの頭 2 桁、小地域は都道府県ごとのファイルから引く */

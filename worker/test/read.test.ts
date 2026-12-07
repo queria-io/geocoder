@@ -120,6 +120,21 @@ describe("read", () => {
     );
     expect(hit).toEqual([]);
   });
+  it("does not search towns nationwide once the city is read by its current name", async () => {
+    const looked: string[] = [];
+    const hit = await read(
+      {
+        ...deps,
+        names: async (k) => {
+          looked.push(k);
+          return [];
+        },
+      },
+      "兵庫県姫路市5721-1811",
+    );
+    expect(hit.map((r) => r.ids.lg_code)).toEqual(["282014"]);
+    expect(looked).toEqual([]);
+  });
   it("returns the designated city when no ward and no town of its wards is written", async () => {
     const kobe = treeOf(
       [
