@@ -17,7 +17,11 @@ SELECT
     {{ half_width('ward_name') }} AS ward_name,
     ST_X(geometry) AS lng,
     ST_Y(geometry) AS lat,
-    CAST(p.population AS BIGINT) AS population
+    CAST(p.population AS BIGINT) AS population,
+    pref_name_roma,
+    county_name_roma,
+    city_name_roma,
+    ward_name_roma
 FROM {{ ref('stg_address_br_city') }}
 LEFT JOIN population p ON p.area = left(lg_code, 5)
 ORDER BY lg_code

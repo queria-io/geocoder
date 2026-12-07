@@ -46,7 +46,7 @@ describe("coordinatesLevel", () => {
   });
 });
 
-const none = { postal_code: null, estat_small_area_code: null };
+const none = { postal_code: null, estat_small_area_code: null, matched_address_en: null };
 
 describe("forwardAnswer", () => {
   it("既定は最小限の項目だけ", () => {
@@ -61,6 +61,7 @@ describe("forwardAnswer", () => {
     );
     expect(Object.keys(r)).toEqual([
       "matched_address",
+      "matched_address_en",
       "unmatched_address",
       "lat",
       "lng",

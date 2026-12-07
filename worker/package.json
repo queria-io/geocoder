@@ -6,6 +6,8 @@
   "scripts": {
     "deploy": "pnpm build && wrangler deploy",
     "dev": "pnpm build:web && wrangler dev -c wrangler.dev.jsonc",
+    "self-host": "pnpm build:web && wrangler deploy -c wrangler.self-host.jsonc",
+    "mirror": "uvx --from 'fdl-cli[s3]' fdl mirror https://data.queria.io/datasets/queria/geocoder/ s3://${R2_BUCKET:-geocoder-data}/datasets/queria/geocoder/",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "check": "oxlint && oxfmt --check .",

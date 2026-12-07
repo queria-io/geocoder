@@ -13,6 +13,7 @@ import {
 } from "../model/model";
 import type { ParcelFilter, ParcelRow } from "./parcel";
 import type { ResidentialBestResult, ResidentialFilter } from "./rsdtdsp";
+import type { Roma } from "../english";
 
 /** 町字の 1 行。normalizedAddress は 郡・市区町村・区・通り名・大字町・丁目・小字 を TextForDB に通したもの */
 export type BasicResult = {
@@ -39,6 +40,8 @@ export type BasicResult = {
   parcelUnique?: boolean;
   lon: number | null;
   lat: number | null;
+  /** Romaji of the names. Not in upstream */
+  roma?: Roma;
 };
 
 export type CityResult = {
@@ -51,9 +54,11 @@ export type CityResult = {
   lat: number | null;
   /** 国勢調査の人口。市区町村名の無い住所で候補を並べる順に使う。上流には無い */
   population?: number | null;
+  /** Romaji of the names. Not in upstream */
+  roma?: Roma;
 };
 
-export type PrefectureResult = { lgCode: string; prefName: string };
+export type PrefectureResult = { lgCode: string; prefName: string; roma?: Roma };
 
 export type CityRecordParams = { cityPart: string; prefCode: string };
 export type CityFuzzyParams = { cityPart: string; prefCode: string; maxEditDistance: number };

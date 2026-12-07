@@ -60,7 +60,12 @@ export const INCLUDES = [
 export type Include = (typeof INCLUDES)[number];
 
 /** 当てたあとに足す項目。郵便番号は町字の表、小地域は境界タイルから引く */
-export type Extras = { postal_code: string | null; estat_small_area_code: string | null };
+export type Extras = {
+  postal_code: string | null;
+  estat_small_area_code: string | null;
+  /** matched_address in romaji. null when the registry has no romaji for a part of it */
+  matched_address_en: string | null;
+};
 
 const codes = (r: MatchedResult, x: Extras) => {
   const lg = r.ids.lg_code;
@@ -87,6 +92,7 @@ const machiazaCode = (r: MatchedResult) =>
 /** 正引きの 1 件。頼まれた組だけ足す。組の中の項目は値が無くても null で入れる */
 export const forwardAnswer = (r: MatchedResult, include: ReadonlySet<Include>, x: Extras) => ({
   matched_address: r.matched_address,
+  matched_address_en: x.matched_address_en,
   unmatched_address: r.unmatched_address,
   lat: r.coordinates?.[1] ?? null,
   lng: r.coordinates?.[0] ?? null,
@@ -108,6 +114,7 @@ export const forwardFeature = (r: MatchedResult, include: ReadonlySet<Include>, 
   geometry: r.coordinates === null ? null : { type: "Point" as const, coordinates: r.coordinates },
   properties: {
     matched_address: r.matched_address,
+    matched_address_en: x.matched_address_en,
     unmatched_address: r.unmatched_address,
     score: r.score,
     match_level: r.match_level,

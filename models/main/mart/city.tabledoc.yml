@@ -36,3 +36,15 @@ columns:
   - name: population
     title: 人口
     description: "令和2年国勢調査の総人口。政令市（区を持つ市）と、調査の後にできた区は空"
+  - name: pref_name_roma
+    title: 都道府県名のローマ字
+    description: "「Tokyo」「Hokkaido」"
+  - name: county_name_roma
+    title: 郡名のローマ字
+    description: "「Ishikari-gun」"
+  - name: city_name_roma
+    title: 市区町村名のローマ字
+    description: "「Chiyoda-ku」「Sapporo-shi」"
+  - name: ward_name_roma
+    title: 政令市区名のローマ字
+    description: "「Chuo-ku」"

@@ -12,6 +12,7 @@ import {
   readRows,
   type Store,
 } from "@queria-io/fdl-js";
+import { englishAddress, type Roma } from "./english";
 
 import { assetsStore, openFile, readWhere, valueOf } from "./data/parquet";
 import { Match } from "./matching/match_core";
@@ -479,6 +480,7 @@ export const geocode = async (
 ): Promise<{
   results: MatchedResult[];
   postalCode: (r: MatchedResult) => Promise<string | null>;
+  english: (r: MatchedResult) => Promise<string | null>;
 }> => {
   startRequest();
   const cold = cached === null;
@@ -579,7 +581,15 @@ export const geocode = async (
     r.ids.lg_code && r.ids.machiaza_id
       ? ((await s.town(r.ids.lg_code, r.ids.machiaza_id))?.postCode ?? null)
       : null;
-  return { results: found, postalCode };
+  // Romaji of the most detailed part matched: the town row, else the city or prefecture row
+  const romaOf = async (r: MatchedResult): Promise<Roma> => {
+    const lg = r.ids.lg_code;
+    if (lg === null) return {};
+    const town = r.ids.machiaza_id ? await s.town(lg, r.ids.machiaza_id) : null;
+    return town?.roma ?? built.city(lg)?.roma ?? built.pref(lg)?.roma ?? {};
+  };
+  const english = async (r: MatchedResult) => englishAddress(r.structured_address, await romaOf(r));
+  return { results: found, postalCode, english };
 };
 
 /** 座標の近くの住所。lgCode は境界タイルで決めた市区町村 (6 桁) */

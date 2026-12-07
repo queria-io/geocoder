@@ -2,7 +2,7 @@
 
 日本の住所を緯度・経度と地域コード（市区町村コード・国勢調査の小地域コード・地域メッシュコード）に変えるジオコーダーです。地図上の点から住所を調べること、フォームの住所の入力補助（書きかけの住所の続きの候補）、町字 ID・郵便番号・小地域コード・3 次メッシュを互いに変換することもできます。
 
-このリポジトリは、Queria が運用する API（geocoder.queria.io）のソースです。
+このリポジトリは、Queria が運用する API（geocoder.queria.io）のソースです。自分の Cloudflare アカウントで同じ API を動かすこともできます（[セルフホスト](#セルフホスト)）。
 
 - API の説明: https://geocoder.queria.io/docs
 - API 仕様（OpenAPI）: https://geocoder.queria.io/openapi.json
@@ -134,6 +134,44 @@ API のバージョンは、仕様書の `info.version` と GeoJSON の `result_
 ## 変更履歴
 
 本番に出した変更（API の追加、照合の結果の変化、データのバージョン）は [GitHub Releases](https://github.com/queria-io/geocoder/releases) に書く。
+
+## セルフホスト
+
+自分の Cloudflare アカウントの Worker として、同じ API を動かせる。API は、自分の R2 バケットにコピーしたデータを読む。data.queria.io から取るのはコピーするときだけで、API を呼ぶたびには取らない。Node.js・pnpm・[uv](https://docs.astral.sh/uv/) が要る。
+
+```bash
+cd worker
+pnpm install
+npx wrangler login
+npx wrangler r2 bucket create geocoder-data
+```
+
+R2 の [API トークン](https://developers.cloudflare.com/r2/api/tokens/)（S3 互換）を作り、環境変数に入れる。
+
+```bash
+export AWS_ENDPOINT_URL=https://<アカウント ID>.r2.cloudflarestorage.com
+export AWS_ACCESS_KEY_ID=…
+export AWS_SECRET_ACCESS_KEY=…
+```
+
+住所の表と境界タイルをバケットにコピーして、デプロイする。
+
+```bash
+pnpm mirror
+curl -fLO https://assets.queria.io/boundaries/boundaries-20261027.pmtiles
+npx wrangler r2 object put geocoder-data/boundaries/boundaries-20261027.pmtiles --file boundaries-20261027.pmtiles --remote
+pnpm self-host
+```
+
+`https://geocoder.<アカウントのサブドメイン>.workers.dev` で API が動く。設定は [`worker/wrangler.self-host.jsonc`](https://github.com/queria-io/geocoder/blob/main/worker/wrangler.self-host.jsonc) にある。
+
+- `pnpm mirror` は [`fdl mirror`](https://fdl.queria.io/reference/cli#fdl-mirror) で、`https://data.queria.io/datasets/queria/geocoder/` の今のバージョンを `s3://geocoder-data/datasets/queria/geocoder/` にコピーする。コピーしたバージョンの表は、データセットのバージョンが変わるまで同じ。バケット名を変えるときは `R2_BUCKET` に入れ、`wrangler.self-host.jsonc` の `bucket_name` も合わせる
+- データの更新は月に 1 回ほど（Queria の更新に合わせる）。最新のデータにするときは `pnpm mirror` をもう一度実行する。コピー済みのファイルは飛ばすので、新しいファイルだけをコピーする。自分でデータを更新するので、API を呼ぶときに Queria のサーバーは使わず、料金もかからない。`pnpm mirror --prune` で、今のバージョンが使わない古いファイルをバケットから消せる
+- `pnpm mirror` は data.queria.io への要求を 1 分に 200 回までに間引くので、トークンなしの上限（IP アドレスごとに 1 分 300 回）の中でコピーできる。数 GB のコピーには数分から数十分かかる
+- 境界タイルは設定の `BOUNDARY_TILES_FILE` が指すファイルに固定される。新しい境界を使うときは、本番の `worker/wrangler.jsonc` と同じ値に書き換え、そのファイルを同じ手順でバケットに置いてデプロイし直す
+- API キーの照合と回数の上限は付けていない。外に公開するときは、Cloudflare の WAF のレート制限などで上限をかける
+- 入力の住所と座標は Queria に送られない。API の呼び出しで Queria に届く通信はない
+- リクエストのログは記録しない（記録先の secret `REQUEST_LOG_URL`・`REQUEST_LOG_TOKEN` を設定したときだけ記録する）
 
 ## このリポジトリ
 

@@ -1,15 +1,17 @@
 // R2 のバインディングの代わりに、data.queria.io を HTTP の Range で読むバケット。Worker が使う get (Range つき) と head だけを持つ。
-// fetch を渡すとそれで読む (同じゾーンの Worker から data.queria.io を読むときはサービスバインディングを渡す)
-type Options = { fetch?: typeof fetch };
+// fetch を渡すとそれで読む (同じゾーンの Worker から data.queria.io を読むときはサービスバインディングを渡す)。
+// token を渡すと Authorization: Bearer で名乗る (data.queria.io の上限が IP ごとからトークンごとになる)
+type Options = { fetch?: typeof fetch; token?: string };
 type Range = { offset: number; length: number };
 
 const read = async (
   base: string,
   key: string,
   range: Range | undefined,
-  { fetch: f = fetch }: Options,
+  { fetch: f = fetch, token }: Options,
 ): Promise<Response | null> => {
   const headers = new Headers({ "Accept-Encoding": "identity" });
+  if (token) headers.set("Authorization", `Bearer ${token}`);
   if (range) headers.set("Range", `bytes=${range.offset}-${range.offset + range.length - 1}`);
   const res = await f(base + key, { headers });
   if (res.status === 404) return null;
