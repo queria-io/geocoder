@@ -16,6 +16,10 @@ describe("norm", () => {
     expect(norm("皆與志町")).toBe(norm("皆与志町"));
     expect(norm("吉滨町")).toBe(norm("吉浜町"));
     expect(norm("辰⺒")).toBe(norm("辰巳"));
+    expect(norm("大廐")).toBe(norm("大厩"));
+    expect(norm("薭田野町")).toBe(norm("稗田野町"));
+    expect(norm("萓田")).toBe(norm("萱田"));
+    expect(norm("皷岡")).toBe(norm("鼓岡"));
   });
   it("漢数字の間の「の」は区切り", () => expect(norm("本町三の五")).toBe("本町3-5"));
   it("住所では丁目に印を付けられる", () =>

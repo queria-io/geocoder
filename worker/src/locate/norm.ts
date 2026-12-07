@@ -9,7 +9,7 @@ const UNIT: Record<string, number> = { 十: 10, 百: 100, 千: 1000 };
 // 異体字・旧字体・簡体字・部首の文字 (NFKC で今の字にならない「⺒」など) → 通用字 (2 文字ずつ)
 const ITAI_PAIRS =
   "舘館﨑崎嵜崎嶋島澤沢邊辺邉辺齋斉齊斉槇槙冨富峯峰埜野曽曾桧檜藪薮籠篭瀧滝廣広國国條条龍竜濱浜淺浅鐵鉄櫻桜髙高德徳惠恵渕淵黑黒靜静眞真埓埒爼俎雞鶏" +
-  "來来萊莱與与豐豊縣県區区驛駅舊旧鹽塩寶宝澁渋榮栄藏蔵滨浜⺒巳";
+  "來来萊莱與与豐豊縣県區区驛駅舊旧鹽塩寶宝澁渋榮栄藏蔵廐厩廏厩薭稗萓萱皷鼓滨浜⺒巳";
 const ITAI: Record<string, string> = Object.fromEntries(
   Array.from({ length: [...ITAI_PAIRS].length / 2 }, (_, i) => [
     [...ITAI_PAIRS][i * 2],
