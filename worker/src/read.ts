@@ -308,6 +308,9 @@ const designatedOf = (tree: Tree, codes: ReadonlySet<string> | null): CityResult
 const cityOf = (tree: Tree, code: string): CityResult | undefined =>
   tree.cities.get(code) ?? [...tree.designated.values()].find((c) => c.lgCode === code);
 
+/** 京都の通り名の終わりの印。この直後から町名を探す */
+const KYOTO_STREET_END = /通|[上下][ルる]|[東西]入[ルる]?/g;
+
 const keyOf = (codes: ReadonlySet<string> | null) =>
   codes === null ? "" : [...codes].sort().join();
 
@@ -357,19 +360,21 @@ export const read = async (deps: ReadDeps, address: string): Promise<MatchedResu
       if (found !== null && head.skipped === 0 && head.cover > 0) readTo = keyOf(head.codes);
     }
   }
-  // 市区町村が決まらず番号まで読めなければ、町名の前の文字 (京都の通り名など) を読み飛ばして町名を探す
+  // 市区町村が決まらず番号まで読めなければ、京都の通り名 (「四条通烏丸東入」) を読み飛ばして町名を探す。
+  // 町名を探すのは、番号より前の、通り名の終わりの印 (通・上ル・下ル・東入・西入) の直後だけ。
+  // どの位置からでも探すと、施設名の中の文字 (「株式会社」の「社」) を町名と読み、町名の索引を何十も読む
   const last = heads(deps.tree, a)
     .filter((h) => h.codes === null || h.codes.size > 1)
     .at(-1);
   const toNumber = () => tried.some((t) => t.found?.number);
   if (!tried.some((t) => t.found !== null && t.head.codes?.size === 1) && !toNumber() && last) {
     const rest = a.slice(last.end);
-    // 町名は番号より前に書かれるので、最初の番号より前の位置だけを試す。正規化で漢数字も数字になるので、
-    // 名前の中の数字 (「四条通」の 4、「八幡町」の 8) ではなく、区切りか末尾が続く数字を番号とみる
+    // 正規化で漢数字も数字になるので、名前の中の数字 (「四条通」の 4) ではなく、区切りか末尾が続く数字を番号とみる
     const digit = rest.search(/[0-9]+(?=[-=]|$)/);
+    const before = digit < 0 ? rest : rest.slice(0, digit);
+    const at = [...before.matchAll(KYOTO_STREET_END)].map((m) => m.index + m[0].length);
     const found = await Promise.all(
-      Array.from({ length: Math.max(0, (digit < 0 ? rest.length : digit) - 1) }, async (_, i) => {
-        const p = i + 1;
+      [...new Set(at)].map(async (p) => {
         const raw = address.slice(rawAt(address, last.end + p));
         return (await townHits(deps, raw, rest.slice(p), last.codes)).map((h) => ({ ...h, p }));
       }),
