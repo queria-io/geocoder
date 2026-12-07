@@ -156,16 +156,16 @@ export const resolveTables = async (
 /** Worker と一緒に置いたデータの目録 (pnpm build:data が public/data/ に書く)。キーは静的アセットのパス */
 export const ASSETS_MANIFEST = "data/geocoder.json";
 
-let assetsResolved: Promise<Resolved | null> | null = null;
+let assetsResolved: { resolved: Resolved | null } | null = null;
 
 /**
  * 静的アセットに置いたデータを読む先。データはデプロイと一緒に変わるので、isolate の中で 1 回だけ読む。
- * 置いていなければ null (R2 から読む)
+ * 読み終えた値だけを覚える (読んでいる途中の Promise を別のリクエストに渡すと、渡したリクエストが先に終わったときに決着しない)。置いていなければ null (R2 から読む)
  */
-export const resolveAssets = (assets: Fetcher): Promise<Resolved | null> => {
-  assetsResolved ??= assets
-    .fetch(new Request(`https://assets.local/${ASSETS_MANIFEST}`))
-    .then(async (r) => (r.ok ? ((await r.json()) as Resolved) : null));
-  assetsResolved.catch(() => (assetsResolved = null));
-  return assetsResolved;
+export const resolveAssets = async (assets: Fetcher): Promise<Resolved | null> => {
+  if (assetsResolved) return assetsResolved.resolved;
+  const r = await assets.fetch(new Request(`https://assets.local/${ASSETS_MANIFEST}`));
+  const resolved = r.ok ? ((await r.json()) as Resolved) : null;
+  assetsResolved = { resolved };
+  return resolved;
 };

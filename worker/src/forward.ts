@@ -208,27 +208,23 @@ type Built = {
   cityHistory: () => Promise<CityHistory | null>;
 };
 
-let cached: { key: string; built: Promise<Built> } | null = null;
+let cached: { key: string; built: Built } | null = null;
 
 const build = async (opener: Opener, { tables }: Resolved, prefetch: boolean): Promise<Built> => {
   const { onRead, keepFooters } = opener;
   const cache: FooterCache | undefined = keepFooters ? memoryFooterCache() : undefined;
   // 目録のファイルは大きさが分からない。問い合わせごとに大きさを問い合わせないよう、フッターと一緒に持つ
-  const bytes = new Map<string, Promise<number | null>>();
-  const sizeOf = (store: Store, key: string) => {
+  // 読み終えた値だけを覚える (読んでいる途中の Promise を別のリクエストに渡すと、渡したリクエストが先に終わったときに決着しない)
+  const bytes = new Map<string, number>();
+  const sizeOf = async (store: Store, key: string) => {
     const known = opener.sizes[key];
     if (known || !keepFooters) return known;
-    let p = bytes.get(key);
-    if (!p) {
-      p = store.size(key);
-      bytes.set(key, p);
-      p.catch(() => bytes.delete(key));
-    }
-    return p.then((n) => {
-      if (n !== null) return { bytes: n };
-      bytes.delete(key);
-      throw new Error(`not found: ${key}`);
-    });
+    const kept = bytes.get(key);
+    if (kept !== undefined) return { bytes: kept };
+    const n = await store.size(key);
+    if (n === null) throw new Error(`not found: ${key}`);
+    bytes.set(key, n);
+    return { bytes: n };
   };
   const openOnce = ({ store, opened }: Files, key: string) => {
     const hit = opened.get(key);
@@ -274,15 +270,17 @@ const build = async (opener: Opener, { tables }: Resolved, prefetch: boolean): P
   };
 };
 
-/** 引数なしで一度だけ読む口。失敗したら次に呼ばれたときに読み直す */
+/**
+ * 引数なしで一度だけ読む口。isolate の中で使い回すので、読み終えた値だけを覚える (読んでいる途中の Promise を別のリクエストに渡すと、渡したリクエストが先に終わったときに決着しない)。
+ * 失敗したら次に呼ばれたときに読み直す
+ */
 const onceOnly = <V>(load: () => Promise<V>): (() => Promise<V>) => {
-  let kept: Promise<V> | null = null;
-  return () => {
-    if (kept) return kept;
-    const p = load();
-    p.catch(() => (kept = null));
-    kept = p;
-    return p;
+  let kept: { value: V } | null = null;
+  return async () => {
+    if (kept) return kept.value;
+    const value = await load();
+    kept = { value };
+    return value;
   };
 };
 
@@ -438,12 +436,11 @@ const sourceOf = async (env: ForwardEnv): Promise<Source> => {
 const builtFor = async (env: ForwardEnv): Promise<Built> => {
   const { resolved, opener, inAssets } = await sourceOf(env);
   const key = JSON.stringify(resolved.tables);
-  if (cached?.key !== key) {
-    const built = build(opener, resolved, !inAssets);
-    built.catch(() => (cached = null));
-    cached = { key, built };
-  }
-  return cached.built;
+  // 読み終えた値だけを覚える (読んでいる途中の Promise を別のリクエストに渡すと、渡したリクエストが先に終わったときに決着しない)
+  if (cached?.key === key) return cached.built;
+  const built = await build(opener, resolved, !inAssets);
+  cached = { key, built };
+  return built;
 };
 
 /**
