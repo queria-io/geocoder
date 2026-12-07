@@ -62,3 +62,19 @@ models:
         data_type: varchar
       - name: pref_code
         data_type: varchar
+      - name: pref_name_roma
+        data_type: varchar
+      - name: county_name_roma
+        data_type: varchar
+      - name: city_name_roma
+        data_type: varchar
+      - name: ward_name_roma
+        data_type: varchar
+      - name: oaza_cho_roma
+        data_type: varchar
+      - name: chome_number
+        data_type: varchar
+      - name: koaza_roma
+        data_type: varchar
+      - name: roma_from_kana
+        data_type: boolean
