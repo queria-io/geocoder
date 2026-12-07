@@ -105,4 +105,4 @@ Queria Geocoder は、この一覧への過適合がないかを、一覧に含�
 
 ## Queria Geocoder の定期計測
 
-上の一覧を、本番の Worker のデプロイ後とデータの再構築後に本番 API で計測している（[`.github/workflows/bench.yml`](.github/workflows/bench.yml)）。結果は GitHub Actions の各実行の Summary にある。Worker またはデータのモデルを変更する PR では、変更したモデルとその下流の表だけを再構築し（それ以外の表は本番のファイルを読む）、PR の Worker を GitHub Actions のランナー上で動かして同じ住所を入力し、直近の本番の結果と比較する。精度が悪化した場合はチェックを失敗させる（[`.github/workflows/accuracy.yml`](.github/workflows/accuracy.yml)）。
+上の一覧に Wikidata の日本の項目の所在地（P6375）と座標（P625）409 件を加えた 1,829 件を、本番の Worker のデプロイ後とデータの再構築後に本番 API で計測している（4 種の比較は加える前の 1,420 件で行った）。Wikidata の住所は、照合の規則を直すときに結果を見た住所（`exclude.csv`）と、座標か住所の誤り候補（`wrong-truth.csv`）を除いて選んだ（[`.github/workflows/bench.yml`](.github/workflows/bench.yml)）。結果は GitHub Actions の各実行の Summary にある。Worker またはデータのモデルを変更する PR では、変更したモデルとその下流の表だけを再構築し（それ以外の表は本番のファイルを読む）、PR の Worker を GitHub Actions のランナー上で動かして同じ住所を入力し、直近の本番の結果と比較する。精度が悪化した場合はチェックを失敗させる（[`.github/workflows/accuracy.yml`](.github/workflows/accuracy.yml)）。
