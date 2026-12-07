@@ -25,6 +25,8 @@ export type Tree = {
   renamed: ReadonlySet<string>;
   longest: number;
   cities: ReadonlyMap<string, CityResult>;
+  /** 政令市の区のコード → 市の行 (区を書かない住所を市まで読んだときに返す) */
+  designated: ReadonlyMap<string, CityResult>;
 };
 
 const add = (m: Map<string, Node>, name: string | null, codes: readonly string[], alt = 0) => {
@@ -41,6 +43,11 @@ const add = (m: Map<string, Node>, name: string | null, codes: readonly string[]
 export const treeOf = (cities: readonly CityResult[], formers: readonly FormerCityRow[]): Tree => {
   const withWards = new Set(cities.filter((c) => c.ward).map((c) => c.pref + c.city));
   const leaves = cities.filter((c) => c.ward || !withWards.has(c.pref + c.city));
+  const parents = new Map(
+    cities
+      .filter((c) => !c.ward && withWards.has(c.pref + c.city))
+      .map((c) => [c.pref + c.city, c]),
+  );
   const codesBy = (key: (c: CityResult) => string | null) =>
     Map.groupBy(
       leaves.filter((c) => key(c)),
@@ -87,6 +94,12 @@ export const treeOf = (cities: readonly CityResult[], formers: readonly FormerCi
     renamed: new Set([...RENAMED_WARDS.keys()].map((old) => norm(old))),
     longest: Math.max(...[...m.keys()].map((k) => k.length)),
     cities: byCode,
+    designated: new Map(
+      leaves.flatMap((c) => {
+        const p = c.ward ? parents.get(c.pref + c.city) : undefined;
+        return p ? [[c.lgCode, p] as const] : [];
+      }),
+    ),
   };
 };
 
@@ -284,6 +297,17 @@ const skipsName = (tree: Tree, rest: string, f: Located) => {
   return named(tree, rest, 0, f.via.start) || named(tree, rest, at, at + f.via.skipped.length);
 };
 
+/** codes が 1 つの政令市の区だけなら、その市の行 */
+const designatedOf = (tree: Tree, codes: ReadonlySet<string> | null): CityResult | undefined => {
+  if (codes === null) return undefined;
+  const ps = new Set([...codes].map((c) => tree.designated.get(c)));
+  return ps.size === 1 ? [...ps][0] : undefined;
+};
+
+/** 木の市区町村 (区のある市の区) か政令市の行 */
+const cityOf = (tree: Tree, code: string): CityResult | undefined =>
+  tree.cities.get(code) ?? [...tree.designated.values()].find((c) => c.lgCode === code);
+
 const keyOf = (codes: ReadonlySet<string> | null) =>
   codes === null ? "" : [...codes].sort().join();
 
@@ -299,6 +323,17 @@ export const read = async (deps: ReadDeps, address: string): Promise<MatchedResu
     const codes = many
       ? await byTown(deps, address.slice(rawAt(address, head.end)), rest, head.codes)
       : [...(head.codes as ReadonlySet<string>)].filter((c) => deps.allow?.(c) ?? true);
+    // 政令市の名前まで読み、続く町名を持つ区が無ければ、市まで読んだ読み方にする (区を書かない「横浜市」)
+    const parent = many && codes.length === 0 ? designatedOf(deps.tree, head.codes) : undefined;
+    if (parent && (deps.allow?.(parent.lgCode) ?? true))
+      tried.push({
+        code: parent.lgCode,
+        head,
+        rest,
+        found: null,
+        steps: head.steps,
+        score: [head.cover, -head.skipped, 0, -9, parent.population ?? 0],
+      });
     // 市区町村ごとの区域の照合は並べて読む (候補の市区町村ごとに索引を読むので、順に待つと遅い)
     const hits = await Promise.all(codes.map((code) => deps.locate(code, rest)));
     for (const [i, code] of codes.entries()) {
@@ -375,7 +410,7 @@ export const read = async (deps: ReadDeps, address: string): Promise<MatchedResu
   const uniq = ties.filter((t, i) => ties.findIndex((u) => u.code === t.code) === i);
   const out = await Promise.all(
     uniq.map(async (t) => {
-      const city = deps.tree.cities.get(t.code) as CityResult;
+      const city = cityOf(deps.tree, t.code) as CityResult;
       return deps.result({ ...atCity(city), steps: t.steps }, t.found, t.code, t.rest);
     }),
   );

@@ -108,7 +108,10 @@ const options = (
   const direct = nums[0]?.[1] === "" ? NUM.exec(t) : null;
   const at = direct ? -1 : (nums.find((x) => x[1] === "")?.index ?? -1);
   // 読み飛ばす文字が建物名 (片仮名の続く名前や英字。「グランドハイツ」) なら、後ろの番号は部屋番号なので読まない
+  // 名前の無い区域 (町字の無い市区町村そのもの) は、市区町村名のすぐ後ろの番号だけを引く。文字を読み飛ばすと、
+  // 頭から番号まで読めたことになり、途中から読む区域 (「上東山123」の「東山」) を試さなくなる
   const skip =
+    k !== "" &&
     !direct &&
     at >= 0 &&
     !BUILDING.test(t.slice(0, at)) &&
@@ -177,7 +180,8 @@ const options = (
       if (hits.length > 0) break;
     }
   }
-  if (s === 0 || hits.length > 0) {
+  // 名前の無い区域の点 (小字の点の平均) は、番号が無ければ返さない (市区町村の点を返す)
+  if ((s === 0 && k !== "") || hits.length > 0) {
     const chain = [k, ...parentAreas(k, areas)];
     const own = chain.find((kk) => areas.get(kk)?.point && areas.get(kk)?.own);
     const any = own ?? chain.find((kk) => areas.get(kk)?.point);

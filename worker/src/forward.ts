@@ -12,6 +12,7 @@ import {
   type Store,
 } from "@queria-io/fdl-js";
 import { englishAddress, type Roma } from "./english";
+import { BasicNormalizeInput } from "./normalize/input";
 
 import { assetsStore, openFile, readWhere, valueOf } from "./data/parquet";
 import {
@@ -257,12 +258,14 @@ const build = async (opener: Opener, { tables }: Resolved, prefetch: boolean): P
  * 失敗したら次に呼ばれたときに読み直す
  */
 const onceOnly = <V>(load: () => Promise<V>): (() => Promise<V>) => {
-  let kept: { value: V } | null = null;
-  return async () => {
-    if (kept) return kept.value;
-    const value = await load();
-    kept = { value };
-    return value;
+  // 読んでいる間に来た問い合わせも同じ読みを待つ。読めなければ次の問い合わせで読み直す
+  let kept: Promise<V> | null = null;
+  return () => {
+    kept ??= load().catch((e: unknown) => {
+      kept = null;
+      throw e;
+    });
+    return kept;
   };
 };
 
@@ -456,6 +459,8 @@ export const geocode = async (
   postalCode: (r: MatchedResult) => Promise<string | null>;
   english: (r: MatchedResult) => Promise<string | null>;
 }> => {
+  // 空の住所と長すぎる住所は照合しない (一括の住所は API で長さを検証しない。照合の計算量は住所の長さの 3 乗で増える)
+  BasicNormalizeInput(address);
   startRequest();
   const cold = cached === null;
   const built = await builtFor(env);

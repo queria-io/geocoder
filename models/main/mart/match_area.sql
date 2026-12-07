@@ -28,6 +28,8 @@ abr AS (
         lng,
         lat
     FROM town
+    -- 大字・町のある市区町村では、名前の無い区域を作らない
+    WHERE oaza_cho <> '' OR chome IS NOT NULL OR (koaza IS NOT NULL AND NOT kyoto_street) OR no_oaza_city
 ),
 -- 丁目に分かれた大字・町は、丁目を省いた名前 (「学園南」) も区域にする。町字 ID は大字・町の頭 4 桁に 000 を付けたもの、
 -- 点は丁目の町字の点の平均。ABR に大字・町そのものの行があれば、そちらを使う。
@@ -42,7 +44,8 @@ oaza AS (
         avg(lng) AS lng,
         avg(lat) AS lat
     FROM town
-    WHERE chome IS NOT NULL
+    -- 大字・町の無い丁目から、丁目を省いた名前の無い区域を作らない
+    WHERE chome IS NOT NULL AND oaza_cho <> ''
     GROUP BY lg_code, oaza_cho
     HAVING count(DISTINCT left(machiaza_id, 4)) = 1
 ),

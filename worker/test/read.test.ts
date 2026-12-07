@@ -106,6 +106,19 @@ describe("read", () => {
     );
     expect(hit.map((r) => r.ids.lg_code)).toEqual(["261068"]);
   });
+  it("returns the designated city when no ward and no town of its wards is written", async () => {
+    const kobe = treeOf(
+      [
+        city("281000", "兵庫県", "神戸市"),
+        city("281018", "兵庫県", "神戸市", { ward: "東灘区" }),
+        city("281026", "兵庫県", "神戸市", { ward: "灘区" }),
+      ],
+      [],
+    );
+    const got = await read({ ...deps, tree: kobe }, "兵庫県神戸市");
+    expect(got.map((r) => r.ids.lg_code)).toEqual(["281000"]);
+    expect(await read({ ...deps, tree: kobe, allow: (c) => c !== "281000" }, "神戸市")).toEqual([]);
+  });
   it("reads only the cities it is allowed to", async () => {
     const only = await read({ ...deps, allow: (c) => c === "373249" }, "西村甲1450");
     expect(only.map((r) => r.ids.lg_code)).toEqual(["373249"]);
