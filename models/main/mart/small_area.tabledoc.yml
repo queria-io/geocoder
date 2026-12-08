@@ -9,25 +9,25 @@ topics:
   - ジオコーディング
 sources: [gis]
 columns:
-  - name: key_code
+  - name: small_area_code
     title: 小地域コード
     description: "国勢調査の小地域（KEY_CODE）。町丁・字等が 9 桁、その内訳区画が 11 桁"
     entity: small_area
-  - name: pref_code
+  - name: prefecture_code
     title: 都道府県コード
   - name: city_code
     title: 市区町村コード
     description: "5桁（検査数字なし）。政令指定都市は区のコード"
-  - name: pref_name
+  - name: prefecture
     title: 都道府県名
-  - name: city_name
+  - name: city
     title: 市区町村名
     description: "政令指定都市は区の名前まで含む"
-  - name: area_name
+  - name: name
     title: 町丁・字等の名前
-  - name: lng
+  - name: longitude
     title: 経度
     description: "代表点の経度"
-  - name: lat
+  - name: latitude
     title: 緯度
     description: "代表点の緯度"

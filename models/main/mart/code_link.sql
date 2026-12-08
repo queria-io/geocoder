@@ -6,21 +6,21 @@
 -- 直接の対応表が無いので、町字を経由した組を作る。
 -- share は、引くコードの区域のうち、対応するコードの区域に入る割合 (分からなければ NULL)
 WITH town AS (
-    SELECT lg_code, machiaza_id, lg_code || machiaza_id AS machiaza FROM {{ ref('town') }}
+    SELECT local_government_code, street_address_id, local_government_code || street_address_id AS machiaza FROM {{ ref('town') }}
 ),
 town_small_area AS (
-    SELECT lg_code || machiaza_id AS machiaza, key_code, town_share, small_area_share
+    SELECT local_government_code || street_address_id AS machiaza, small_area_code, town_share, small_area_share
     FROM {{ ref('stg_japan_address_code_town_small_area') }}
 ),
 -- 郵便番号は、町域名が一致したもの (name)、町域が細分されていて全部同じ番号のもの (sub)、ABR の番号 (abr) だけを使う。
--- 町域名の前方一致 (prefix) と市区町村全体の番号 (city) は使わない (town の post_code と同じ)
+-- 町域名の前方一致 (prefix) と市区町村全体の番号 (city) は使わない (town の postal_code と同じ)
 town_postal_code AS (
-    SELECT DISTINCT lg_code || machiaza_id AS machiaza, zipcode
+    SELECT DISTINCT local_government_code || street_address_id AS machiaza, zipcode
     FROM {{ ref('stg_japan_address_code_town_postal_code') }}
     WHERE match_type IN ('abr', 'name', 'sub')
 ),
 town_mesh AS (
-    SELECT lg_code, machiaza_id, lg_code || machiaza_id AS machiaza, mesh_code, town_share, mesh_share
+    SELECT local_government_code, street_address_id, local_government_code || street_address_id AS machiaza, mesh_code, town_share, mesh_share
     FROM {{ ref('stg_japan_address_code_town_mesh') }}
 ),
 -- 形の無い小字は town_mesh に行が無いので、同じ大字・町 (町字 ID の末尾 000) のメッシュを使う。割合は分からない
@@ -29,18 +29,18 @@ town_mesh_filled AS (
     UNION ALL
     SELECT t.machiaza, m.mesh_code, NULL
     FROM town t
-    JOIN town_mesh m ON m.lg_code = t.lg_code AND m.machiaza_id = left(t.machiaza_id, 4) || '000'
+    JOIN town_mesh m ON m.local_government_code = t.local_government_code AND m.street_address_id = left(t.street_address_id, 4) || '000'
     WHERE NOT EXISTS (
-        SELECT 1 FROM town_mesh o WHERE o.lg_code = t.lg_code AND o.machiaza_id = t.machiaza_id
+        SELECT 1 FROM town_mesh o WHERE o.local_government_code = t.local_government_code AND o.street_address_id = t.street_address_id
     )
 ),
 small_area_mesh AS (
-    SELECT key_code, mesh_code, small_area_share, mesh_share
+    SELECT small_area_code, mesh_code, small_area_share, mesh_share
     FROM {{ ref('stg_japan_address_code_small_area_mesh') }}
 ),
 -- 郵便番号と小地域・メッシュは直接の対応表が無いので、町字を経由して作る。割合は分からない
 postal_small_area AS (
-    SELECT DISTINCT p.zipcode, s.key_code
+    SELECT DISTINCT p.zipcode, s.small_area_code
     FROM town_postal_code p JOIN town_small_area s USING (machiaza)
 ),
 postal_mesh AS (
@@ -48,25 +48,25 @@ postal_mesh AS (
     FROM town_postal_code p JOIN town_mesh_filled m USING (machiaza)
 ),
 links AS (
-    SELECT 'machiaza' AS system, machiaza AS code, 'small_area' AS related_system, key_code AS related_code, town_share AS share FROM town_small_area
+    SELECT 'street_address' AS system, machiaza AS code, 'small_area' AS related_system, small_area_code AS related_code, town_share AS share FROM town_small_area
     UNION ALL
-    SELECT 'small_area', key_code, 'machiaza', machiaza, small_area_share FROM town_small_area
+    SELECT 'small_area', small_area_code, 'street_address', machiaza, small_area_share FROM town_small_area
     UNION ALL
-    SELECT 'machiaza', machiaza, 'postal_code', zipcode, NULL FROM town_postal_code
+    SELECT 'street_address', machiaza, 'postal_code', zipcode, NULL FROM town_postal_code
     UNION ALL
-    SELECT 'postal_code', zipcode, 'machiaza', machiaza, NULL FROM town_postal_code
+    SELECT 'postal_code', zipcode, 'street_address', machiaza, NULL FROM town_postal_code
     UNION ALL
-    SELECT 'machiaza', machiaza, 'mesh_1km', mesh_code, town_share FROM town_mesh_filled
+    SELECT 'street_address', machiaza, 'mesh_1km', mesh_code, town_share FROM town_mesh_filled
     UNION ALL
-    SELECT 'mesh_1km', mesh_code, 'machiaza', machiaza, mesh_share FROM town_mesh
+    SELECT 'mesh_1km', mesh_code, 'street_address', machiaza, mesh_share FROM town_mesh
     UNION ALL
-    SELECT 'small_area', key_code, 'mesh_1km', mesh_code, small_area_share FROM small_area_mesh
+    SELECT 'small_area', small_area_code, 'mesh_1km', mesh_code, small_area_share FROM small_area_mesh
     UNION ALL
-    SELECT 'mesh_1km', mesh_code, 'small_area', key_code, mesh_share FROM small_area_mesh
+    SELECT 'mesh_1km', mesh_code, 'small_area', small_area_code, mesh_share FROM small_area_mesh
     UNION ALL
-    SELECT 'postal_code', zipcode, 'small_area', key_code, NULL FROM postal_small_area
+    SELECT 'postal_code', zipcode, 'small_area', small_area_code, NULL FROM postal_small_area
     UNION ALL
-    SELECT 'small_area', key_code, 'postal_code', zipcode, NULL FROM postal_small_area
+    SELECT 'small_area', small_area_code, 'postal_code', zipcode, NULL FROM postal_small_area
     UNION ALL
     SELECT 'postal_code', zipcode, 'mesh_1km', mesh_code, NULL FROM postal_mesh
     UNION ALL

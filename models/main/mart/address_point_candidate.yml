@@ -4,23 +4,19 @@ models:
   - name: address_point_candidate
     access: public
     columns:
-      - name: lg_code
+      - name: local_government_code
         data_type: varchar
-      - name: machiaza_id
+      - name: street_address_id
         data_type: varchar
-      - name: system
-        data_type: varchar
-      - name: num1
-        data_type: varchar
-      - name: num2
-        data_type: varchar
-      - name: num3
+      - name: displayed_address_flag
+        data_type: boolean
+      - name: number
         data_type: varchar
       - name: point_type
         data_type: varchar
       - name: source
         data_type: varchar
-      - name: lng
+      - name: longitude
         data_type: double
-      - name: lat
+      - name: latitude
         data_type: double

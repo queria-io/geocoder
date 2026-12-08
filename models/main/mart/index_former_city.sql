@@ -20,7 +20,7 @@ WITH former AS (
 successor AS (
     SELECT
         f.*,
-        coalesce(o.current_lg_code, f.current_lg_code) AS lg_code,
+        coalesce(o.current_lg_code, f.current_lg_code) AS local_government_code,
         coalesce(o.past_share, 1.0) AS share
     FROM former f
     LEFT JOIN {{ ref('stg_codh_current_overlap') }} o
@@ -31,24 +31,24 @@ named AS (
         prefecture_code,
         replace(replace(variant || suffix, 'ヶ', 'ケ'), 'ヵ', 'ケ') AS town_prefix,
         replace(replace(coalesce(county_or_city, '') || variant || suffix, 'ヶ', 'ケ'), 'ヵ', 'ケ') AS with_county,
-        lg_code,
+        local_government_code,
         share
     FROM successor
-    WHERE lg_code IS NOT NULL
+    WHERE local_government_code IS NOT NULL
 ),
 forms AS (
-    SELECT prefecture_code, with_county AS name, town_prefix, lg_code, share FROM named
+    SELECT prefecture_code, with_county AS name, town_prefix, local_government_code, share FROM named
     UNION
-    SELECT prefecture_code, town_prefix AS name, town_prefix, lg_code, share FROM named
+    SELECT prefecture_code, town_prefix AS name, town_prefix, local_government_code, share FROM named
 ),
 current_names AS (
-    SELECT left(lg_code, 2) AS pref_code, name
+    SELECT left(local_government_code, 2) AS prefecture_code, name
     FROM {{ ref('city') }},
         unnest([
-            city_name,
-            coalesce(county_name, '') || city_name,
-            city_name || coalesce(ward_name, ''),
-            ward_name
+            city,
+            coalesce(county, '') || city,
+            city || coalesce(ward, ''),
+            ward
         ]) AS u(name)
     WHERE name IS NOT NULL AND name <> ''
 ),
@@ -57,20 +57,20 @@ grouped AS (
         left(name, 2) AS name_key,
         name,
         town_prefix,
-        prefecture_code AS pref_code,
-        lg_code,
+        prefecture_code AS prefecture_code,
+        local_government_code,
         max(share) AS share
     FROM forms
     WHERE length(name) >= 2
         AND NOT EXISTS (
             SELECT 1 FROM current_names c
-            WHERE c.pref_code = forms.prefecture_code AND c.name = forms.name
+            WHERE c.prefecture_code = forms.prefecture_code AND c.name = forms.name
         )
     GROUP BY ALL
 )
 SELECT
     *,
     -- 都道府県名の無い住所でこの名前を使ってよいか。同じ名前が 2 つ以上の都道府県にあれば、どれか決められない
-    count(DISTINCT pref_code) OVER (PARTITION BY name) = 1 AS one_pref
+    count(DISTINCT prefecture_code) OVER (PARTITION BY name) = 1 AS one_pref
 FROM grouped
-ORDER BY name_key, name, lg_code
+ORDER BY name_key, name, local_government_code

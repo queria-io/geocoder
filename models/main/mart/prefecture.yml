@@ -1,18 +1,18 @@
 version: 2
 
 models:
-  - name: pref
+  - name: prefecture
     access: public
     columns:
-      - name: lg_code
+      - name: local_government_code
         data_type: varchar
-      - name: pref_code
+      - name: prefecture_code
         data_type: varchar
-      - name: pref_name
+      - name: prefecture
         data_type: varchar
-      - name: lng
+      - name: longitude
         data_type: double
-      - name: lat
+      - name: latitude
         data_type: double
-      - name: pref_name_roma
+      - name: prefecture_en
         data_type: varchar

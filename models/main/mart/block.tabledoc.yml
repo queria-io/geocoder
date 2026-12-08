@@ -9,21 +9,21 @@ topics:
   - ジオコーディング
 sources: [dataset]
 columns:
-  - name: lg_code
+  - name: local_government_code
     title: 全国地方公共団体コード
     description: "6桁（検査数字あり）"
     entity: city
-  - name: machiaza_id
+  - name: street_address_id
     title: 町字ID
-    description: "town と lg_code・machiaza_id で結合する"
-  - name: blk_id
+    description: "town と local_government_code・street_address_id で結合する"
+  - name: block_id
     title: 街区ID
-  - name: blk_num
+  - name: block_number
     title: 街区符号
     description: "住所の「○番」の部分"
-  - name: lng
+  - name: longitude
     title: 経度
     description: "代表点の経度。元データ (ABR 位置参照拡張) のまま。代表点の無い行は NULL"
-  - name: lat
+  - name: latitude
     title: 緯度
     description: "代表点の緯度。元データ (ABR 位置参照拡張) のまま。代表点の無い行は NULL"

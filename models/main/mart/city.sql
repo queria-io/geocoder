@@ -9,19 +9,19 @@ WITH population AS (
     GROUP BY area
 )
 SELECT
-    lg_code,
-    pref_code,
-    pref_name,
-    {{ half_width('county_name') }} AS county_name,
-    {{ half_width('city_name') }} AS city_name,
-    {{ half_width('ward_name') }} AS ward_name,
-    ST_X(geometry) AS lng,
-    ST_Y(geometry) AS lat,
+    local_government_code,
+    prefecture_code,
+    prefecture,
+    {{ half_width('county') }} AS county,
+    {{ half_width('city') }} AS city,
+    {{ half_width('ward') }} AS ward,
+    ST_X(geometry) AS longitude,
+    ST_Y(geometry) AS latitude,
     CAST(p.population AS BIGINT) AS population,
-    pref_name_roma,
-    county_name_roma,
-    city_name_roma,
-    ward_name_roma
+    prefecture_en,
+    county_en,
+    city_en,
+    ward_en
 FROM {{ ref('stg_address_br_city') }}
-LEFT JOIN population p ON p.area = left(lg_code, 5)
-ORDER BY lg_code
+LEFT JOIN population p ON p.area = left(local_government_code, 5)
+ORDER BY local_government_code

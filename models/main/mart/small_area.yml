@@ -4,19 +4,19 @@ models:
   - name: small_area
     access: public
     columns:
-      - name: key_code
+      - name: small_area_code
         data_type: varchar
-      - name: pref_code
+      - name: prefecture_code
         data_type: varchar
       - name: city_code
         data_type: varchar
-      - name: pref_name
+      - name: prefecture
         data_type: varchar
-      - name: city_name
+      - name: city
         data_type: varchar
-      - name: area_name
+      - name: name
         data_type: varchar
-      - name: lng
+      - name: longitude
         data_type: double
-      - name: lat
+      - name: latitude
         data_type: double

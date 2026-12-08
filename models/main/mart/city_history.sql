@@ -10,7 +10,7 @@
 WITH names AS (
     SELECT * FROM {{ ref('stg_e_stat_municipality_name') }}
     -- 東京都の特別区部 (13100) は 23 区をまとめた集計の行で、区域を持つ団体ではない
-    WHERE area_kind <> 'district'
+    WHERE city_kind <> 'district'
 ),
 -- コードごとに最後の名前を使う (郡の区域変更などで名前だけ変わった期間がある)
 latest AS (
@@ -26,34 +26,34 @@ span AS (
     GROUP BY area_code
 ),
 designated AS (
-    SELECT pref_name, name, area_code, lg_code
+    SELECT prefecture, name, area_code, local_government_code
     FROM latest
-    WHERE area_kind = 'designated_city' AND valid_to IS NULL
+    WHERE city_kind = 'designated_city' AND valid_to IS NULL
 ),
 -- 今のコードを、区ならその市に読み替える
 current_city AS (
-    SELECT l.area_code, coalesce(d.lg_code, l.lg_code) AS lg_code
+    SELECT l.area_code, coalesce(d.local_government_code, l.local_government_code) AS local_government_code
     FROM latest l
     LEFT JOIN designated d
-        ON l.area_kind = 'ward' AND d.pref_name = l.pref_name AND d.name = l.parent_name
+        ON l.city_kind = 'ward' AND d.prefecture = l.prefecture AND d.name = l.parent_name
     WHERE l.valid_to IS NULL
 )
 SELECT
-    l.lg_code,
-    l.area_code,
-    l.pref_code,
-    l.pref_name,
+    l.local_government_code,
+    l.area_code AS city_code,
+    l.prefecture_code,
+    l.prefecture,
     l.parent_name,
     l.name,
-    l.area_kind,
+    l.city_kind,
     s.valid_from,
     s.valid_to,
     -- 区は属する市 (今の市) に、それ以外は引き継いだ今の市区町村 (区なら市) にする
-    CASE WHEN l.area_kind = 'ward' THEN coalesce(c.lg_code, d.lg_code) ELSE c.lg_code END
-        AS current_lg_code
+    CASE WHEN l.city_kind = 'ward' THEN coalesce(c.local_government_code, d.local_government_code) ELSE c.local_government_code END
+        AS current_local_government_code
 FROM latest l
 JOIN span s USING (area_code)
 LEFT JOIN current_city c ON c.area_code = l.current_area_code
 LEFT JOIN designated d
-    ON l.area_kind = 'ward' AND d.pref_name = l.pref_name AND d.name = l.parent_name
-ORDER BY l.lg_code
+    ON l.city_kind = 'ward' AND d.prefecture = l.prefecture AND d.name = l.parent_name
+ORDER BY l.local_government_code
