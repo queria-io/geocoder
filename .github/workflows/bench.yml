@@ -70,6 +70,8 @@ jobs:
           # 25 件まとめは 1 回の CPU が上限に当たりやすい。5 件ずつ 4 本並べる
           BATCH: "5"
           LANES: "4"
+          # キーなしの試用は 1 日 100 回までなので、全件を流すには API キーが要る
+          QUERIA_API_KEY: ${{ secrets.QUERIA_API_KEY }}
         run: |
           set -o pipefail
           export PREV=$(find bench/prev -name forward.jsonl 2>/dev/null | head -1)
