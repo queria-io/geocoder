@@ -11,7 +11,7 @@ columns:
     description: "parcel は筆、parcel_parent は親番、rsdt は住居表示の号、block は街区、history は位置参照情報の過去の版にだけある街区・地番"
   - name: source
     title: 出どころ
-    description: "abr はアドレス・ベース・レジストリ、isj は街区レベル位置参照情報"
+    description: "abr はアドレス・ベース・レジストリ、isj は街区レベル位置参照情報、estimated は登記所備付地図の筆の推定位置（Queria の estimated_parcels）"
   - name: rank
     title: 優先順
     description: "小さいほど優先する"

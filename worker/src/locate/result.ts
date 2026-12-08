@@ -35,15 +35,16 @@ export type LocateDeps = {
   memo?: Map<string, Promise<Located | null>>;
 };
 
-/** 点の優先順 (rank) ごとの、座標を取った点の段 */
-const LEVEL: Record<number, CoordinateLevel> = {
-  1: "parcel",
-  2: "rsdtdsp_rsdt",
-  3: "parcel_parent",
-  4: "parcel_parent",
-  5: "rsdtdsp_blk",
-  6: "rsdtdsp_blk",
-  7: "parcel_parent",
+/**
+ * 点の種類 (point_priority の point_type) ごとの、座標を取った点の段。
+ * 優先順 (rank) は出典の違う種類で同じ値になる (推定位置の筆と住居表示の号はどちらも 2) ので、種類で決める
+ */
+const LEVEL: Partial<Record<string, CoordinateLevel>> = {
+  parcel: "parcel",
+  rsdt: "rsdtdsp_rsdt",
+  parcel_parent: "parcel_parent",
+  block: "rsdtdsp_blk",
+  history: "parcel_parent",
 };
 
 /**
@@ -164,11 +165,15 @@ const toResult = async (
     ids,
     structured_address: sa,
     coordinates: [found.point[0], found.point[1]],
-    ...(point === null || (point.parent === undefined && (fromRsdt || fromParcel))
+    // ABR の町字の表の行の点 (ID を持ち、出典が abr) は、照合の段と座標の段が同じなので段と出典を書かない
+    ...(point === null ||
+    (point.parent === undefined && point.source === "abr" && (fromRsdt || fromParcel))
       ? { coordinate_level: undefined, coordinate_source: undefined }
       : {
           coordinate_level:
-            point.parent === undefined ? (LEVEL[point.rank] ?? "parcel_parent") : "parcel_parent",
+            point.parent === undefined
+              ? (LEVEL[point.pointType] ?? "parcel_parent")
+              : "parcel_parent",
           coordinate_source: point.source,
         }),
   };

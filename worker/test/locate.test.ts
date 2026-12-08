@@ -4,6 +4,7 @@ import { candidates, EMPTY_NUMBERS, locate, remainder, type Numbers } from "../s
 import { norm, numberKey } from "../src/locate/norm";
 import { type LocateDeps, withLocated } from "../src/locate/result";
 import { emptyIDs, emptyMachiaza, emptySA, type MatchedResult } from "../src/model/model";
+import type { BasicResult } from "../src/repository/types";
 
 describe("norm", () => {
   it("漢数字・区切り・省略できる字をそろえる", () => {
@@ -569,5 +570,124 @@ describe("丁目を省いた大字・町", () => {
   it("町字の表に行の無い丁目の町字は、大字・町の名前にしない", async () => {
     const [got] = await withLocated(r, "つくば市学園南3丁目", deps);
     expect([got.match_level, got.structured_address.oaza_cho]).toEqual(["city", null]);
+  });
+});
+
+describe("推定位置 (estimated_parcels) の地番の点", () => {
+  // 住居表示を実施していない町字。ABR の地番の表に「45-11」の行はあるが点が無く、推定位置の点だけがある
+  const parcel = {
+    lg_code: "011011",
+    machiaza_id: "0001001",
+    prc_id: "000450001100000",
+    prc_num1: "45",
+    prc_num2: "11",
+    prc_num3: null,
+    lng: null,
+    lat: null,
+  };
+  const estimated = {
+    area_id: 1,
+    num: "45-11",
+    point_type: "parcel",
+    source: "estimated",
+    rank: 2,
+    machiaza_id: "0001001",
+    lng: 139.5,
+    lat: 35.6,
+  };
+  const parent = {
+    area_id: 1,
+    num: "45",
+    point_type: "parcel_parent",
+    source: "isj",
+    rank: 3,
+    machiaza_id: null,
+    lng: 139.6,
+    lat: 35.7,
+  };
+
+  it("ABR の同じ地番の行の ID を付け、親番の点を借りない", () => {
+    const n = numbersOf({ rsdt: [], parcel: [parcel], numbers: [estimated, parent] });
+    const p = n.points.get("45-11");
+    expect([p?.point, p?.source, p?.ids?.prc_id, p?.parent]).toEqual([
+      [139.5, 35.6],
+      "estimated",
+      "000450001100000",
+      undefined,
+    ]);
+  });
+
+  it("別の町字の ABR の行の ID は付けない", () => {
+    const n = numbersOf({
+      rsdt: [],
+      parcel: [{ ...parcel, machiaza_id: "0001002" }],
+      numbers: [estimated],
+    });
+    expect(n.points.get("45-11")?.ids).toBeUndefined();
+  });
+
+  const town: BasicResult = {
+    lgCode: "011011",
+    machiazaId: "0001001",
+    rsdtAddrFlg: "0",
+    pref: "北海道",
+    county: null,
+    city: "札幌市",
+    ward: "中央区",
+    kyotoSt: null,
+    oazaCho: "本町",
+    chome: null,
+    koaza: null,
+    machiazaDist: null,
+    hasChome: false,
+    parcelCount: 1,
+    rsdtdspCount: 0,
+    lon: 139.4,
+    lat: 35.5,
+  };
+  const deps: LocateDeps = {
+    index: async () => cityIndex([area(1, "本町", "0001001", [139.4, 35.5])]),
+    numbers: async () => [estimated, parent],
+    rsdt: async () => [],
+    parcels: async () => [parcel],
+    town: async () => town,
+    city: () => ({
+      lgCode: "011011",
+      pref: "北海道",
+      county: null,
+      city: "札幌市",
+      ward: "中央区",
+      lon: 139,
+      lat: 35,
+    }),
+  };
+  const r: MatchedResult = {
+    matched_address: "北海道札幌市中央区",
+    unmatched_address: ["本町45-11"],
+    match_level: "city",
+    score: 1,
+    ids: { ...emptyIDs(), lg_code: "011011" },
+    structured_address: { ...emptySA(), pref: "北海道", city: "札幌市", ward: "中央区" },
+    coordinates: null,
+    machiaza: emptyMachiaza(),
+  };
+
+  it("地番の段で答え、座標の段は地番、出典は推定位置にする", async () => {
+    const [got] = await withLocated(r, "北海道札幌市中央区本町45-11", deps);
+    expect([
+      got.match_level,
+      got.ids.prc_id,
+      got.coordinates,
+      got.coordinate_level,
+      got.coordinate_source,
+      got.evidence_point?.dataset,
+    ]).toEqual([
+      "parcel",
+      "000450001100000",
+      [139.5, 35.6],
+      "parcel",
+      "estimated",
+      "estimated_parcels",
+    ]);
   });
 });

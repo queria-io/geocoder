@@ -5,10 +5,17 @@
 -- 足すときは、同じ地点で測ってから rank を決める
 SELECT * FROM (VALUES
     ('parcel',        'abr', 1, 3,    DATE '2026-11-01'),
+    -- 推定位置 (estimated_parcels) の筆の重心。調布市・国立市・狛江市の地価公示 70 地点で測った。
+    -- 住居表示の号と同じ順位にする (Worker の hard-coded な順位を変えないため)。同じ番号に号と地番の点が並ぶ
+    -- 住居表示の区域では Worker が地番を後ろに回すので、同じ順位でも並びは決まる。座標の段は順位ではなく
+    -- 点の種類で決める (worker/src/locate/result.ts の LEVEL)
+    ('parcel',        'estimated', 2, 3, DATE '2026-12-08'),
     ('rsdt',          'abr', 2, 47,   DATE '2026-11-01'),
     -- abr の親番は枝番の地番の点の平均。未計測なので、計測済みの位置参照情報の親番の後に置く
     ('parcel_parent', 'isj', 3, 37,   DATE '2026-11-01'),
     ('parcel_parent', 'abr', 4, NULL, NULL),
+    -- 推定位置の親番も枝番の筆の重心の平均。未計測なので abr の親番と同じ順位にする。枝番に ABR の点がある親番には作らないので、同じ親番に両方は並ばない
+    ('parcel_parent', 'estimated', 4, NULL, NULL),
     ('block',         'abr', 5, 76,   DATE '2026-11-01'),
     ('block',         'isj', 6, NULL, NULL),
     -- 今の版から消えた街区・地番 (位置参照情報の過去の版)。今の版のどの点よりも後に置く

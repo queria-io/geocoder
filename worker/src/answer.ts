@@ -37,11 +37,16 @@ export const meshCodes = (lat: number, lng: number) => {
 export const coordinatesLevel = (r: MatchedResult): CoordinateLevel | null =>
   r.coordinates === null ? null : (r.coordinate_level ?? r.match_level);
 
+/** 座標が登記所備付地図の筆の推定位置 (estimated_parcels) から取ったものか */
+export const coordinatesEstimated = (r: MatchedResult) => r.coordinate_source === "estimated";
+
 export const ABR_ATTRIBUTION =
   "「アドレス・ベース・レジストリ」（デジタル庁）（https://dataset.address-br.digital.go.jp/）を加工して作成";
 export const FORMER_CITY_ATTRIBUTION =
   "『歴史的行政区域データセットβ版』（CODH作成） doi:10.20676/00000447 を加工して作成";
 export const ISJ_ATTRIBUTION = "「街区レベル位置参照情報」（国土交通省）を加工して作成";
+export const ESTIMATED_PARCELS_ATTRIBUTION =
+  "「登記所備付地図データ」（法務省）を加工して作成。筆の位置は Overture Maps Foundation の建物と道路（© OpenStreetMap contributors、ODbL）に合わせて推定";
 export const SMALL_AREA_ATTRIBUTION =
   "「国勢調査 境界データ（小地域）」（総務省統計局、e-Stat）を加工して作成";
 
@@ -98,6 +103,7 @@ export const forwardAnswer = (r: MatchedResult, include: ReadonlySet<Include>, x
   lng: r.coordinates?.[0] ?? null,
   match_level: r.match_level,
   coordinates_level: coordinatesLevel(r),
+  coordinates_estimated: coordinatesEstimated(r),
   lg_code: r.ids.lg_code,
   ...candidatesOf(r),
   ...(include.has("match") ? { score: r.score } : {}),
@@ -119,6 +125,7 @@ export const forwardFeature = (r: MatchedResult, include: ReadonlySet<Include>, 
     score: r.score,
     match_level: r.match_level,
     coordinates_level: coordinatesLevel(r),
+    coordinates_estimated: coordinatesEstimated(r),
     ids: r.ids,
     structured_address: r.structured_address,
     ...candidatesOf(r),

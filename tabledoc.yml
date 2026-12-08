@@ -17,6 +17,8 @@ licenses:
   - JP-DIGITAL-ADDRESS-BR
   - JP-GOV-STD-2.0
   - JP-MLIT-NLFTP
+  # 筆の推定位置 (estimated_parcels) は OpenStreetMap 由来の建物・道路で位置を決めている
+  - ODbL-1.0
 
 sources:
   - id: dataset
@@ -28,6 +30,9 @@ sources:
   - id: isj
     title: 街区レベル位置参照情報（国土交通省）
     url: https://nlftp.mlit.go.jp/isj/
+  - id: estimated_parcels
+    title: 登記所備付地図の筆の推定位置（Queria）
+    url: https://github.com/queria-io/dataset-estimated-parcels
   - id: download
     title: 郵便番号データ（日本郵便）
     url: https://www.post.japanpost.jp/zipcode/download.html
