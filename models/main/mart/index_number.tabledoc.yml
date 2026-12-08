@@ -1,8 +1,8 @@
 $schema: https://tabledoc.queria.io/schemas/table/v1.json
 title: 照合の番号
 description: |
-  住所の照合に使う番号の索引のうち、町字の表（rsdtdsp・parcel）に無い番号の点。番号を振る区域で引く地番、地番の親番、
-  位置参照情報（過去の版を含む）の街区・地番を、区域（match_area の area_id）と番号と出典ごとに 1 行持つ。
+  住所の照合に使う番号の索引のうち、町字の表（residential_address・parcel）に無い番号の点。番号を振る区域で引く地番、地番の親番、
+  位置参照情報（過去の版を含む）の街区・地番を、区域（index_area の area_id）と番号と出典ごとに 1 行持つ。
   「アドレス・ベース・レジストリ」（デジタル庁）（https://dataset.address-br.digital.go.jp/）と「街区レベル位置参照情報　国土交通省」を加工して作成。
 topics:
   - 住所
@@ -11,8 +11,8 @@ sources: [dataset, isj, estimated_parcels, municipal_chiban]
 columns:
   - name: area_id
     title: 区域の番号
-    description: "match_area の area_id。この順に並ぶ"
-  - name: lg_code
+    description: "index_area の area_id。この順に並ぶ"
+  - name: local_government_code
     title: 全国地方公共団体コード
     description: "6桁（検査数字あり）"
     entity: city
@@ -24,14 +24,14 @@ columns:
     description: "point_priority の point_type"
   - name: source
     title: 出典
-    description: "abr はアドレス・ベース・レジストリ、isj は街区レベル位置参照情報"
+    description: "address_br はアドレス・ベース・レジストリ、nlftp は街区レベル位置参照情報、estimated_parcels は登記所備付地図の筆の推定位置、municipal_chiban は市区町村が公開した地番参考図（どれも Queria のデータセット名）"
   - name: rank
     title: 優先順
     description: "point_priority の rank。同じ区域と番号の行はこの順に並ぶ"
-  - name: machiaza_id
+  - name: street_address_id
     title: 町字ID
     description: "ABR の点だけ。位置参照情報の点は空"
-  - name: lng
+  - name: longitude
     title: 経度
-  - name: lat
+  - name: latitude
     title: 緯度

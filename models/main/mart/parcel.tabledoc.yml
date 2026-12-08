@@ -10,30 +10,24 @@ topics:
   - ジオコーディング
 sources: [dataset]
 columns:
-  - name: machiaza_key
+  - name: street_address_code
     title: 町字キー
-    description: "lg_code と machiaza_id をつないだもの (13桁)。この順に並ぶ"
-  - name: lg_code
+    description: "local_government_code と street_address_id をつないだもの (13桁)。この順に並ぶ"
+  - name: local_government_code
     title: 全国地方公共団体コード
     description: "6桁（検査数字あり）"
     entity: city
-  - name: machiaza_id
+  - name: street_address_id
     title: 町字ID
-    description: "town と lg_code・machiaza_id で結合する"
-  - name: prc_id
+    description: "town と local_government_code・street_address_id で結合する"
+  - name: land_id
     title: 地番ID
-  - name: prc_num1
-    title: 地番1
-    description: "住所の「○番地」の部分"
-  - name: prc_num2
-    title: 地番2
-    description: "枝番。無い筆は NULL"
-  - name: prc_num3
-    title: 地番3
-    description: "枝番の枝番。無い筆は NULL"
-  - name: lng
+  - name: land_number
+    title: 地番
+    description: "本番・枝番・枝番の枝番を「-」でつないだもの（「45-11」）"
+  - name: longitude
     title: 経度
     description: "代表点の経度。代表点の無い筆は NULL"
-  - name: lat
+  - name: latitude
     title: 緯度
     description: "代表点の緯度。代表点の無い筆は NULL"

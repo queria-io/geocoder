@@ -82,6 +82,24 @@ export const TOWN_COLUMNS = [
   "koaza_roma",
 ];
 
+export const CITY_COLUMNS = [
+  "lg_code",
+  "pref_code",
+  "pref_name",
+  "county_name",
+  "city_name",
+  "ward_name",
+  "lng",
+  "lat",
+  "population",
+  "pref_name_roma",
+  "county_name_roma",
+  "city_name_roma",
+  "ward_name_roma",
+];
+
+export const PREF_COLUMNS = ["lg_code", "pref_code", "pref_name", "lng", "lat", "pref_name_roma"];
+
 export type CityTableRow = {
   lg_code: string;
   pref_code: string;

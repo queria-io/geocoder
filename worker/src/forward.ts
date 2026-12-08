@@ -14,7 +14,10 @@ import {
 import { englishAddress, type Roma } from "./english";
 
 import { assetsStore, openFile, readWhere, valueOf } from "./data/parquet";
+import { dataColumn, dataColumns, dataSystem, toInternal } from "./data/columns";
 import {
+  CITY_COLUMNS,
+  PREF_COLUMNS,
   TOWN_COLUMNS,
   toBasic,
   toCity,
@@ -131,8 +134,8 @@ const AFTER_TOWN: readonly KeyedTable[] = ["match_area", "match_number", "rsdtds
 
 /** 市区町村 lgCode の行が入るファイル。市区町村ごとの表と、都道府県ごとの表のどちらでも選べる */
 const cityPart = (lgCode: string): Partition => ({
-  pref_code: lgCode.slice(0, 2),
-  lg_code: lgCode,
+  prefecture_code: lgCode.slice(0, 2),
+  local_government_code: lgCode,
 });
 
 const prefOf = (lgCode: string) => lgCode.slice(0, 2);
@@ -221,8 +224,12 @@ const build = async (opener: Opener, { tables }: Resolved, prefetch: boolean): P
     Promise.all(filesFor(tables[name], want).map((k) => openOnce(files, k)));
   const first = opener.files();
   const [city, pref] = await Promise.all([open("city", {}, first), open("pref", {}, first)]);
-  const cities = (await Promise.all(city.map((t) => readRows<CityTableRow>(t)))).flat().map(toCity);
-  const prefs = (await Promise.all(pref.map((t) => readRows<PrefTableRow>(t)))).flat().map(toPref);
+  const cities = (await Promise.all(city.map((t) => readTable<CityTableRow>(t, CITY_COLUMNS))))
+    .flat()
+    .map(toCity);
+  const prefs = (await Promise.all(pref.map((t) => readTable<PrefTableRow>(t, PREF_COLUMNS))))
+    .flat()
+    .map(toPref);
   const cityByCode = new Map(cities.map((c) => [c.lgCode, c]));
   const prefByCode = new Map(prefs.map((p) => [p.lgCode, p]));
   return {
@@ -237,7 +244,7 @@ const build = async (opener: Opener, { tables }: Resolved, prefetch: boolean): P
     tree: onceOnly(async () => {
       const files = await open("former_city", {}, opener.files());
       const rows = await Promise.all(
-        files.map((t) => readRows<FormerCityRow>(t, { columns: FORMER_CITY_COLUMNS })),
+        files.map((t) => readTable<FormerCityRow>(t, FORMER_CITY_COLUMNS)),
       );
       return treeOf(cities, rows.flat());
     }),
@@ -245,12 +252,18 @@ const build = async (opener: Opener, { tables }: Resolved, prefetch: boolean): P
       if (tables.city_history.length === 0) return null;
       const files = await open("city_history", {}, opener.files());
       const rows = await Promise.all(
-        files.map((t) => readRows<CityHistoryRow>(t, { columns: CITY_HISTORY_COLUMNS })),
+        files.map((t) => readTable<CityHistoryRow>(t, CITY_HISTORY_COLUMNS)),
       );
       return cityHistory(rows.flat());
     }),
   };
 };
+
+/** 表を丸ごと読み、行を照合のコードが使う列の名前と値にする (data/columns.ts) */
+const readTable = async <T>(file: ParquetFile, columns: readonly string[]): Promise<T[]> =>
+  (await readRows<Record<string, unknown>>(file, { columns: dataColumns(columns) })).map((r) =>
+    toInternal<T>(columns, r),
+  );
 
 /**
  * 引数なしで一度だけ読む口。isolate の中で使い回すので、読み終えた値だけを覚える (読んでいる途中の Promise を別のリクエストに渡すと、渡したリクエストが先に終わったときに決着しない)。
@@ -299,7 +312,17 @@ const rowsOf = <T extends Record<string, unknown>, V extends string | number>(
       const read = built
         .open(name, want, files)
         .then((ts) =>
-          Promise.all(ts.map((t) => readWhere<T>(t, sortKey, missing, columns, countRows))),
+          Promise.all(
+            ts.map((t) =>
+              readWhere<Record<string, unknown>>(
+                t,
+                dataColumn(sortKey),
+                missing,
+                dataColumns(columns),
+                countRows,
+              ).then((rows) => rows.map((r) => toInternal<T>([...columns, sortKey], r))),
+            ),
+          ),
         )
         .then((parts) => Map.groupBy(parts.flat(), (r) => valueOf(r[sortKey])));
       for (const v of missing)
@@ -338,7 +361,7 @@ const session = (built: Built): Session => {
       for (const c of missing)
         for (const name of AFTER_TOWN) built.open(name, cityPart(c), files).catch(() => []);
     for (const [prefCode, codes] of Map.groupBy(missing, prefOf)) {
-      const read = townRows({ pref_code: prefCode }, codes);
+      const read = townRows({ prefecture_code: prefCode }, codes);
       for (const c of codes)
         kept.set(
           c,
@@ -588,13 +611,14 @@ export const codeDeps = async (env: ForwardEnv): Promise<CodeDeps> => {
   const links = rowsOf<LinkRow, string>(built, "code_link", files);
   const areas = rowsOf<SmallAreaRow, string>(built, "small_area", files);
   return {
-    links: (system, code) => links({ system, code_prefix: code.slice(0, 2) }, [code]),
+    links: (system, code) =>
+      links({ system: dataSystem(system), code_prefix: code.slice(0, 2) }, [code]),
     towns: s.townsOf,
     smallAreas: async (keyCodes) =>
       (
         await Promise.all(
-          [...Map.groupBy(keyCodes, prefOf)].map(([pref_code, codes]) =>
-            areas({ pref_code }, codes),
+          [...Map.groupBy(keyCodes, prefOf)].map(([prefecture_code, codes]) =>
+            areas({ prefecture_code }, codes),
           ),
         )
       ).flat(),
