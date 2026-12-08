@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { cityPoint, locateSteps, pointOf } from "../src/evidence";
 import type { Located } from "../src/locate/locate";
 import { atPref } from "../src/locate/result";
-import { emptyIDs, emptyMachiaza, emptySA, type MatchedResult } from "../src/model/model";
+import { emptyIDs, emptyMachiaza, emptySA, type MatchedResult } from "../src/address";
 
 const result = (over: Partial<MatchedResult> = {}): MatchedResult => ({
   matched_address: "",

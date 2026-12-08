@@ -19,13 +19,13 @@ function GEOCODE(addresses) {
     r === undefined
       ? ["", "", "", "", "", "", "", ""]
       : [
-          r.lat,
-          r.lng,
+          r.latitude,
+          r.longitude,
           r.match_level,
           r.codes?.city_code ?? "",
-          r.ids?.machiaza_id ?? "",
+          r.ids?.street_address_id ?? "",
           r.codes?.postal_code ?? "",
-          r.estat_small_area_code ?? "",
+          r.small_area_code ?? "",
           r.ambiguous,
         ],
   );

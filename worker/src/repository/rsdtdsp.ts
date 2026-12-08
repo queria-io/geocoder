@@ -1,5 +1,5 @@
 // 住居表示の表 (直下のデータセットの rsdtdsp) の行
-import type { Str } from "../model/model";
+import type { Str } from "../address";
 
 /** rsdtdsp の表の 1 行。街区だけの行は rsdt_id・rsdt_num が null */
 export type RsdtdspRow = {

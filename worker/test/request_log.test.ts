@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { emptyIDs, emptyMachiaza, emptySA, type MatchedResult } from "../src/model/model";
+import { emptyIDs, emptyMachiaza, emptySA, type MatchedResult } from "../src/address";
 import { logEntry, outcomeOf, REQUEST_LOG_STREAM_SCHEMA, sendLog } from "../src/request_log";
 
 const result = (over: Partial<MatchedResult> = {}): MatchedResult => ({

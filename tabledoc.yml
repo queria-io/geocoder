@@ -17,9 +17,7 @@ licenses:
   - JP-DIGITAL-ADDRESS-BR
   - JP-GOV-STD-2.0
   - JP-MLIT-NLFTP
-  # 筆の推定位置 (estimated_parcels) は OpenStreetMap 由来の建物・道路で位置を決めている
-  - ODbL-1.0
-  # 地番図 (municipal_chiban) は市区町村ごとに CC BY 4.0・CC BY 2.1 JP・公共データ利用規約 1.0
+  # 筆の推定位置 (estimated_parcels) は CC BY 4.0。地番図 (municipal_chiban) は市区町村ごとに CC BY 4.0・CC BY 2.1 JP・公共データ利用規約 1.0
   - CC-BY-4.0
   - CC-BY-2.1-JP
   - LicenseRef-PDL-1.0

@@ -3,7 +3,7 @@ import { cityIndex, numbersOf, type MatchAreaRow } from "../src/locate/index";
 import { candidates, EMPTY_NUMBERS, locate, remainder, type Numbers } from "../src/locate/locate";
 import { norm, numberKey } from "../src/locate/norm";
 import { type LocateDeps, withLocated } from "../src/locate/result";
-import { emptyIDs, emptyMachiaza, emptySA, type MatchedResult } from "../src/model/model";
+import { emptyIDs, emptyMachiaza, emptySA, type MatchedResult } from "../src/address";
 import type { BasicResult } from "../src/repository/types";
 
 describe("norm", () => {
