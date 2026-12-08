@@ -48,7 +48,7 @@ export const ISJ_ATTRIBUTION = "「街区レベル位置参照情報」（国土
 export const CHIBAN_MAP_ATTRIBUTION =
   "市区町村が公開した「地番参考図」を加工して作成（市区町村ごとの出典と利用条件: https://github.com/queria-io/dataset-municipalities ）";
 export const ESTIMATED_PARCELS_ATTRIBUTION =
-  "「登記所備付地図データ」（法務省）を加工して作成。筆の位置は Overture Maps Foundation の建物と道路（© OpenStreetMap contributors、ODbL）に合わせて推定";
+  "「登記所備付地図データ」（法務省）を加工して作成。筆の位置は「国土地理院最適化ベクトルタイル」（国土地理院）の建物と道路に合わせて推定";
 export const SMALL_AREA_ATTRIBUTION =
   "「国勢調査 境界データ（小地域）」（総務省統計局、e-Stat）を加工して作成";
 
