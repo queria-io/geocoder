@@ -56,7 +56,7 @@ import { LINKED, lookupCode, normalizeCode, SYSTEMS } from "./codes";
 import { MAX_KEYS, regroup } from "./city_history";
 import { STEPS, type Step } from "./evidence";
 import { type Level, resolveAreas, type TilePoint } from "./lookup";
-import { emptyIDs, emptyMachiaza, emptySA, type MatchedResult } from "./model/model";
+import { emptyIDs, emptyMachiaza, emptySA, type MatchedResult } from "./address";
 import { tryCatchAsync } from "./result";
 import { httpBucket } from "./data/http";
 import { checkKey, type KeyService } from "./keys";

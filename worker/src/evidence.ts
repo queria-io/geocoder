@@ -1,7 +1,7 @@
 // 照合の根拠 (include=evidence)。座標を取った点の出典と行の鍵、住所のどこをどの区域・番号に照合したか、
 // 照合で使った段を返す。段の名前は API の値なので、増やすときは STEPS と仕様書に足し、
 // 名前は変えない
-import type { MatchedResult } from "./model/model";
+import type { MatchedResult } from "./address";
 import type { Located } from "./locate/locate";
 
 /** 照合で使った段 (名前の読み替え・推定・読み飛ばし)。並びは使った順 */

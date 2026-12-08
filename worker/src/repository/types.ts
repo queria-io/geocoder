@@ -1,16 +1,16 @@
 // 町字・市区町村・都道府県の行の型と、答えの形への変換
 import {
-  DetermineMatchLevel,
+  matchLevelOf,
   emptyIDs,
   emptyMachiaza,
   emptySA,
-  FormatAddress,
+  formatAddress,
   type IDs,
   type MachiazaData,
   type MatchedResult,
   type Str,
   type StructuredAddress,
-} from "../model/model";
+} from "../address";
 import type { Roma } from "../english";
 
 /** 町字の 1 行 */
@@ -111,8 +111,8 @@ export const BasicResultToNormalized = (br: BasicResult): MatchedResult => {
   const r = BasicResultToPartialNormalized(br);
   return {
     ...r,
-    matched_address: FormatAddress(r.structured_address),
-    match_level: DetermineMatchLevel(r.ids),
+    matched_address: formatAddress(r.structured_address),
+    match_level: matchLevelOf(r.ids),
     score: 1,
   };
 };

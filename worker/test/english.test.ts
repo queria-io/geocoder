@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { englishAddress } from "../src/english";
-import { emptySA, type StructuredAddress } from "../src/model/model";
+import { emptySA, type StructuredAddress } from "../src/address";
 
 const sa = (s: Partial<StructuredAddress>): StructuredAddress => ({ ...emptySA(), ...s });
 const tokyo = { pref: "Tokyo", city: "Chiyoda-ku", oaza_cho: "Marunouchi", chome: "1" };

@@ -5,7 +5,7 @@
 //   3. 木に無い文字は読み飛ばしてよい。今の都道府県・郡・市区町村の名前を含む文字は読み飛ばさない
 //   4. 読み方が複数あれば、一致した文字数の多いもの、読み飛ばしの少ないもの、細かい階層まで読めたもの、点の優先順の高いもの、
 //      人口の多い市区町村の順に採る。市区町村だけが違って同じ強さの読み方は、全部を候補として返す
-import { emptyIDs, emptyMachiaza, emptySA, FormatAddress, type MatchedResult } from "./model/model";
+import { emptyIDs, emptyMachiaza, emptySA, formatAddress, type MatchedResult } from "./address";
 import type { CityResult } from "./repository/types";
 import type { Located } from "./locate/locate";
 import { norm } from "./locate/norm";
@@ -264,7 +264,7 @@ const byTown = async (
 const atCity = (c: CityResult): MatchedResult => {
   const sa = { ...emptySA(), pref: c.pref, county: c.county, city: c.city, ward: c.ward };
   return {
-    matched_address: FormatAddress(sa),
+    matched_address: formatAddress(sa),
     unmatched_address: null,
     match_level: "city",
     score: 0,
