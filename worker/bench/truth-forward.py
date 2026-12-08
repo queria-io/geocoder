@@ -59,7 +59,7 @@ PATTERNS = [
     ("ban_go", r"regexp_matches(address, '番[0-9０-９]+号')"),
     ("banchi", r"regexp_matches(address, '番地')"),
     # 丁目のある町字と丁目の無い町字が同じ大字・町の名前で両方ある地域で、丁目を書かずに「○-○-○」と書いた住所
-    # (「胡屋2-12-10」は胡屋二丁目 12-10 とも、字胡屋 2-12-10 とも読める)
+    # (「○○2-12-10」は○○二丁目 12-10 とも、字○○ 2-12-10 とも読める)
     ("chome_omitted", r"""NOT contains(r.address, '丁目') AND EXISTS (SELECT 1 FROM town t WHERE t.city5 = r.city_code
         AND t.chome IS NOT NULL AND strpos(r.address, t.oaza) > 0
         AND regexp_matches(substr(r.address, strpos(r.address, t.oaza) + length(t.oaza)),
