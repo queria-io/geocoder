@@ -14,12 +14,18 @@ curl -s -G https://geocoder.queria.io/v1/forward --data-urlencode "address=東�
   -H "Authorization: Bearer $QUERIA_API_KEY"
 ```
 
+## 結果の保存と再利用
+
+結果（座標・地域コード・住所の表記）は、期限なく保存し、自分のデータベースやファイルに入れ、再利用・再配布できる。地図に表示するかどうかも問わない。結果を公開するときは、レスポンスの `source.attribution` に入っている元データの出典を表示する。Queria の名前の表示は任意。
+
+住所のデータは国・自治体のオープンデータ（アドレス・ベース・レジストリ、位置参照情報、登記所備付地図など）で、照合のコードも MIT で公開している。同じ API を自分で動かすこともできる（[セルフホスト](#セルフホスト)）。
+
 ## 利用条件
 
 - API キーを `key` のクエリか `Authorization: Bearer` で渡す。キーは [queria.io](https://queria.io/settings/developer-keys) でログインして発行する。ブラウザから呼ぶときは、呼び出し元の Origin をキーに登録する
 - 呼び出しの回数の上限は、無料のキーが 1 分に 300 回・1 日 5 万回、Pro のキーが 1 分に 3,000 回。キーなしでも IP アドレスごとに 1 分に 10 回・1 日 100 回まで試せる。超えると 429 を返す
 - 無効なキーは 401、止めたキーと登録していない Origin からの呼び出しは 403 を返す
-- 無料のキーで結果を公開するときは、レスポンスの `source.attribution` に入っている出典も表示する
+- 結果を公開するときは、レスポンスの `source.attribution` に入っている元データの出典を表示する（[結果の保存と再利用](#結果の保存と再利用)）
 - geocoder.queria.io は、入力された住所と照合の結果を記録し、照合の改善と地域ごとの利用状況の集計に使う。IP アドレスなど、入力した人を特定できる情報は記録しない
 
 ## 市区町村名のない住所
@@ -187,7 +193,7 @@ pnpm self-host
 
 開発への参加の手順（テストの実行、手元で API を動かす方法）は [CONTRIBUTING.md](https://github.com/queria-io/geocoder/blob/main/CONTRIBUTING.md) にある。
 
-ライセンスは [MIT](https://github.com/queria-io/geocoder/blob/main/LICENSE)。答えの項目名と形式は [abr-geocoder](https://github.com/digital-go-jp/abr-geocoder)（デジタル庁）にそろえている。
+ライセンスは [FSL-1.1-MIT](LICENSE.md)。自分や自社のために使う・動かす・直すのは自由で、同じものを他社向けのサービスとして提供することだけを禁じる。各バージョンは公開から 2 年たつと MIT License になる。答えの項目名と形式は [abr-geocoder](https://github.com/digital-go-jp/abr-geocoder)（デジタル庁）にそろえている。
 
 ## データセット
 

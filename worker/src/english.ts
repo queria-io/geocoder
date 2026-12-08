@@ -1,7 +1,7 @@
 // The address in romaji, written from the smallest part to the largest ("1-1-1 Marunouchi, Chiyoda-ku, Tokyo").
 // The names come from the romaji columns of the Address Base Registry. When any part of the matched address
 // has no romaji there, the whole English address is null rather than a mix of scripts
-import type { StructuredAddress } from "./model/model";
+import type { StructuredAddress } from "./address";
 
 /** Romaji of each name part, keyed as in StructuredAddress. chome holds the chome number ("1") */
 export type Roma = Partial<

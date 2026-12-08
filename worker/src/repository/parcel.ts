@@ -1,5 +1,5 @@
 // 地番の表 (直下のデータセットの parcel) の行
-import type { Str } from "../model/model";
+import type { Str } from "../address";
 
 /** parcel の表の 1 行。地番の半角カナは全角にそろえてある */
 export type ParcelRow = {

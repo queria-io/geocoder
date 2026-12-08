@@ -49,7 +49,7 @@ import {
 import { atPref, type LocateDeps, locateIn, resultOf } from "./locate/result";
 import { read, treeOf, type Tree } from "./read";
 import { norm } from "./locate/norm";
-import { emptyIDs, emptyMachiaza, emptySA, FormatAddress, type MatchedResult } from "./model/model";
+import { emptyIDs, emptyMachiaza, emptySA, formatAddress, type MatchedResult } from "./address";
 import type { CodeDeps, LinkRow, SmallAreaRow } from "./codes";
 import {
   CITY_HISTORY_COLUMNS,
@@ -515,7 +515,7 @@ export const geocode = async (
 const prefOnly = (lgCode: string, prefName: string): MatchedResult => {
   const sa = { ...emptySA(), pref: prefName };
   return {
-    matched_address: FormatAddress(sa),
+    matched_address: formatAddress(sa),
     unmatched_address: null,
     match_level: "pref",
     score: 0,

@@ -1,13 +1,13 @@
 // 市区町村まで決まった答えの町字・番号・座標を、照合の索引 (locate) で引き直す
 import {
   type CoordinateLevel,
-  DetermineMatchLevel,
-  Detail,
+  matchLevelOf,
+  levelRank,
   emptySA,
-  FormatAddress,
-  IsBaseMachiazaID,
+  formatAddress,
+  isBaseMachiazaId,
   type MatchedResult,
-} from "../model/model";
+} from "../address";
 import type { BasicResult, CityResult } from "../repository/types";
 import { type CityIndex, numbersOf } from "./index";
 import { candidates, EMPTY_NUMBERS, locate, type Located, type Numbers, remainder } from "./locate";
@@ -111,7 +111,7 @@ const toResult = async (
   const town: Town | null =
     row ??
     (found.machiazaId !== null &&
-    IsBaseMachiazaID(found.machiazaId) &&
+    isBaseMachiazaId(found.machiazaId) &&
     found.number === null &&
     areaName !== null
       ? oazaOnly(found.machiazaId, areaName)
@@ -146,7 +146,7 @@ const toResult = async (
     prc_num2: residential ? null : (parts[1] ?? null),
     prc_num3: residential ? null : (parts[2] ?? null),
   };
-  const level = DetermineMatchLevel(ids);
+  const level = matchLevelOf(ids);
   const rest = (town === null ? whole : found.rest).replace(/^-+|-+$/g, "");
   const point = found.number;
   return {
@@ -159,7 +159,7 @@ const toResult = async (
       number: found.number === null ? null : found.number.parts.join("-"),
       skipped: found.via.skipped === "" ? null : found.via.skipped,
     },
-    matched_address: FormatAddress(sa),
+    matched_address: formatAddress(sa),
     unmatched_address: rest === "" ? null : [rest],
     match_level: level,
     ids,
@@ -199,9 +199,9 @@ const atCity = (r: MatchedResult, city: CityResult | undefined, rest: string): M
   };
   return {
     ...r,
-    matched_address: FormatAddress(sa),
+    matched_address: formatAddress(sa),
     unmatched_address: rest === "" ? null : [rest],
-    match_level: DetermineMatchLevel(ids),
+    match_level: matchLevelOf(ids),
     ids,
     structured_address: sa,
     coordinates: city?.lon != null && city.lat != null ? [city.lon, city.lat] : null,
@@ -289,7 +289,7 @@ export const withLocated = async (
   deps: LocateDeps,
 ): Promise<MatchedResult[]> => {
   const lgCode = r.ids.lg_code;
-  if (!lgCode || Detail(r.match_level) < Detail("city")) return [r];
+  if (!lgCode || levelRank(r.match_level) < levelRank("city")) return [r];
   const city = deps.city(lgCode);
   if (!city) return [r];
   const index = await deps.index(lgCode);
