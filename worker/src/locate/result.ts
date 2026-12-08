@@ -35,15 +35,16 @@ export type LocateDeps = {
   memo?: Map<string, Promise<Located | null>>;
 };
 
-/** 点の優先順 (rank) ごとの、座標を取った点の段 */
-const LEVEL: Record<number, CoordinateLevel> = {
-  1: "parcel",
-  2: "rsdtdsp_rsdt",
-  3: "parcel_parent",
-  4: "parcel_parent",
-  5: "rsdtdsp_blk",
-  6: "rsdtdsp_blk",
-  7: "parcel_parent",
+/**
+ * 点の種類 (point_priority の point_type) ごとの、座標を取った点の段。
+ * 優先順 (rank) は出典の違う種類で同じ値になる (推定位置の筆と住居表示の号はどちらも 2) ので、種類で決める
+ */
+const LEVEL: Partial<Record<string, CoordinateLevel>> = {
+  parcel: "parcel",
+  rsdt: "rsdtdsp_rsdt",
+  parcel_parent: "parcel_parent",
+  block: "rsdtdsp_blk",
+  history: "parcel_parent",
 };
 
 /**
@@ -168,7 +169,9 @@ const toResult = async (
       ? { coordinate_level: undefined, coordinate_source: undefined }
       : {
           coordinate_level:
-            point.parent === undefined ? (LEVEL[point.rank] ?? "parcel_parent") : "parcel_parent",
+            point.parent === undefined
+              ? (LEVEL[point.pointType] ?? "parcel_parent")
+              : "parcel_parent",
           coordinate_source: point.source,
         }),
   };

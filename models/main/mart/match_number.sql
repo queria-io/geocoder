@@ -77,7 +77,7 @@ candidate AS (
     SELECT e.lg_code, t.name, e.prc_num1, 'parcel_parent', 'estimated', e.machiaza_id, avg(e.lng), avg(e.lat)
     FROM {{ ref('estimated_parcel') }} e
     JOIN town t USING (lg_code, machiaza_id)
-    WHERE e.prc_num2 IS NOT NULL
+    WHERE e.prc_num2 IS NOT NULL AND NOT e.abr_parent
     GROUP BY e.lg_code, t.name, e.prc_num1, e.machiaza_id
     HAVING max(e.lng) - min(e.lng) < 0.005 AND max(e.lat) - min(e.lat) < 0.005
     UNION ALL

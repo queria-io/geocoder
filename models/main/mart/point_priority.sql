@@ -13,7 +13,7 @@ SELECT * FROM (VALUES
     -- abr の親番は枝番の地番の点の平均。未計測なので、計測済みの位置参照情報の親番の後に置く
     ('parcel_parent', 'isj', 3, 37,   DATE '2026-11-01'),
     ('parcel_parent', 'abr', 4, NULL, NULL),
-    -- 推定位置の親番も枝番の筆の重心の平均。未計測なので abr の親番と同じ順位にする (同じ親番に両方が並ぶことはない)
+    -- 推定位置の親番も枝番の筆の重心の平均。未計測なので abr の親番と同じ順位にする。枝番に ABR の点がある親番には作らないので、同じ親番に両方は並ばない
     ('parcel_parent', 'estimated', 4, NULL, NULL),
     ('block',         'abr', 5, 76,   DATE '2026-11-01'),
     ('block',         'isj', 6, NULL, NULL),
