@@ -4,77 +4,77 @@ models:
   - name: town
     access: public
     columns:
-      - name: lg_code
+      - name: local_government_code
         data_type: varchar
-      - name: machiaza_id
+      - name: street_address_id
         data_type: varchar
-      - name: machiaza_type
+      - name: street_address_type
         data_type: varchar
-      - name: pref_name
+      - name: prefecture
         data_type: varchar
-      - name: county_name
+      - name: county
         data_type: varchar
-      - name: city_name
+      - name: city
         data_type: varchar
-      - name: ward_name
+      - name: ward
         data_type: varchar
-      - name: oaza_cho
+      - name: larger_section_town
         data_type: varchar
       - name: chome
         data_type: varchar
-      - name: koaza
+      - name: small_administrative_unit
         data_type: varchar
       - name: kyoto_street
         data_type: boolean
-      - name: machiaza_dist
+      - name: street_address_qualifier
         data_type: varchar
       - name: has_chome
         data_type: boolean
-      - name: rsdtdsp_count
+      - name: residence_count
         data_type: integer
       - name: parcel_count
         data_type: integer
-      - name: alias_oaza
+      - name: larger_section_town_alias
         data_type: varchar
-      - name: alias_koaza
+      - name: small_administrative_unit_alias
         data_type: varchar
-      - name: rsdt_addr_flg
-        data_type: varchar
-      - name: rsdt_addr_partial
+      - name: displayed_address_flag
         data_type: boolean
-      - name: wake_num_flg
+      - name: has_land_numbers
+        data_type: boolean
+      - name: land_numbering
         data_type: varchar
-      - name: numbering_id
+      - name: land_numbering_street_address_id
         data_type: varchar
       - name: parcel_unique
         data_type: boolean
-      - name: post_code
+      - name: postal_code
         data_type: varchar
-      - name: efct_date
+      - name: effective_date
         data_type: date
-      - name: lng
+      - name: longitude
         data_type: double
-      - name: lat
+      - name: latitude
         data_type: double
       - name: point_level
         data_type: varchar
       - name: small_area_code
         data_type: varchar
-      - name: pref_code
+      - name: prefecture_code
         data_type: varchar
-      - name: pref_name_roma
+      - name: prefecture_en
         data_type: varchar
-      - name: county_name_roma
+      - name: county_en
         data_type: varchar
-      - name: city_name_roma
+      - name: city_en
         data_type: varchar
-      - name: ward_name_roma
+      - name: ward_en
         data_type: varchar
-      - name: oaza_cho_roma
+      - name: larger_section_town_en
         data_type: varchar
       - name: chome_number
         data_type: varchar
-      - name: koaza_roma
+      - name: small_administrative_unit_en
         data_type: varchar
-      - name: roma_from_kana
+      - name: en_from_kana
         data_type: boolean

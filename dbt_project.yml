@@ -38,21 +38,21 @@ models:
         # 書き出しの区切りを行グループ (30,720 行と 4,096 行) の倍数にして並びを保つ。
         # 入力が lg_code の順なので、1 スレッドなら市区町村ごとのファイルも 1 つずつ書き終わる
         parcel: &by_city
-          +partitioned_by: lg_code
+          +partitioned_by: local_government_code
           +pre-hook:
             - "SET threads = 1"
             - "SET partitioned_write_flush_threshold = 491520"
           +post-hook: &reset_write
             - "RESET threads"
             - "RESET partitioned_write_flush_threshold"
-        rsdtdsp: *by_city
-        match_number: *by_city
+        residential_address: *by_city
+        index_number: *by_city
         # 町字の表は市区町村ごとに 1 回ずつ読む (1 市区町村は平均 384 行)。30,720 行の行グループだと
         # 1 市区町村のたびに 3 万行を展開し、ばらばらの市区町村の一括変換で CPU の上限を超えた。
         # 町字のテーブルだけ別のスキーマに置き、行グループを 4,096 行にする
         town: &by_prefecture
           +schema: town
-          +partitioned_by: pref_code
+          +partitioned_by: prefecture_code
           +pre-hook:
             - "CREATE SCHEMA IF NOT EXISTS geocoder.town"
             - "CALL geocoder.set_option('parquet_row_group_size', 4096, schema => 'town')"
@@ -61,9 +61,9 @@ models:
             - "SET partitioned_write_flush_threshold = 491520"
           +post-hook: *reset_write
         # 照合の区域も市区町村ごとに 1 回ずつ読むので、町字のテーブルと同じ置き場にする
-        match_area: *by_prefecture
+        index_area: *by_prefecture
         # 町名の索引も頭 2 文字で行グループを絞って読むので、町字のテーブルと同じ置き場にする
-        town_name:
+        index_town_name:
           <<: *by_prefecture
           +partitioned_by: name_bucket
         # 地域コードの対応 (/v1/codes) は、1 つのコードで数十行までしか読まない。体系とコードの頭 2 桁ごとに
@@ -81,7 +81,7 @@ models:
         # 小地域の名前と代表点も、コードで絞って読む
         small_area:
           <<: *by_code
-          +partitioned_by: pref_code
+          +partitioned_by: prefecture_code
         # 市区町村コードの履歴は 4,000 行ほどで、Worker が丸ごと読む。分けずに 1 ファイルにする
         city_history:
           +schema: code
@@ -90,7 +90,7 @@ models:
             - "CALL geocoder.set_option('parquet_row_group_size', 4096, schema => 'code')"
             - "CALL geocoder.set_option('parquet_compression', 'zstd', schema => 'code')"
         # 旧市区町村名の索引も、頭 2 文字で 1 つの行グループだけを読む
-        former_city:
+        index_former_city:
           +schema: town
           +pre-hook:
             - "CREATE SCHEMA IF NOT EXISTS geocoder.town"

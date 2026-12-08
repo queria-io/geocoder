@@ -11,12 +11,12 @@ sources: [dataset, isj]
 columns:
   - name: area_id
     title: 区域の番号
-    description: "区域の名前ごとの番号。match_number はこの番号で区域を指す。ビルドごとに振り直す"
-  - name: lg_code
+    description: "区域の名前ごとの番号。index_number はこの番号で区域を指す。ビルドごとに振り直す"
+  - name: local_government_code
     title: 全国地方公共団体コード
     description: "6桁（検査数字あり）。この順に並ぶ"
     entity: city
-  - name: machiaza_id
+  - name: street_address_id
     title: 町字ID
     description: "ABR の町字の行だけ。ABR に行の無い大字・町と、位置参照情報にだけある名前は空"
   - name: name
@@ -28,11 +28,11 @@ columns:
   - name: own_point
     title: 区域の点
     description: "ABR の町字の代表点がその町字自身の点なら true"
-  - name: lng
+  - name: longitude
     title: 経度
     description: "区域の点。ABR に行の無い大字・町は、その下の町字の点の平均。位置参照情報にだけある名前は空"
-  - name: lat
+  - name: latitude
     title: 緯度
-  - name: pref_code
+  - name: prefecture_code
     title: 都道府県コード
-    description: "lg_code の頭 2 桁。ファイルはこの値ごとに分かれる"
+    description: "local_government_code の頭 2 桁。ファイルはこの値ごとに分かれる"

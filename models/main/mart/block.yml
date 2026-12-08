@@ -1,20 +1,18 @@
 version: 2
 
 models:
-  - name: isj_block
+  - name: block
     access: public
     columns:
-      - name: machiaza_key
+      - name: local_government_code
         data_type: varchar
-      - name: lg_code
+      - name: street_address_id
         data_type: varchar
-      - name: machiaza_id
+      - name: block_id
         data_type: varchar
       - name: block_number
         data_type: varchar
-      - name: is_residential_address
-        data_type: boolean
-      - name: lng
+      - name: longitude
         data_type: double
-      - name: lat
+      - name: latitude
         data_type: double

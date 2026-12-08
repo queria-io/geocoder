@@ -1,2 +1,3 @@
 -- nlftp.isj.oaza を読む。Queria の公開データセットの表をこのデータセットの raw とみなす
-SELECT * FROM nlftp.isj.oaza
+SELECT * RENAME (lg_code AS local_government_code, city_name AS city, lat AS latitude, lng AS longitude)
+FROM nlftp.isj.oaza

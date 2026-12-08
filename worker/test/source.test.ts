@@ -58,37 +58,43 @@ describe("fromVersion", () => {
 
 describe("filesFor", () => {
   const keys = [
-    "geocoder/data/main/parcel/pref_code=01/a.parquet",
-    "geocoder/data/main/parcel/pref_code=13/b.parquet",
-    "geocoder/data/main/parcel/pref_code=13/c.parquet",
+    "geocoder/data/main/parcel/prefecture_code=01/a.parquet",
+    "geocoder/data/main/parcel/prefecture_code=13/b.parquet",
+    "geocoder/data/main/parcel/prefecture_code=13/c.parquet",
   ];
   const byCity = [
-    "d/main/parcel/lg_code=131016/a.parquet",
-    "d/main/parcel/lg_code=131024/b.parquet",
+    "d/main/parcel/local_government_code=131016/a.parquet",
+    "d/main/parcel/local_government_code=131024/b.parquet",
   ];
 
   it("都道府県ごとに分けた表は、その都道府県のファイルだけ", () => {
-    expect(filesFor(keys, { pref_code: "13" })).toEqual(keys.slice(1));
-    expect(filesFor(keys, { pref_code: "47" })).toEqual([]);
+    expect(filesFor(keys, { prefecture_code: "13" })).toEqual(keys.slice(1));
+    expect(filesFor(keys, { prefecture_code: "47" })).toEqual([]);
   });
 
   it("市区町村ごとに分けた表は、その市区町村のファイルだけ", () => {
-    expect(filesFor(byCity, { pref_code: "13", lg_code: "131016" })).toEqual(byCity.slice(0, 1));
+    expect(filesFor(byCity, { prefecture_code: "13", local_government_code: "131016" })).toEqual(
+      byCity.slice(0, 1),
+    );
     // 都道府県ごとの表も同じ指定で選べる
-    expect(filesFor(keys, { pref_code: "13", lg_code: "131016" })).toEqual(keys.slice(1));
+    expect(filesFor(keys, { prefecture_code: "13", local_government_code: "131016" })).toEqual(
+      keys.slice(1),
+    );
   });
 
   it("分けた列を指定しなければ選ばない", () => {
-    expect(filesFor(byCity, { pref_code: "13" })).toEqual([]);
+    expect(filesFor(byCity, { prefecture_code: "13" })).toEqual([]);
   });
 
   it("知らない列の「列=値/」では選ばない", () => {
     const other = ["x=1/main/parcel/a.parquet", "d/main/parcel/year=2026/b.parquet"];
-    expect(filesFor(other, { pref_code: "13" })).toEqual(other);
+    expect(filesFor(other, { prefecture_code: "13" })).toEqual(other);
   });
 
   it("分けていない表は、どの都道府県でも全部", () => {
-    expect(filesFor(["town.parquet", "x/town-2.parquet"], { pref_code: "13" })).toHaveLength(2);
+    expect(filesFor(["town.parquet", "x/town-2.parquet"], { prefecture_code: "13" })).toHaveLength(
+      2,
+    );
   });
 
   it("町名の索引の区分は、1 文字目の文字コードを 64 で割った余り", () => {

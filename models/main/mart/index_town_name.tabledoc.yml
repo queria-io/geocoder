@@ -15,13 +15,13 @@ columns:
   - name: name
     title: 大字・町名
     description: "頭の「大字」を外し、「ヶ」「ヵ」を「ケ」にそろえた名前"
-  - name: lg_code
+  - name: local_government_code
     title: 全国地方公共団体コード
     description: "6桁（検査数字あり）"
   - name: chome
     title: 丁目の番号
     description: "町字の丁目の番号（「5丁目」なら 5）。丁目の無い町字は空"
-  - name: koaza
+  - name: small_administrative_unit
     title: 小字の名前
     description: "町字の小字の名前（頭の「字」を外し、「ヶ」「ヵ」を「ケ」にそろえる）。小字の無い町字は空"
   - name: numbers
