@@ -254,6 +254,58 @@ describe("locate", () => {
     expect(r?.point).toEqual([141.7, 41]);
     expect(r?.number?.parts).toEqual(["甲10"]);
   });
+  describe("枝番が「イ」「ロ」で始まる地番", () => {
+    const row = (num: string, lng: number) => ({
+      area_id: 2,
+      num,
+      point_type: "parcel",
+      source: "parcel_match",
+      rank: 2,
+      machiaza_id: "0001000",
+      lng,
+      lat: 41,
+    });
+    const kana = numbersOf({
+      rsdt: [],
+      parcel: [],
+      numbers: [
+        row("5117", 141.1),
+        row("5117-ロ1", 141.2),
+        row("5117-ロ2", 141.3),
+        row("4366-イ", 141.4),
+        row("4366-ロ", 141.5),
+        row("5117-ロ", 141.6),
+        row("5117-ロ12", 141.7),
+      ],
+    });
+    const find = (rest: string) =>
+      locate(norm(rest), index.areas, (k) =>
+        k === "本町" ? kana : { has: false, points: new Map() },
+      );
+    it("枝番の仮名と数字まで引く", () => {
+      expect(find("本町5117番ロ1")?.number?.parts).toEqual(["5117", "ロ1"]);
+      expect(find("本町5117-ロ2")?.point).toEqual([141.3, 41]);
+      expect(find("本町4366番地イ")?.point).toEqual([141.4, 41]);
+      expect(find("本町4366-ロ")?.point).toEqual([141.5, 41]);
+    });
+    it("半角の「ｲ」「ﾛ」も全角と同じに引く", () =>
+      expect(find("本町5117-ﾛ1")?.point).toEqual([141.2, 41]));
+    it("枝番の無い地番は親番の点にとどめ、ほかの枝番を採らない", () =>
+      expect(find("本町5117-ハ1")?.number?.parts).toEqual(["5117"]));
+    it("片仮名が続くものは建物名とみて、枝番として読まない", () => {
+      const r = find("本町5117-ロイヤルハイツ");
+      expect(r?.number?.parts).toEqual(["5117"]);
+    });
+    it("ロ・ロ1・ロ12 があるとき、それぞれの筆を引く", () => {
+      expect(find("本町5117-ロ")?.point).toEqual([141.6, 41]);
+      expect(find("本町5117-ロ1")?.point).toEqual([141.2, 41]);
+      expect(find("本町5117-ロ12")?.point).toEqual([141.7, 41]);
+    });
+    it("建物名が続くとき、短い別の枝番に戻って引かない", () => {
+      expect(find("本町5117-ロ12マンション")?.number?.parts).toEqual(["5117"]);
+      expect(find("本町5117-ロ1マンション")?.number?.parts).toEqual(["5117"]);
+    });
+  });
   it("別の甲乙丙丁の付いた同じ番号があっても、字の無い番号は字を外して引く", () => {
     const row = (num: string, lng: number) => ({
       area_id: 2,

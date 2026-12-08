@@ -17,7 +17,7 @@ licenses:
   - JP-DIGITAL-ADDRESS-BR
   - JP-GOV-STD-2.0
   - JP-MLIT-NLFTP
-  # 筆の推定位置 (estimated_parcels) は CC BY 4.0。地番図 (municipal_chiban) は市区町村ごとに CC BY 4.0・CC BY 2.1 JP・公共データ利用規約 1.0
+  # 筆の推定位置 (estimated_parcels) は CC BY 4.0。地番図 (municipal_chiban・municipal_chibanzu) は市区町村ごとに CC BY 4.0・CC BY 2.1 JP・公共データ利用規約 1.0 など
   - CC-BY-4.0
   - CC-BY-2.1-JP
   - JP-PDL-1.0
@@ -38,6 +38,9 @@ sources:
   - id: municipal_chiban
     title: 地番参考図（各市区町村、Queria が全国分をそろえたもの）
     url: https://github.com/queria-io/dataset-municipalities
+  - id: municipal_chibanzu
+    title: 自治体の地番図と登記所備付地図の筆の対応（Queria）
+    url: https://github.com/queria-io/dataset-municipal-chibanzu
   - id: download
     title: 郵便番号データ（日本郵便）
     url: https://www.post.japanpost.jp/zipcode/download.html
