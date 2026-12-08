@@ -4,7 +4,7 @@
 # バージョンのメタデータは後から変わらないので、ビルドの途中で上流が新しいバージョンを出しても同じメタデータを読み続ける
 set -euo pipefail
 
-for name in address_br e_stat nlftp japan_address_code codh estimated_parcels municipal_chiban; do
+for name in address_br e_stat nlftp japan_address_code codh estimated_parcels municipal_chiban municipal_chibanzu; do
     url="$(uv run fdl url "https://data.queria.io/datasets/queria/$name/")"
     echo "export UPSTREAM_$(echo "$name" | tr '[:lower:]' '[:upper:]')=$url"
 done
