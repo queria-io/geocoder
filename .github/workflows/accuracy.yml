@@ -121,7 +121,7 @@ jobs:
             # 遠くから読むと遅く (rsdtdsp は Sync の 29 秒が 817 秒)、parcel と rsdtdsp が DuckDB のエラーで落ちた
             if [ -n "$(uv run dbt -q ls -s state:modified --state ../base/target --resource-type model)" ]; then
               uv run dbt run
-              uv run dbt test --select match_area_numbered_municipality
+              uv run dbt test --select index_area_numbered_municipality
             fi
           fi
           uv run python scripts/local-version.py .fdl/work.sqlite "$FDL_DATA_PATH"

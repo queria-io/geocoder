@@ -14,13 +14,13 @@ models:
   geocoder:
     +database: geocoder
     main:
-      # ジオコーダーは市区町村 (lg_code) で絞って読む。表を lg_code の順に並べ、行グループを
+      # ジオコーダーは市区町村 (local_government_code) で絞って読む。表を local_government_code の順に並べ、行グループを
       # 小さくして、1 市区町村で読む量を数百 KB に抑える。設定はスキーマに付く
       # (dbt は __dbt_tmp に書いてから改名するので、テーブルに付けても効かない)
       #
       # 行グループは DuckDB が並列に書く単位 (122,880 行) を割り切る大きさにする。32,768 行
       # だと単位の端の端数が別の単位の行と 1 つの行グループにまとめられ、並べた順が
-      # 行グループの中で崩れて lg_code の範囲が重なった
+      # 行グループの中で崩れて local_government_code の範囲が重なった
       +pre-hook:
         - "CALL geocoder.set_option('parquet_row_group_size', 30720, schema => 'main')"
         - "CALL geocoder.set_option('parquet_compression', 'zstd', schema => 'main')"
@@ -31,12 +31,12 @@ models:
       mart:
         +materialized: table
         # Worker はファイルを丸ごと読む (Workers の静的アセットは Range を受けない)。1 ファイルを数 MB に収めるよう、
-        # 住居表示・地番・番号の索引は市区町村 (lg_code=…/)、町字と照合の区域は都道府県 (pref_code=…/)、
+        # 住居表示・地番・番号の索引は市区町村 (local_government_code=…/)、町字と照合の区域は都道府県 (prefecture_code=…/)、
         # 町名の索引は頭の文字 (name_bucket=…/) ごとにファイルを分ける。
         # DuckDB は分けて書くとき、並列に書くと並びが崩れ、1 つの値の行が多くの行グループに散る
         # (Worker は行グループの最小・最大で絞って読むので、展開する行が増える)。分けるテーブルは 1 スレッドで書き、
         # 書き出しの区切りを行グループ (30,720 行と 4,096 行) の倍数にして並びを保つ。
-        # 入力が lg_code の順なので、1 スレッドなら市区町村ごとのファイルも 1 つずつ書き終わる
+        # 入力が local_government_code の順なので、1 スレッドなら市区町村ごとのファイルも 1 つずつ書き終わる
         parcel: &by_city
           +partitioned_by: local_government_code
           +pre-hook:
