@@ -34,8 +34,10 @@ numbered AS (
         nullif(split_part(num, '-', 3), '') AS prc_num3,
         lng,
         lat
-    FROM (SELECT *, {{ half_width('chiban') }} AS num FROM source)
-    WHERE chiban IS NOT NULL AND lng IS NOT NULL
+    -- 「12番3」「12番」は「12-3」「12」に読む
+    FROM (SELECT *, regexp_replace(replace({{ half_width('chiban') }}, '番', '-'), '-$', '') AS num FROM source)
+    -- 番号だけの地番 (「12」「12-3」「12-3-4」) を使う。「-13」のように親番の欠けた地番や、文字の混じる地番は使わない
+    WHERE regexp_full_match(num, '[0-9]+(-[0-9]+){0,2}') AND lng IS NOT NULL
 ),
 town AS (
     SELECT
