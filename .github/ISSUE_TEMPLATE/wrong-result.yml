@@ -19,7 +19,7 @@ body:
     id: actual
     attributes:
       label: 返ってきた結果
-      description: matched_address・match_level・coordinates_level・lat/lng。`include=evidence` を付けた結果があれば evidence も
+      description: full_address・match_level・coordinates_level・latitude/longitude。`include=evidence` を付けた結果があれば evidence も
       render: json
     validations:
       required: true

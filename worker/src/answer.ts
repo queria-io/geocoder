@@ -1,7 +1,14 @@
 // API の答えの形。照合の結果 (address.ts の MatchedResult) から外向けの形をここで作る。
-// 項目名と段の値は abr-geocoder の答え (GeoJSON) にそろえる
+// 項目名と段の値は Queria の vocabulary にそろえる (public.ts)。format=geojson だけ abr-geocoder の答えにそろえる
 import type { CoordinateLevel, MatchedResult } from "./address";
-import { evidenceOf, NO_KEYS } from "./evidence";
+import { evidenceOf } from "./evidence";
+import {
+  publicCoordinateLevel,
+  publicIds,
+  publicLevel,
+  publicPoint,
+  publicStructuredAddress,
+} from "./public";
 
 /** 全国地方公共団体コードの検査数字。頭 5 桁から 6 桁目を出す */
 export const checkDigit = (code5: string): string => {
@@ -92,28 +99,36 @@ const candidatesOf = (r: MatchedResult) => ({
   candidates: r.candidates ?? 1,
 });
 
-/** lg_code と machiaza_id をつないだ 13 桁。/v1/codes/machiaza に渡せる形 */
-const machiazaCode = (r: MatchedResult) =>
-  r.ids.lg_code && r.ids.machiaza_id ? r.ids.lg_code + r.ids.machiaza_id : null;
+/** 照合の根拠。点の種類と行の鍵は外の名前にする */
+const publicEvidence = (r: MatchedResult) => {
+  const e = evidenceOf(r);
+  return { ...e, point: publicPoint(e.point) };
+};
 
 /** 正引きの 1 件。頼まれた組だけ足す。組の中の項目は値が無くても null で入れる */
 export const forwardAnswer = (r: MatchedResult, include: ReadonlySet<Include>, x: Extras) => ({
-  matched_address: r.matched_address,
-  matched_address_en: x.matched_address_en,
+  full_address: r.matched_address,
+  full_address_en: x.matched_address_en,
   unmatched_address: r.unmatched_address,
-  lat: r.coordinates?.[1] ?? null,
-  lng: r.coordinates?.[0] ?? null,
-  match_level: r.match_level,
-  coordinates_level: coordinatesLevel(r),
+  latitude: r.coordinates?.[1] ?? null,
+  longitude: r.coordinates?.[0] ?? null,
+  match_level: publicLevel(r.match_level, r.structured_address, r.ids.machiaza_id),
+  coordinates_level: publicCoordinateLevel(
+    coordinatesLevel(r),
+    r.structured_address,
+    r.ids.machiaza_id,
+  ),
   coordinates_estimated: coordinatesEstimated(r),
-  lg_code: r.ids.lg_code,
+  local_government_code: r.ids.lg_code,
   ...candidatesOf(r),
   ...(include.has("match") ? { score: r.score } : {}),
-  ...(include.has("structured_address") ? { structured_address: r.structured_address } : {}),
-  ...(include.has("ids") ? { ids: { ...r.ids, machiaza_code: machiazaCode(r) } } : {}),
+  ...(include.has("structured_address")
+    ? { structured_address: publicStructuredAddress(r.structured_address) }
+    : {}),
+  ...(include.has("ids") ? { ids: publicIds(r.ids) } : {}),
   ...(include.has("codes") ? { codes: codes(r, x) } : {}),
-  ...(include.has("small_area") ? { estat_small_area_code: x.estat_small_area_code } : {}),
-  ...(include.has("evidence") ? { evidence: evidenceOf(r) } : {}),
+  ...(include.has("small_area") ? { small_area_code: x.estat_small_area_code } : {}),
+  ...(include.has("evidence") ? { evidence: publicEvidence(r) } : {}),
 });
 
 /** abr-geocoder と同じ FeatureCollection。abr-geocoder の項目は全部入れ、Queria の項目は頼まれたときだけ */
@@ -132,8 +147,8 @@ export const forwardFeature = (r: MatchedResult, include: ReadonlySet<Include>, 
     structured_address: r.structured_address,
     ...candidatesOf(r),
     ...(include.has("codes") ? { codes: codes(r, x) } : {}),
-    ...(include.has("small_area") ? { estat_small_area_code: x.estat_small_area_code } : {}),
-    ...(include.has("evidence") ? { evidence: evidenceOf(r) } : {}),
+    ...(include.has("small_area") ? { small_area_code: x.estat_small_area_code } : {}),
+    ...(include.has("evidence") ? { evidence: publicEvidence(r) } : {}),
   },
 });
 
@@ -165,7 +180,15 @@ const NULLABLE_SHAPES: Record<string, Record<string, unknown>> = {
     dataset: null,
     point_type: null,
     rank: null,
-    keys: NO_KEYS,
+    keys: {
+      local_government_code: null,
+      street_address_id: null,
+      block_id: null,
+      residence_id: null,
+      residence_branch_id: null,
+      land_id: null,
+      number: null,
+    },
   },
 };
 
@@ -188,7 +211,7 @@ const cell = (v: unknown): string => {
 };
 
 /**
- * 答えの行を CSV に。入れ子の項目は structured_address.pref のような列にほどく。
+ * 答えの行を CSV に。入れ子の項目は structured_address.prefecture のような列にほどく。
  * 列は 1 行目の項目の順 (どの行も同じ項目を持つ)。Excel で化けないよう BOM を付ける
  */
 export const toCsv = (columns: string[], rows: Record<string, unknown>[]): string => {

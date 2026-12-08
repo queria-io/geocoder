@@ -51,10 +51,25 @@ import {
   nearby,
   type ForwardEnv,
 } from "./forward";
-import { autocomplete, LEVELS, MAX_LEVELS } from "./autocomplete";
-import { LINKED, lookupCode, normalizeCode, SYSTEMS } from "./codes";
+import { autocomplete } from "./autocomplete";
+import { LINKED, lookupCode, normalizeCode } from "./codes";
 import { MAX_KEYS, regroup } from "./city_history";
 import { STEPS, type Step } from "./evidence";
+import {
+  publicCode,
+  publicNearby,
+  PUBLIC_LINKED,
+  PUBLIC_SYSTEMS,
+  type PublicSystem,
+  toInternalSystem,
+  publicSuggestion,
+  PUBLIC_MAX_LEVELS,
+  PUBLIC_SUGGESTION_LEVELS,
+  toInternalMaxLevel,
+  PUBLIC_COORDINATE_LEVELS,
+  PUBLIC_LEVELS,
+  PUBLIC_POINT_TYPES,
+} from "./public";
 import { type Level, resolveAreas, type TilePoint } from "./lookup";
 import { emptyIDs, emptyMachiaza, emptySA, type MatchedResult } from "./address";
 import { tryCatchAsync } from "./result";
@@ -234,29 +249,32 @@ const REVERSE_INCLUDES = ["address", "codes"] as const;
 
 const ReverseAddress = z
   .object({
-    matched_address: z.string().openapi({ description: "近くの点の住所" }),
-    matched_address_en: z.string().nullable().openapi({
-      description: "matched_address のローマ字表記。作り方は正引きの matched_address_en と同じ",
+    full_address: z.string().openapi({ description: "近くの点の住所" }),
+    full_address_en: z.string().nullable().openapi({
+      description: "full_address のローマ字表記。作り方は正引きの full_address_en と同じ",
     }),
-    match_level: z.string().openapi({
-      description: "住所がどこまで細かいか (machiaza・machiaza_detail・rsdtdsp_blk・rsdtdsp_rsdt)",
+    match_level: z.enum(PUBLIC_LEVELS).nullable().openapi({
+      description:
+        "住所がどこまで細かいか (larger_section_town・chome・small_administrative_unit・block_number・residence_number)",
     }),
-    lat: z.number().openapi({ description: "その住所の点の緯度" }),
-    lng: z.number().openapi({ description: "その住所の点の経度" }),
+    latitude: z.number().openapi({ description: "その住所の点の緯度" }),
+    longitude: z.number().openapi({ description: "その住所の点の経度" }),
     distance_m: z.number().openapi({ description: "渡した座標からその点までの距離 (m)" }),
-    machiaza_id: z.string().openapi({ description: "ABR の町字 ID (7 桁)" }),
+    street_address_id: z
+      .string()
+      .openapi({ description: "アドレス・ベース・レジストリの町字 ID (7 桁)" }),
   })
   .openapi("ReverseAddress");
 
 const ReverseResult = z
   .object({
-    lat: z.number(),
-    lng: z.number(),
-    lg_code: z
+    latitude: z.number(),
+    longitude: z.number(),
+    local_government_code: z
       .string()
       .nullable()
       .openapi({ description: "全国地方公共団体コード (6 桁、検査数字つき)" }),
-    estat_small_area_code: z
+    small_area_code: z
       .string()
       .nullable()
       .openapi({ description: "国勢調査の小地域コード。ABR の町字ではない" }),
@@ -278,8 +296,8 @@ const reverseRoute = createRoute({
   summary: "座標から市区町村・小地域のコードを取得する",
   request: {
     query: z.object({
-      lat: coord("lat", -90, 90, "35.6812"),
-      lng: coord("lng", -180, 180, "139.7671"),
+      latitude: coord("latitude", -90, 90, "35.6812"),
+      longitude: coord("longitude", -180, 180, "139.7671"),
       include: includeParam({
         address: "近くの町字・街区・住居の住所 (address)",
         codes: "都道府県コード・市区町村コード・地域メッシュ (codes)",
@@ -315,12 +333,12 @@ const reverse = async (lat: number, lng: number, groups: ReadonlySet<string>, en
   const withAddress = groups.has("address");
   const address = withAddress && lg_code ? await nearby(env, lg_code, lat, lng) : null;
   return {
-    lat,
-    lng,
-    lg_code,
-    estat_small_area_code,
+    latitude: lat,
+    longitude: lng,
+    local_government_code: lg_code,
+    small_area_code: estat_small_area_code,
     match_level: level,
-    ...(withAddress ? { address } : {}),
+    ...(withAddress ? { address: address === null ? null : publicNearby(address) } : {}),
     ...(groups.has("codes")
       ? { codes: { prefecture_code, city_code, ...meshCodes(lat, lng) } }
       : {}),
@@ -356,7 +374,7 @@ export const app = new OpenAPIHono<{ Bindings: Env }>({
                   : result.error.issues.some((i) => i.path.includes("limit"))
                     ? `limit は 1〜${c.req.path === "/v1/autocomplete" ? AUTOCOMPLETE_MAX : 10} の整数で渡してください`
                     : result.error.issues.some((i) => i.path.includes("max_level"))
-                      ? `max_level は ${MAX_LEVELS.join("・")} のどれかで渡してください`
+                      ? `max_level は ${PUBLIC_MAX_LEVELS.join("・")} のどれかで渡してください`
                       : result.error.issues.some((i) => i.path.includes("format"))
                         ? "format は json・geojson・csv のどれかで渡してください"
                         : result.error.issues.some(
@@ -366,7 +384,7 @@ export const app = new OpenAPIHono<{ Bindings: Env }>({
                           ? "prefecture_code は 2 桁、city_code は 5 桁か 6 桁の数字で渡してください"
                           : result.error.issues.some((i) => i.path.includes("addresses"))
                             ? `addresses に住所の文字列を 1〜${BATCH_MAX} 件の配列で渡してください`
-                            : "lat と lng を数値で渡してください",
+                            : "latitude と longitude を数値で渡してください",
           "no-store",
         ),
 });
@@ -393,7 +411,8 @@ app.use("/v1/*", async (c, next) => {
 const nullableStrings = (keys: readonly string[]) =>
   Object.fromEntries(keys.map((k) => [k, z.string().nullable()]));
 
-const StructuredAddress = z
+/** format=geojson の住所の区切り。abr-geocoder と同じ項目 */
+const AbrStructuredAddress = z
   .object(
     nullableStrings([
       "pref",
@@ -413,7 +432,39 @@ const StructuredAddress = z
       "prc_num3",
     ]),
   )
-  .openapi("StructuredAddress", { description: "住所の区切り。項目名は abr-geocoder と同じ" });
+  .openapi("AbrStructuredAddress", {
+    description: "format=geojson の住所の区切り。項目名は abr-geocoder と同じ",
+  });
+
+const described = (entries: Record<string, string>) =>
+  Object.fromEntries(
+    Object.entries(entries).map(([k, d]) => [k, z.string().nullable().openapi({ description: d })]),
+  );
+
+const StructuredAddress = z
+  .object(
+    described({
+      prefecture: "都道府県",
+      county: "郡",
+      city: "市区町村。政令指定都市は市の名前で、区は ward",
+      ward: "政令指定都市の区",
+      kyoto_street: "京都の通り名 (「烏丸通鞍馬口上る」)。住所では町名の前に書く",
+      street_address: "町字。大字・町、丁目、小字をつないだもの",
+      larger_section_town: "大字・町",
+      chome: "丁目",
+      small_administrative_unit: "小字",
+      street_address_qualifier:
+        "同じ市区町村に同じ名前の町字があるときに見分けるための文字列。住所の表記には含まれない",
+      city_block: "番地以下。街区符号と住居番号、または地番を「-」でつないだもの (「1-3」)",
+      block_number: "住居表示の街区符号 (「○番」)",
+      residence_number: "住居表示の住居番号 (「○号」)。枝番は「-」でつなぐ",
+      land_number: "地番。本番と枝番を「-」でつないだもの (「45-11」)",
+    }),
+  )
+  .openapi("StructuredAddress", {
+    description:
+      "住所の区切り。項目名は Queria の vocabulary (デジタル庁の GIF の語) と同じ。当たらなかった区切りは null",
+  });
 
 const AbrIds = z.object(
   nullableStrings([
@@ -427,20 +478,45 @@ const AbrIds = z.object(
   ]),
 );
 
-const IDS_DESCRIPTION =
-  "ABR の ID。rsdt_addr_flg は '1' が住居表示、'0' が地番の町字、決まらなければ null。丁目を省いた町名 (「学園南」) に照合したときの machiaza_id は、丁目の町字 ID の頭 4 桁 (大字・町) に 000 を付けたもので、ABR の町字の表には行が無いことがある";
-
 /** format=geojson の ids。abr-geocoder と同じ項目 */
-const AbrIdsSchema = AbrIds.openapi("AbrIds", { description: IDS_DESCRIPTION });
+const AbrIdsSchema = AbrIds.openapi("AbrIds", {
+  description:
+    "format=geojson の ID。項目名は abr-geocoder と同じ。rsdt_addr_flg は '1' が住居表示、'0' が地番の町字",
+});
 
-const Ids = AbrIds.extend({
-  machiaza_code: z.string().nullable().openapi({
-    description:
-      "lg_code と machiaza_id をつないだ 13 桁。/v1/codes/machiaza/{machiaza_code} にそのまま渡せる。町字まで照合できなければ null",
-  }),
-}).openapi("Ids", { description: IDS_DESCRIPTION });
+const Ids = z
+  .object({
+    local_government_code: z
+      .string()
+      .nullable()
+      .openapi({ description: "全国地方公共団体コード (6 桁、検査数字つき)" }),
+    street_address_id: z.string().nullable().openapi({
+      description:
+        "アドレス・ベース・レジストリの町字 ID (7 桁)。丁目を省いた町名 (「学園南」) に照合したときは、丁目の町字 ID の頭 4 桁 (大字・町) に 000 を付けたもので、町字の表に行が無いことがある",
+    }),
+    street_address_code: z.string().nullable().openapi({
+      description:
+        "local_government_code と street_address_id をつないだ 13 桁。/v1/codes/street_address/{code} にそのまま渡せる。町字まで照合できなければ null",
+    }),
+    displayed_address_flag: z.boolean().nullable().openapi({
+      description: "住居表示の町字なら true、地番の町字なら false。決まらなければ null",
+    }),
+    ...described({
+      block_id: "アドレス・ベース・レジストリの街区 ID",
+      residence_id: "アドレス・ベース・レジストリの住居 ID",
+      residence_branch_id: "アドレス・ベース・レジストリの住居 2 ID (住居番号の枝番)",
+      land_id: "アドレス・ベース・レジストリの地番 ID",
+    }),
+  })
+  .openapi("Ids", { description: "当たった行の ID" });
 
-const MATCH_LEVELS = [
+const LEVEL_DESCRIPTION =
+  "prefecture は都道府県、city は市区町村、larger_section_town は大字・町、chome は丁目、small_administrative_unit は小字、block_number は住居表示の街区、residence_number は住居表示の住居、land_number は地番";
+const MatchLevel = z.enum(PUBLIC_LEVELS);
+const CoordinatesLevel = z.enum(PUBLIC_COORDINATE_LEVELS);
+
+/** format=geojson の段。abr-geocoder と同じ値 */
+const ABR_MATCH_LEVELS = [
   "pref",
   "city",
   "machiaza",
@@ -449,8 +525,8 @@ const MATCH_LEVELS = [
   "rsdtdsp_rsdt",
   "parcel",
 ] as const;
-const MatchLevel = z.enum(MATCH_LEVELS);
-const CoordinatesLevel = z.enum([...MATCH_LEVELS, "parcel_parent"]);
+const AbrMatchLevel = z.enum(ABR_MATCH_LEVELS);
+const AbrCoordinatesLevel = z.enum([...ABR_MATCH_LEVELS, "parcel_parent"]);
 
 const ForwardCodes = z
   .object({
@@ -481,31 +557,26 @@ const EvidencePoint = z
       .nullable()
       .openapi({
         description:
-          "点を取った Queria のデータセット。address_br はアドレス・ベース・レジストリ (デジタル庁)、nlftp は国土数値情報の街区レベル位置参照情報 (国土交通省)、estimated_parcels は登記所備付地図 (法務省) の筆を建物と道路に合わせて置いた推定位置、municipal_chiban は市区町村が公開した地番図。ほかの点から求めた町字の代表点 (machiaza_derived) は null",
+          "点を取った Queria のデータセット。address_br はアドレス・ベース・レジストリ (デジタル庁)、nlftp は国土数値情報の街区レベル位置参照情報 (国土交通省)、estimated_parcels は登記所備付地図 (法務省) の筆を建物と道路に合わせて置いた推定位置、municipal_chiban は市区町村が公開した地番図。ほかの点から求めた町字の代表点 (street_address_derived) は null",
       }),
-    point_type: z
-      .enum([
-        "rsdt",
-        "block",
-        "parcel",
-        "parcel_parent",
-        "history",
-        "machiaza",
-        "machiaza_derived",
-        "city",
-        "pref",
-      ])
-      .openapi({
-        description:
-          "点の種類。rsdt は住居表示の住居、block は住居表示の街区、parcel は地番、parcel_parent は地番の親番、history は位置参照情報の過去のバージョンの点、machiaza は町字の代表点、machiaza_derived は町字に自前の代表点が無く、上位の町字の点や下の点の平均などから求めた点 (dataset は null)、city は市区町村の代表点、pref は都道府県の代表点",
-      }),
+    point_type: z.enum(PUBLIC_POINT_TYPES).openapi({
+      description:
+        "点の種類。residence_number は住居表示の住居、block_number は住居表示の街区、land_number は地番、parent_land_number は地番の親番、history は位置参照情報の過去のバージョンの点、street_address は町字の代表点、street_address_derived は町字に自前の代表点が無く、上位の町字の点や下の点の平均などから求めた点 (dataset は null)、city は市区町村の代表点、prefecture は都道府県の代表点",
+    }),
     rank: z.number().int().nullable().openapi({
       description:
         "同じ住所に点が複数あるときの優先順位 (小さいほど先)。町字・市区町村・都道府県の代表点は null",
     }),
     keys: z
       .object({
-        ...nullableStrings(["lg_code", "machiaza_id", "blk_id", "rsdt_id", "rsdt2_id", "prc_id"]),
+        ...nullableStrings([
+          "local_government_code",
+          "street_address_id",
+          "block_id",
+          "residence_id",
+          "residence_branch_id",
+          "land_id",
+        ]),
         number: z.string().nullable().openapi({
           description:
             "点の行の番号 (「3-1」)。点の無い地番を親番の点で照合したときは、点を取った親番 (「45」)",
@@ -513,7 +584,7 @@ const EvidencePoint = z
       })
       .openapi({
         description:
-          "点の行の鍵。ID は ABR の ID。blk_id・rsdt_id・prc_id は ABR の住居表示・地番の表から引いた点だけに入り、照合の索引の番号の点 (位置参照情報の点、ABR の親番の平均、起番でない小字の地番) は lg_code・machiaza_id と number で引く",
+          "点の行の鍵。ID はアドレス・ベース・レジストリの ID。block_id・residence_id・land_id はアドレス・ベース・レジストリの住居表示・地番の表から引いた点だけに入り、照合の索引の番号の点 (位置参照情報の点、親番の平均、起番でない小字の地番) は local_government_code・street_address_id と number で引く",
       }),
   })
   .openapi("EvidencePoint");
@@ -547,30 +618,29 @@ const Evidence = z
 
 const GeocodeResult = z
   .object({
-    matched_address: z.string().openapi({ description: "照合できた住所の表記" }),
-    matched_address_en: z.string().nullable().openapi({
+    full_address: z.string().openapi({ description: "照合できた住所の表記 (連結表記)" }),
+    full_address_en: z.string().nullable().openapi({
       description:
-        "matched_address のローマ字表記 (「1-3 Kioicho, Chiyoda-ku, Tokyo」)。小さい単位から書き、カンマで区切る。ABR のローマ字を使い、ABR にローマ字の無い町字は ABR の読み (カナ) からヘボン式で変換する (長音は書かない)。読みも無い名前や京都の通り名を含む住所は null",
+        "full_address のローマ字表記 (「1-3 Kioicho, Chiyoda-ku, Tokyo」)。小さい単位から書き、カンマで区切る。ABR のローマ字を使い、ABR にローマ字の無い町字は ABR の読み (カナ) からヘボン式で変換する (長音は書かない)。読みも無い名前や京都の通り名を含む住所は null",
     }),
     unmatched_address: z
       .array(z.string())
       .nullable()
       .openapi({ description: "照合できずに残った部分 (番号・建物名など)。残りが無ければ null" }),
-    lat: z.number().nullable(),
-    lng: z.number().nullable(),
+    latitude: z.number().nullable().openapi({ description: "緯度 (世界測地系)" }),
+    longitude: z.number().nullable().openapi({ description: "経度 (世界測地系)" }),
     match_level: MatchLevel.openapi({
-      description:
-        "住所をどの階層まで照合できたか。rsdtdsp_rsdt は号、rsdtdsp_blk は街区、parcel は地番、machiaza_detail は小字、machiaza は町字",
+      description: `住所をどの区切りまで照合できたか。${LEVEL_DESCRIPTION}`,
     }),
     coordinates_level: CoordinatesLevel.nullable().openapi({
       description:
-        "座標を取った代表点の階層。値の意味は match_level と同じ。番号まで照合できてもその代表点に座標が無ければ、地番は親番の点 (parcel_parent)、それも無ければ町字の代表点で埋め、machiaza になる。parcel_parent は地番の親番 (「28番地10」の「28」) の点で、ABR の親番の筆の点、国交省の街区レベル位置参照情報の点、ABR・市区町村の地番図 (municipal_chiban)・登記所備付地図の筆の推定位置 (estimated_parcels) の枝番の筆の点の平均の順に取る (ABR にその地番の点が無いとき)。どれも代表点で、建物の位置ではない",
+        "座標を取った代表点の階層。値の意味は match_level と同じ。番号まで照合できてもその代表点に座標が無ければ、地番は親番の点 (parent_land_number)、それも無ければ町字の代表点で埋め、町字の区切り (larger_section_town・chome・small_administrative_unit) になる。parent_land_number は地番の親番 (「28番地10」の「28」) の点で、ABR の親番の筆の点、国交省の街区レベル位置参照情報の点、ABR・市区町村の地番図 (municipal_chiban)・登記所備付地図の筆の推定位置 (estimated_parcels) の枝番の筆の点の平均の順に取る (ABR にその地番の点が無いとき)。どれも代表点で、建物の位置ではない",
     }),
     coordinates_estimated: z.boolean().openapi({
       description:
         "座標が推定位置か。true は、任意座標系の登記所備付地図 (法務省) の筆を建物と道路に合わせて置いた推定位置 (Queria の estimated_parcels) の筆の重心から取ったもの。確信の持てた筆だけを使う",
     }),
-    lg_code: z
+    local_government_code: z
       .string()
       .nullable()
       .openapi({ description: "全国地方公共団体コード (6 桁、検査数字つき)" }),
@@ -589,7 +659,7 @@ const GeocodeResult = z
     structured_address: optional(StructuredAddress, "structured_address"),
     ids: optional(Ids, "ids"),
     codes: optional(ForwardCodes, "codes"),
-    estat_small_area_code: smallArea.optional(),
+    small_area_code: smallArea.optional(),
     evidence: optional(Evidence, "evidence"),
   })
   .openapi("GeocodeResult");
@@ -628,15 +698,15 @@ const GeocodeFeatureCollection = z
           matched_address_en: z.string().nullable(),
           unmatched_address: z.array(z.string()).nullable(),
           score: z.number(),
-          match_level: MatchLevel,
-          coordinates_level: CoordinatesLevel.nullable(),
+          match_level: AbrMatchLevel,
+          coordinates_level: AbrCoordinatesLevel.nullable(),
           coordinates_estimated: z.boolean(),
           ids: AbrIdsSchema,
-          structured_address: StructuredAddress,
+          structured_address: AbrStructuredAddress,
           ambiguous: z.boolean(),
           candidates: z.number().int(),
           codes: optional(ForwardCodes, "codes"),
-          estat_small_area_code: smallArea.optional(),
+          small_area_code: smallArea.optional(),
           evidence: optional(Evidence, "evidence"),
         }),
       }),
@@ -647,7 +717,7 @@ const GeocodeFeatureCollection = z
     description: "format=geojson のとき。abr-geocoder の /geocode と同じ形",
   });
 
-const API_VERSION = "0.3.0";
+const API_VERSION = "0.4.0";
 
 // 1 件ごとに市区町村の町字を読むので、市区町村がばらばらだと 100 件で CPU の上限 (30 秒) を超えた。町字の表の行グループを小さくするまでは 25 件にする
 const BATCH_MAX = 25;
@@ -658,7 +728,7 @@ const INCLUDE_DOCS: Record<(typeof INCLUDES)[number], string> = {
   structured_address: "都道府県・市区町村・町字・番号に区切った住所 (structured_address)",
   ids: "アドレス・ベース・レジストリの町字 ID などの ID (ids)",
   codes: "都道府県コード・市区町村コード・郵便番号・地域メッシュ (codes)",
-  small_area: "座標が入る国勢調査の小地域コード (estat_small_area_code)",
+  small_area: "座標が入る国勢調査の小地域コード (small_area_code)",
   evidence:
     "照合の根拠 (evidence)。座標を取った点の出典と行の鍵、住所のどこをどの区域・番号に照合したか、照合で使った段",
 };
@@ -1129,7 +1199,7 @@ const DOCS_HTML = `<!doctype html>
 </html>`;
 
 app.openapi(reverseRoute, async (c) => {
-  const { lat, lng, include } = c.req.valid("query");
+  const { latitude: lat, longitude: lng, include } = c.req.valid("query");
   const groups = parseNames(include, REVERSE_INCLUDES);
   if (groups === null)
     return fail(c, 400, "include に使えるのは address・codes です", "no-store") as never;
@@ -1137,8 +1207,8 @@ app.openapi(reverseRoute, async (c) => {
   // 余計なクエリで項目が割れ、タイルを向け替えても古い答えが 1 日残る
   const url = new URL(c.req.url);
   const cacheUrl = new URL(url.origin + url.pathname);
-  cacheUrl.searchParams.set("lat", String(lat));
-  cacheUrl.searchParams.set("lng", String(lng));
+  cacheUrl.searchParams.set("latitude", String(lat));
+  cacheUrl.searchParams.set("longitude", String(lng));
   cacheUrl.searchParams.set("tiles", c.env.BOUNDARY_TILES_FILE);
   cacheUrl.searchParams.set("include", [...groups].sort().join(","));
   if (groups.has("address")) {
@@ -1171,30 +1241,29 @@ const Suggestion = z
     address: z.string().openapi({
       description: "都道府県から書いた住所。番地は住居表示なら「○番」、地番なら「○番地」で終わる",
     }),
-    level: z.enum(LEVELS).openapi({
+    level: z.enum(PUBLIC_SUGGESTION_LEVELS).openapi({
       description:
-        "候補の階層。pref は都道府県、city は市区町村、machiaza は町字、block は住居表示の街区、parcel は地番の本番",
+        "候補の区切り。prefecture は都道府県、city は市区町村、street_address は町字、block_number は住居表示の街区、land_number は地番の本番",
     }),
     prefecture_code: z.string().openapi({ description: "都道府県コード (2 桁)" }),
-    lg_code: z.string().nullable().openapi({
+    local_government_code: z.string().nullable().openapi({
       description: "全国地方公共団体コード (6 桁、検査数字つき)。都道府県の候補は null",
     }),
-    machiaza_id: z
-      .string()
-      .nullable()
-      .openapi({ description: "ABR の町字 ID (7 桁)。町字と番地の候補だけ" }),
-    machiaza_code: z.string().nullable().openapi({
+    street_address_id: z.string().nullable().openapi({
+      description: "アドレス・ベース・レジストリの町字 ID (7 桁)。町字と番地の候補だけ",
+    }),
+    street_address_code: z.string().nullable().openapi({
       description:
-        "lg_code と machiaza_id をつないだ 13 桁。/v1/codes/machiaza/{machiaza_code} にそのまま渡せる。町字と番地の候補だけ",
+        "local_government_code と street_address_id をつないだ 13 桁。/v1/codes/street_address/{code} にそのまま渡せる。町字と番地の候補だけ",
     }),
     number: z.string().nullable().openapi({ description: "街区符号か地番の本番。番地の候補だけ" }),
     postal_code: z.string().nullable().openapi({
       description: "町字の郵便番号 (7 桁)。町字と番地の候補で、町字に 1 つに決まるときだけ",
     }),
-    lat: z.number().nullable().openapi({
+    latitude: z.number().nullable().openapi({
       description: "代表点の緯度。地番は同じ本番の筆の点の平均。点が無ければ null",
     }),
-    lng: z.number().nullable().openapi({ description: "代表点の経度" }),
+    longitude: z.number().nullable().openapi({ description: "代表点の経度" }),
   })
   .openapi("Suggestion");
 
@@ -1238,14 +1307,14 @@ const autocompleteRoute = createRoute({
           example: 10,
         } as never),
       max_level: z
-        .enum(MAX_LEVELS)
+        .enum(PUBLIC_MAX_LEVELS)
         .optional()
         .openapi({
           param: {
             name: "max_level",
             in: "query",
             description:
-              "候補の深さの上限。pref は都道府県、city は市区町村、machiaza は町字まで。それより先まで書いてあれば、書いた住所を含むその階層の候補を返す (city なら「千代田区紀尾井町」に「東京都千代田区」)。省けば番地まで",
+              "候補の深さの上限。prefecture は都道府県、city は市区町村、street_address は町字まで。それより先まで書いてあれば、書いた住所を含むその階層の候補を返す (city なら「千代田区紀尾井町」に「東京都千代田区」)。省けば番地まで",
           },
           example: "city",
         }),
@@ -1282,7 +1351,14 @@ app.openapi(autocompleteRoute, async (c) => {
   const { address, limit = 10, max_level } = c.req.valid("query");
   const answered = await tryCatchAsync(async () => ({
     version: await dataVersion(c.env),
-    results: await autocomplete(await autocompleteDeps(c.env), address, limit, max_level),
+    results: (
+      await autocomplete(
+        await autocompleteDeps(c.env),
+        address,
+        limit,
+        max_level === undefined ? undefined : toInternalMaxLevel(max_level),
+      )
+    ).map(publicSuggestion),
   }));
   if (!answered.ok) {
     console.error("geocoder: autocomplete", answered.error);
@@ -1298,11 +1374,12 @@ app.openapi(autocompleteRoute, async (c) => {
   ) as never;
 });
 
-const CODES_PARAM_ERROR = `体系は ${SYSTEMS.join("・")} のどれかで渡してください`;
+const CODES_PARAM_ERROR = `体系は ${PUBLIC_SYSTEMS.join("・")} のどれかで渡してください`;
 
 /** 体系ごとのコードの書き方。仕様書と 400 のメッセージに使う */
-const CODE_FORMATS: Record<(typeof SYSTEMS)[number], string> = {
-  machiaza: "町字 ID。全国地方公共団体コード (6 桁) と ABR の町字 ID (7 桁) をつないだ 13 桁",
+const CODE_FORMATS: Record<PublicSystem, string> = {
+  street_address:
+    "町字のコード。全国地方公共団体コード (6 桁) とアドレス・ベース・レジストリの町字 ID (7 桁) をつないだ 13 桁",
   postal_code: "郵便番号 (7 桁。ハイフン入りの 8 文字も受ける)",
   small_area: "国勢調査の小地域コード (9 桁、内訳区画は 11 桁)",
   city: "全国地方公共団体コード (5 桁か、検査数字つきの 6 桁)",
@@ -1315,10 +1392,10 @@ const RelatedCode = z
     name: z.string().nullable().openapi({
       description: "都道府県から書いた名前。町字と小地域だけ。郵便番号とメッシュは null",
     }),
-    lat: z.number().nullable().openapi({
+    latitude: z.number().nullable().openapi({
       description: "代表点の緯度。町字と小地域は代表点、メッシュは中心。郵便番号は null",
     }),
-    lng: z.number().nullable().openapi({ description: "代表点の経度" }),
+    longitude: z.number().nullable().openapi({ description: "代表点の経度" }),
     share: z.number().nullable().openapi({
       description:
         "渡したコードの区域のうち、このコードの区域に入る割合 (0〜1、面積か、町字と小地域の対応の種類から)。分からなければ null",
@@ -1328,7 +1405,9 @@ const RelatedCode = z
 
 const NamedCity = z
   .object({
-    lg_code: z.string().openapi({ description: "全国地方公共団体コード (6 桁、検査数字つき)" }),
+    local_government_code: z
+      .string()
+      .openapi({ description: "全国地方公共団体コード (6 桁、検査数字つき)" }),
     name: z.string().openapi({ description: "都道府県から書いた名前" }),
   })
   .openapi("NamedCity");
@@ -1355,15 +1434,15 @@ const CityHistory = z
 
 const CodeResult = z
   .object({
-    system: z.enum(SYSTEMS),
+    system: z.enum(PUBLIC_SYSTEMS),
     code: z.string().openapi({ description: "渡したコード (郵便番号はハイフンを外したもの)" }),
     name: z.string().nullable().openapi({
       description: "都道府県から書いた名前。町字・小地域・市区町村だけ。郵便番号とメッシュは null",
     }),
-    lat: z.number().nullable().openapi({
+    latitude: z.number().nullable().openapi({
       description: "代表点の緯度。メッシュは中心。郵便番号は null",
     }),
-    lng: z.number().nullable().openapi({ description: "代表点の経度" }),
+    longitude: z.number().nullable().openapi({ description: "代表点の経度" }),
     prefecture_code: z.string().nullable().openapi({
       description:
         "都道府県コード (2 桁)。郵便番号とメッシュは、対応する町字がすべて同じ都道府県にあるときだけ",
@@ -1372,14 +1451,16 @@ const CodeResult = z
       description:
         "全国地方公共団体コードの頭 5 桁。郵便番号とメッシュは、対応する町字がすべて同じ市区町村にあるときだけ",
     }),
-    lg_code: z
+    local_government_code: z
       .string()
       .nullable()
       .openapi({ description: "全国地方公共団体コード (6 桁、検査数字つき)" }),
-    related: z.object(Object.fromEntries(LINKED.map((s) => [s, z.array(RelatedCode)]))).openapi({
-      description:
-        "区域が重なる他の体系のコード。体系ごとに割合の大きい順。渡した体系と同じ体系と、市区町村を渡したときはすべて空の配列",
-    }),
+    related: z
+      .object(Object.fromEntries(PUBLIC_LINKED.map((s) => [s, z.array(RelatedCode)])))
+      .openapi({
+        description:
+          "区域が重なる他の体系のコード。体系ごとに割合の大きい順。渡した体系と同じ体系と、市区町村を渡したときはすべて空の配列",
+      }),
     history: CityHistory.nullable().openapi({
       description: "市区町村を渡したときだけ、コードの履歴と引き継ぎ先。それ以外の体系は null",
     }),
@@ -1393,14 +1474,14 @@ const codesRoute = createRoute({
   summary: "地域コードを他の体系のコードに変換する",
   description: [
     "町字 ID・郵便番号・小地域コード・市区町村コード・3 次メッシュのどれか 1 つを渡すと、名前と代表点、区域が重なる他の体系のコードを返す。",
-    SYSTEMS.map((s) => `- ${s}: ${CODE_FORMATS[s]}`).join("\n"),
-    "対応は japan_address_code の対応表 (町字と小地域・郵便番号・3 次メッシュ、小地域と 3 次メッシュ) をそのまま引く。郵便番号は、ABR の町字マスタの番号と、町域名が一致したか町域が細分されていて全部同じ番号のものだけを使う。郵便番号と小地域・3 次メッシュは直接の対応表が無いので、町字を経由した組を返す (share は null)。町字のコードは /v1/forward の ids.machiaza_code と /v1/autocomplete の machiaza_code をそのまま渡せる。",
+    PUBLIC_SYSTEMS.map((s) => `- ${s}: ${CODE_FORMATS[s]}`).join("\n"),
+    "対応は japan_address_code の対応表 (町字と小地域・郵便番号・3 次メッシュ、小地域と 3 次メッシュ) をそのまま引く。郵便番号は、ABR の町字マスタの番号と、町域名が一致したか町域が細分されていて全部同じ番号のものだけを使う。郵便番号と小地域・3 次メッシュは直接の対応表が無いので、町字を経由した組を返す (share は null)。町字のコードは /v1/forward の ids.street_address_code と /v1/autocomplete の street_address_code をそのまま渡せる。",
     "市区町村は名前と代表点と、コードの履歴 (history) を返す。1970 年 4 月以降に合併などで使われなくなったコードも引け、区域を引き継いだ今の市区町村が history.current に入る (代表点は null)",
   ].join("\n\n"),
   request: {
     params: z.object({
       system: z
-        .enum(SYSTEMS)
+        .enum(PUBLIC_SYSTEMS)
         .openapi({ param: { name: "system", in: "path" }, example: "postal_code" }),
       code: z.string().openapi({ param: { name: "code", in: "path" }, example: "1020094" }),
     }),
@@ -1435,7 +1516,7 @@ app.openapi(codesRoute, async (c) => {
   const { system, code: raw } = c.req.valid("param");
   // /v1/codes/city/current は POST だけの口。GET はコードの形の誤りではなく 405 で返す
   if (system === "city" && raw === "current") return methodNotAllowed(c, "POST") as never;
-  const code = normalizeCode(system, raw);
+  const code = normalizeCode(toInternalSystem(system), raw);
   if (code === null)
     return fail(
       c,
@@ -1445,7 +1526,10 @@ app.openapi(codesRoute, async (c) => {
     ) as never;
   const answered = await tryCatchAsync(async () => {
     const version = await dataVersion(c.env);
-    return { version, found: await lookupCode(await codeDeps(c.env), system, code) };
+    return {
+      version,
+      found: await lookupCode(await codeDeps(c.env), toInternalSystem(system), code),
+    };
   });
   if (!answered.ok) {
     console.error("geocoder: codes", answered.error);
@@ -1469,7 +1553,10 @@ app.openapi(codesRoute, async (c) => {
     ...(found.history === null ? [] : ["city_history"]),
   ]);
   return c.json(
-    { ...found, source: { dataset: DATASET, version, attribution: codesAttribution(systems) } },
+    {
+      ...publicCode(found),
+      source: { dataset: DATASET, version, attribution: codesAttribution(systems) },
+    },
     200,
     {
       "Cache-Control": "public, max-age=86400",
@@ -1581,7 +1668,7 @@ app.openapi(regroupRoute, async (c) => {
   if (!out.ok) return fail(c, 400, out.error, "no-store") as never;
   return c.json(
     {
-      rows: out.rows,
+      rows: out.rows.map(({ lg_code, ...r }) => ({ local_government_code: lg_code, ...r })),
       unallocated: out.unallocated,
       source: {
         dataset: DATASET,

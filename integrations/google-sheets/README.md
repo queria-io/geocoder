@@ -19,7 +19,7 @@
 |---|---|
 | 1 | 緯度 |
 | 2 | 経度 |
-| 3 | 照合レベル（`rsdtdsp_rsdt` は号、`rsdtdsp_blk` は街区、`parcel` は地番、`machiaza` は町字、`city` は市区町村） |
+| 3 | 照合レベル（`residence_number` は号、`block_number` は街区、`land_number` は地番、`larger_section_town`・`chome`・`small_administrative_unit` は町字、`city` は市区町村） |
 | 4 | 市区町村コード（5 桁） |
 | 5 | 町字 ID |
 | 6 | 郵便番号（7 桁） |
