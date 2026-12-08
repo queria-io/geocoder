@@ -274,6 +274,8 @@ describe("locate", () => {
         row("5117-ロ2", 141.3),
         row("4366-イ", 141.4),
         row("4366-ロ", 141.5),
+        row("5117-ロ", 141.6),
+        row("5117-ロ12", 141.7),
       ],
     });
     const find = (rest: string) =>
@@ -293,6 +295,15 @@ describe("locate", () => {
     it("片仮名が続くものは建物名とみて、枝番として読まない", () => {
       const r = find("本町5117-ロイヤルハイツ");
       expect(r?.number?.parts).toEqual(["5117"]);
+    });
+    it("ロ・ロ1・ロ12 があるとき、それぞれの筆を引く", () => {
+      expect(find("本町5117-ロ")?.point).toEqual([141.6, 41]);
+      expect(find("本町5117-ロ1")?.point).toEqual([141.2, 41]);
+      expect(find("本町5117-ロ12")?.point).toEqual([141.7, 41]);
+    });
+    it("建物名が続くとき、短い別の枝番に戻って引かない", () => {
+      expect(find("本町5117-ロ12マンション")?.number?.parts).toEqual(["5117"]);
+      expect(find("本町5117-ロ1マンション")?.number?.parts).toEqual(["5117"]);
     });
   });
   it("別の甲乙丙丁の付いた同じ番号があっても、字の無い番号は字を外して引く", () => {
