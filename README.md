@@ -193,7 +193,7 @@ pnpm self-host
 
 開発への参加の手順（テストの実行、手元で API を動かす方法）は [CONTRIBUTING.md](https://github.com/queria-io/geocoder/blob/main/CONTRIBUTING.md) にある。
 
-ライセンスは [MIT](https://github.com/queria-io/geocoder/blob/main/LICENSE)。答えの項目名と形式は [abr-geocoder](https://github.com/digital-go-jp/abr-geocoder)（デジタル庁）にそろえている。
+ライセンスは [FSL-1.1-MIT](LICENSE.md)。自分や自社のために使う・動かす・直すのは自由で、同じものを他社向けのサービスとして提供することだけを禁じる。各バージョンは公開から 2 年たつと MIT License になる。答えの項目名と形式は [abr-geocoder](https://github.com/digital-go-jp/abr-geocoder)（デジタル庁）にそろえている。
 
 ## データセット
 
