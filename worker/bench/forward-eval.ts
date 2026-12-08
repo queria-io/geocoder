@@ -28,6 +28,29 @@ type Answer = {
 } | null;
 type Row = Truth & { answer: Answer; error_m: number | null };
 
+/** API の 1 件。名前を変える前の版 (lat・lng・lg_code) とも比較できるよう、どちらの名前でも読む */
+type Raw = {
+  latitude?: number | null;
+  longitude?: number | null;
+  local_government_code?: string | null;
+  lat?: number | null;
+  lng?: number | null;
+  lg_code?: string | null;
+  match_level: string;
+  coordinates_level: string | null;
+} | null;
+
+const answerOf = (r: Raw): Answer =>
+  r === null
+    ? null
+    : {
+        lat: r.latitude ?? r.lat ?? null,
+        lng: r.longitude ?? r.lng ?? null,
+        match_level: r.match_level,
+        coordinates_level: r.coordinates_level,
+        lg_code: r.local_government_code ?? r.lg_code ?? null,
+      };
+
 const BASE = process.env.BASE ?? "https://geocoder.queria.io";
 // 既定は /v1/forward/batch の上限 (src/index.ts の BATCH_MAX)。小さく割って並べると、1 回の CPU が上限に当たりにくく速い
 const BATCH = Number(process.env.BATCH ?? 25);
@@ -85,11 +108,11 @@ const post = async (addresses: string[], tries = 3): Promise<Answer[]> => {
   }
   if (!res.ok) throw new Error(`${res.status} ${res.body}`);
   // 今の形は住所ごとに { address, results }。以前の版は住所ごとに 1 件か null
-  type Item = { address: string; results: Answer[] } | Answer | null;
+  type Item = { address: string; results: Raw[] } | Raw | null;
   return (JSON.parse(res.body) as { results: Item[] }).results.map((x) =>
     x !== null && "address" in x && Array.isArray(x.results)
-      ? (x.results[0] ?? null)
-      : (x as Answer),
+      ? answerOf(x.results[0] ?? null)
+      : answerOf(x as Raw),
   );
 };
 

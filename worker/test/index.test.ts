@@ -12,7 +12,7 @@ const at = (fx: number, fy: number) => {
   const n = 2 ** 13;
   const lng = ((7276 + fx) / n) * 360 - 180;
   const lat = (Math.atan(Math.sinh(Math.PI * (1 - (2 * (3225 + fy)) / n))) * 180) / Math.PI;
-  return `lat=${lat}&lng=${lng}`;
+  return `latitude=${lat}&longitude=${lng}`;
 };
 
 const reverse = async (query: string) => {
@@ -62,8 +62,8 @@ describe("/v1/reverse", () => {
     const { status, body } = await reverse(at(0.25, 0.75));
     expect(status).toBe(200);
     expect(body).toMatchObject({
-      lg_code: "131016",
-      estat_small_area_code: "131010010",
+      local_government_code: "131016",
+      small_area_code: "131010010",
       match_level: "small_area",
       source: { dataset: null, version: env.BOUNDARY_TILES_FILE.replace(".pmtiles", "") },
     });
@@ -88,28 +88,28 @@ describe("/v1/reverse", () => {
   it("町丁目の穴の中は市区町村まで", async () => {
     const { body } = await reverse(at(0.18, 0.18));
     expect(body).toMatchObject({
-      lg_code: "131016",
-      estat_small_area_code: null,
+      local_government_code: "131016",
+      small_area_code: null,
       match_level: "city",
     });
   });
 
   it("町丁目の外 (タイルの右半分) も市区町村まで", async () => {
     const { body } = await reverse(at(0.75, 0.5));
-    expect(body).toMatchObject({ lg_code: "131016", estat_small_area_code: null });
+    expect(body).toMatchObject({ local_government_code: "131016", small_area_code: null });
   });
 
   it("形の無いところは全部 null", async () => {
-    const { body } = await reverse("lat=34.7&lng=135.5");
+    const { body } = await reverse("latitude=34.7&longitude=135.5");
     expect(body).toMatchObject({
-      lg_code: null,
-      estat_small_area_code: null,
+      local_government_code: null,
+      small_area_code: null,
       match_level: null,
       source: { attribution: [] },
     });
   });
 
-  it.each(["", "lat=35", "lat=abc&lng=139", "lat=95&lng=139"])(
+  it.each(["", "latitude=35", "latitude=abc&longitude=139", "latitude=95&longitude=139"])(
     "座標がおかしい %s は 400",
     async (q) => {
       const { status } = await reverse(q);
@@ -215,7 +215,7 @@ describe("/openapi.json", () => {
     ]);
   });
 
-  it("逆引きの lat・lng は数値として書く", async () => {
+  it("逆引きの latitude・longitude は数値として書く", async () => {
     const response = await exports.default.fetch("https://geocoder.test/openapi.json");
     const doc = (await response.json()) as {
       paths: {
@@ -226,8 +226,8 @@ describe("/openapi.json", () => {
       .filter((p) => p.name !== "include")
       .map((p) => [p.name, p.schema.type]);
     expect(types).toEqual([
-      ["lat", "number"],
-      ["lng", "number"],
+      ["latitude", "number"],
+      ["longitude", "number"],
     ]);
   });
 });

@@ -46,8 +46,8 @@ curl -s -G https://geocoder.queria.io/v1/autocomplete --data-urlencode "address=
 
 - 書いた住所の頭から、都道府県・市区町村・町字の名前と前方一致で照合する。都道府県と郡は省いてもよい
 - 市区町村まで書いてあれば、その市区町村の町字を返す。町字まで書いてあれば、その町字と続く番地（住居表示の街区符号か地番の本番）を返す
-- 候補ごとに町字 ID（`machiaza_code` は `/v1/codes/machiaza/…` にそのまま渡せる 13 桁）・郵便番号（町字に 1 つに決まるときだけ）・代表点を返す
-- `max_level`（`pref`・`city`・`machiaza`）で候補の深さの上限を決められる。`max_level=city` なら、町字まで書いても「東京都千代田区」のように市区町村を返す。省けば番地まで
+- 候補ごとに町字 ID（`street_address_code` は `/v1/codes/street_address/…` にそのまま渡せる 13 桁）・郵便番号（町字に 1 つに決まるときだけ）・代表点を返す
+- `max_level`（`prefecture`・`city`・`street_address`）で候補の深さの上限を決められる。`max_level=city` なら、町字まで書いても「東京都千代田区」のように市区町村を返す。省けば番地まで
 - 市区町村名を書かない住所（「紀尾井町」）は、その町名を持つ市区町村を人口の多い順に補って返す。市区町村の候補が上限に足りないときも、書いたものを町名とみなして埋める
 - 番地の後（号・枝番・建物名）まで書いてあれば、書いた町字と番地を返す。号の候補は返さない。駅や施設の名前は対象外
 
@@ -61,7 +61,7 @@ curl -s https://geocoder.queria.io/v1/codes/postal_code/1020094
 
 | 体系 | コード |
 |---|---|
-| `machiaza` | 町字 ID。全国地方公共団体コード（6 桁）と ABR の町字 ID（7 桁）をつないだ 13 桁 |
+| `street_address` | 町字。全国地方公共団体コード（6 桁）とアドレス・ベース・レジストリの町字 ID（7 桁）をつないだ 13 桁 |
 | `postal_code` | 郵便番号（7 桁） |
 | `small_area` | 国勢調査の小地域コード（9 桁、内訳区画は 11 桁） |
 | `city` | 全国地方公共団体コード（5 桁か、検査数字つきの 6 桁） |
@@ -107,10 +107,10 @@ GROUP BY h.current_lg_code
 
 ## 統計データとの結合
 
-`include=small_area` を付けると、国勢調査の小地域コード（`estat_small_area_code`）を返す。[Queria](https://queria.io) の公開データセットは同じコードで国勢調査の表を持っているので、SQL で結合できる。
+`include=small_area` を付けると、国勢調査の小地域コード（`small_area_code`）を返す。[Queria](https://queria.io) の公開データセットは同じコードで国勢調査の表を持っているので、SQL で結合できる。
 
 ```sql
--- 東京都千代田区紀尾井町1-3 の estat_small_area_code は 131010100
+-- 東京都千代田区紀尾井町1-3 の small_area_code は 131010100
 SELECT key_code, city_name, area_name, jinko, setai
 FROM e_stat.boundary.small_area
 WHERE key_code = '131010100'
@@ -118,7 +118,7 @@ WHERE key_code = '131010100'
 
 ## API の互換性
 
-API のバージョンは、仕様書の `info.version` と GeoJSON の `result_info.api_version` に出している（今は `0.3.0`）。バージョンはセマンティックバージョニングで付け、1.0.0 からは、`/v1` で次を守る。1.0.0 より前は互換性を約束しないが、下の「変えないもの」を変えるときは変更履歴に書く。
+API のバージョンは、仕様書の `info.version` と GeoJSON の `result_info.api_version` に出している（今は `0.4.0`）。バージョンはセマンティックバージョニングで付け、1.0.0 からは、`/v1` で次を守る。1.0.0 より前は互換性を約束しないが、下の「変えないもの」を変えるときは変更履歴に書く。
 
 - 変えないもの: パスとパラメーターの名前と意味、応答の項目の名前と型、列挙の値（`match_level`・`coordinates_level`・`evidence.point.point_type`・`evidence.steps` など）の意味、エラーの形（HTTP のステータスと `error.code`）
 - 足すことがあるもの: 応答の項目、`include` の名前、列挙の値。使う側は、知らない項目と値を無視する
@@ -193,7 +193,7 @@ pnpm self-host
 
 開発への参加の手順（テストの実行、手元で API を動かす方法）は [CONTRIBUTING.md](https://github.com/queria-io/geocoder/blob/main/CONTRIBUTING.md) にある。
 
-ライセンスは [FSL-1.1-MIT](LICENSE.md)。自分や自社のために使う・動かす・直すのは自由で、同じものを他社向けのサービスとして提供することだけを禁じる。各バージョンは公開から 2 年たつと MIT License になる。答えの項目名と形式は [abr-geocoder](https://github.com/digital-go-jp/abr-geocoder)（デジタル庁）にそろえている。
+ライセンスは [FSL-1.1-MIT](LICENSE.md)。自分や自社のために使う・動かす・直すのは自由で、同じものを他社向けのサービスとして提供することだけを禁じる。各バージョンは公開から 2 年たつと MIT License になる。答えの項目名は Queria の [vocabulary](https://github.com/queria-io/vocabulary)（デジタル庁の GIF の語）にそろえている。`format=geojson` は [abr-geocoder](https://github.com/digital-go-jp/abr-geocoder)（デジタル庁）の `/geocode` と同じ形で返す。
 
 ## データセット
 

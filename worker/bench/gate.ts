@@ -22,7 +22,17 @@ const [base, head] = [read(process.argv[2]), read(process.argv[3])];
 if (base.length !== head.length) throw new Error(`件数が違う: ${base.length} と ${head.length}`);
 
 // 番地より細かい点 (住居表示の街区・号、地番、親番)
-const FINE = new Set(["rsdtdsp_blk", "rsdtdsp_rsdt", "parcel", "parcel_parent"]);
+// 名前を変える前の版の値 (rsdtdsp_blk など) とも比較できるよう、両方を持つ
+const FINE = new Set([
+  "block_number",
+  "residence_number",
+  "land_number",
+  "parent_land_number",
+  "rsdtdsp_blk",
+  "rsdtdsp_rsdt",
+  "parcel",
+  "parcel_parent",
+]);
 const FAR = 500;
 
 type Stats = { answered: number; located: number; fine: number; median: number; over1km: number };

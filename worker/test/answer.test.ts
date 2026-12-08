@@ -60,15 +60,15 @@ describe("forwardAnswer", () => {
       none,
     );
     expect(Object.keys(r)).toEqual([
-      "matched_address",
-      "matched_address_en",
+      "full_address",
+      "full_address_en",
       "unmatched_address",
-      "lat",
-      "lng",
+      "latitude",
+      "longitude",
       "match_level",
       "coordinates_level",
       "coordinates_estimated",
-      "lg_code",
+      "local_government_code",
       "ambiguous",
       "candidates",
     ]);
@@ -104,15 +104,16 @@ describe("forwardAnswer", () => {
     });
   });
 
-  it("ids の machiaza_code は lg_code と machiaza_id をつないだ 13 桁。町字が無ければ null", () => {
-    const ids = { ...emptyIDs(), lg_code: "131016", machiaza_id: "0056000" };
+  it("ids の street_address_code は local_government_code と street_address_id をつないだ 13 桁。町字が無ければ null", () => {
+    const ids = { ...emptyIDs(), lg_code: "131016", machiaza_id: "0056000", rsdt_addr_flg: "1" };
     expect(forwardAnswer(result({ ids }), new Set(["ids"]), none).ids).toMatchObject({
-      machiaza_id: "0056000",
-      machiaza_code: "1310160056000",
+      street_address_id: "0056000",
+      street_address_code: "1310160056000",
+      displayed_address_flag: true,
     });
     const city = { ...emptyIDs(), lg_code: "131016" };
     expect(
-      forwardAnswer(result({ ids: city }), new Set(["ids"]), none).ids?.machiaza_code,
+      forwardAnswer(result({ ids: city }), new Set(["ids"]), none).ids?.street_address_code,
     ).toBeNull();
   });
 });
@@ -140,7 +141,20 @@ describe("evidence", () => {
     });
     expect(forwardAnswer(r, new Set(), none)).not.toHaveProperty("evidence");
     expect(forwardAnswer(r, new Set(["evidence"]), none).evidence).toEqual({
-      point,
+      point: {
+        dataset: "address_br",
+        point_type: "land_number",
+        rank: 1,
+        keys: {
+          local_government_code: "082201",
+          street_address_id: "0001000",
+          block_id: null,
+          residence_id: null,
+          residence_branch_id: null,
+          land_id: "000280001000000",
+          number: "28-10",
+        },
+      },
       matched: { area: "千代田", number: "28-10", skipped: null },
       steps: ["city_inferred"],
     });

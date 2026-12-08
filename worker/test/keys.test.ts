@@ -47,7 +47,7 @@ describe("キーの照合", () => {
       message: "no",
     });
     const response = await app.request(
-      "/v1/reverse?lat=35.68&lng=139.76&key=qa_x",
+      "/v1/reverse?latitude=35.68&longitude=139.76&key=qa_x",
       { headers: { Origin: "https://a.example" } },
       { ...env, KEYS },
     );
@@ -62,7 +62,11 @@ describe("キーの照合", () => {
         throw new Error("down");
       },
     };
-    const response = await app.request("/v1/reverse?lat=35.68&lng=139.76", {}, { ...env, KEYS });
+    const response = await app.request(
+      "/v1/reverse?latitude=35.68&longitude=139.76",
+      {},
+      { ...env, KEYS },
+    );
     expect(response.status).toBe(502);
     expect(response.headers.get("access-control-allow-origin")).toBe("*");
     expect(await response.json()).toMatchObject({ error: { code: "internal" } });
