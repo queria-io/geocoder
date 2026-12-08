@@ -50,6 +50,17 @@ SELECT * FROM (
     GROUP BY lg_code, machiaza_id, prc_num1
     HAVING max(lng) - min(lng) < 0.005 AND max(lat) - min(lat) < 0.005
     UNION ALL
+    -- 地番 (登記所備付地図の筆の推定位置)。任意座標系の地図の筆を建物と道路に合わせて置き、確信の持てた筆の重心
+    SELECT lg_code, machiaza_id, 'parcel', prc_num1, prc_num2, prc_num3, 'parcel', 'estimated', lng, lat
+    FROM {{ ref('estimated_parcel') }}
+    UNION ALL
+    -- 地番の親番 (登記所備付地図の筆の推定位置)。アドレス・ベース・レジストリの親番と同じく枝番の筆の重心の平均
+    SELECT lg_code, machiaza_id, 'parcel', prc_num1, NULL, NULL, 'parcel_parent', 'estimated', avg(lng), avg(lat)
+    FROM {{ ref('estimated_parcel') }}
+    WHERE prc_num2 IS NOT NULL AND NOT abr_parent
+    GROUP BY lg_code, machiaza_id, prc_num1
+    HAVING max(lng) - min(lng) < 0.005 AND max(lat) - min(lat) < 0.005
+    UNION ALL
     -- 住居表示の街区 (街区レベル位置参照情報)
     SELECT lg_code, machiaza_id, 'rsdt', block_number, NULL, NULL, 'block', 'isj', lng, lat
     FROM {{ ref('isj_block') }}

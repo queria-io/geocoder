@@ -20,6 +20,7 @@ import { cors } from "hono/cors";
 import {
   ABR_ATTRIBUTION,
   ISJ_ATTRIBUTION,
+  ESTIMATED_PARCELS_ATTRIBUTION,
   FORMER_CITY_ATTRIBUTION,
   csvColumns,
   type Extras,
@@ -474,9 +475,9 @@ const smallArea = z
 
 const EvidencePoint = z
   .object({
-    dataset: z.enum(["address_br", "nlftp"]).nullable().openapi({
+    dataset: z.enum(["address_br", "nlftp", "estimated_parcels"]).nullable().openapi({
       description:
-        "点を取った Queria のデータセット。address_br はアドレス・ベース・レジストリ (デジタル庁)、nlftp は国土数値情報の街区レベル位置参照情報 (国土交通省)。ほかの点から求めた町字の代表点 (machiaza_derived) は null",
+        "点を取った Queria のデータセット。address_br はアドレス・ベース・レジストリ (デジタル庁)、nlftp は国土数値情報の街区レベル位置参照情報 (国土交通省)、estimated_parcels は登記所備付地図 (法務省) の筆を建物と道路に合わせて置いた推定位置。ほかの点から求めた町字の代表点 (machiaza_derived) は null",
     }),
     point_type: z
       .enum([
@@ -559,7 +560,11 @@ const GeocodeResult = z
     }),
     coordinates_level: CoordinatesLevel.nullable().openapi({
       description:
-        "座標を取った代表点の階層。値の意味は match_level と同じ。番号まで照合できてもその代表点に座標が無ければ、地番は親番の点 (parcel_parent)、それも無ければ町字の代表点で埋め、machiaza になる。parcel_parent は地番の親番 (「28番地10」の「28」) の点で、ABR の親番の筆の点、国交省の街区レベル位置参照情報の点、ABR の枝番の筆の点の平均の順に取る (ABR にその地番の点が無いとき)。どれも代表点で、建物の位置ではない",
+        "座標を取った代表点の階層。値の意味は match_level と同じ。番号まで照合できてもその代表点に座標が無ければ、地番は親番の点 (parcel_parent)、それも無ければ町字の代表点で埋め、machiaza になる。parcel_parent は地番の親番 (「28番地10」の「28」) の点で、ABR の親番の筆の点、国交省の街区レベル位置参照情報の点、ABR または登記所備付地図の筆の推定位置 (estimated_parcels) の枝番の筆の点の平均の順に取る (ABR にその地番の点が無いとき)。どれも代表点で、建物の位置ではない",
+    }),
+    coordinates_estimated: z.boolean().openapi({
+      description:
+        "座標が推定位置か。true は、任意座標系の登記所備付地図 (法務省) の筆を建物と道路に合わせて置いた推定位置 (Queria の estimated_parcels) の筆の重心から取ったもの。確信の持てた筆だけを使う",
     }),
     lg_code: z
       .string()
@@ -621,6 +626,7 @@ const GeocodeFeatureCollection = z
           score: z.number(),
           match_level: MatchLevel,
           coordinates_level: CoordinatesLevel.nullable(),
+          coordinates_estimated: z.boolean(),
           ids: AbrIdsSchema,
           structured_address: StructuredAddress,
           ambiguous: z.boolean(),
@@ -801,13 +807,21 @@ const record = (c: Context<{ Bindings: Env }>, entries: RequestLogEntry[]) => {
   );
 };
 
-/** 位置参照情報の点で座標を埋めた答え */
-const usesIsj = (r: MatchedResult) => r.coordinate_source === "isj";
+/** 座標を取った点の出典が source の答え */
+const usesSource = (source: string) => (r: MatchedResult) => r.coordinate_source === source;
+const usesIsj = usesSource("isj");
+const usesEstimated = usesSource("estimated");
 
-/** isj は位置参照情報の点を使った答えがあるか。あればその出典も足す */
-const attributionFor = (groups: ReadonlySet<Include>, isj: boolean, former = false) => [
+/** isj・estimated は位置参照情報・筆の推定位置の点を使った答えがあるか。あればその出典も足す */
+const attributionFor = (
+  groups: ReadonlySet<Include>,
+  isj: boolean,
+  former = false,
+  estimated = false,
+) => [
   ABR_ATTRIBUTION,
   ...(isj ? [ISJ_ATTRIBUTION] : []),
+  ...(estimated ? [ESTIMATED_PARCELS_ATTRIBUTION] : []),
   ...(former ? [FORMER_CITY_ATTRIBUTION] : []),
   ...(groups.has("small_area") ? [SMALL_AREA_ATTRIBUTION] : []),
 ];
@@ -888,6 +902,7 @@ const forwardItems = async (
         groups,
         flat.some(([r]) => usesIsj(r)),
         flat.some(([r]) => r.steps?.includes("former_city") === true),
+        flat.some(([r]) => usesEstimated(r)),
       ),
     },
   } as const;

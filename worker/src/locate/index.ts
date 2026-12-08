@@ -137,12 +137,24 @@ export const numbersOf = ({ rsdt, parcel, numbers }: Loaded): Numbers => {
       parts,
     });
   }
+  // 推定位置の地番の点には、同じ町字・番号の ABR の地番の行の ID を付ける (ABR の地番の表に点の無い筆を埋める点なので)
+  const prcIds = new Map(
+    parcel.map((r) => [
+      `${r.machiaza_id}/${numberKey([r.prc_num1, r.prc_num2, r.prc_num3].filter((x): x is string => x !== null))}`,
+      r.prc_id,
+    ]),
+  );
   for (const r of numbers) {
     const parts = r.num.split("-");
+    const prcId =
+      r.source === "estimated" && r.point_type === "parcel" && r.machiaza_id !== null
+        ? prcIds.get(`${r.machiaza_id}/${numberKey(parts)}`)
+        : undefined;
     put(numberKey(parts), {
       rank: Number(r.rank),
       point: [r.lng, r.lat],
       machiazaId: r.machiaza_id,
+      ...(prcId === undefined ? {} : { ids: { prc_id: prcId } }),
       pointType: r.point_type,
       source: r.source,
       parts,
