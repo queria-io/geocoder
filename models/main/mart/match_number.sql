@@ -68,17 +68,17 @@ candidate AS (
     GROUP BY lg_code, name, prc_num1
     HAVING max(lng) - min(lng) < 0.005 AND max(lat) - min(lat) < 0.005
     UNION ALL
-    -- 地番と地番の親番 (登記所備付地図の筆の推定位置)。ABR の地番の表に点の無い筆を、町字の名前と番号で引けるようにする
+    -- 地番と地番の親番 (市区町村の地番図、登記所備付地図の筆の推定位置)。町字の名前と番号で引けるようにする
     SELECT e.lg_code, t.name, e.prc_num1 || coalesce('-' || e.prc_num2, '') || coalesce('-' || e.prc_num3, ''),
-        'parcel', 'estimated', e.machiaza_id, e.lng, e.lat
-    FROM {{ ref('estimated_parcel') }} e
+        'parcel', e.source, e.machiaza_id, e.lng, e.lat
+    FROM {{ ref('extra_parcel') }} e
     JOIN town t USING (lg_code, machiaza_id)
     UNION ALL
-    SELECT e.lg_code, t.name, e.prc_num1, 'parcel_parent', 'estimated', e.machiaza_id, avg(e.lng), avg(e.lat)
-    FROM {{ ref('estimated_parcel') }} e
+    SELECT e.lg_code, t.name, e.prc_num1, 'parcel_parent', e.source, e.machiaza_id, avg(e.lng), avg(e.lat)
+    FROM {{ ref('extra_parcel') }} e
     JOIN town t USING (lg_code, machiaza_id)
-    WHERE e.prc_num2 IS NOT NULL AND NOT e.abr_parent
-    GROUP BY e.lg_code, t.name, e.prc_num1, e.machiaza_id
+    WHERE e.prc_num2 IS NOT NULL AND (e.source = 'chiban_map' OR NOT e.abr_parent)
+    GROUP BY e.source, e.lg_code, t.name, e.prc_num1, e.machiaza_id
     HAVING max(e.lng) - min(e.lng) < 0.005 AND max(e.lat) - min(e.lat) < 0.005
     UNION ALL
     -- 街区・地番の親番 (位置参照情報)。名前は位置参照情報のまま。同じ名前と番号が離れた

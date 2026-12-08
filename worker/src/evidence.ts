@@ -24,8 +24,8 @@ export type Step = keyof typeof STEPS;
 
 /** 座標を取った点の出典と、その行の鍵 */
 export type EvidencePoint = {
-  /** Queria のデータセット。address_br はアドレス・ベース・レジストリ、nlftp は国土数値情報・位置参照情報、estimated_parcels は登記所備付地図の筆の推定位置 */
-  dataset: "address_br" | "nlftp" | "estimated_parcels" | null;
+  /** Queria のデータセット。address_br はアドレス・ベース・レジストリ、nlftp は国土数値情報・位置参照情報、estimated_parcels は登記所備付地図の筆の推定位置、municipal_chiban は市区町村の地番図 */
+  dataset: "address_br" | "nlftp" | "estimated_parcels" | "municipal_chiban" | null;
   /** 点の種類 */
   point_type:
     | "rsdt"
@@ -86,10 +86,13 @@ export const locateSteps = (found: Located): Step[] => [
 const NUMBER_POINT_TYPES = ["rsdt", "block", "parcel", "parcel_parent", "history"] as const;
 
 /** 番号の点の出典 (point_priority の source) ごとのデータセット */
-const DATASETS: Partial<Record<string, "address_br" | "nlftp" | "estimated_parcels">> = {
+const DATASETS: Partial<
+  Record<string, "address_br" | "nlftp" | "estimated_parcels" | "municipal_chiban">
+> = {
   abr: "address_br",
   isj: "nlftp",
   estimated: "estimated_parcels",
+  chiban_map: "municipal_chiban",
 };
 
 /** 区域の照合で取った点の出典 */

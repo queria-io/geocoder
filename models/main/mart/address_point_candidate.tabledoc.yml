@@ -5,7 +5,7 @@ description: |-
 topics:
   - 住所
   - ジオコーディング
-sources: [dataset, isj, estimated_parcels]
+sources: [dataset, isj, estimated_parcels, municipal_chiban]
 columns:
   - name: lg_code
     title: 全国地方公共団体コード
@@ -31,7 +31,7 @@ columns:
     description: "parcel（筆）・parcel_parent（親番）・rsdt（号）・block（街区）"
   - name: source
     title: 出どころ
-    description: "abr はアドレス・ベース・レジストリ、isj は街区レベル位置参照情報、estimated は登記所備付地図の筆の推定位置（Queria の estimated_parcels）"
+    description: "abr はアドレス・ベース・レジストリ、isj は街区レベル位置参照情報、estimated は登記所備付地図の筆の推定位置（Queria の estimated_parcels）、chiban_map は市区町村が公開した地番参考図（Queria の municipal_chiban）"
   - name: lng
     title: 経度
     description: "点の座標"

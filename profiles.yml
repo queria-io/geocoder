@@ -62,3 +62,7 @@ geocoder:
           alias: estimated_parcels
           is_ducklake: true
           read_only: true
+        - path: "ducklake:{{ env_var('UPSTREAM_MUNICIPAL_CHIBAN', 'https://data.queria.io/datasets/queria/municipal_chiban/metadata.db') }}"
+          alias: municipal_chiban
+          is_ducklake: true
+          read_only: true

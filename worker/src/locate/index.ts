@@ -137,7 +137,7 @@ export const numbersOf = ({ rsdt, parcel, numbers }: Loaded): Numbers => {
       parts,
     });
   }
-  // 推定位置の地番の点には、同じ町字・番号の ABR の地番の行の ID を付ける (ABR の地番の表に点の無い筆を埋める点なので)
+  // 推定位置と地番図の地番の点には、同じ町字・番号の ABR の地番の行の ID を付ける (ABR の地番の表に点の無い筆を埋める点なので)
   const prcIds = new Map(
     parcel.map((r) => [
       `${r.machiaza_id}/${numberKey([r.prc_num1, r.prc_num2, r.prc_num3].filter((x): x is string => x !== null))}`,
@@ -147,7 +147,9 @@ export const numbersOf = ({ rsdt, parcel, numbers }: Loaded): Numbers => {
   for (const r of numbers) {
     const parts = r.num.split("-");
     const prcId =
-      r.source === "estimated" && r.point_type === "parcel" && r.machiaza_id !== null
+      (r.source === "estimated" || r.source === "chiban_map") &&
+      r.point_type === "parcel" &&
+      r.machiaza_id !== null
         ? prcIds.get(`${r.machiaza_id}/${numberKey(parts)}`)
         : undefined;
     put(numberKey(parts), {
