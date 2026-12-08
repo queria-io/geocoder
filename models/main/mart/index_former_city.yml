@@ -1,7 +1,7 @@
 version: 2
 
 models:
-  - name: former_city
+  - name: index_former_city
     access: public
     columns:
       - name: name_key
@@ -10,9 +10,9 @@ models:
         data_type: varchar
       - name: town_prefix
         data_type: varchar
-      - name: pref_code
+      - name: prefecture_code
         data_type: varchar
-      - name: lg_code
+      - name: local_government_code
         data_type: varchar
       - name: share
         data_type: double

@@ -17,7 +17,7 @@ sources: [dataset, gis, download]
 columns:
   - name: system
     title: 引くコードの体系
-    description: "machiaza（町字）・postal_code（郵便番号）・small_area（小地域）・mesh_1km（3 次メッシュ）"
+    description: "street_address（町字）・postal_code（郵便番号）・small_area（小地域）・mesh_1km（3 次メッシュ）"
   - name: code
     title: 引くコード
     description: "町字は全国地方公共団体コード（6 桁）と町字 ID（7 桁）をつないだ 13 桁"

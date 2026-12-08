@@ -4,21 +4,17 @@ models:
   - name: parcel
     access: public
     columns:
-      - name: machiaza_key
+      - name: street_address_code
         data_type: varchar
-      - name: lg_code
+      - name: local_government_code
         data_type: varchar
-      - name: machiaza_id
+      - name: street_address_id
         data_type: varchar
-      - name: prc_id
+      - name: land_id
         data_type: varchar
-      - name: prc_num1
+      - name: land_number
         data_type: varchar
-      - name: prc_num2
-        data_type: varchar
-      - name: prc_num3
-        data_type: varchar
-      - name: lng
+      - name: longitude
         data_type: double
-      - name: lat
+      - name: latitude
         data_type: double

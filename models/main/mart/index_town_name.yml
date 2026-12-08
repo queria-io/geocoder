@@ -1,7 +1,7 @@
 version: 2
 
 models:
-  - name: town_name
+  - name: index_town_name
     access: public
     columns:
       - name: name_key
@@ -10,11 +10,11 @@ models:
         data_type: integer
       - name: name
         data_type: varchar
-      - name: lg_code
+      - name: local_government_code
         data_type: varchar
       - name: chome
         data_type: integer
-      - name: koaza
+      - name: small_administrative_unit
         data_type: varchar
       - name: numbers
         data_type: integer[]

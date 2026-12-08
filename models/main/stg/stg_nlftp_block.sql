@@ -1,2 +1,3 @@
 -- nlftp.isj.block を読む。Queria の公開データセットの表をこのデータセットの raw とみなす
-SELECT * FROM nlftp.isj.block
+SELECT * RENAME (lg_code AS local_government_code, city_name AS city, lat AS latitude, lng AS longitude)
+FROM nlftp.isj.block

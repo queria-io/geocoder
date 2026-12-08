@@ -44,7 +44,7 @@ def city_names():
     c.sql(f"ATTACH 'ducklake:{data}/geocoder/metadata.db' AS geocoder (READ_ONLY)")
     # 政令指定都市の区は市にまとめて比べる (BENCHMARK.md の市区町村の正解率と同じ)
     return {code[:5]: name for code, name in c.sql(
-        "SELECT lg_code, city_name FROM geocoder.main.city WHERE city_name IS NOT NULL").fetchall()}
+        "SELECT local_government_code, city FROM geocoder.main.city WHERE city IS NOT NULL").fetchall()}
 
 
 def evaluate(row, results, names):

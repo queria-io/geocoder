@@ -1,12 +1,12 @@
 version: 2
 
 models:
-  - name: match_number
+  - name: index_number
     access: public
     columns:
       - name: area_id
         data_type: bigint
-      - name: lg_code
+      - name: local_government_code
         data_type: varchar
       - name: num
         data_type: varchar
@@ -16,9 +16,9 @@ models:
         data_type: varchar
       - name: rank
         data_type: integer
-      - name: machiaza_id
+      - name: street_address_id
         data_type: varchar
-      - name: lng
+      - name: longitude
         data_type: double
-      - name: lat
+      - name: latitude
         data_type: double
