@@ -1,7 +1,7 @@
 # 正引きのベンチマークの住所 (bench/golden/truth-forward.csv のうち Wikidata 以外の 1,420 件) を Google Geocoding API に
 # 入力し、BENCHMARK.md の比較表と同じ指標を出す。
 # Google の利用規約にしたがい、返された座標・住所はファイルに書かず、集計した値だけを出力する。
-# 使い方: GOOGLE_MAPS_API_KEY=... uv run --with 'duckdb>=1.4,<2' python worker/bench/google.py
+# 使い方: GOOGLE_MAPS_API_KEY=$(op read op://Development/google-maps/GOOGLE_MAPS_API_KEY) uv run --with 'duckdb>=1.4,<2' python worker/bench/google.py
 # 呼び出しは 1 回の実行で 1,420 回 (Geocoding API の無料枠は月 1 万回)。パラメータは language=ja・region=jp
 import csv, json, math, os, statistics, sys, time, urllib.parse, urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -11,8 +11,8 @@ here = os.path.dirname(os.path.abspath(__file__))
 KEY = os.environ["GOOGLE_MAPS_API_KEY"]
 data = "https://data.queria.io/datasets/queria"
 
-# BENCHMARK.md の型ごとの表と同じ並び
-PATTERN_ORDER = None
+# 誤差が何 m 以内かの割合を出す距離。分母は結果を返さなかった住所も含む
+THRESHOLDS = (5, 10, 30, 50, 100)
 
 
 def geocode(address):
@@ -72,7 +72,7 @@ def summary(rs, with_city=True):
         city=sum(r["city_ok"] for r in city) / len(city) if with_city and city else None,
         rooftop=sum(r["rooftop"] for r in rs) / n,
         median=statistics.median(ds) if ds else None,
-        within100=sum(d <= 100 for d in ds) / n,
+        within={t: sum(d <= t for d in ds) / n for t in THRESHOLDS},
         over1k=sum(d > 1000 for d in ds) / len(ds) if ds else None,
     )
 
@@ -82,12 +82,17 @@ def main():
     names = city_names()
     with ThreadPoolExecutor(8) as pool:
         results = list(pool.map(lambda r: geocode(r["address"]), rows))
-    evals = [dict(evaluate(r, g, names), city_code=r["city_code"]) for r, g in zip(rows, results)]
+    evals = [dict(evaluate(r, g, names), city_code=r["city_code"], source=r["source"]) for r, g in zip(rows, results)]
     s = summary(evals)
     pct = lambda x: f"{100 * x:.1f}%"
     print(f"計測日 {time.strftime('%Y-%m-%d')}、{s['n']} 件")
     print(f"| Google Geocoding API | {pct(s['answered'])} | {pct(s['city'])} | {pct(s['rooftop'])} | "
-          f"{s['median']:.0f}m | {pct(s['within100'])} | {pct(s['over1k'])} |")
+          f"{s['median']:.0f}m | {pct(s['within'][100])} | {pct(s['over1k'])} |")
+    print("誤差の距離ごと: " + "、".join(f"{t}m 以内 {pct(v)}" for t, v in s["within"].items()))
+    print()
+    for src in dict.fromkeys(r["source"] for r in rows):
+        t = summary([e for e in evals if e["source"] == src], with_city=False)
+        print(f"{src}\t{t['n']}\t中央値 {t['median']:.0f}m\t" + " ".join(f"{k}m:{pct(v)}" for k, v in t["within"].items()))
     print()
     for p in dict.fromkeys(r["pattern"] for r in rows):
         t = summary([e for e in evals if e["pattern"] == p], with_city=False)
