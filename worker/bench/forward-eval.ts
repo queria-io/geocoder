@@ -1,6 +1,7 @@
 // 正引きのベンチマーク。truth-forward.py の住所を API に送り、照合レベル・市区町村の一致・座標の誤差を出す。
 // 使い方: pnpm tsx bench/forward-eval.ts bench/golden/truth-forward.csv [出力の JSONL]
 //   BASE=http://localhost:8787 で手元の wrangler dev にも流せる (既定は本番)
+//   QUERIA_API_KEY=API キー (qa_)。本番に流すときは必須
 //   PREV=前回の出力の JSONL を渡すと、全体の数字を前回と並べる
 //   BATCH=1 回に送る件数 (既定 25)、LANES=同時に送る本数 (既定 1)
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -31,6 +32,11 @@ const BASE = process.env.BASE ?? "https://geocoder.queria.io";
 // 既定は /v1/forward/batch の上限 (src/index.ts の BATCH_MAX)。小さく割って並べると、1 回の CPU が上限に当たりにくく速い
 const BATCH = Number(process.env.BATCH ?? 25);
 const LANES = Number(process.env.LANES ?? 1);
+// キーなしの試用は IP ごとに 1 日 100 回までなので、何千件も流すとほとんど断られる
+const KEY = process.env.QUERIA_API_KEY;
+if (KEY === undefined && BASE.startsWith("https://")) {
+  throw new Error("Set QUERIA_API_KEY to run against a deployed API");
+}
 
 // 住所に「,」「"」や改行が入るので、一括変換のページと同じ読み方で割る
 const truths: Truth[] = parseCsv(readFileSync(process.argv[2], "utf8"))
@@ -56,7 +62,10 @@ const post = async (addresses: string[], tries = 3): Promise<Answer[]> => {
   const send = (path: string) =>
     fetch(`${BASE}${path}`, {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: {
+        "content-type": "application/json",
+        ...(KEY === undefined ? {} : { authorization: `Bearer ${KEY}` }),
+      },
       body: JSON.stringify({ addresses }),
       signal: AbortSignal.timeout(60_000),
     });
