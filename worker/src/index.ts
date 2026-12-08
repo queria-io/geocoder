@@ -562,6 +562,10 @@ const GeocodeResult = z
       description:
         "座標を取った代表点の階層。値の意味は match_level と同じ。番号まで照合できてもその代表点に座標が無ければ、地番は親番の点 (parcel_parent)、それも無ければ町字の代表点で埋め、machiaza になる。parcel_parent は地番の親番 (「28番地10」の「28」) の点で、ABR の親番の筆の点、国交省の街区レベル位置参照情報の点、ABR の枝番の筆の点の平均の順に取る (ABR にその地番の点が無いとき)。どれも代表点で、建物の位置ではない",
     }),
+    coordinates_estimated: z.boolean().openapi({
+      description:
+        "座標が推定位置か。true は、任意座標系の登記所備付地図 (法務省) の筆を建物と道路に合わせて置いた推定位置 (Queria の estimated_parcels) の筆の重心から取ったもの。確信の持てた筆だけを使う",
+    }),
     lg_code: z
       .string()
       .nullable()
@@ -622,6 +626,7 @@ const GeocodeFeatureCollection = z
           score: z.number(),
           match_level: MatchLevel,
           coordinates_level: CoordinatesLevel.nullable(),
+          coordinates_estimated: z.boolean(),
           ids: AbrIdsSchema,
           structured_address: StructuredAddress,
           ambiguous: z.boolean(),

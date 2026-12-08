@@ -37,6 +37,9 @@ export const meshCodes = (lat: number, lng: number) => {
 export const coordinatesLevel = (r: MatchedResult): CoordinateLevel | null =>
   r.coordinates === null ? null : (r.coordinate_level ?? r.match_level);
 
+/** 座標が登記所備付地図の筆の推定位置 (estimated_parcels) から取ったものか */
+export const coordinatesEstimated = (r: MatchedResult) => r.coordinate_source === "estimated";
+
 export const ABR_ATTRIBUTION =
   "「アドレス・ベース・レジストリ」（デジタル庁）（https://dataset.address-br.digital.go.jp/）を加工して作成";
 export const FORMER_CITY_ATTRIBUTION =
@@ -100,6 +103,7 @@ export const forwardAnswer = (r: MatchedResult, include: ReadonlySet<Include>, x
   lng: r.coordinates?.[0] ?? null,
   match_level: r.match_level,
   coordinates_level: coordinatesLevel(r),
+  coordinates_estimated: coordinatesEstimated(r),
   lg_code: r.ids.lg_code,
   ...candidatesOf(r),
   ...(include.has("match") ? { score: r.score } : {}),
@@ -121,6 +125,7 @@ export const forwardFeature = (r: MatchedResult, include: ReadonlySet<Include>, 
     score: r.score,
     match_level: r.match_level,
     coordinates_level: coordinatesLevel(r),
+    coordinates_estimated: coordinatesEstimated(r),
     ids: r.ids,
     structured_address: r.structured_address,
     ...candidatesOf(r),
