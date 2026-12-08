@@ -75,6 +75,16 @@ describe("forwardAnswer", () => {
     expect([r.ambiguous, r.candidates]).toEqual([false, 1]);
   });
 
+  it("推定位置の点から取った座標には印を付ける", () => {
+    const at = (coordinate_source: string | undefined) =>
+      forwardAnswer(
+        result({ match_level: "parcel", coordinates: [139.5, 35.6], coordinate_source }),
+        new Set(),
+        none,
+      ).coordinates_estimated;
+    expect([at("estimated"), at("isj"), at(undefined)]).toEqual([true, false, false]);
+  });
+
   it("市区町村を推定した結果には印と候補の数を付ける", () => {
     const r = forwardAnswer(result({ candidates: 3 }), new Set(), none);
     expect([r.ambiguous, r.candidates]).toEqual([true, 3]);
