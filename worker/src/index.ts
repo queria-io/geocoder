@@ -1668,7 +1668,7 @@ app.openapi(regroupRoute, async (c) => {
   if (!out.ok) return fail(c, 400, out.error, "no-store") as never;
   return c.json(
     {
-      rows: out.rows,
+      rows: out.rows.map(({ lg_code, ...r }) => ({ local_government_code: lg_code, ...r })),
       unallocated: out.unallocated,
       source: {
         dataset: DATASET,
