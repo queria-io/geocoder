@@ -191,7 +191,7 @@ pnpm self-host
 
 ## データセット
 
-元にするのは Queria の公開データセット [address_br](https://github.com/queria-io/dataset-address-br)（アドレス・ベース・レジストリ）、e_stat（国勢調査の小地域境界と市区町村コードの履歴）、nlftp（国交省の街区・大字町丁目レベル位置参照情報）、codh（CODH の歴史的行政区域データセット）、japan_address_code（町字と小地域・郵便番号・3 次メッシュの対応表）。取得はせず、それを読んで次の表を作る。
+元にするのは Queria の公開データセット [address_br](https://github.com/queria-io/dataset-address-br)（アドレス・ベース・レジストリ）、e_stat（国勢調査の小地域境界と市区町村コードの履歴）、nlftp（国交省の街区・大字町丁目レベル位置参照情報）、codh（CODH の歴史的行政区域データセット）、japan_address_code（町字と小地域・郵便番号・3 次メッシュの対応表）、[estimated_parcels](https://github.com/queria-io/dataset-estimated-parcels)（任意座標系の登記所備付地図の筆の推定位置）。取得はせず、それを読んで次の表を作る。
 
 | 表 | 中身 |
 |---|---|
