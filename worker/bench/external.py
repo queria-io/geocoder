@@ -2,7 +2,7 @@
 # 誤差を BENCHMARK.md と同じ指標と、距離ごとの割合で出す。返された座標はファイルに書かず、集計した値だけを出力する。
 # 使い方: uv run --with 'duckdb>=1.4,<2' python worker/bench/external.py gsi|csis|mapbox
 #   gsi: 国土地理院の住所検索 (msearch.gsi.go.jp)。csis: 東京大学 CSIS のシンプルジオコーディング
-#   mapbox: Mapbox Geocoding API v6 (環境変数 MAPBOX_TOKEN、country=jp・language=ja)
+#   mapbox: Mapbox Geocoding API v6 (環境変数 MAPBOX_ACCESS_TOKEN、country=jp・language=ja)
 import csv, json, math, os, statistics, sys, time, urllib.parse, urllib.request
 import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
@@ -42,7 +42,7 @@ def csis(address):
 
 def mapbox(address):
     body = json.loads(get("https://api.mapbox.com/search/geocode/v6/forward?" + urllib.parse.urlencode(
-        {"q": address, "country": "jp", "language": "ja", "limit": 1, "access_token": os.environ["MAPBOX_TOKEN"]})))
+        {"q": address, "country": "jp", "language": "ja", "limit": 1, "access_token": os.environ["MAPBOX_ACCESS_TOKEN"]})))
     if not body.get("features"):
         return None
     f = body["features"][0]
