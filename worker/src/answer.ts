@@ -42,6 +42,8 @@ export const ABR_ATTRIBUTION =
 export const FORMER_CITY_ATTRIBUTION =
   "『歴史的行政区域データセットβ版』（CODH作成） doi:10.20676/00000447 を加工して作成";
 export const ISJ_ATTRIBUTION = "「街区レベル位置参照情報」（国土交通省）を加工して作成";
+export const ESTIMATED_PARCELS_ATTRIBUTION =
+  "「登記所備付地図データ」（法務省）を加工して作成。筆の位置は Overture Maps Foundation の建物と道路（© OpenStreetMap contributors、ODbL）に合わせて推定";
 export const SMALL_AREA_ATTRIBUTION =
   "「国勢調査 境界データ（小地域）」（総務省統計局、e-Stat）を加工して作成";
 
