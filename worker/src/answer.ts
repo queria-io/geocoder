@@ -1,4 +1,4 @@
-// API の答えの形。当て方 (matching/) は上流の写しのままにして、外向けの形はここで作る。
+// API の答えの形。照合の結果 (address.ts の MatchedResult) から外向けの形をここで作る。
 // 項目名と段の値は abr-geocoder の答え (GeoJSON) にそろえる
 import type { CoordinateLevel, MatchedResult } from "./address";
 import { evidenceOf, NO_KEYS } from "./evidence";

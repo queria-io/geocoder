@@ -102,14 +102,14 @@ export type PrefTableRow = {
   lat: number | null;
 } & RomaColumns;
 
-/** 町字 1 行を上流の cache_machiaza の 1 行に。京都の通り名は koaza から kyoto_st へ移す */
+/** 町字 1 行を照合の町字の行 (BasicResult) に。京都の通り名は koaza から kyoto_st へ移す */
 export const toBasic = (t: TownRow): BasicResult => {
   const kyotoSt = t.kyoto_street ? t.koaza : null;
   const koaza = t.kyoto_street ? null : t.koaza;
   return {
     lgCode: t.lg_code,
     machiazaId: t.machiaza_id,
-    // 一部だけ住居表示の町字は、住居表示と地番のどちらか決まらない (上流は 2 行あって印を null にする)
+    // 一部だけ住居表示の町字は、住居表示と地番のどちらか決まらない (印を null にする)
     rsdtAddrFlg: t.rsdt_addr_partial ? null : t.rsdt_addr_flg,
     pref: t.pref_name,
     county: t.county_name,

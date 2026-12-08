@@ -30,14 +30,14 @@ export type BasicResult = {
   hasChome: boolean;
   parcelCount: number;
   rsdtdspCount: number;
-  /** 町字の郵便番号。上流には無い */
+  /** 町字の郵便番号 */
   postCode?: string | null;
-  /** 地番が振られた区域の町字 ID と、その区域で地番が一意か。上流には無い */
+  /** 地番が振られた区域の町字 ID と、その区域で地番が一意か */
   numberingId?: string | null;
   parcelUnique?: boolean;
   lon: number | null;
   lat: number | null;
-  /** Romaji of the names. Not in upstream */
+  /** Romaji of the names */
   roma?: Roma;
 };
 
@@ -49,9 +49,9 @@ export type CityResult = {
   ward: Str;
   lon: number | null;
   lat: number | null;
-  /** 国勢調査の人口。市区町村名の無い住所で候補を並べる順に使う。上流には無い */
+  /** 国勢調査の人口。市区町村名の無い住所で候補を並べる順に使う */
   population?: number | null;
-  /** Romaji of the names. Not in upstream */
+  /** Romaji of the names */
   roma?: Roma;
 };
 
