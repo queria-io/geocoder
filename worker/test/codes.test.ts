@@ -195,7 +195,7 @@ describe("/v1/codes", () => {
   });
 
   it("コードの形が体系と合わなければ 400", async () => {
-    const { status, body } = await get("machiaza/131016");
+    const { status, body } = await get("street_address/131016");
     expect(status).toBe(400);
     expect(body.error.message).toContain("13 桁");
   });

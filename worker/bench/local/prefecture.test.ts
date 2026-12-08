@@ -56,7 +56,7 @@ const PREFECTURES = [
 
 type Item = {
   address: string;
-  results: { matched_address: string; match_level: string; codes?: { prefecture_code: string } }[];
+  results: { full_address: string; match_level: string; codes?: { prefecture_code: string } }[];
 };
 
 const base = process.env.BASE;
@@ -96,8 +96,8 @@ describe.skipIf(!base)("forward search for a pref name", () => {
       PREFECTURES.map((address, index) => ({
         address,
         first: {
-          matched_address: address,
-          match_level: "pref",
+          full_address: address,
+          match_level: "prefecture",
           codes: { prefecture_code: String(index + 1).padStart(2, "0") },
         },
       })),
@@ -106,12 +106,12 @@ describe.skipIf(!base)("forward search for a pref name", () => {
 
   it("still accepts a municipality, and restricts standalone names by area", async () => {
     expect((await single("東京都千代田区")).results[0]).toMatchObject({
-      matched_address: "東京都千代田区",
+      full_address: "東京都千代田区",
       match_level: "city",
     });
     expect((await single("東京都", { prefecture_code: "13" })).results[0]).toMatchObject({
-      matched_address: "東京都",
-      match_level: "pref",
+      full_address: "東京都",
+      match_level: "prefecture",
       codes: { prefecture_code: "13" },
     });
     expect((await single("東京都", { prefecture_code: "12" })).results).toEqual([]);

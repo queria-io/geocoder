@@ -1,7 +1,7 @@
 // 座標 → 近くの住所。市区町村の町字の代表点から近いものを選び、その町字の街区・住居の点まで寄せる。
 // 町字の形は持っていないので、境目の近くでは隣の町字を返すことがある。返すのは「いちばん近い点の住所」
 import { englishAddress } from "./english";
-import { matchLevelOf, formatAddress, type MatchLevel } from "./address";
+import { matchLevelOf, formatAddress, type MatchLevel, type StructuredAddress } from "./address";
 import type { RsdtdspRow } from "./repository/rsdtdsp";
 import { BasicResultToNormalized, type BasicResult } from "./repository/types";
 
@@ -9,6 +9,8 @@ export type Nearby = {
   matched_address: string;
   matched_address_en: string | null;
   match_level: MatchLevel;
+  /** 答えの段を区切りから決めるのに使う。答えには出さない */
+  structured_address: StructuredAddress;
   /** 寄せた先の点 */
   lat: number;
   lng: number;
@@ -74,6 +76,7 @@ export const nearestAddress = async (
       matched_address: r.matched_address,
       matched_address_en: englishAddress(r.structured_address, town.roma ?? {}),
       match_level: r.match_level,
+      structured_address: r.structured_address,
       lat: town.lat,
       lng: town.lng,
       distance_m: town.d,
@@ -97,6 +100,7 @@ export const nearestAddress = async (
       rsdt_id: row.rsdt_id,
       rsdt2_id: row.rsdt2_id,
     }),
+    structured_address: sa,
     lat: row.lat,
     lng: row.lng,
     distance_m: row.d,
