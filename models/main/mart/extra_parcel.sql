@@ -1,9 +1,10 @@
 {{ config(materialized='ephemeral') }}
 
 -- アドレス・ベース・レジストリ (ABR) の外から取る地番の点。出典ごとに町字 ID と地番の番号 3 つに付け直す。
--- - chiban_map: 市区町村が公開した地番図 (municipal_chiban)。筆の重心。ABR の点より先に使う
+-- - chiban_map: 市区町村が公開した地番図 (municipal_chiban)。筆の重心
 -- - estimated: 任意座標系の登記所備付地図の筆を建物と道路に合わせて置いた推定位置 (estimated_parcels)。確信の持てた筆の重心。
---   ABR に点のある筆とその親番には使わない (ABR の点を先にし、出典を混ぜない)
+--   地番図に同じ筆があれば地番図を使う
+-- どちらも ABR に点のある筆とその親番には使わない (ABR の点を先にし、出典を混ぜない)
 -- 町字は大字・町と小字をつないだ名前と丁目の番号で引く。名前は頭の「大字」と途中の「字」を外して比べる
 -- (地番図の「松川町水原字花折」と町字の大字「松川町水原」・小字「字花折」をそろえる)。
 -- 名前で 1 つに決まらない町字と、地番が町字の中で 1 つに決まらない町字は使わない。地番「12-3」は「-」で番号に分ける
@@ -90,6 +91,12 @@ misaligned AS (
 )
 SELECT source, lg_code, machiaza_id, prc_num1, prc_num2, prc_num3, lng, lat, abr_parent
 FROM matched
--- 推定位置は ABR に点のある筆には使わない
-WHERE (source = 'chiban_map' AND lg_code NOT IN (SELECT lg_code FROM misaligned))
-    OR (source = 'estimated' AND abr_lng IS NULL)
+WHERE abr_lng IS NULL
+    AND (source = 'chiban_map' AND lg_code NOT IN (SELECT lg_code FROM misaligned)
+        OR source = 'estimated' AND NOT EXISTS (
+            SELECT 1 FROM matched c
+            WHERE c.source = 'chiban_map' AND c.lg_code NOT IN (SELECT lg_code FROM misaligned)
+                AND c.lg_code = matched.lg_code AND c.machiaza_id = matched.machiaza_id
+                AND c.prc_num1 = matched.prc_num1 AND c.prc_num2 IS NOT DISTINCT FROM matched.prc_num2
+                AND c.prc_num3 IS NOT DISTINCT FROM matched.prc_num3
+        ))

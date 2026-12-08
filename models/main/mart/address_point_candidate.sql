@@ -57,7 +57,7 @@ SELECT * FROM (
     -- 地番の親番 (同じ出典)。アドレス・ベース・レジストリの親番と同じく枝番の筆の重心の平均
     SELECT lg_code, machiaza_id, 'parcel', prc_num1, NULL, NULL, 'parcel_parent', source, avg(lng), avg(lat)
     FROM {{ ref('extra_parcel') }}
-    WHERE prc_num2 IS NOT NULL AND (source = 'chiban_map' OR NOT abr_parent)
+    WHERE prc_num2 IS NOT NULL AND NOT abr_parent
     GROUP BY source, lg_code, machiaza_id, prc_num1
     HAVING max(lng) - min(lng) < 0.005 AND max(lat) - min(lat) < 0.005
     UNION ALL

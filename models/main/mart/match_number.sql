@@ -77,7 +77,7 @@ candidate AS (
     SELECT e.lg_code, t.name, e.prc_num1, 'parcel_parent', e.source, e.machiaza_id, avg(e.lng), avg(e.lat)
     FROM {{ ref('extra_parcel') }} e
     JOIN town t USING (lg_code, machiaza_id)
-    WHERE e.prc_num2 IS NOT NULL AND (e.source = 'chiban_map' OR NOT e.abr_parent)
+    WHERE e.prc_num2 IS NOT NULL AND NOT e.abr_parent
     GROUP BY e.source, e.lg_code, t.name, e.prc_num1, e.machiaza_id
     HAVING max(e.lng) - min(e.lng) < 0.005 AND max(e.lat) - min(e.lat) < 0.005
     UNION ALL
