@@ -10,8 +10,10 @@
 | [jageocoder](https://github.com/t-sagara/jageocoder) | **100%** | 96.2% | 86.0% | 47m | 66.8% | 9.9% |
 | [abr-geocoder](https://github.com/digital-go-jp/abr-geocoder)（デジタル庁） | **100%** | 98.0% | 49.5% | 93m | 50.8% | 17.1% |
 | [normalize-japanese-addresses](https://github.com/geolonia/normalize-japanese-addresses)（Geolonia） | 96.9% | 95.2% | 54.4% | 156m | 42.7% | 16.9% |
+| [国土地理院の住所検索](https://msearch.gsi.go.jp/address-search/AddressSearch) | 98.0% | 95.8% | - | 85m | 51.9% | 14.7% |
+| [CSIS シンプルジオコーディング](https://geocode.csis.u-tokyo.ac.jp/)（東京大学） | **100%** | 96.5% | - | 85m | 52.9% | 15.4% |
 
-太字は各列で最も良い値。
+太字は各列で最も良い値。国土地理院の住所検索と CSIS シンプルジオコーディングは 2026 年 12 月 8 日に Web API で計測した（[`external.py`](worker/bench/external.py)）。どの段の点を返したかが分からないため、地番・街区レベル以上の割合は出していない。この 2 つの市区町村は、返した住所の文字列に正解の市区町村名が含まれるかで判定した。
 
 ### 評価指標
 
