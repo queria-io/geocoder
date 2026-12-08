@@ -9,7 +9,7 @@ import {
   meshCodes,
   parseInclude,
 } from "../src/answer";
-import { emptyIDs, emptyMachiaza, emptySA, type MatchedResult } from "../src/model/model";
+import { emptyIDs, emptyMachiaza, emptySA, type MatchedResult } from "../src/address";
 
 const result = (over: Partial<MatchedResult>): MatchedResult => ({
   matched_address: "",

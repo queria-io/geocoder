@@ -5,7 +5,7 @@
 // 無ければ何も送らない (テストと精度チェックの bench/local では記録しない)。
 // ストリームの列は送る形と同じでなければ黙って捨てられるので、RequestLogEntry を変えたら
 // ストリームを作り直す (列の一覧は REQUEST_LOG_STREAM_SCHEMA)
-import type { MatchedResult } from "./model/model";
+import type { MatchedResult } from "./address";
 
 /** 番地まで照合できたとみなす段 */
 const FINE = new Set(["rsdtdsp_rsdt", "rsdtdsp_blk", "parcel"]);

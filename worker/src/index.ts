@@ -56,7 +56,7 @@ import { LINKED, lookupCode, normalizeCode, SYSTEMS } from "./codes";
 import { MAX_KEYS, regroup } from "./city_history";
 import { STEPS, type Step } from "./evidence";
 import { type Level, resolveAreas, type TilePoint } from "./lookup";
-import { emptyIDs, emptyMachiaza, emptySA, type MatchedResult } from "./model/model";
+import { emptyIDs, emptyMachiaza, emptySA, type MatchedResult } from "./address";
 import { tryCatchAsync } from "./result";
 import { httpBucket } from "./data/http";
 import { checkKey, type KeyService } from "./keys";
@@ -660,7 +660,7 @@ const INCLUDE_DOCS: Record<(typeof INCLUDES)[number], string> = {
   codes: "都道府県コード・市区町村コード・郵便番号・地域メッシュ (codes)",
   small_area: "座標が入る国勢調査の小地域コード (estat_small_area_code)",
   evidence:
-    "照合の根拠 (evidence)。座標を取った点の出典と行の鍵、住所のどこをどの区域・番号に照合したか、上流の照合の後に使った段",
+    "照合の根拠 (evidence)。座標を取った点の出典と行の鍵、住所のどこをどの区域・番号に照合したか、照合で使った段",
 };
 
 const prefectureCodeParam = z
