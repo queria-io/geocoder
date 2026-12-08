@@ -18,7 +18,7 @@
 | 列 | 内容 |
 |---|---|
 | 緯度・経度 | 代表点の座標 |
-| 照合レベル | 住所をどこまで照合できたか（`rsdtdsp_rsdt` は号、`rsdtdsp_blk` は街区、`parcel` は地番、`machiaza` は町字、`city` は市区町村） |
+| 照合レベル | 住所をどこまで照合できたか（`residence_number` は号、`block_number` は街区、`land_number` は地番、`larger_section_town`・`chome`・`small_administrative_unit` は町字、`city` は市区町村） |
 | 全国地方公共団体コード | 6 桁（検査数字つき） |
 | 町字ID | アドレス・ベース・レジストリの町字 ID |
 | 郵便番号 | 7 桁 |
