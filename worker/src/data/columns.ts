@@ -63,6 +63,7 @@ const SOURCE: Readonly<Record<string, string>> = {
   nlftp: "isj",
   estimated_parcels: "estimated",
   municipal_chiban: "chiban_map",
+  municipal_chibanzu: "parcel_match",
 };
 /** Code systems in the dataset → the values the matching code uses */
 const SYSTEM: Readonly<Record<string, string>> = { street_address: "machiaza" };

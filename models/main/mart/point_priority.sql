@@ -14,6 +14,9 @@ SELECT * FROM (VALUES
     -- 市区町村が公開した地番図の筆の重心。ABR に点の無い筆だけに作る (ABR と重なる筆では中央値 1〜3m の差)。
     -- 未計測なので推定位置と同じ順位にする。同じ筆に推定位置と両方は並ばない (地番図を先にする、extra_parcel)
     ('land_number',        'municipal_chiban', 2, NULL, NULL),
+    -- 登記所備付地図の任意座標系の筆に 1 対 1 で対応した地番図の区画の重心。ABR に点の無い筆だけに作る。
+    -- 地番図と同じ順位にする。同じ筆に地番図・推定位置と並ばない (地番図、これ、推定位置の順に 1 つ、extra_parcel)
+    ('land_number',        'municipal_chibanzu', 2, NULL, NULL),
     -- abr の親番は枝番の地番の点の平均。未計測なので、計測済みの位置参照情報の親番の後に置く
     ('parent_land_number', 'nlftp', 3, 37,   DATE '2026-11-01'),
     ('parent_land_number', 'address_br', 4, NULL, NULL),
@@ -21,6 +24,7 @@ SELECT * FROM (VALUES
     ('parent_land_number', 'estimated_parcels', 4, NULL, NULL),
     -- 地番図の親番も枝番の筆の重心の平均。未計測なので abr の親番と同じ順位にし、作り方も推定位置と同じにする
     ('parent_land_number', 'municipal_chiban', 4, NULL, NULL),
+    ('parent_land_number', 'municipal_chibanzu', 4, NULL, NULL),
     ('block_number',       'address_br', 5, 76,   DATE '2026-11-01'),
     ('block_number',       'nlftp', 6, NULL, NULL),
     -- 今の版から消えた街区・地番 (位置参照情報の過去の版)。今の版のどの点よりも後に置く

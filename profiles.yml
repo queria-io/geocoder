@@ -66,3 +66,7 @@ geocoder:
           alias: municipal_chiban
           is_ducklake: true
           read_only: true
+        - path: "ducklake:{{ env_var('UPSTREAM_MUNICIPAL_CHIBANZU', 'https://data.queria.io/datasets/queria/municipal_chibanzu/metadata.db') }}"
+          alias: municipal_chibanzu
+          is_ducklake: true
+          read_only: true
