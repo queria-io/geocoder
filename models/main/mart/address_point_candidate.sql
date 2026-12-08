@@ -14,29 +14,6 @@ oaza_parcel AS (
     JOIN town t USING (lg_code, machiaza_id)
     WHERE NOT t.parcel_unique AND t.koaza IS NULL
 ),
--- 推定位置の筆。地番「12-3」を番号 3 つに分け、丁目 (「２丁目」) を数字にする
-estimated AS (
-    SELECT
-        city_code,
-        regexp_replace(oaza, '^大字', '') AS oaza,
-        coalesce(CAST(TRY_CAST(regexp_extract(translate(chome, '０１２３４５６７８９', '0123456789'), '^([0-9]+)', 1) AS INTEGER) AS VARCHAR), '') AS chome_number,
-        nullif(split_part(chiban, '-', 1), '') AS prc_num1,
-        nullif(split_part(chiban, '-', 2), '') AS prc_num2,
-        nullif(split_part(chiban, '-', 3), '') AS prc_num3,
-        lng,
-        lat
-    FROM {{ ref('stg_estimated_parcels_parcel') }}
-    WHERE chiban IS NOT NULL
-),
--- 大字・町と丁目の名前で 1 つに決まる町字 (小字の無い町字)
-estimated_town AS (
-    SELECT left(t.lg_code, 5) AS city_code, t.oaza_cho AS oaza, coalesce(t.chome_number, '') AS chome_number,
-        any_value(t.lg_code) AS lg_code, any_value(t.machiaza_id) AS machiaza_id
-    FROM {{ ref('town') }} t
-    WHERE t.koaza IS NULL AND t.oaza_cho IS NOT NULL
-    GROUP BY ALL
-    HAVING count(*) = 1
-),
 koaza_parcel AS (
     SELECT DISTINCT p.lg_code, left(p.machiaza_id, 4) || '000' AS oaza_id, p.prc_num1
     FROM {{ ref('parcel') }} p
@@ -73,19 +50,16 @@ SELECT * FROM (
     GROUP BY lg_code, machiaza_id, prc_num1
     HAVING max(lng) - min(lng) < 0.005 AND max(lat) - min(lat) < 0.005
     UNION ALL
-    -- 地番 (登記所備付地図の筆の推定位置)。任意座標系の地図の筆を建物と道路に合わせて置き、確信の持てた筆の重心。
-    -- 町字は大字・町の名前 (頭の「大字」を外す) と丁目の番号で引く。小字ごとに地番を振った町字は名前で決まらないので使わない
-    SELECT t.lg_code, t.machiaza_id, 'parcel', e.prc_num1, e.prc_num2, e.prc_num3, 'parcel', 'estimated', e.lng, e.lat
-    FROM estimated e
-    JOIN estimated_town t USING (city_code, oaza, chome_number)
+    -- 地番 (登記所備付地図の筆の推定位置)。任意座標系の地図の筆を建物と道路に合わせて置き、確信の持てた筆の重心
+    SELECT lg_code, machiaza_id, 'parcel', prc_num1, prc_num2, prc_num3, 'parcel', 'estimated', lng, lat
+    FROM {{ ref('estimated_parcel') }}
     UNION ALL
     -- 地番の親番 (登記所備付地図の筆の推定位置)。アドレス・ベース・レジストリの親番と同じく枝番の筆の重心の平均
-    SELECT t.lg_code, t.machiaza_id, 'parcel', e.prc_num1, NULL, NULL, 'parcel_parent', 'estimated', avg(e.lng), avg(e.lat)
-    FROM estimated e
-    JOIN estimated_town t USING (city_code, oaza, chome_number)
-    WHERE e.prc_num2 IS NOT NULL
-    GROUP BY t.lg_code, t.machiaza_id, e.prc_num1
-    HAVING max(e.lng) - min(e.lng) < 0.005 AND max(e.lat) - min(e.lat) < 0.005
+    SELECT lg_code, machiaza_id, 'parcel', prc_num1, NULL, NULL, 'parcel_parent', 'estimated', avg(lng), avg(lat)
+    FROM {{ ref('estimated_parcel') }}
+    WHERE prc_num2 IS NOT NULL
+    GROUP BY lg_code, machiaza_id, prc_num1
+    HAVING max(lng) - min(lng) < 0.005 AND max(lat) - min(lat) < 0.005
     UNION ALL
     -- 住居表示の街区 (街区レベル位置参照情報)
     SELECT lg_code, machiaza_id, 'rsdt', block_number, NULL, NULL, 'block', 'isj', lng, lat

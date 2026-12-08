@@ -67,6 +67,7 @@ describe("forwardAnswer", () => {
       "lng",
       "match_level",
       "coordinates_level",
+      "coordinates_estimated",
       "lg_code",
       "ambiguous",
       "candidates",
