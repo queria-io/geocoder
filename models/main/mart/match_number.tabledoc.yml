@@ -7,7 +7,7 @@ description: |
 topics:
   - 住所
   - ジオコーディング
-sources: [dataset, isj]
+sources: [dataset, isj, estimated_parcels, municipal_chiban]
 columns:
   - name: area_id
     title: 区域の番号
