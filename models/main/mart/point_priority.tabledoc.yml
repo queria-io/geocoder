@@ -8,10 +8,10 @@ topics:
 columns:
   - name: point_type
     title: 点の種類
-    description: "parcel は筆、parcel_parent は親番、rsdt は住居表示の号、block は街区、history は位置参照情報の過去の版にだけある街区・地番"
+    description: "land_number は筆、parent_land_number は親番、residence_number は住居表示の号、block_number は街区、history は位置参照情報の過去の版にだけある街区・地番"
   - name: source
     title: 出どころ
-    description: "abr はアドレス・ベース・レジストリ、isj は街区レベル位置参照情報、estimated は登記所備付地図の筆の推定位置（Queria の estimated_parcels）、chiban_map は市区町村が公開した地番参考図（Queria の municipal_chiban）"
+    description: "address_br はアドレス・ベース・レジストリ、nlftp は街区レベル位置参照情報、estimated_parcels は登記所備付地図の筆の推定位置、municipal_chiban は市区町村が公開した地番参考図（どれも Queria のデータセット名）"
   - name: rank
     title: 優先順
     description: "小さいほど優先する"

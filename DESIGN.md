@@ -7,7 +7,7 @@ Queria Geocoder の改修で守る 5 つの観点と、それぞれの検証方�
 住所を正しい町字に照合し、真の位置にできるだけ近い代表点を返す。
 
 - 市区町村までの照合は、都道府県・郡・市区町村・区の名前の木で住所を読む（[`worker/src/read.ts`](worker/src/read.ts)）。規則は [BENCHMARK.md](BENCHMARK.md#queria-geocoder-の照合の規則) の 4 つだけにし、照合に失敗したときだけ実行する段は追加しない
-- 市区町村より後（町字・番号・座標）は、照合の索引（`match_area`・`match_number`）を [`worker/src/locate/`](worker/src/locate/locate.ts) の規則で引く。規則の一覧は [BENCHMARK.md](BENCHMARK.md#queria-geocoder-の照合の規則) にある。規則を追加するときは、この一覧に 1 文で追加できるものに限る
+- 市区町村より後（町字・番号・座標）は、照合の索引（`index_area`・`index_number`）を [`worker/src/locate/`](worker/src/locate/locate.ts) の規則で引く。規則の一覧は [BENCHMARK.md](BENCHMARK.md#queria-geocoder-の照合の規則) にある。規則を追加するときは、この一覧に 1 文で追加できるものに限る
 - 代表点が不足している箇所は、照合規則より先にオープンデータの点の追加で補う
 - 検証方法: Worker またはデータのモデルを変更する PR は、精度チェック（[`accuracy.yml`](.github/workflows/accuracy.yml)）を通す。モデルを変更した PR では表を再構築し、PR の Worker でベンチマークの住所を照合して、main で最後に計測した結果と比較する
 
@@ -23,7 +23,7 @@ API として、1 リクエストあたりの応答時間を短く保つ。
 
 Workers の 1 リクエストのメモリ上限は 128MB である。辞書全体をメモリに載せる構成は採らない。
 
-- 住居表示・地番のテーブルと番号の索引は市区町村ごと、町字のテーブルと照合の区域は都道府県ごと、町名の索引は頭の文字ごとのファイルに分け、ファイルの中を lg_code・町字の順に並べた Parquet で保持する。1 ファイルは最大 8 MiB 程度で、Worker と一緒に静的アセットとしてデプロイし、住所の市区町村のファイルだけを丸ごと読む (静的アセットに無いときは R2 から行グループだけを Range リクエストで読む)。全国の辞書をメモリに載せる構成（jageocoder の辞書は約 4.5GB）は Workers では動かない
+- 住居表示・地番のテーブルと番号の索引は市区町村ごと、町字のテーブルと照合の区域は都道府県ごと、町名の索引は頭の文字ごとのファイルに分け、ファイルの中を local_government_code・町字の順に並べた Parquet で保持する。1 ファイルは最大 8 MiB 程度で、Worker と一緒に静的アセットとしてデプロイし、住所の市区町村のファイルだけを丸ごと読む (静的アセットに無いときは R2 から行グループだけを Range リクエストで読む)。全国の辞書をメモリに載せる構成（jageocoder の辞書は約 4.5GB）は Workers では動かない
 - 開いたファイルのメタデータは問い合わせごとに読み、isolate には残さない。全部のファイルのメタデータを解釈して持つと約 100 MB になり、上限に近い。R2 から読むときだけ、解釈する前のフッター（全部のファイルで約 11 MB）を isolate に置き、読み込みの回数を増やさない
 - 全国を対象とする索引が必要な場合も、名前ごとに分割したファイルを読む構成にして、1 回の読み込み量を抑える
 - 検証方法: 1 件あたりの読み込み量（2 と同じ）と、最大の市区町村を読んだときの読み込み量を計測する（未実装。「今後の改善点」を参照）
@@ -32,9 +32,10 @@ Workers の 1 リクエストのメモリ上限は 128MB である。辞書全�
 
 表の数を抑え、結合キーを 1 つに統一する。
 
-- 住所はすべて ABR の町字 ID（lg_code + machiaza_id）で結合する。出典が増えても新しい表や結合キーは作らず、`address_point_candidate` に出典ごとの行を追加する。出典間の優先順位は [`point_priority`](models/main/mart/point_priority.sql) で誤差を計測して決める
+- 住所はすべて ABR の町字 ID（local_government_code + street_address_id）で結合する。出典が増えても新しい表や結合キーは作らず、`address_point_candidate` に出典ごとの行を追加する。出典間の優先順位は [`point_priority`](models/main/mart/point_priority.sql) で誤差を計測して決める
 - 町字 ID と他のコード（小地域・郵便番号・町字の形状）の対応表は japan_address_code を参照し、このリポジトリでは作らない。依存の向きは address_br → japan_address_code → geocoder に固定し、japan_address_code からジオコーダーを参照しない（循環依存を作らない）。japan_address_code に未収録の町字は、従来の方法で処理する。`/v1/codes` が読む `code_link` は japan_address_code の対応表を引く向きに並べ直してファイルを分けただけのもので、対応を新しく作らない
-- Worker に出典ごとの分岐を書かない。Worker は照合の索引（`match_area`・`match_number`）と町字・住居表示・地番の表だけを読む
+- Worker に出典ごとの分岐を書かない。Worker は照合の索引（`index_area`・`index_number`）と町字・住居表示・地番の表だけを読む
+- データセットの表と列は Queria の vocabulary の名前で持つ。照合のコード（`worker/src/locate/` など）は ABR の形（`lg_code`・`prc_num1` など）で行を扱い、読むときに [`worker/src/data/columns.ts`](worker/src/data/columns.ts) の 1 か所で名前と値（「45-11」の分割、真偽の旗、点の種類・出典の値）を変える
 - 公開・再配布・商用利用が可能なデータだけを使い、行ごとに出典を記録する
 - 検証方法: 新しい出典を追加する PR で、Worker の変更が不要であることを確認する（必要な場合はその理由を記載する）
 

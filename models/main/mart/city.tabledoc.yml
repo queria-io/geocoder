@@ -13,38 +13,38 @@ sources:
   - id: e-stat
     url: https://www.e-stat.go.jp/
 columns:
-  - name: lg_code
+  - name: local_government_code
     title: 全国地方公共団体コード
     description: "6桁（検査数字あり）"
     entity: city
-  - name: pref_code
+  - name: prefecture_code
     title: 都道府県コード
-  - name: pref_name
+  - name: prefecture
     title: 都道府県名
-  - name: county_name
+  - name: county
     title: 郡名
-  - name: city_name
+  - name: city
     title: 市区町村名
-  - name: ward_name
+  - name: ward
     title: 政令市区名
-  - name: lng
+  - name: longitude
     title: 経度
     description: "代表点の経度"
-  - name: lat
+  - name: latitude
     title: 緯度
     description: "代表点の緯度"
   - name: population
     title: 人口
     description: "令和2年国勢調査の総人口。政令市（区を持つ市）と、調査の後にできた区は空"
-  - name: pref_name_roma
+  - name: prefecture_en
     title: 都道府県名のローマ字
     description: "「Tokyo」「Hokkaido」"
-  - name: county_name_roma
+  - name: county_en
     title: 郡名のローマ字
     description: "「Ishikari-gun」"
-  - name: city_name_roma
+  - name: city_en
     title: 市区町村名のローマ字
     description: "「Chiyoda-ku」「Sapporo-shi」"
-  - name: ward_name_roma
+  - name: ward_en
     title: 政令市区名のローマ字
     description: "「Chuo-ku」"

@@ -7,34 +7,28 @@ topics:
   - ジオコーディング
 sources: [dataset, isj, estimated_parcels, municipal_chiban]
 columns:
-  - name: lg_code
+  - name: local_government_code
     title: 全国地方公共団体コード
     description: "6桁（検査数字あり）"
     entity: city
-  - name: machiaza_id
+  - name: street_address_id
     title: 町字ID
-    description: "town と lg_code・machiaza_id で結合する"
-  - name: system
-    title: 住所の仕組み
-    description: "rsdt は住居表示、parcel は地番"
-  - name: num1
-    title: 番号1
-    description: "住居表示は街区符号（「○番」）、地番は「○番地」の部分"
-  - name: num2
-    title: 番号2
-    description: "住居表示は住居番号（「○号」）、地番は枝番。無ければ NULL"
-  - name: num3
-    title: 番号3
-    description: "住居表示は住居番号の枝番、地番は枝番の枝番。無ければ NULL"
+    description: "town と local_government_code・street_address_id で結合する"
+  - name: displayed_address_flag
+    title: 住居表示フラグ
+    description: "true は住居表示、false は地番"
+  - name: number
+    title: 番号
+    description: "住居表示は街区符号と住居番号、地番は本番と枝番を「-」でつないだもの（「12-3」）"
   - name: point_type
     title: 点の種類
-    description: "parcel（筆）・parcel_parent（親番）・rsdt（号）・block（街区）"
+    description: "land_number（筆）・parent_land_number（親番）・residence_number（号）・block_number（街区）"
   - name: source
     title: 出どころ
-    description: "abr はアドレス・ベース・レジストリ、isj は街区レベル位置参照情報、estimated は登記所備付地図の筆の推定位置（Queria の estimated_parcels）、chiban_map は市区町村が公開した地番参考図（Queria の municipal_chiban）"
-  - name: lng
+    description: "address_br はアドレス・ベース・レジストリ、nlftp は街区レベル位置参照情報、estimated_parcels は登記所備付地図の筆の推定位置、municipal_chiban は市区町村が公開した地番参考図（どれも Queria のデータセット名）"
+  - name: longitude
     title: 経度
     description: "点の座標"
-  - name: lat
+  - name: latitude
     title: 緯度
     description: "点の座標"

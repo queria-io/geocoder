@@ -20,10 +20,10 @@ columns:
   - name: town_prefix
     title: 郡を除いた旧市区町村名
     description: "今の町字名の頭に残っていることがある（いなべ市員弁町笠田新田）"
-  - name: pref_code
+  - name: prefecture_code
     title: 都道府県コード
     description: "2桁"
-  - name: lg_code
+  - name: local_government_code
     title: 全国地方公共団体コード
     description: "範囲を引き継いだ今の市区町村。6桁（検査数字あり）。政令市は区"
     entity: city

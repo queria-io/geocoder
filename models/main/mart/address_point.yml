@@ -4,19 +4,15 @@ models:
   - name: address_point
     access: public
     columns:
-      - name: machiaza_key
+      - name: street_address_code
         data_type: varchar
-      - name: lg_code
+      - name: local_government_code
         data_type: varchar
-      - name: machiaza_id
+      - name: street_address_id
         data_type: varchar
-      - name: system
-        data_type: varchar
-      - name: num1
-        data_type: varchar
-      - name: num2
-        data_type: varchar
-      - name: num3
+      - name: displayed_address_flag
+        data_type: boolean
+      - name: number
         data_type: varchar
       - name: point_type
         data_type: varchar
@@ -24,7 +20,7 @@ models:
         data_type: varchar
       - name: error_m
         data_type: integer
-      - name: lng
+      - name: longitude
         data_type: double
-      - name: lat
+      - name: latitude
         data_type: double

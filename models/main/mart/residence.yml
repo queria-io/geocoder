@@ -1,26 +1,24 @@
 version: 2
 
 models:
-  - name: rsdtdsp_rsdt
+  - name: residence
     access: public
     columns:
-      - name: lg_code
+      - name: local_government_code
         data_type: varchar
-      - name: machiaza_id
+      - name: street_address_id
         data_type: varchar
-      - name: blk_id
+      - name: block_id
         data_type: varchar
-      - name: rsdt_id
+      - name: residence_id
         data_type: varchar
-      - name: rsdt2_id
+      - name: residence_branch_id
         data_type: varchar
-      - name: blk_num
+      - name: block_number
         data_type: varchar
-      - name: rsdt_num
+      - name: residence_number
         data_type: varchar
-      - name: rsdt_num2
-        data_type: varchar
-      - name: lng
+      - name: longitude
         data_type: double
-      - name: lat
+      - name: latitude
         data_type: double

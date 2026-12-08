@@ -4,29 +4,29 @@ models:
   - name: city
     access: public
     columns:
-      - name: lg_code
+      - name: local_government_code
         data_type: varchar
-      - name: pref_code
+      - name: prefecture_code
         data_type: varchar
-      - name: pref_name
+      - name: prefecture
         data_type: varchar
-      - name: county_name
+      - name: county
         data_type: varchar
-      - name: city_name
+      - name: city
         data_type: varchar
-      - name: ward_name
+      - name: ward
         data_type: varchar
-      - name: lng
+      - name: longitude
         data_type: double
-      - name: lat
+      - name: latitude
         data_type: double
       - name: population
         data_type: bigint
-      - name: pref_name_roma
+      - name: prefecture_en
         data_type: varchar
-      - name: county_name_roma
+      - name: county_en
         data_type: varchar
-      - name: city_name_roma
+      - name: city_en
         data_type: varchar
-      - name: ward_name_roma
+      - name: ward_en
         data_type: varchar
