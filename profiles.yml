@@ -74,3 +74,7 @@ geocoder:
           alias: municipal_chibanzu
           is_ducklake: true
           read_only: true
+        - path: "ducklake:{{ env_var('UPSTREAM_MUNICIPAL_RESIDENTIAL_ADDRESS', 'https://data.queria.io/datasets/queria/municipal_residential_address/metadata.db') }}"
+          alias: municipal_residential_address
+          is_ducklake: true
+          read_only: true

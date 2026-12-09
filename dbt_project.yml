@@ -47,6 +47,7 @@ models:
             - "RESET partitioned_write_flush_threshold"
         residential_address: *by_city
         index_number: *by_city
+        index_residence_exact: *by_city
         # 逆引きの地番の区画は、点の入る 1km メッシュのファイルだけを丸ごと読む (区画の形を持つので市区町村ごとだと大きい)
         reverse_parcel:
           <<: *by_city

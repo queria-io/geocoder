@@ -23,6 +23,7 @@ import {
   ESTIMATED_PARCELS_ATTRIBUTION,
   CHIBAN_MAP_ATTRIBUTION,
   PARCEL_MATCH_ATTRIBUTION,
+  MUNICIPAL_RESIDENCE_ATTRIBUTION,
   FORMER_CITY_ATTRIBUTION,
   csvColumns,
   type Extras,
@@ -612,11 +613,18 @@ const smallArea = z
 const EvidencePoint = z
   .object({
     dataset: z
-      .enum(["address_br", "nlftp", "estimated_parcels", "municipal_chiban", "municipal_chibanzu"])
+      .enum([
+        "address_br",
+        "nlftp",
+        "estimated_parcels",
+        "municipal_chiban",
+        "municipal_chibanzu",
+        "municipal_residential_address",
+      ])
       .nullable()
       .openapi({
         description:
-          "点を取った Queria のデータセット。address_br はアドレス・ベース・レジストリ (デジタル庁)、nlftp は国土数値情報の街区レベル位置参照情報 (国土交通省)、estimated_parcels は登記所備付地図 (法務省) の筆を建物と道路に合わせて置いた推定位置、municipal_chiban は市区町村が公開した地番図、municipal_chibanzu は任意座標系の登記所備付地図 (法務省) の筆に町字と地番で 1 対 1 に対応した市区町村の地番図の区画。ほかの点から求めた町字の代表点 (street_address_derived) は null",
+          "点を取った Queria のデータセット。address_br はアドレス・ベース・レジストリ (デジタル庁)、nlftp は国土数値情報の街区レベル位置参照情報 (国土交通省)、estimated_parcels は登記所備付地図 (法務省) の筆を建物と道路に合わせて置いた推定位置、municipal_chiban は市区町村が公開した地番図、municipal_chibanzu は任意座標系の登記所備付地図 (法務省) の筆に町字と地番で 1 対 1 に対応した市区町村の地番図の区画、municipal_residential_address は市区町村が公開した住居表示台帳。ほかの点から求めた町字の代表点 (street_address_derived) は null",
       }),
     point_type: z.enum(PUBLIC_POINT_TYPES).openapi({
       description:
@@ -643,7 +651,7 @@ const EvidencePoint = z
       })
       .openapi({
         description:
-          "点の行の鍵。ID はアドレス・ベース・レジストリの ID。block_id・residence_id・land_id はアドレス・ベース・レジストリの住居表示・地番の表から引いた点だけに入り、照合の索引の番号の点 (位置参照情報の点、親番の平均、起番でない小字の地番) は local_government_code・street_address_id と number で引く",
+          "点の行の鍵。ID はアドレス・ベース・レジストリの ID。住居表示台帳図から補完した住居番号の block_id には、台帳図と照合できた街区の ID が入る。照合の索引の番号の点は local_government_code・street_address_id と number で引く",
       }),
   })
   .openapi("EvidencePoint");
@@ -693,7 +701,7 @@ const GeocodeResult = z
     }),
     coordinates_level: CoordinatesLevel.nullable().openapi({
       description:
-        "座標を取った代表点の階層。値の意味は match_level と同じ。番号まで照合できてもその代表点に座標が無ければ、地番は親番の点 (parent_land_number)、それも無ければ町字の代表点で埋め、町字の区切り (larger_section_town・chome・small_administrative_unit) になる。parent_land_number は地番の親番 (「28番地10」の「28」) の点で、ABR の親番の筆の点、国交省の街区レベル位置参照情報の点、ABR・市区町村の地番図 (municipal_chiban・municipal_chibanzu)・登記所備付地図の筆の推定位置 (estimated_parcels) の枝番の筆の点の平均の順に取る (ABR にその地番の点が無いとき)。どれも代表点で、建物の位置ではない",
+        "座標を取った代表点の階層。値の意味は match_level と同じ。番号まで照合できてもその代表点に座標が無ければ、地番は親番の点 (parent_land_number)、それも無ければ町字の代表点で埋め、町字の区切り (larger_section_town・chome・small_administrative_unit) になる。parent_land_number は地番の親番 (「28番地10」の「28」) の点で、ABR の親番の筆の点、国交省の街区レベル位置参照情報の点、ABR・市区町村の地番図 (municipal_chiban・municipal_chibanzu)・登記所備付地図の筆の推定位置 (estimated_parcels) の枝番の筆の点の平均の順に取る (ABR にその地番の点が無いとき)。これらの地番の点は代表点。市区町村が公開した住居表示台帳にある住居番号を完全一致で補完した場合は、建物に対応する住居番号点を返す",
     }),
     coordinates_estimated: z.boolean().openapi({
       description:
@@ -946,10 +954,11 @@ const usesIsj = usesSource("isj");
 const usesEstimated = usesSource("estimated");
 const usesChibanMap = usesSource("chiban_map");
 const usesParcelMatch = usesSource("parcel_match");
+const usesMunicipalResidence = usesSource("municipal_residential_address");
 
 /**
- * isj・estimated・chibanMap・parcelMatch は位置参照情報・筆の推定位置・地番図・登記所備付地図に対応した地番図の点を
- * 使った答えがあるか。あればその出典も足す
+ * 位置参照情報・筆の推定位置・地番図・登記所備付地図に対応した地番図・市区町村が公開した住居表示台帳を
+ * 使った答えがあるときに、それぞれの出典を足す
  */
 const attributionFor = (
   groups: ReadonlySet<Include>,
@@ -958,11 +967,13 @@ const attributionFor = (
   estimated = false,
   chibanMap = false,
   parcelMatch = false,
+  municipalResidence = false,
 ) => [
   ABR_ATTRIBUTION,
   ...(isj ? [ISJ_ATTRIBUTION] : []),
   ...(chibanMap ? [CHIBAN_MAP_ATTRIBUTION] : []),
   ...(parcelMatch ? [PARCEL_MATCH_ATTRIBUTION] : []),
+  ...(municipalResidence ? [MUNICIPAL_RESIDENCE_ATTRIBUTION] : []),
   ...(estimated ? [ESTIMATED_PARCELS_ATTRIBUTION] : []),
   ...(former ? [FORMER_CITY_ATTRIBUTION] : []),
   ...(groups.has("small_area") ? [SMALL_AREA_ATTRIBUTION] : []),
@@ -1047,6 +1058,7 @@ const forwardItems = async (
         flat.some(([r]) => usesEstimated(r)),
         flat.some(([r]) => usesChibanMap(r)),
         flat.some(([r]) => usesParcelMatch(r)),
+        flat.some(([r]) => usesMunicipalResidence(r)),
       ),
     },
   } as const;

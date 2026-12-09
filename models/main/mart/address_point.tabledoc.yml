@@ -8,7 +8,7 @@ description: |-
 topics:
   - 住所
   - ジオコーディング
-sources: [dataset, isj]
+sources: [dataset, isj, municipal_residential_address]
 columns:
   - name: street_address_code
     title: 町字キー
@@ -31,7 +31,7 @@ columns:
     description: "land_number（筆）・parent_land_number（親番）・residence_number（号）・block_number（街区）"
   - name: source
     title: 出どころ
-    description: "address_br はアドレス・ベース・レジストリ、nlftp は街区レベル位置参照情報、estimated_parcels は登記所備付地図の筆の推定位置、municipal_chiban は市区町村が公開した地番参考図（どれも Queria のデータセット名）、municipal_chibanzu は任意座標系の登記所備付地図の筆に町字・地番で 1 対 1 に対応した市区町村の地番図の区画"
+    description: "address_br はアドレス・ベース・レジストリ、nlftp は街区レベル位置参照情報、estimated_parcels は登記所備付地図の筆の推定位置、municipal_chiban は市区町村が公開した地番参考図（どれも Queria のデータセット名）、municipal_chibanzu は任意座標系の登記所備付地図の筆に町字・地番で 1 対 1 に対応した市区町村の地番図の区画、municipal_residential_address は市区町村が公開した台帳を加工した住居番号点"
   - name: error_m
     title: 誤差 (m)
     description: "この種類と出どころの点を地価公示の地点に当てたときの距離の中央値。測っていないものは NULL"
