@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import type { Version } from "@queria-io/fdl-js";
+import type { Store, Version } from "@queria-io/fdl";
 
-import { filesFor, fromManifest, fromVersion, nameBucket } from "../src/data/source";
+import { cachedStore, filesFor, fromManifest, fromVersion, nameBucket } from "../src/data/source";
 
 describe("fromManifest", () => {
   it("目録からの相対パスにし、無い表は空にする", () => {
@@ -118,5 +118,62 @@ describe("filesFor", () => {
   it("町名の索引の区分は、1 文字目の文字コードを 64 で割った余り", () => {
     // 「天」は U+5929 (22825)
     expect(nameBucket("天神")).toBe("41");
+  });
+});
+
+describe("cachedStore", () => {
+  /** 読んだキーを数える store と、Cache API の代わりの Map */
+  const setup = (objects: Record<string, string | null>) => {
+    const reads: string[] = [];
+    const store: Store = {
+      text: async (key) => (reads.push(key), objects[key] ?? null),
+      size: async () => null,
+      range: async (key, offset, length) => (
+        reads.push(`${key}@${offset}`),
+        new TextEncoder().encode((objects[key] ?? "").slice(offset, offset + length))
+          .buffer as ArrayBuffer
+      ),
+    };
+    const kept = new Map<string, Response>();
+    const cache = {
+      match: async (url: RequestInfo | URL) => kept.get(String(url))?.clone(),
+      put: async (url: RequestInfo | URL, res: Response) => {
+        kept.set(String(url), res);
+      },
+    };
+    return { reads, kept, s: cachedStore(store, cache) };
+  };
+
+  it("refs とバージョンのファイルは 2 回目から拠点のキャッシュで読む", async () => {
+    const { reads, kept, s } = setup({ "refs/heads/main": "v1", "versions/v1/tables.json": "{}" });
+    for (let i = 0; i < 2; i++) {
+      expect(await s.text("refs/heads/main")).toBe("v1");
+      expect(await s.text("versions/v1/tables.json")).toBe("{}");
+    }
+    expect(reads).toEqual(["refs/heads/main", "versions/v1/tables.json"]);
+    const ttl = (key: string) => kept.get(`https://fdl.invalid/object/text/${key}`)?.headers;
+    expect(ttl("refs/heads/main")?.get("cache-control")).toBe("public, max-age=60");
+    expect(ttl("versions/v1/tables.json")?.get("cache-control")).toBe("public, max-age=86400");
+  });
+
+  it("無い expired.json は無いまま置き、無いバージョンのファイルは置かない", async () => {
+    const { reads, s } = setup({});
+    for (let i = 0; i < 2; i++) {
+      expect(await s.text("versions/v1/expired.json")).toBeNull();
+      expect(await s.text("versions/v1/version.json")).toBeNull();
+    }
+    expect(reads).toEqual([
+      "versions/v1/expired.json",
+      "versions/v1/version.json",
+      "versions/v1/version.json",
+    ]);
+  });
+
+  it("Parquet の範囲は範囲ごとに置く", async () => {
+    const { reads, s } = setup({ "data/a.parquet": "abcdef" });
+    const text = async (offset: number) =>
+      new TextDecoder().decode(await s.range("data/a.parquet", offset, 2));
+    expect([await text(0), await text(2), await text(0)]).toEqual(["ab", "cd", "ab"]);
+    expect(reads).toEqual(["data/a.parquet@0", "data/a.parquet@2"]);
   });
 });
