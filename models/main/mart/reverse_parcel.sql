@@ -7,13 +7,17 @@
 -- 正引きと同じく、地番図の重心が ABR の点から 30m を超えてずれる市区町村 (municipal_map_misaligned) は入れない。
 -- 形は ST_MakeValid で直してから重ねる。差を取った残りは多角形の部分だけを持つ
 -- Worker は市区町村と 1km メッシュのファイルを丸ごと読むので、区画の外接矩形が掛かる 1km メッシュごとに行を持つ
-WITH matched AS (
-    SELECT m.* REPLACE (ST_MakeValid(m.geometry) AS geometry)
+WITH one_to_one AS (
+    -- 区画と筆のどちらから見ても 1 対 1 のものだけ。形の無い区画も数に入れてから、形の無いものを落とす
+    SELECT m.*
     FROM {{ ref('stg_municipal_chibanzu_parcel_match') }} m
-    WHERE m.geometry IS NOT NULL
-    -- 区画と筆のどちらから見ても 1 対 1 のものだけ
     QUALIFY count(*) OVER (PARTITION BY m.source_id, m.source_row) = 1
         AND count(*) OVER (PARTITION BY m.file, m.fude_id) = 1
+),
+matched AS (
+    SELECT m.* REPLACE (ST_MakeValid(m.geometry) AS geometry)
+    FROM one_to_one m
+    WHERE m.geometry IS NOT NULL
 ),
 city AS (
     SELECT c.local_government_code
