@@ -380,17 +380,19 @@ const reverse = async (lat: number, lng: number, groups: ReadonlySet<string>, en
   const lg_code = lgCodeOf(city_code);
   const withAddress = groups.has("address");
   const withParcel = groups.has("parcel");
+  // 地番の区画が読めなくても、住所とコードは返す。そのときの答えはキャッシュに置かない
+  let parcelFailed = false;
   const [address, parcel] = await Promise.all([
     withAddress && lg_code ? nearby(env, lg_code, lat, lng) : null,
-    // 地番の区画が読めなくても、住所とコードは返す
     withParcel && lg_code
       ? parcelNear(env, lg_code, parcelMesh(lat, lng), lat, lng).catch((e: unknown) => {
           console.error("geocoder: reverse parcel", e);
+          parcelFailed = true;
           return null;
         })
       : null,
   ]);
-  return {
+  const body = {
     latitude: lat,
     longitude: lng,
     local_government_code: lg_code,
@@ -411,6 +413,7 @@ const reverse = async (lat: number, lng: number, groups: ReadonlySet<string>, en
       ],
     },
   };
+  return { body, cacheable: !parcelFailed };
 };
 
 export const app = new OpenAPIHono<{ Bindings: Env }>({
@@ -1306,7 +1309,9 @@ app.openapi(reverseRoute, async (c) => {
     console.error("geocoder: reverse", result.error);
     return fail(c, 502, "境界タイルか住所の表を読めませんでした", "no-store");
   }
-  const response = c.json(result.value, 200, { "Cache-Control": "public, max-age=86400" });
+  const { body, cacheable } = result.value;
+  if (!cacheable) return c.json(body, 200, { "Cache-Control": "no-store" });
+  const response = c.json(body, 200, { "Cache-Control": "public, max-age=86400" });
   c.executionCtx.waitUntil(caches.default.put(cacheKey, response.clone()));
   return response;
 });
