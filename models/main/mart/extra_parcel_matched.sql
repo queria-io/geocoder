@@ -52,7 +52,7 @@ numbered AS (
 ),
 abr AS (
     SELECT local_government_code, street_address_id, land_number_1, land_number_2, land_number_3, longitude, latitude
-    FROM {{ land_number_parts(ref('parcel')) }}
+    FROM {{ land_number_parts(ref('parcels')) }}
     WHERE longitude IS NOT NULL
 ),
 matched AS (

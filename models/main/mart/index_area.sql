@@ -11,25 +11,25 @@ WITH town AS (
         * REPLACE (coalesce(larger_section_town, '') AS larger_section_town),
         -- 大字・町の無い市区町村か。こうした市区町村だけ、小字の地番を市区町村 (名前の無い区域) で振る
         NOT bool_or(larger_section_town IS NOT NULL) OVER (PARTITION BY local_government_code) AS no_oaza_city
-    FROM {{ ref('town') }}
+    FROM {{ ref('towns') }}
 ),
 abr AS (
     -- 京都の通り名の町字は、小字の欄に通り名を書く。区域の名前には入れない
     SELECT
         local_government_code,
         street_address_id,
-        larger_section_town || coalesce(chome, '') || CASE WHEN kyoto_street THEN '' ELSE coalesce(small_administrative_unit, '') END AS name,
+        larger_section_town || coalesce(chome, '') || CASE WHEN is_kyoto_street THEN '' ELSE coalesce(small_administrative_unit, '') END AS name,
         -- 起番でない小字の地番は、大字・町（丁目まで）の区域で振られている
         CASE
-            WHEN small_administrative_unit IS NOT NULL AND NOT kyoto_street AND land_numbering IS DISTINCT FROM 'here' AND (larger_section_town <> '' OR no_oaza_city)
+            WHEN small_administrative_unit IS NOT NULL AND NOT is_kyoto_street AND land_numbering IS DISTINCT FROM 'here' AND (larger_section_town <> '' OR no_oaza_city)
             THEN larger_section_town || coalesce(chome, '')
         END AS numbering_name,
-        point_level = 'town' AS own_point,
+        point_level = 'town' AS has_own_point,
         longitude,
         latitude
     FROM town
     -- 大字・町があっても、町字のない住所に住居表示や地番が登録されていれば、名前の無い区域から番号を引く
-    WHERE larger_section_town <> '' OR chome IS NOT NULL OR (small_administrative_unit IS NOT NULL AND NOT kyoto_street) OR no_oaza_city
+    WHERE larger_section_town <> '' OR chome IS NOT NULL OR (small_administrative_unit IS NOT NULL AND NOT is_kyoto_street) OR no_oaza_city
         OR (street_address_type = '4' AND (residence_count > 0 OR parcel_count > 0))
 ),
 -- 丁目に分かれた大字・町は、丁目を省いた名前 (「学園南」) も区域にする。町字 ID は大字・町の頭 4 桁に 000 を付けたもの、
@@ -41,7 +41,7 @@ oaza AS (
         min(left(street_address_id, 4)) || '000' AS street_address_id,
         larger_section_town AS name,
         NULL AS numbering_name,
-        false AS own_point,
+        false AS has_own_point,
         avg(longitude) AS longitude,
         avg(latitude) AS latitude
     FROM town
@@ -57,12 +57,12 @@ parent AS (
         NULL AS street_address_id,
         larger_section_town || coalesce(chome, '') AS name,
         NULL AS numbering_name,
-        false AS own_point,
+        false AS has_own_point,
         avg(longitude) AS longitude,
         avg(latitude) AS latitude
     FROM town
     -- 大字・町のある市区町村では、そのすぐ下の小字から名前の無い区域を作らない
-    WHERE small_administrative_unit IS NOT NULL AND NOT kyoto_street AND (larger_section_town <> '' OR no_oaza_city)
+    WHERE small_administrative_unit IS NOT NULL AND NOT is_kyoto_street AND (larger_section_town <> '' OR no_oaza_city)
     GROUP BY local_government_code, larger_section_town || coalesce(chome, '')
 ),
 -- 位置参照情報（過去の版を含む）にだけある名前も区域にする。点は持たず、番号の点だけを引く

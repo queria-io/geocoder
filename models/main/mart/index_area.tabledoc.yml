@@ -25,7 +25,7 @@ columns:
   - name: numbering_name
     title: 地番を振る区域の名前
     description: "起番でない小字の町字で、地番を振っている大字・町（丁目まで）の名前。それ以外は空"
-  - name: own_point
+  - name: has_own_point
     title: 区域の点
     description: "ABR の町字の代表点がその町字自身の点なら true"
   - name: longitude

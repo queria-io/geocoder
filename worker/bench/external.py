@@ -62,7 +62,7 @@ def city_names():
     c.sql("INSTALL ducklake; LOAD ducklake; INSTALL httpfs; LOAD httpfs")
     c.sql("ATTACH 'ducklake:https://data.queria.io/datasets/queria/geocoder/metadata.db' AS geocoder (READ_ONLY)")
     return {code[:5]: name for code, name in c.sql(
-        "SELECT local_government_code, city FROM geocoder.main.city WHERE city IS NOT NULL").fetchall()}
+        "SELECT local_government_code, city FROM geocoder.address.cities WHERE city IS NOT NULL").fetchall()}
 
 
 def evaluate(row, got, names):

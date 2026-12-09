@@ -35,8 +35,8 @@ WITH municipal AS MATERIALIZED (
            try_cast(split_part(r.residence_number, '-', 1) AS INTEGER) AS residence_number,
            try_cast(nullif(split_part(r.residence_number, '-', 2), '') AS INTEGER) AS residence_suffix,
            r.residence_number IS NULL AS is_block, r.longitude, r.latitude
-    FROM {{ ref('residential_address') }} r
-    JOIN {{ ref('town') }} t USING (local_government_code, street_address_id)
+    FROM {{ ref('residential_addresses') }} r
+    JOIN {{ ref('towns') }} t USING (local_government_code, street_address_id)
     SEMI JOIN municipal c USING (local_government_code)
     WHERE r.longitude IS NOT NULL AND r.latitude IS NOT NULL
 ), distances AS (

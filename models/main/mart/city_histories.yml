@@ -1,0 +1,26 @@
+version: 2
+
+models:
+  - name: city_histories
+    access: public
+    columns:
+      - name: local_government_code
+        data_type: varchar
+      - name: city_code
+        data_type: varchar
+      - name: prefecture_code
+        data_type: varchar
+      - name: prefecture
+        data_type: varchar
+      - name: parent_name
+        data_type: varchar
+      - name: name
+        data_type: varchar
+      - name: city_kind
+        data_type: varchar
+      - name: valid_from
+        data_type: date
+      - name: valid_to
+        data_type: date
+      - name: current_local_government_code
+        data_type: varchar

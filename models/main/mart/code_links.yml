@@ -1,0 +1,18 @@
+version: 2
+
+models:
+  - name: code_links
+    access: public
+    columns:
+      - name: system
+        data_type: varchar
+      - name: code
+        data_type: varchar
+      - name: related_system
+        data_type: varchar
+      - name: related_code
+        data_type: varchar
+      - name: share
+        data_type: double
+      - name: code_prefix
+        data_type: varchar

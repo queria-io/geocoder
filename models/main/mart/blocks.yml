@@ -1,0 +1,18 @@
+version: 2
+
+models:
+  - name: blocks
+    access: public
+    columns:
+      - name: local_government_code
+        data_type: varchar
+      - name: street_address_id
+        data_type: varchar
+      - name: block_id
+        data_type: varchar
+      - name: block_number
+        data_type: varchar
+      - name: longitude
+        data_type: double
+      - name: latitude
+        data_type: double

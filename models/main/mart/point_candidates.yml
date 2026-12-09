@@ -1,0 +1,22 @@
+version: 2
+
+models:
+  - name: point_candidates
+    access: public
+    columns:
+      - name: local_government_code
+        data_type: varchar
+      - name: street_address_id
+        data_type: varchar
+      - name: displayed_address_flag
+        data_type: boolean
+      - name: number
+        data_type: varchar
+      - name: point_type
+        data_type: varchar
+      - name: source
+        data_type: varchar
+      - name: longitude
+        data_type: double
+      - name: latitude
+        data_type: double

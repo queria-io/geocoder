@@ -73,7 +73,7 @@ GET /v1/reverse?latitude=35.6812&longitude=139.7671
 - `include=address` で近くの住所を足す。市区町村の町字の代表点から近い 3 つを選び、その町字の街区・住居の点まで寄せる
   (150m より遠ければ町字の代表点)。町字の形は持っていないので、境目の近くでは隣の町字を返すことがある
 - `include=parcel` で点を含む筆の地番を足す (`parcel`)。任意座標系の登記所備付地図の筆に 1 対 1 で対応した市区町村の地番図の区画
-  (`main.reverse_parcel`) から引く。点を含む区画がちょうど 1 つで、辺の上 (1cm 以内) でなく、同じ場所に公共座標の登記所備付地図の筆や
+  (`address.reverse_parcels`) から引く。点を含む区画がちょうど 1 つで、辺の上 (1cm 以内) でなく、同じ場所に公共座標の登記所備付地図の筆や
   地番図のほかの区画が重ならず、区画が境界タイルで決めた市区町村 (政令市は区) のものであるときだけ返し、ほかは null。
   地番図の無い市区町村も null。読むのはその市区町村の、点の入る 1km メッシュのファイル 1 つだけ。`address` は近くの点の住所のままで、
   この地番に置き換えない
@@ -132,9 +132,9 @@ GET /v1/codes/postal_code/1020094
 ```
 
 - 体系は `street_address` (町字。全国地方公共団体コード 6 桁と町字 ID 7 桁をつないだ 13 桁)・`postal_code`・`small_area`・`city` (5 桁か 6 桁)・`mesh_1km` (3 次メッシュ)
-- `related` は区域が重なる他の体系のコード。対応は直下の `code_link` (japan_address_code の town_small_area・town_postal_code・town_mesh・small_area_mesh を引く向きに並べ直したもの) を引くだけで、ここでは当てない。直接の対応表が無い組 (郵便番号と小地域、郵便番号とメッシュ) は、`code_link` を作るときに町字を経由して組にしてあり、`share` は null
+- `related` は区域が重なる他の体系のコード。対応は直下の `code.links` (japan_address_code の town_small_area・town_postal_code・town_mesh・small_area_mesh を引く向きに並べ直したもの) を引くだけで、ここでは当てない。直接の対応表が無い組 (郵便番号と小地域、郵便番号とメッシュ) は、`code.links` を作るときに町字を経由して組にしてあり、`share` は null
 - `share` は渡したコードの区域のうち、そのコードの区域に入る割合。分からなければ null
-- 名前と代表点は、町字は `town`、小地域は `small_area`、市区町村は `city` の表から引く。メッシュは中心を計算し、郵便番号は名前も点も返さない。郵便番号とメッシュの `local_government_code` は、対応する町字がすべて同じ市区町村にあるときだけ入る
+- 名前と代表点は、町字は `town.towns`、小地域は `code.small_areas`、市区町村は `address.cities` の表から引く。メッシュは中心を計算し、郵便番号は名前も点も返さない。郵便番号とメッシュの `local_government_code` は、対応する町字がすべて同じ市区町村にあるときだけ入る
 - 市区町村は名前と代表点だけを返し、`related` は空
 - 体系が無い・コードの形が合わないと 400、データに無いと 404
 

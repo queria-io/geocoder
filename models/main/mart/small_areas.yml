@@ -1,0 +1,22 @@
+version: 2
+
+models:
+  - name: small_areas
+    access: public
+    columns:
+      - name: small_area_code
+        data_type: varchar
+      - name: prefecture_code
+        data_type: varchar
+      - name: city_code
+        data_type: varchar
+      - name: prefecture
+        data_type: varchar
+      - name: city
+        data_type: varchar
+      - name: name
+        data_type: varchar
+      - name: longitude
+        data_type: double
+      - name: latitude
+        data_type: double

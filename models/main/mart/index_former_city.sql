@@ -43,7 +43,7 @@ forms AS (
 ),
 current_names AS (
     SELECT left(local_government_code, 2) AS prefecture_code, name
-    FROM {{ ref('city') }},
+    FROM {{ ref('cities') }},
         unnest([
             city,
             coalesce(county, '') || city,
@@ -71,6 +71,6 @@ grouped AS (
 SELECT
     *,
     -- 都道府県名の無い住所でこの名前を使ってよいか。同じ名前が 2 つ以上の都道府県にあれば、どれか決められない
-    count(DISTINCT prefecture_code) OVER (PARTITION BY name) = 1 AS one_pref
+    count(DISTINCT prefecture_code) OVER (PARTITION BY name) = 1 AS is_single_prefecture
 FROM grouped
 ORDER BY name_key, name, local_government_code

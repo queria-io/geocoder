@@ -8,7 +8,7 @@ models:
         data_type: bigint
       - name: local_government_code
         data_type: varchar
-      - name: num
+      - name: number
         data_type: varchar
       - name: point_type
         data_type: varchar

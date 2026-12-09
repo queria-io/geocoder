@@ -21,7 +21,7 @@ licenses:
   - CC-BY-4.0
   - CC-BY-2.1-JP
   - JP-PDL-1.0
-  # 登記所備付地図 (geospatial の chizu.parcel) は筆と町字・地番の対応 (parcel_coverage) だけに使う
+  # 登記所備付地図 (geospatial の chizu.parcel) は筆と町字・地番の対応 (parcel_coverages) だけに使う
   - JP-MOJ-CHIZU
 
 sources:

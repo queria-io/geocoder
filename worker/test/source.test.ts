@@ -22,7 +22,7 @@ describe("fromVersion", () => {
       record,
       files: { tables },
     }) as unknown as Version;
-  const parcel = (files: object[], extra = {}) => ({ "main.parcel": { files, ...extra } });
+  const parcel = (files: object[], extra = {}) => ({ "address.parcels": { files, ...extra } });
 
   it("FDL の tables.json から表ごとのキーを作る", () => {
     const v = version("data/", parcel([{ path: "main/p1.parquet" }, { path: "main/p2.parquet" }]));
@@ -37,7 +37,7 @@ describe("fromVersion", () => {
     const r = fromVersion(
       "root/",
       version("data/", {
-        "main.index_residence_exact": { files: [{ path }] },
+        "address.index_residence_exact": { files: [{ path }] },
       }),
     );
     expect(r.tables.match_number).toEqual([]);

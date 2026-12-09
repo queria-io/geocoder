@@ -1,0 +1,117 @@
+$schema: https://tabledoc.queria.io/schemas/table/v1.json
+title: 町字
+description: |-
+  全国の町字の名前・別名・代表点と、代表点が入る国勢調査の小地域です。住所の文字列を町字に当てるのに使います。
+
+  - 名前の中の全角の英数字・記号は半角に正規化しています
+  - 代表点の作り方は point_level で分かれます
+  - 町字と小地域は 1 対 1 ではありません。small_area_code は代表点 1 点で決めたものです
+topics:
+  - 住所
+  - 町字
+  - ジオコーディング
+  - 小地域
+sources: [dataset, gis, isj, download]
+columns:
+  - name: local_government_code
+    title: 全国地方公共団体コード
+    description: "6桁（検査数字あり）"
+    entity: city
+  - name: street_address_id
+    title: 町字ID
+  - name: street_address_type
+    title: 町字区分コード
+  - name: prefecture
+    title: 都道府県名
+  - name: county
+    title: 郡名
+  - name: city
+    title: 市区町村名
+  - name: ward
+    title: 政令市区名
+  - name: larger_section_town
+    title: 大字・町名
+  - name: chome
+    title: 丁目名
+    description: "「１丁目」のような全角数字"
+  - name: small_administrative_unit
+    title: 小字名
+  - name: is_kyoto_street
+    title: 京都の通り名
+    description: "true は small_administrative_unit が「烏丸通鞍馬口上る」のような京都の通り名のもの。住所では町名の前に書く"
+  - name: street_address_qualifier
+    title: 同じ名前の町字の区別
+    description: "同じ市区町村に同じ名前の町字があるときに見分けるための文字列。住所の表記には含まれない"
+  - name: has_chome
+    title: 丁目がある
+    description: "この町字か同じ大字・町に丁目があれば true"
+  - name: residence_count
+    title: 住居表示の住所の数
+    description: "residential_addresses の表にあるこの町字の行の数。住居表示を実施していない町字は 0"
+  - name: parcel_count
+    title: 地番の数
+    description: "parcel の表にあるこの町字の地番の数"
+  - name: larger_section_town_alias
+    title: 大字・町名の別名
+  - name: small_administrative_unit_alias
+    title: 小字名の別名
+  - name: displayed_address_flag
+    title: 住居表示フラグ
+    description: "true は住居表示の町字で、block・residence まで引ける"
+  - name: has_land_numbers
+    title: 一部だけ住居表示
+    description: "住居表示の町字に地番の住所も残っていれば true"
+  - name: land_numbering
+    title: 地番の振り方
+    description: "here はこの町字で地番が振られている、elsewhere は振られていない、NULL は登記情報に無い"
+  - name: land_numbering_street_address_id
+    title: 地番の区域の町字ID
+    description: "この町字の地番が振られている町字の ID"
+  - name: is_parcel_unique
+    title: 地番が区域で一意
+    description: "land_numbering_street_address_id の町字の中で地番が 1 つに決まれば true"
+  - name: postal_code
+    title: 郵便番号
+    description: "7 桁（ハイフンなし）。1 つに決まらなければ NULL"
+  - name: effective_date
+    title: 効力発生日
+  - name: longitude
+    title: 経度
+    description: "代表点の経度。元データ (ABR 位置参照拡張) のまま。出どころは point_level"
+  - name: latitude
+    title: 緯度
+    description: "代表点の緯度。元データ (ABR 位置参照拡張) のまま。出どころは point_level"
+  - name: point_level
+    title: 代表点の出どころ
+    description: "代表点の作り方（town・parent_town・oaza_mean など）"
+  - name: small_area_code
+    title: 小地域コード
+    description: "代表点が入る国勢調査の小地域（KEY_CODE）"
+    entity: small_area
+  - name: prefecture_code
+    title: 都道府県コード
+    description: "local_government_code の頭 2 桁。ファイルはこの値ごとに分かれる"
+  - name: prefecture_en
+    title: 都道府県名のローマ字
+    description: "「Tokyo」「Hokkaido」"
+  - name: county_en
+    title: 郡名のローマ字
+    description: "「Ishikari-gun」"
+  - name: city_en
+    title: 市区町村名のローマ字
+    description: "「Chiyoda-ku」「Sapporo-shi」"
+  - name: ward_en
+    title: 政令市区名のローマ字
+    description: "「Chuo-ku」"
+  - name: larger_section_town_en
+    title: 大字・町名のローマ字
+    description: "アドレス・ベース・レジストリの値。無ければ読み（カナ）から変換した値（en_from_kana）。読みも無ければ NULL"
+  - name: chome_number
+    title: 丁目の数字
+    description: "「1」のような半角数字"
+  - name: small_administrative_unit_en
+    title: 小字名のローマ字
+    description: "アドレス・ベース・レジストリの値。無ければ読み（カナ）から変換した値（en_from_kana）。読みも無ければ NULL"
+  - name: en_from_kana
+    title: ローマ字を読みから変換した
+    description: "true は larger_section_town_en か small_administrative_unit_en をアドレス・ベース・レジストリの読み（カナ）から変換したもの。ヘボン式で長音を書かず、語の区切りが無いので 1 語になる（「Samuraihamachoyokonuma」）"

@@ -1,0 +1,52 @@
+$schema: https://tabledoc.queria.io/schemas/table/v1.json
+title: 筆ごとの照合範囲
+description: |-
+  登記所備付地図の筆ごとに、ジオコーダーがその地番に返す点の種類と出典です。地番で筆の点まで引けるか、親番や町字の点までかを示します。
+
+  - 点は points と同じ規則（point_priorities の順）で選びます
+  - 町字と地番は、地番図・推定位置の照合と同じ規則で付け直します
+  - 道・水路・筆界未定地など、番号だけの地番でない筆は収録しません
+topics:
+  - 住所
+  - ジオコーディング
+  - 地番
+  - 筆
+sources: [chizu, dataset]
+columns:
+  - name: local_government_code
+    title: 全国地方公共団体コード
+    description: "6桁（検査数字あり）。筆の市区町村コードが今の市区町村に無いときは NULL"
+    entity: city
+  - name: street_address_id
+    title: 町字ID
+    description: "筆の大字・小字・丁目の名前で引いた町字。1 つに決まらないときは NULL"
+  - name: city_code
+    title: 原典の市区町村コード
+    description: "登記所備付地図の市区町村コード（5桁）。geospatial の chizu.parcel と city_code・file・fude_id で結合する"
+  - name: file
+    title: ファイル名
+    description: "筆が載っている地図 XML のファイル名"
+  - name: fude_id
+    title: 筆ID
+    description: "地図 XML の中の筆の ID。ファイルの中だけで一意"
+  - name: land_number
+    title: 地番
+    description: "本番と枝番を「-」でつないだもの（「12-3」）"
+  - name: crs
+    title: 座標系
+    description: "任意座標系、または公共座標1系〜19系"
+  - name: coverage
+    title: 照合範囲
+    description: "land_number は筆の点、parent_land_number は親番の点、street_address は町字の点まで"
+  - name: point_source
+    title: 点の出典
+    description: "選ばれる点の出典。address_br はアドレス・ベース・レジストリ、municipal_chiban は市区町村が公開した地番参考図、municipal_chibanzu は市区町村の地番図の区画、estimated_parcels は登記所備付地図の筆の推定位置、nlftp は街区レベル位置参照情報。町字までのときは NULL"
+  - name: longitude
+    title: 経度
+    description: "ジオコーダーが返す点（筆の点か親番の点）の経度。町字までのときは NULL"
+  - name: latitude
+    title: 緯度
+    description: "ジオコーダーが返す点の緯度。町字までのときは NULL"
+  - name: reason
+    title: 筆の点が無い理由
+    description: "町字までのときだけ。local_coordinates は任意座標系の図面で地番図も推定位置も無い、no_registry_point は公共座標の図面だがアドレス・ベース・レジストリにその地番の点が無い、town_unmatched は筆の町字が 1 つに決まらない"

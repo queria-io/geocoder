@@ -593,7 +593,7 @@ export const parcelNear = async (
   const built = await builtFor(env);
   const files = await built.open(
     "reverse_parcel",
-    { local_government_code: lgCode, mesh_1km: mesh1km },
+    { local_government_code: lgCode, mesh_1km_code: mesh1km },
     built.files(),
   );
   const rows = await Promise.all(

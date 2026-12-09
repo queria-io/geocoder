@@ -1,0 +1,16 @@
+version: 2
+
+models:
+  - name: point_priorities
+    access: public
+    columns:
+      - name: point_type
+        data_type: varchar
+      - name: source
+        data_type: varchar
+      - name: rank
+        data_type: integer
+      - name: error_m
+        data_type: integer
+      - name: measured_date
+        data_type: date

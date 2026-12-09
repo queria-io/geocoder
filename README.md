@@ -63,7 +63,7 @@ curl -s https://geocoder.queria.io/v1/codes/postal_code/1020094
 |---|---|
 | `street_address` | 町字。全国地方公共団体コード（6 桁）とアドレス・ベース・レジストリの町字 ID（7 桁）をつないだ 13 桁 |
 | `postal_code` | 郵便番号（7 桁） |
-| `small_area` | 国勢調査の小地域コード（9 桁、内訳区画は 11 桁） |
+| `code.small_areas` | 国勢調査の小地域コード（9 桁、内訳区画は 11 桁） |
 | `city` | 全国地方公共団体コード（5 桁か、検査数字つきの 6 桁） |
 | `mesh_1km` | 標準地域メッシュ（3 次、8 桁） |
 
@@ -82,19 +82,19 @@ curl -s https://geocoder.queria.io/v1/codes/city/current \
   -d '{"rows":[{"code":"05201","values":{"population":300000}},{"code":"05362","values":{"population":9000}},{"code":"05363","values":{"population":8000}}]}'
 ```
 
-- コードは 1970 年 4 月以降の全国地方公共団体コード（5 桁か 6 桁）。合併・編入で使われなくなったコードは、区域を引き継いだ今の市区町村に合算する。引き継ぎ先は e-Stat「市区町村を探す」の廃置分合の記録をたどったもの（`city_history`）
+- コードは 1970 年 4 月以降の全国地方公共団体コード（5 桁か 6 桁）。合併・編入で使われなくなったコードは、区域を引き継いだ今の市区町村に合算する。引き継ぎ先は e-Stat「市区町村を探す」の廃置分合の記録をたどったもの（`code.city_histories`）
 - 結果は市区町村の単位（政令指定都市は市）で返す。区の値は市に合算する。政令指定都市とその区を両方渡すと 400
 - 値は合算できる量（人口・世帯数・件数・金額）だけを渡す。率や平均は分子と分母を別の項目で渡し、組み替えた後に割る。合算する行のどれかで値が null なら、その項目は null
 - データに無いコード（`unknown`）と、区域が複数の市区町村に分かれたコード（`split`）は `unallocated` に返し、どの市区町村にも合算しない
 - 区域の一部だけが別の市区町村へ移った境界変更は反映しない
 
-SQL で組み替えるときは `geocoder.code.city_history` を結合する。
+SQL で組み替えるときは `geocoder.code.city_histories` を結合する。
 
 ```sql
-SELECT h.current_lg_code, sum(t.value) AS value
+SELECT h.current_local_government_code, sum(t.value) AS value
 FROM my_table t
-JOIN geocoder.code.city_history h ON h.lg_code = t.lg_code
-GROUP BY h.current_lg_code
+JOIN geocoder.code.city_histories h ON h.local_government_code = t.local_government_code
+GROUP BY h.current_local_government_code
 ```
 
 ## 照合が苦手な住所
@@ -201,40 +201,40 @@ pnpm self-host
 
 | 表 | 中身 |
 |---|---|
-| `town` | 町字の名前・別名・代表点と、代表点が入る小地域 |
-| `index_town_name` | 町字ごとの名前・丁目・小字と、その町字にある番号（街区符号・地番の本番）の索引。市区町村名を書かない住所から、その住所を持つ市区町村を引くのに使う |
-| `index_former_city` | 合併などで無くなった市区町村の名前から、その範囲を引き継いだ今の市区町村を引く索引。旧市区町村名で書いた住所の照合に使う |
-| `block` | 住居表示の街区（「○番」）の代表点 |
-| `residence` | 住居表示の住居（「○号」）の代表点 |
-| `prefecture`・`city` | 都道府県・市区町村の名前と代表点 |
-| `residential_address` | 住居表示の住所（街区符号 `block_number`、住居番号 `residence_number` は「3-2」のように 1 列）と代表点 |
-| `parcel` | 地番の住所（地番 `land_number` は「45-11」のように 1 列）と代表点（座標の付く筆は一部だけ） |
-| `nlftp_block` | 国交省の位置参照情報の街区・地番の親番の点を町字に付けたもの |
-| `address_point_candidate` | 住所ごとの代表点の候補（出典ごとに 1 行） |
-| `address_point` | 住所ごとに選択した代表点（代表点のある住所のみ。出典が複数あれば優先順位の高い 1 つ） |
-| `point_priority` | 代表点の種類・出典ごとの優先順位と、地価公示の標準地で計測した誤差 |
-| `index_area` | 住所の照合に使う区域の索引。大字・町、丁目、小字を連結した名前を、ABR と位置参照情報（過去の版を含む）の表記のまま持つ。丁目に分かれた大字・町は、丁目を省いた名前も持つ |
-| `code_link` | 町字・郵便番号・小地域・3 次メッシュのコードの対応。japan_address_code の対応表を、引く向きの両方に並べ直したもの。`/v1/codes` が読む |
+| `town.towns` | 町字の名前・別名・代表点と、代表点が入る小地域 |
+| `town.index_town_name` | 町字ごとの名前・丁目・小字と、その町字にある番号（街区符号・地番の本番）の索引。市区町村名を書かない住所から、その住所を持つ市区町村を引くのに使う |
+| `town.index_former_city` | 合併などで無くなった市区町村の名前から、その範囲を引き継いだ今の市区町村を引く索引。旧市区町村名で書いた住所の照合に使う |
+| `address.blocks` | 住居表示の街区（「○番」）の代表点 |
+| `address.residences` | 住居表示の住居（「○号」）の代表点 |
+| `address.prefectures`・`address.cities` | 都道府県・市区町村の名前と代表点 |
+| `address.residential_addresses` | 住居表示の住所（街区符号 `block_number`、住居番号 `residence_number` は「3-2」のように 1 列）と代表点 |
+| `address.parcels` | 地番の住所（地番 `land_number` は「45-11」のように 1 列）と代表点（座標の付く筆は一部だけ） |
+| `address.location_reference_blocks` | 国交省の位置参照情報の街区・地番の親番の点を町字に付けたもの |
+| `address.point_candidates` | 住所ごとの代表点の候補（出典ごとに 1 行） |
+| `address.points` | 住所ごとに選択した代表点（代表点のある住所のみ。出典が複数あれば優先順位の高い 1 つ） |
+| `address.point_priorities` | 代表点の種類・出典ごとの優先順位と、地価公示の標準地で計測した誤差 |
+| `town.index_area` | 住所の照合に使う区域の索引。大字・町、丁目、小字を連結した名前を、ABR と位置参照情報（過去の版を含む）の表記のまま持つ。丁目に分かれた大字・町は、丁目を省いた名前も持つ |
+| `code.links` | 町字・郵便番号・小地域・3 次メッシュのコードの対応。japan_address_code の対応表を、引く向きの両方に並べ直したもの。`/v1/codes` が読む |
 | `small_area` | 国勢調査の小地域の名前と代表点。`/v1/codes` が読む |
-| `city_history` | 1970 年 4 月以降の市区町村コード（今は無いものを含む）と、その区域を引き継いだ今の市区町村（政令指定都市の区は市にまとめる）。`/v1/codes` が旧市区町村のコードを引くのと、統計を今の市区町村に組み替えるのに読む |
-| `index_number` | 住所の照合に使う番号の索引のうち、町字の表に無い番号の点（番号を振る区域で引く地番、地番の親番、位置参照情報の街区・地番）。区域・番号・出典ごとに 1 行 |
-| `index_residence_exact` | 完全一致で補完する住居番号の点。市区町村が公開した住居表示台帳から、既存の街区に照合でき、住居番号と位置が一意な点を収録 |
-| `reverse_parcel` | 座標から地番を引く（`/v1/reverse` の `include=parcel`）ための、任意座標系の登記所備付地図の筆に 1 対 1 で対応した市区町村の地番図の区画。地番図のほかの区画と公共座標の筆に重なるところを除いた範囲（GeoJSON）と、原典の大字・丁目・小字・地番を持つ |
+| `code.city_histories` | 1970 年 4 月以降の市区町村コード（今は無いものを含む）と、その区域を引き継いだ今の市区町村（政令指定都市の区は市にまとめる）。`/v1/codes` が旧市区町村のコードを引くのと、統計を今の市区町村に組み替えるのに読む |
+| `address.index_number` | 住所の照合に使う番号の索引のうち、町字の表に無い番号の点（番号を振る区域で引く地番、地番の親番、位置参照情報の街区・地番）。区域・番号・出典ごとに 1 行 |
+| `address.index_residence_exact` | 完全一致で補完する住居番号の点。市区町村が公開した住居表示台帳から、既存の街区に照合でき、住居番号と位置が一意な点を収録 |
+| `address.reverse_parcels` | 座標から地番を引く（`/v1/reverse` の `include=parcel`）ための、任意座標系の登記所備付地図の筆に 1 対 1 で対応した市区町村の地番図の区画。地番図のほかの区画と公共座標の筆に重なるところを除いた範囲（GeoJSON）と、原典の大字・丁目・小字・地番を持つ |
 
-住居表示・地番のテーブルと番号の索引（`residential_address`・`parcel`・`index_number`・`index_residence_exact`）は市区町村（`local_government_code`）ごと、町字のテーブルと照合の区域（`town`・`index_area`）は都道府県（`prefecture_code`）ごと、町名の索引（`index_town_name`）は名前の 1 文字目の文字コードを 64 で割った余り（`name_bucket`）ごと、コードの対応（`code_link`）は体系とコードの頭 2 桁（`system`・`code_prefix`）ごと、小地域（`small_area`）は都道府県ごと、逆引きの地番の区画（`reverse_parcel`）は市区町村と 1km メッシュ（`local_government_code`・`mesh_1km`）ごとにファイルを分けてある。ファイルの中は、町字のテーブルと `index_area` は `local_government_code` の順、住居表示・地番のテーブルは町字ごとのキーの順、`index_number` と `index_residence_exact` は `area_id` の順、`index_town_name` は `name_key` の順に並べてある。市区町村や町字で絞って読むと、Parquet のフッターの統計から当たる行グループだけを読めばよい。行グループの大きさは `dbt_project.yml` で決めている。座標は `geometry` ではなく `longitude` / `latitude` の数値の列で持つ。
+住居表示・地番のテーブルと番号の索引（`residential_addresses`・`parcels`・`index_number`・`index_residence_exact`）は市区町村（`local_government_code`）ごと、町字のテーブルと照合の区域（`towns`・`index_area`）は都道府県（`prefecture_code`）ごと、町名の索引（`index_town_name`）は名前の 1 文字目の文字コードを 64 で割った余り（`name_bucket`）ごと、コードの対応（`links`）は体系とコードの頭 2 桁（`system`・`code_prefix`）ごと、小地域（`small_areas`）は都道府県ごと、逆引きの地番の区画（`reverse_parcels`）は市区町村と 1km メッシュ（`local_government_code`・`mesh_1km_code`）ごとにファイルを分けてある。ファイルの中は、町字のテーブルと `index_area` は `local_government_code` の順、住居表示・地番のテーブルは町字ごとのキーの順、`index_number` と `index_residence_exact` は `area_id` の順、`index_town_name` は `name_key` の順に並べてある。市区町村や町字で絞って読むと、Parquet のフッターの統計から当たる行グループだけを読めばよい。行グループの大きさは `dbt_project.yml` で決めている。座標は `geometry` ではなく `longitude` / `latitude` の数値の列で持つ。
 
-`town` の列のうち、照合の規則にかかわるものは次のとおり。
+`towns` の列のうち、照合の規則にかかわるものは次のとおり。
 
 - `point_level`: 代表点の作り方。`town` は町字自身の代表点、`parent_town` は代表点の無い小字などに同じ大字・町の代表点を使ったもの、`oaza_mean` は大字・町にも代表点が無いときに同じ大字・町の小字などの代表点の平均、`isj_oaza` はそれも無いときに位置参照情報の大字・町丁目の点を名前で当てたもの、`address_mean` はそれも無いときにその町字の地番と街区・地番の親番の点の平均、`oaza_address_mean` は同じ大字・町の町字のそれの平均。どれも無い町字は NULL
 - `has_chome`: この町字か同じ大字・町のどれかに丁目があれば true。町名のすぐ後の数字を丁目と読むかどうかに使う
 - `land_numbering_street_address_id`: この町字の地番が振られている町字。小字が起番でなければ大字・町の町字 ID
-- `parcel_unique`: `land_numbering_street_address_id` の町字の中で地番が 1 つに決まれば true。false は小字ごとに地番が振られた大字・町で、小字を省いた地番の住所は当てない
+- `is_parcel_unique`: `land_numbering_street_address_id` の町字の中で地番が 1 つに決まれば true。false は小字ごとに地番が振られた大字・町で、小字を省いた地番の住所は当てない
 - `postal_code`: ABR の町字マスタの値。無ければ japan_address_code の `town_postal_code` で町域名が一致し、町字に 1 つに決まる番号
 - `small_area_code`: 代表点が入る国勢調査の小地域。町字と小地域は 1 対 1 ではない
 - `displayed_address_flag`: 住居表示を実施した町字なら true
 - `land_numbering`: 地番がこの町字自身に振られていれば `here`、別の町字（`land_numbering_street_address_id`）に振られていれば `elsewhere`
 
-`index_former_city` の `one_pref` が true の名前は、同じ名前の旧市区町村が 1 つの都道府県にしか無い。都道府県名の無い住所では true の名前だけを使う。
+`index_former_city` の `is_single_prefecture` が true の名前は、同じ名前の旧市区町村が 1 つの都道府県にしか無い。都道府県名の無い住所では true の名前だけを使う。
 
 ## ビルド
 

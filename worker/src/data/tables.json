@@ -1,16 +1,16 @@
 {
-  "town": "town.town",
-  "city": "main.city",
-  "pref": "main.prefecture",
-  "rsdtdsp": "main.residential_address",
-  "parcel": "main.parcel",
+  "town": "town.towns",
+  "city": "address.cities",
+  "pref": "address.prefectures",
+  "rsdtdsp": "address.residential_addresses",
+  "parcel": "address.parcels",
   "town_name": "town.index_town_name",
   "former_city": "town.index_former_city",
   "match_area": "town.index_area",
-  "match_number": "main.index_number",
-  "match_residence_exact": "main.index_residence_exact",
-  "code_link": "code.code_link",
-  "small_area": "code.small_area",
-  "city_history": "code.city_history",
-  "reverse_parcel": "main.reverse_parcel"
+  "match_number": "address.index_number",
+  "match_residence_exact": "address.index_residence_exact",
+  "code_link": "code.links",
+  "small_area": "code.small_areas",
+  "city_history": "code.city_histories",
+  "reverse_parcel": "address.reverse_parcels"
 }

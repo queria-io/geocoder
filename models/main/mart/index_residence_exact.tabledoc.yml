@@ -15,7 +15,7 @@ columns:
     title: 全国地方公共団体コード
     description: "6桁（検査数字あり）"
     entity: city
-  - name: num
+  - name: number
     title: 番号
     description: "街区符号・住居番号・枝番を「-」で連結したもの（「12-3-1」）"
   - name: point_type
@@ -26,7 +26,7 @@ columns:
     description: "municipal_residential_address は市区町村が公開した台帳を加工した住居番号点"
   - name: rank
     title: 優先順
-    description: "point_priority の rank"
+    description: "point_priorities の rank"
   - name: street_address_id
     title: 町字ID
     description: "照合した ABR の町字ID"

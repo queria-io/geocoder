@@ -6,6 +6,9 @@ profile: "geocoder"
 model-paths: ["models"]
 macro-paths: ["macros", "shared/macros"]
 
+vars:
+  public_names: true
+
 clean-targets:
   - "target"
   - "dbt_packages"
@@ -14,6 +17,7 @@ models:
   geocoder:
     +database: geocoder
     main:
+      +schema: address
       # ジオコーダーは市区町村 (local_government_code) で絞って読む。表を local_government_code の順に並べ、行グループを
       # 小さくして、1 市区町村で読む量を数百 KB に抑える。設定はスキーマに付く
       # (dbt は __dbt_tmp に書いてから改名するので、テーブルに付けても効かない)
@@ -22,8 +26,9 @@ models:
       # だと単位の端の端数が別の単位の行と 1 つの行グループにまとめられ、並べた順が
       # 行グループの中で崩れて local_government_code の範囲が重なった
       +pre-hook:
-        - "CALL geocoder.set_option('parquet_row_group_size', 30720, schema => 'main')"
-        - "CALL geocoder.set_option('parquet_compression', 'zstd', schema => 'main')"
+        - "CREATE SCHEMA IF NOT EXISTS geocoder.address"
+        - "CALL geocoder.set_option('parquet_row_group_size', 30720, schema => 'address')"
+        - "CALL geocoder.set_option('parquet_compression', 'zstd', schema => 'address')"
       # 他のデータセットの表を読む stg。ビューにすると利用者の手元に無いカタログを指し、
       # テーブルにすると同じ行を 2 重に持つので、ephemeral にする
       stg:
@@ -37,7 +42,7 @@ models:
         # (Worker は行グループの最小・最大で絞って読むので、展開する行が増える)。分けるテーブルは 1 スレッドで書き、
         # 書き出しの区切りを行グループ (30,720 行と 4,096 行) の倍数にして並びを保つ。
         # 入力が local_government_code の順なので、1 スレッドなら市区町村ごとのファイルも 1 つずつ書き終わる
-        parcel: &by_city
+        parcels: &by_city
           +partitioned_by: local_government_code
           +pre-hook:
             - "SET threads = 1"
@@ -45,17 +50,17 @@ models:
           +post-hook: &reset_write
             - "RESET threads"
             - "RESET partitioned_write_flush_threshold"
-        residential_address: *by_city
+        residential_addresses: *by_city
         index_number: *by_city
         index_residence_exact: *by_city
         # 逆引きの地番の区画は、点の入る 1km メッシュのファイルだけを丸ごと読む (区画の形を持つので市区町村ごとだと大きい)
-        reverse_parcel:
+        reverse_parcels:
           <<: *by_city
-          +partitioned_by: [local_government_code, mesh_1km]
+          +partitioned_by: [local_government_code, mesh_1km_code]
         # 町字の表は市区町村ごとに 1 回ずつ読む (1 市区町村は平均 384 行)。30,720 行の行グループだと
         # 1 市区町村のたびに 3 万行を展開し、ばらばらの市区町村の一括変換で CPU の上限を超えた。
         # 町字のテーブルだけ別のスキーマに置き、行グループを 4,096 行にする
-        town: &by_prefecture
+        towns: &by_prefecture
           +schema: town
           +partitioned_by: prefecture_code
           +pre-hook:
@@ -73,7 +78,7 @@ models:
           +partitioned_by: name_bucket
         # 地域コードの対応 (/v1/codes) は、1 つのコードで数十行までしか読まない。体系とコードの頭 2 桁ごとに
         # ファイルを分け、行グループを 4,096 行にする
-        code_link: &by_code
+        code_links: &by_code
           +schema: code
           +partitioned_by: [system, code_prefix]
           +pre-hook:
@@ -84,11 +89,11 @@ models:
             - "SET partitioned_write_flush_threshold = 491520"
           +post-hook: *reset_write
         # 小地域の名前と代表点も、コードで絞って読む
-        small_area:
+        small_areas:
           <<: *by_code
           +partitioned_by: prefecture_code
         # 市区町村コードの履歴は 4,000 行ほどで、Worker が丸ごと読む。分けずに 1 ファイルにする
-        city_history:
+        city_histories:
           +schema: code
           +pre-hook:
             - "CREATE SCHEMA IF NOT EXISTS geocoder.code"

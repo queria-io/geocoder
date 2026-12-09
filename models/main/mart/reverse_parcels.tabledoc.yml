@@ -1,0 +1,58 @@
+$schema: https://tabledoc.queria.io/schemas/table/v1.json
+title: 逆引きの地番の区画
+description: |-
+  座標から地番を引くための、市区町村の地番図の区画です。任意座標系の登記所備付地図の筆と 1 対 1 に対応した区画（municipal_chibanzu の parcel_match）から、地番図のほかの区画や公共座標の登記所備付地図の筆と重なるところを除いた範囲を持ちます。
+
+  - 点がこの範囲の内側にあれば、その筆の地番を返します（/v1/reverse の include=parcel）
+  - 大字・丁目・小字・地番は登記所備付地図の値をそのまま持ちます。小字は原典に無ければ NULL で、ほかのデータから補いません
+  - 地番図の重心がアドレス・ベース・レジストリの点から 30m を超えてずれる市区町村は収録しません
+topics:
+  - 住所
+  - ジオコーディング
+  - 地番
+  - 筆
+sources: [chizu, municipal_chibanzu, dataset]
+columns:
+  - name: local_government_code
+    title: 全国地方公共団体コード
+    description: "6桁（検査数字あり）。政令指定都市は区のコード"
+    entity: city
+  - name: mesh_1km_code
+    title: 1km メッシュ
+    description: "区画（重なりを除いた範囲）の外接矩形が掛かる 3 次メッシュ（8桁）。1 つの区画が複数のメッシュに掛かれば、メッシュごとに行がある"
+  - name: larger_section_town
+    title: 大字・町
+    description: "登記所備付地図の値（原典のまま）"
+  - name: chome
+    title: 丁目
+    description: "登記所備付地図の値（原典のまま、全角数字）。無ければ NULL"
+  - name: small_administrative_unit
+    title: 小字
+    description: "登記所備付地図の値（原典のまま）。原典に無ければ NULL。NULL は小字が無いことを意味しない"
+  - name: land_number
+    title: 地番
+    description: "登記所備付地図の地番（原典のまま）"
+  - name: city_code
+    title: 原典の市区町村コード
+    description: "登記所備付地図の市区町村コード（5桁）"
+  - name: file
+    title: ファイル名
+    description: "筆が載っている地図 XML のファイル名。geospatial の chizu.parcel と file・fude_id で結合する"
+  - name: fude_id
+    title: 筆ID
+    description: "地図 XML の中の筆の ID。ファイルの中だけで一意"
+  - name: official_source_url
+    title: 登記所備付地図の URL
+    description: "筆が載っている登記所備付地図の配布ファイル"
+  - name: source_id
+    title: 地番図の出典 ID
+    description: "municipal_chibanzu の main.source の source_id"
+  - name: source_row
+    title: 地番図の行番号
+    description: "municipal_chibanzu の main.parcel の source_row。source_id と組で地番図の 1 区画を指す"
+  - name: municipal_source_url
+    title: 地番図の URL
+    description: "市区町村の地番図の案内ページ"
+  - name: geometry
+    title: 範囲
+    description: "区画から、地番図のほかの区画と公共座標の登記所備付地図の筆に重なるところを除いた範囲（GeoJSON、経度・緯度の順）"
