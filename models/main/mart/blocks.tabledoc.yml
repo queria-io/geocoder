@@ -1,7 +1,12 @@
 $schema: https://tabledoc.queria.io/schemas/table/v1.json
-title: 住居表示 街区
-description: |-
-  住居表示の街区（「○丁目1番」の「1番」）と代表点です。
+title:
+  ja: 住居表示 街区
+  en: Blocks in residential addresses
+description:
+  ja: |-
+    住居表示の街区（「○丁目1番」の「1番」）と代表点です。
+  en: |-
+    Blocks of residential addresses (the "1" in "1-chome 1-ban") with their representative points.
 topics:
   - 住所
   - 住居表示
@@ -15,7 +20,7 @@ columns:
     entity: city
   - name: street_address_id
     title: 町字ID
-    description: "town と local_government_code・street_address_id で結合する"
+    description: "towns と local_government_code・street_address_id で結合する"
   - name: block_id
     title: 街区ID
   - name: block_number

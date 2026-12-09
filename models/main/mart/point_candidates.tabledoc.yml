@@ -1,7 +1,12 @@
 $schema: https://tabledoc.queria.io/schemas/table/v1.json
-title: 住所の点の候補
-description: |-
-  住所ごとの代表点の候補です。1 行が 1 つの出典の点で、座標のある行だけを収録しています。
+title:
+  ja: 住所の点の候補
+  en: Candidate points of addresses
+description:
+  ja: |-
+    住所ごとの代表点の候補です。1 行が 1 つの出典の点で、座標のある行だけを収録しています。
+  en: |-
+    Candidates for the representative point of each address. Each row is one point from one source, and only rows with coordinates are included.
 topics:
   - 住所
   - ジオコーディング
@@ -13,18 +18,18 @@ columns:
     entity: city
   - name: street_address_id
     title: 町字ID
-    description: "town と local_government_code・street_address_id で結合する"
+    description: "towns と local_government_code・street_address_id で結合する"
   - name: displayed_address_flag
     title: 住居表示フラグ
     description: "true は住居表示、false は地番"
   - name: number
     title: 番号
-    description: "住居表示は街区符号と住居番号、地番は本番と枝番を「-」でつないだもの（「12-3」）"
+    description: "住居表示は街区符号と住居番号、地番は本番と枝番を「-」で連結したもの（「12-3」）"
   - name: point_type
     title: 点の種類
     description: "land_number（筆）・parent_land_number（親番）・residence_number（号）・block_number（街区）"
   - name: source
-    title: 出どころ
+    title: 出典
     description: "address_br はアドレス・ベース・レジストリ、nlftp は街区レベル位置参照情報、estimated_parcels は登記所備付地図の筆の推定位置、municipal_chiban は市区町村が公開した地番参考図（どれも Queria のデータセット名）、municipal_chibanzu は任意座標系の登記所備付地図の筆に町字・地番で 1 対 1 に対応した市区町村の地番図の区画、municipal_residential_address は市区町村が公開した台帳を加工した住居番号点"
   - name: longitude
     title: 経度

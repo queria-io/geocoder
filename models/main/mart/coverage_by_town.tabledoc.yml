@@ -1,10 +1,18 @@
 $schema: https://tabledoc.queria.io/schemas/table/v1.json
-title: 町字ごとの照合範囲
-description: |-
-  町字ごとに、登記所備付地図の筆の数を照合範囲と点の出典で数えたものです。parcel_coverages を集計します。
+title:
+  ja: 町字ごとの照合範囲
+  en: Parcel coverage by street address
+description:
+  ja: |-
+    町字ごとに、登記所備付地図の筆の数を、照合範囲と点の出典で集計したものです。`parcel_coverages` を集計しています。
 
-  - 町字が 1 つに決まらない筆は、street_address_id が NULL の行に市区町村ごとにまとめます
-  - 市区町村の割合は local_government_code で足し上げて求めます
+    - 町字が 1 つに決まらない筆は、street_address_id が NULL の行に市区町村ごとにまとめます
+    - 市区町村の割合は local_government_code で合計して求めます
+  en: |-
+    For each street address, the number of parcels of the registry maps (登記所備付地図) counted by coverage and by point source. It aggregates `parcel_coverages`.
+
+    - Parcels whose street address cannot be determined are grouped per municipality in the row where `street_address_id` is NULL.
+    - The ratio for a municipality is obtained by summing over `local_government_code`.
 topics:
   - 住所
   - ジオコーディング

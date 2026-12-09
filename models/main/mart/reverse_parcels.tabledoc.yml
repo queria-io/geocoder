@@ -1,11 +1,20 @@
 $schema: https://tabledoc.queria.io/schemas/table/v1.json
-title: 逆引きの地番の区画
-description: |-
-  座標から地番を引くための、市区町村の地番図の区画です。任意座標系の登記所備付地図の筆と 1 対 1 に対応した区画（municipal_chibanzu の parcel_match）から、地番図のほかの区画や公共座標の登記所備付地図の筆と重なるところを除いた範囲を持ちます。
+title:
+  ja: 逆引きの地番の区画
+  en: Parcel polygons for reverse geocoding
+description:
+  ja: |-
+    座標から地番を取得するための、市区町村の地番図の区画です。任意座標系の登記所備付地図の筆と 1 対 1 に対応した区画（municipal_chibanzu の parcel_match）から、地番図のほかの区画や公共座標の登記所備付地図の筆と重なるところを除いた範囲を持ちます。
 
-  - 点がこの範囲の内側にあれば、その筆の地番を返します（/v1/reverse の include=parcel）
-  - 大字・丁目・小字・地番は登記所備付地図の値をそのまま持ちます。小字は原典に無ければ NULL で、ほかのデータから補いません
-  - 地番図の重心がアドレス・ベース・レジストリの点から 30m を超えてずれる市区町村は収録しません
+    - 点がこの範囲の内側にあれば、その筆の地番を返します（/v1/reverse の include=parcel）
+    - 大字・丁目・小字・地番は登記所備付地図の値をそのまま持ちます。小字は原典に無ければ NULL で、ほかのデータから補いません
+    - 地番図の重心がアドレス・ベース・レジストリの点から 30m を超えてずれる市区町村は収録しません
+  en: |-
+    Parcel polygons of the municipal parcel maps, used to look up a parcel number from coordinates. Each row has the area left after removing, from the polygons that correspond one to one with parcels of the registry maps in an arbitrary coordinate system (`parcel_match` of `municipal_chibanzu`), the parts that overlap other polygons of the parcel map or parcels of registry maps in a public coordinate system.
+
+    - If a point is inside this area, the parcel number of that parcel is returned (`include=parcel` of `/v1/reverse`).
+    - The larger section, chome, small administrative unit, and parcel number have the values of the registry map as they are. The small administrative unit is NULL if the original data has none, and it is not supplemented from other data.
+    - Municipalities where the centroid of the parcel map is more than 30 m away from the ABR point are not included.
 topics:
   - 住所
   - ジオコーディング

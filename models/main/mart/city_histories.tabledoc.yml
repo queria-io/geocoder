@@ -1,21 +1,40 @@
 $schema: https://tabledoc.queria.io/schemas/table/v1.json
-title: 市区町村コードの履歴と今の市区町村
-description: |-
-  1970年4月1日以降に使われた市区町村コード（今は使われていないものを含む）と、その区域を引き継いだ今の市区町村です。旧市区町村のコードで集計した統計を、今の市区町村に組み替えるのに使います。ジオコーダーの /v1/codes がこのテーブルを読みます。
+title:
+  ja: 市区町村コードの履歴と今の市区町村
+  en: Municipality code history and current municipalities
+description:
+  ja: |-
+    1970年4月1日以降に使われた市区町村コード（今は使われていないものを含む）と、その区域を引き継いだ今の市区町村です。旧市区町村のコードで集計した統計を、今の市区町村に組み替えるのに使います。ジオコーダーの /v1/codes がこのテーブルを読みます。
 
-  - 1 行が 1 つのコードです。名前はそのコードの最後の名前です
-  - 引き継ぎ先は e_stat の municipality_name の current_area_code（廃置分合をたどった今のコード）です。政令指定都市の区は、その市にまとめます
-  - 区域の一部だけが別の市区町村へ移った境界変更は反映していません。区域が複数の市区町村に分かれたコードは current_local_government_code が空です
-  - 出典は e-Stat「市区町村を探す」（総務省統計局）で、Queria が加工したものです
+    - 1 行が 1 つのコードです。名前はそのコードの最後の名前です
+    - 引き継ぎ先は e_stat の municipality_name の current_area_code（廃置分合をたどった今のコード）です。政令指定都市の区は、その市にまとめます
+    - 区域の一部だけが別の市区町村へ移った境界変更は反映していません。区域が複数の市区町村に分かれたコードは current_local_government_code が空です
+    - 出典は e-Stat「市区町村を探す」（総務省統計局）で、Queria が加工したものです
 
-  旧市区町村ごとの値を今の市区町村ごとの合計にする:
+    旧市区町村ごとの値を今の市区町村ごとの合計にする:
 
-  ```sql
-  SELECT h.current_local_government_code, sum(t.value) AS value
-  FROM my_table t
-  JOIN geocoder.code.city_histories h ON h.local_government_code = t.local_government_code
-  GROUP BY h.current_local_government_code
-  ```
+    ```sql
+    SELECT h.current_local_government_code, sum(t.value) AS value
+    FROM my_table t
+    JOIN geocoder.code.city_histories h ON h.local_government_code = t.local_government_code
+    GROUP BY h.current_local_government_code
+    ```
+  en: |-
+    Municipality codes used since April 1, 1970 (including codes no longer in use) and the current municipality that took over each area. Use it to convert statistics aggregated by old municipality codes to current municipalities. The `/v1/codes` endpoint of the geocoder reads this table.
+
+    - One row per code. The name is the last name used for that code.
+    - The successor is `current_area_code` in `municipality_name` of e_stat (the current code after tracing abolition, establishment, division, and merger). Wards of designated cities are merged into the city.
+    - Boundary changes in which only part of an area moved to another municipality are not reflected. For a code whose area was divided among several municipalities, `current_local_government_code` is empty.
+    - The source is "Search for municipalities" of e-Stat (Statistics Bureau of Japan), processed by Queria.
+
+    To sum values by old municipality into totals by current municipality:
+
+    ```sql
+    SELECT h.current_local_government_code, sum(t.value) AS value
+    FROM my_table t
+    JOIN geocoder.code.city_histories h ON h.local_government_code = t.local_government_code
+    GROUP BY h.current_local_government_code
+    ```
 topics:
   - 市区町村
   - 全国地方公共団体コード

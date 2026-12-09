@@ -1,7 +1,12 @@
 $schema: https://tabledoc.queria.io/schemas/table/v1.json
-title: 町名の索引
-description: |-
-  町字ごとの名前・丁目・小字と、その町字にある番号の索引です。市区町村名を書かない住所から、その住所を持つ市区町村を引くのに使います。
+title:
+  ja: 町名の索引
+  en: Index of town names
+description:
+  ja: |-
+    町字ごとの名前・丁目・小字と、その町字にある番号の索引です。市区町村名を書かない住所から、その住所を持つ市区町村を検索するのに使います。
+  en: |-
+    An index of the name, chome, and small administrative unit of each street address, and the numbers in that street address. Used to look up the municipality of an address that does not include the municipality name.
 topics:
   - 住所
   - ジオコーディング

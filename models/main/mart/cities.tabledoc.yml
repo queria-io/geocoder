@@ -1,10 +1,18 @@
 $schema: https://tabledoc.queria.io/schemas/table/v1.json
-title: 市区町村
-description: |-
-  全国の市区町村（政令市の区を含む）の名前と代表点です。住所の先頭から市区町村を切り出すのに使います。
+title:
+  ja: 市区町村
+  en: Cities
+description:
+  ja: |-
+    全国の市区町村（政令市の区を含む）の名前と代表点です。住所の先頭から市区町村を切り出すのに使います。
 
-  - 名前の中の全角の英数字・記号は半角に正規化しています
-  - 人口は令和2年国勢調査の値です
+    - 名前の中の全角の英数字・記号は半角に正規化しています
+    - 人口は令和2年国勢調査の値です
+  en: |-
+    Names and representative points of cities, wards, towns, and villages nationwide (including wards of designated cities). Used to split the municipality off the beginning of an address.
+
+    - Full-width alphanumeric characters and symbols in names are normalized to half-width.
+    - Population is from the 2020 Census.
 topics:
   - 住所
   - ジオコーディング
