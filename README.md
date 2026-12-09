@@ -218,8 +218,9 @@ pnpm self-host
 | `small_area` | 国勢調査の小地域の名前と代表点。`/v1/codes` が読む |
 | `city_history` | 1970 年 4 月以降の市区町村コード（今は無いものを含む）と、その区域を引き継いだ今の市区町村（政令指定都市の区は市にまとめる）。`/v1/codes` が旧市区町村のコードを引くのと、統計を今の市区町村に組み替えるのに読む |
 | `index_number` | 住所の照合に使う番号の索引のうち、町字の表に無い番号の点（番号を振る区域で引く地番、地番の親番、位置参照情報の街区・地番）。区域・番号・出典ごとに 1 行 |
+| `index_residence_exact` | 完全一致で補完する住居番号の点。中野区の住居表示台帳図から、既存の街区に照合でき、住居番号と位置が一意な点を収録 |
 
-住居表示・地番のテーブルと番号の索引（`residential_address`・`parcel`・`index_number`）は市区町村（`local_government_code`）ごと、町字のテーブルと照合の区域（`town`・`index_area`）は都道府県（`prefecture_code`）ごと、町名の索引（`index_town_name`）は名前の 1 文字目の文字コードを 64 で割った余り（`name_bucket`）ごと、コードの対応（`code_link`）は体系とコードの頭 2 桁（`system`・`code_prefix`）ごと、小地域（`small_area`）は都道府県ごとにファイルを分けてある。ファイルの中は、町字のテーブルと `index_area` は `local_government_code` の順、住居表示・地番のテーブルは町字ごとのキーの順、`index_number` は `area_id` の順、`index_town_name` は `name_key` の順に並べてある。市区町村や町字で絞って読むと、Parquet のフッターの統計から当たる行グループだけを読めばよい。行グループの大きさは `dbt_project.yml` で決めている。座標は `geometry` ではなく `longitude` / `latitude` の数値の列で持つ。
+住居表示・地番のテーブルと番号の索引（`residential_address`・`parcel`・`index_number`・`index_residence_exact`）は市区町村（`local_government_code`）ごと、町字のテーブルと照合の区域（`town`・`index_area`）は都道府県（`prefecture_code`）ごと、町名の索引（`index_town_name`）は名前の 1 文字目の文字コードを 64 で割った余り（`name_bucket`）ごと、コードの対応（`code_link`）は体系とコードの頭 2 桁（`system`・`code_prefix`）ごと、小地域（`small_area`）は都道府県ごとにファイルを分けてある。ファイルの中は、町字のテーブルと `index_area` は `local_government_code` の順、住居表示・地番のテーブルは町字ごとのキーの順、`index_number` と `index_residence_exact` は `area_id` の順、`index_town_name` は `name_key` の順に並べてある。市区町村や町字で絞って読むと、Parquet のフッターの統計から当たる行グループだけを読めばよい。行グループの大きさは `dbt_project.yml` で決めている。座標は `geometry` ではなく `longitude` / `latitude` の数値の列で持つ。
 
 `town` の列のうち、照合の規則にかかわるものは次のとおり。
 

@@ -56,6 +56,8 @@ export const CHIBAN_MAP_ATTRIBUTION =
   "市区町村が公開した「地番参考図」を加工して作成（市区町村ごとの出典と利用条件: https://github.com/queria-io/dataset-municipalities ）";
 export const PARCEL_MATCH_ATTRIBUTION =
   "市区町村が公開した地番図と「登記所備付地図データ」（法務省）を加工して作成（市区町村ごとの出典と利用条件: https://github.com/queria-io/dataset-municipal-chibanzu ）";
+export const NAKANO_RESIDENCE_ATTRIBUTION =
+  "中野区の「住居表示台帳図」（https://www2.wagmap.jp/nakanodatamap/OpenData?mids=67 、CC BY 4.0: https://creativecommons.org/licenses/by/4.0/ ）を加工して作成";
 export const ESTIMATED_PARCELS_ATTRIBUTION =
   "「登記所備付地図データ」（法務省）を加工して作成。筆の位置は「国土地理院最適化ベクトルタイル」（国土地理院）の建物と道路に合わせて推定";
 export const SMALL_AREA_ATTRIBUTION =

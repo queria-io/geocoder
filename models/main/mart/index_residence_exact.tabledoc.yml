@@ -1,0 +1,39 @@
+$schema: https://tabledoc.queria.io/schemas/table/v1.json
+title: 完全一致で補完する住居番号
+description: |
+  中野区が公開した「住居表示台帳図」（CC BY 4.0）の住居番号点を、デジタル庁の「アドレス・ベース・レジストリ」の町字・街区に照合して作成しました。
+  町字と番・号・枝番がすべて一致し、既存の番号で住所の残り全体に照合できないときに使います。
+topics:
+  - 住所
+  - ジオコーディング
+sources: [dataset, tokyo_nakano]
+columns:
+  - name: area_id
+    title: 区域の番号
+    description: "index_area の area_id。この順に並ぶ"
+  - name: local_government_code
+    title: 全国地方公共団体コード
+    description: "6桁（検査数字あり）"
+    entity: city
+  - name: num
+    title: 番号
+    description: "街区符号・住居番号・枝番を「-」で連結したもの（「12-3-1」）"
+  - name: point_type
+    title: 点の種類
+    description: "residence_number は住居番号点"
+  - name: source
+    title: 出典
+    description: "tokyo_nakano は中野区の住居表示台帳図を加工した住居番号点（CC BY 4.0）"
+  - name: rank
+    title: 優先順
+    description: "point_priority の rank"
+  - name: street_address_id
+    title: 町字ID
+    description: "照合した ABR の町字ID"
+  - name: block_id
+    title: 街区ID
+    description: "住居番号点を照合した ABR の街区ID"
+  - name: longitude
+    title: 経度
+  - name: latitude
+    title: 緯度

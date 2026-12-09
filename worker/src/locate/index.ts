@@ -49,6 +49,9 @@ export const MATCH_NUMBER_COLUMNS = [
   "lat",
 ];
 
+export type MatchExactResidenceRow = MatchNumberRow & { blk_id: string | null };
+export const MATCH_RESIDENCE_EXACT_COLUMNS = [...MATCH_NUMBER_COLUMNS, "blk_id"];
+
 /** 区域の名前 (正規化したもの) ごとの、区域の行の番号と町字 ID */
 export type CityIndex = {
   areas: ReadonlyMap<string, Area>;
@@ -90,7 +93,12 @@ export const cityIndex = (rows: readonly MatchAreaRow[]): CityIndex => {
   return { areas, areaIds, machiazaIds };
 };
 
-type Loaded = { rsdt: RsdtdspRow[]; parcel: ParcelRow[]; numbers: MatchNumberRow[] };
+type Loaded = {
+  rsdt: RsdtdspRow[];
+  parcel: ParcelRow[];
+  numbers: MatchNumberRow[];
+  exactResidences?: MatchExactResidenceRow[];
+};
 
 const RESIDENTIAL = new Set(["rsdt", "block"]);
 
@@ -100,7 +108,7 @@ const RESIDENTIAL = new Set(["rsdt", "block"]);
  * 住居表示の町字にも地番の点があり、番号が同じでも別の場所を指す。
  * 点の無い地番は、点のある親の番号 (住居表示の点を除く) の点を使う
  */
-export const numbersOf = ({ rsdt, parcel, numbers }: Loaded): Numbers => {
+export const numbersOf = ({ rsdt, parcel, numbers, exactResidences = [] }: Loaded): Numbers => {
   const residential = rsdt.length > 0 || numbers.some((r) => r.point_type === "block");
   const order = (p: NumberPoint) =>
     residential && !RESIDENTIAL.has(p.pointType) ? p.rank + 100 : p.rank;
@@ -190,5 +198,27 @@ export const numbersOf = ({ rsdt, parcel, numbers }: Loaded): Numbers => {
     return [[key, p] as const];
   });
   for (const [key, p] of borrowed) if (!points.has(key)) points.set(key, p);
-  return { has: rsdt.length + parcel.length + numbers.length > 0, points };
+  // 完全一致で補完する住居番号は、番号の読み飛ばしや親番の照合には使わない。
+  const exact = new Map<string, NumberPoint>();
+  for (const r of exactResidences) {
+    const parts = r.num.split("-");
+    const key = numberKey(parts);
+    const rank = Number(r.rank);
+    if (rank < (exact.get(key)?.rank ?? Infinity)) {
+      exact.set(key, {
+        rank,
+        point: [r.lng, r.lat],
+        machiazaId: r.machiaza_id,
+        ...(r.blk_id === null ? {} : { ids: { blk_id: r.blk_id } }),
+        pointType: r.point_type,
+        source: r.source,
+        parts,
+      });
+    }
+  }
+  return {
+    has: rsdt.length + parcel.length + numbers.length > 0,
+    points,
+    exactResidences: exact.size > 0 ? exact : undefined,
+  };
 };

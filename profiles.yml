@@ -70,3 +70,7 @@ geocoder:
           alias: municipal_chibanzu
           is_ducklake: true
           read_only: true
+        - path: "ducklake:{{ env_var('UPSTREAM_TOKYO_NAKANO', 'https://data.queria.io/datasets/queria/tokyo_nakano/metadata.db') }}"
+          alias: tokyo_nakano
+          is_ducklake: true
+          read_only: true

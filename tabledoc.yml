@@ -4,7 +4,7 @@ title: ジオコーダー用 住所マスタ
 description: |-
   住所の文字列と座標・地域コードを相互に引くための住所マスタです。Queria のジオコーダー（geocoder.queria.io）がこのテーブルを読みます。
 
-  出典：「アドレス・ベース・レジストリ」（デジタル庁）、「国勢調査 町丁・字等別境界データ」（総務省統計局）、「街区レベル位置参照情報」（国土交通省）、「地番参考図」（各市区町村）、「郵便番号データ」（日本郵便）。Queria が加工したものです。
+  出典：「アドレス・ベース・レジストリ」（デジタル庁）、「国勢調査 町丁・字等別境界データ」（総務省統計局）、「街区レベル位置参照情報」（国土交通省）、「地番参考図」（各市区町村）、「住居表示台帳図」（中野区、CC BY 4.0）、「郵便番号データ」（日本郵便）。Queria が加工したものです。
 image: cover.png
 topics:
   - 住所
@@ -41,6 +41,9 @@ sources:
   - id: municipal_chibanzu
     title: 自治体の地番図と登記所備付地図の筆の対応（Queria）
     url: https://github.com/queria-io/dataset-municipal-chibanzu
+  - id: tokyo_nakano
+    title: 住居表示台帳図（中野区、CC BY 4.0）
+    url: https://www2.wagmap.jp/nakanodatamap/OpenData?mids=67
   - id: download
     title: 郵便番号データ（日本郵便）
     url: https://www.post.japanpost.jp/zipcode/download.html

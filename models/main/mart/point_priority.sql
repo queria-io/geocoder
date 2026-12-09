@@ -11,6 +11,8 @@ SELECT * FROM (VALUES
     -- 点の種類で決める (worker/src/locate/result.ts の LEVEL)
     ('land_number',        'estimated_parcels', 2, 3, DATE '2026-12-08'),
     ('residence_number',   'address_br', 2, 47,   DATE '2026-11-01'),
+    -- 中野区の台帳図は ABR の住居番号点が無い住所に使う。地価公示の誤差は未計測
+    ('residence_number',   'tokyo_nakano', 3, NULL, NULL),
     -- 市区町村が公開した地番図の筆の重心。ABR に点の無い筆だけに作る (ABR と重なる筆では中央値 1〜3m の差)。
     -- 未計測なので推定位置と同じ順位にする。同じ筆に推定位置と両方は並ばない (地番図を先にする、extra_parcel)
     ('land_number',        'municipal_chiban', 2, NULL, NULL),

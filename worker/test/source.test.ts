@@ -10,6 +10,7 @@ describe("fromManifest", () => {
     expect(r.version).toBe("v1");
     expect(r.tables.town).toEqual(["geo/t.parquet"]);
     expect(r.tables.parcel).toEqual([]);
+    expect(r.tables.match_residence_exact).toEqual([]);
   });
 });
 
@@ -29,6 +30,23 @@ describe("fromVersion", () => {
     expect(r.version).toBe("geocoder-20261101-01a196c3");
     expect(r.tables.parcel).toEqual(["root/data/main/p1.parquet", "root/data/main/p2.parquet"]);
     expect(r.tables.town).toEqual([]);
+  });
+
+  it("住居番号の補完用ファイルは通常の番号索引と別に、市区町村ごとに選ぶ", () => {
+    const path = "main/index_residence_exact/local_government_code=131148/0.parquet";
+    const r = fromVersion(
+      "root/",
+      version("data/", {
+        "main.index_residence_exact": { files: [{ path }] },
+      }),
+    );
+    expect(r.tables.match_number).toEqual([]);
+    expect(filesFor(r.tables.match_residence_exact, { local_government_code: "131148" })).toEqual([
+      "root/data/" + path,
+    ]);
+    expect(filesFor(r.tables.match_residence_exact, { local_government_code: "131016" })).toEqual(
+      [],
+    );
   });
 
   it("tables.json にファイルの大きさとフッターの長さがあれば、キーごとに持つ", () => {

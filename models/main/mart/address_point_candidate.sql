@@ -33,6 +33,10 @@ SELECT * FROM (
         latitude
     FROM {{ ref('residential_address') }}
     UNION ALL
+    -- 住居表示の号 (中野区)
+    SELECT local_government_code, street_address_id, true, number, 'residence_number', 'tokyo_nakano', longitude, latitude
+    FROM {{ ref('nakano_residence') }}
+    UNION ALL
     -- 地番 (アドレス・ベース・レジストリ)
     SELECT local_government_code, street_address_id, false, land_number, 'land_number', 'address_br', longitude, latitude
     FROM {{ land_number_parts(ref('parcel')) }}

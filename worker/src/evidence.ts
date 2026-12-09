@@ -31,6 +31,7 @@ export type EvidencePoint = {
     | "estimated_parcels"
     | "municipal_chiban"
     | "municipal_chibanzu"
+    | "tokyo_nakano"
     | null;
   /** 点の種類 */
   point_type:
@@ -92,17 +93,13 @@ export const locateSteps = (found: Located): Step[] => [
 const NUMBER_POINT_TYPES = ["rsdt", "block", "parcel", "parcel_parent", "history"] as const;
 
 /** 番号の点の出典 (point_priority の source) ごとのデータセット */
-const DATASETS: Partial<
-  Record<
-    string,
-    "address_br" | "nlftp" | "estimated_parcels" | "municipal_chiban" | "municipal_chibanzu"
-  >
-> = {
+const DATASETS: Partial<Record<string, NonNullable<EvidencePoint["dataset"]>>> = {
   abr: "address_br",
   isj: "nlftp",
   estimated: "estimated_parcels",
   chiban_map: "municipal_chiban",
   parcel_match: "municipal_chibanzu",
+  tokyo_nakano: "tokyo_nakano",
 };
 
 /** 区域の照合で取った点の出典 */
