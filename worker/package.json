@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "deploy": "pnpm build && wrangler deploy",
+    "deploy:stg": "pnpm build && wrangler deploy --env stg",
     "dev": "pnpm build:web && wrangler dev -c wrangler.dev.jsonc",
     "self-host": "pnpm build:web && wrangler deploy -c wrangler.self-host.jsonc",
     "mirror": "uvx --from 'fdl-cli[s3]>=0.45.1' fdl mirror https://data.queria.io/datasets/queria/geocoder/ s3://${R2_BUCKET:-geocoder-data}/datasets/queria/geocoder/",
