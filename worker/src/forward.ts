@@ -46,7 +46,9 @@ import {
   cityIndex,
   MATCH_AREA_COLUMNS,
   MATCH_NUMBER_COLUMNS,
+  MATCH_RESIDENCE_EXACT_COLUMNS,
   type MatchAreaRow,
+  type MatchExactResidenceRow,
   type MatchNumberRow,
 } from "./locate/index";
 import { atPref, type LocateDeps, locateIn, resultOf } from "./locate/result";
@@ -115,6 +117,7 @@ const KEEP: Record<KeyedTable, { sortKey: string; columns: string[] }> = {
   town: { sortKey: "lg_code", columns: TOWN_COLUMNS },
   match_area: { sortKey: "lg_code", columns: MATCH_AREA_COLUMNS },
   match_number: { sortKey: "area_id", columns: MATCH_NUMBER_COLUMNS },
+  match_residence_exact: { sortKey: "area_id", columns: MATCH_RESIDENCE_EXACT_COLUMNS },
   rsdtdsp: { sortKey: "machiaza_key", columns: RSDTDSP_COLUMNS },
   parcel: { sortKey: "machiaza_key", columns: PARCEL_COLUMNS },
   town_name: { sortKey: "name_key", columns: TOWN_NAME_COLUMNS },
@@ -130,7 +133,13 @@ const KEEP: Record<KeyedTable, { sortKey: string; columns: string[] }> = {
 };
 
 /** 町字が決まった後に読む表 (市区町村ごとのファイル) */
-const AFTER_TOWN: readonly KeyedTable[] = ["match_area", "match_number", "rsdtdsp", "parcel"];
+const AFTER_TOWN: readonly KeyedTable[] = [
+  "match_area",
+  "match_number",
+  "match_residence_exact",
+  "rsdtdsp",
+  "parcel",
+];
 
 /** 市区町村 lgCode の行が入るファイル。市区町村ごとの表と、都道府県ごとの表のどちらでも選べる */
 const cityPart = (lgCode: string): Partition => ({
@@ -221,7 +230,7 @@ const build = async (opener: Opener, { tables }: Resolved, prefetch: boolean): P
     return p;
   };
   const open = (name: TableName, want: Partition, files: Files) =>
-    Promise.all(filesFor(tables[name], want).map((k) => openOnce(files, k)));
+    Promise.all(filesFor(tables[name] ?? [], want).map((k) => openOnce(files, k)));
   const first = opener.files();
   const [city, pref] = await Promise.all([open("city", {}, first), open("pref", {}, first)]);
   const cities = (await Promise.all(city.map((t) => readTable<CityTableRow>(t, CITY_COLUMNS))))
@@ -384,6 +393,7 @@ const session = (built: Built): Session => {
   const rsdt = byMachiaza<RsdtdspRow>("rsdtdsp");
   const parcels = byMachiaza<ParcelRow>("parcel");
   const numbers = rowsOf<MatchNumberRow, number>(built, "match_number", files);
+  const residences = rowsOf<MatchExactResidenceRow, number>(built, "match_residence_exact", files);
   const areaRows = rowsOf<MatchAreaRow, string>(built, "match_area", files);
   const areas = once(async (lgCode: string) =>
     cityIndex(await areaRows(cityPart(lgCode), [lgCode])),
@@ -407,6 +417,7 @@ const session = (built: Built): Session => {
     locate: {
       index: areas,
       numbers: (lgCode, ids) => numbers(cityPart(lgCode), ids),
+      exactResidences: (lgCode, ids) => residences(cityPart(lgCode), ids),
       rsdt,
       parcels,
       town,
