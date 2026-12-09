@@ -11,9 +11,9 @@ SELECT
     -- 地番は本番・枝番・枝番の枝番を「-」でつないだ 1 つの文字列 (「45-11」)
     concat_ws(
         '-',
-        {{ full_width_katakana('p.prc_num1') }},
-        {{ full_width_katakana('p.prc_num2') }},
-        {{ full_width_katakana('p.prc_num3') }}
+        {{ full_width_katakana('p.land_number_1') }},
+        {{ full_width_katakana('p.land_number_2') }},
+        {{ full_width_katakana('p.land_number_3') }}
     ) AS land_number,
     ST_X(p.geometry) AS longitude,
     ST_Y(p.geometry) AS latitude

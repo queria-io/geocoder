@@ -46,7 +46,7 @@ columns:
     description: "登記所備付地図の市区町村コード（5桁）"
   - name: file
     title: ファイル名
-    description: "筆が載っている地図 XML のファイル名。geospatial の chizu.parcel と file・fude_id で結合する"
+    description: "筆が載っている地図 XML のファイル名。geospatial の cadastral_maps.parcels の file・parcel_id と、この表の file・fude_id で結合する"
   - name: fude_id
     title: 筆ID
     description: "地図 XML の中の筆の ID。ファイルの中だけで一意"

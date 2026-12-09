@@ -6,14 +6,14 @@ description:
   ja: |-
     町字・郵便番号・小地域・3 次メッシュのコードの対応です。1 行が、あるコードの区域と重なる別の体系のコードの 1 組です。ジオコーダーがコードに対応する他のコードを取得するのに使います。
 
-    - 対応は japan_address_code の town_small_area・town_postal_code・town_mesh・small_area_mesh と同じです。どちらのコードからでも取得できるよう、両方向の行があります
+    - 対応は japan_address_code の town_small_areas・town_postal_codes・town_meshes・small_area_meshes と同じです。どちらのコードからでも取得できるよう、両方向の行があります
     - 郵便番号は、町字マスタの番号と、町域名が一致したか町域が細分されていて全部同じ番号のものだけを使います
     - 形の無い小字のメッシュは、同じ大字・町のメッシュを使い、share は空です
     - 郵便番号と小地域・3 次メッシュは直接の対応表が無いので、町字を経由した組を持ちます。share は空です
   en: |-
     The correspondence between codes of street addresses, postal codes, small areas, and 3rd-order mesh. Each row is a pair of one code and a code of a different system whose area overlaps it. The geocoder uses it to look up the other codes that correspond to a code.
 
-    - The correspondence is the same as `town_small_area`, `town_postal_code`, `town_mesh`, and `small_area_mesh` in japan_address_code. There are rows for both directions.
+    - The correspondence is the same as `town_small_areas`, `town_postal_codes`, `town_meshes`, and `small_area_meshes` in japan_address_code. There are rows for both directions.
     - For postal codes, only those whose town name matches the street address master, or where the town area is subdivided and all parts have the same postal code, are used.
     - For small sections without a shape, the mesh of the same larger section or town is used, and `share` is empty.
     - There is no direct correspondence table between postal codes and small areas or 3rd-order mesh, so pairs are derived through street addresses. `share` is empty.

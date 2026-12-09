@@ -10,7 +10,7 @@ c = duckdb.connect()
 c.sql("INSTALL spatial; LOAD spatial; INSTALL ducklake; INSTALL httpfs")
 c.sql(f"ATTACH 'ducklake:{data}/e_stat/metadata.db' AS e_stat (READ_ONLY)")
 c.sql("""CREATE TABLE areas AS
-  SELECT CAST(key_code AS VARCHAR) AS code, geometry FROM e_stat.boundary.small_area""")
+  SELECT CAST(key_code AS VARCHAR) AS code, geometry FROM e_stat.boundary.small_area_boundaries""")
 c.sql(f"""
 COPY (
   WITH picked AS (SELECT * FROM areas USING SAMPLE {n} ROWS (reservoir, 7)),

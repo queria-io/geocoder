@@ -67,7 +67,7 @@ curl -s https://geocoder.queria.io/v1/codes/postal_code/1020094
 | `city` | 全国地方公共団体コード（5 桁か、検査数字つきの 6 桁） |
 | `mesh_1km` | 標準地域メッシュ（3 次、8 桁） |
 
-- 対応は japan_address_code の対応表（町字と小地域・郵便番号・3 次メッシュ、小地域と 3 次メッシュ）と同じ。郵便番号と小地域・3 次メッシュは直接の対応表が無いので、町字を経由した組を返す（`share` は null）
+- 対応は japan_address_code の対応表（`address` スキーマの町字と小地域・郵便番号・3 次メッシュ、小地域と 3 次メッシュ）と同じ。郵便番号と小地域・3 次メッシュは直接の対応表が無いので、町字を経由した組を返す（`share` は null）
 - 郵便番号は、ABR の町字マスタの番号と、町域名が一致したか町域が細分されていて全部同じ番号のものだけを使う。町域名の前方一致で当てた番号と、市区町村全体の番号（「以下に掲載がない場合」）は返さない
 - `share` は、渡したコードの区域のうち、そのコードの区域に入る割合（面積か、町字と小地域の対応の種類から）。分からなければ null
 - 市区町村は名前と代表点と、コードの履歴（`history`）を返す。1970 年 4 月以降に合併などで使われなくなったコードも引け、区域を引き継いだ今の市区町村が `history.current` に、この市区町村が引き継いだ旧市区町村が `history.former` に入る
@@ -111,8 +111,8 @@ GROUP BY h.current_local_government_code
 
 ```sql
 -- 東京都千代田区紀尾井町1-3 の small_area_code は 131010100
-SELECT key_code, city_name, area_name, jinko, setai
-FROM e_stat.boundary.small_area
+SELECT key_code, city_and_county, area_name, population, households
+FROM e_stat.boundary.small_area_boundaries
 WHERE key_code = '131010100'
 ```
 
@@ -229,7 +229,7 @@ pnpm self-host
 - `has_chome`: この町字か同じ大字・町のどれかに丁目があれば true。町名のすぐ後の数字を丁目と読むかどうかに使う
 - `land_numbering_street_address_id`: この町字の地番が振られている町字。小字が起番でなければ大字・町の町字 ID
 - `is_parcel_unique`: `land_numbering_street_address_id` の町字の中で地番が 1 つに決まれば true。false は小字ごとに地番が振られた大字・町で、小字を省いた地番の住所は当てない
-- `postal_code`: ABR の町字マスタの値。無ければ japan_address_code の `town_postal_code` で町域名が一致し、町字に 1 つに決まる番号
+- `postal_code`: ABR の町字マスタの値。無ければ japan_address_code の `town_postal_codes` で町域名が一致し、町字に 1 つに決まる番号
 - `small_area_code`: 代表点が入る国勢調査の小地域。町字と小地域は 1 対 1 ではない
 - `displayed_address_flag`: 住居表示を実施した町字なら true
 - `land_numbering`: 地番がこの町字自身に振られていれば `here`、別の町字（`land_numbering_street_address_id`）に振られていれば `elsewhere`

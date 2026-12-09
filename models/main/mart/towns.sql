@@ -13,7 +13,7 @@ WITH town AS (
         {{ kanji_numerals("regexp_replace(larger_section_town, '^大字', '') || coalesce(chome, '')") }} AS isj_name
     FROM {{ ref('stg_address_br_town') }}
     -- 状態フラグ 3 は存在しない町字
-    WHERE status_flg <> '3'
+    WHERE confirmation_status_code <> '3'
     QUALIFY row_number() OVER (
         PARTITION BY local_government_code, street_address_id ORDER BY displayed_address_flag DESC, effective_date DESC NULLS LAST
     ) = 1
@@ -147,11 +147,11 @@ small_area AS (
 -- 町域名が一致したもの (name)、町域が細分されていて全部同じ番号のもの (sub)、ABR の番号 (abr) だけを使い、
 -- 町字 1 つに番号が 1 つに決まるものに限る。町域名の前方一致 (prefix) と市区町村全体の番号 (city) は使わない
 postal AS (
-    SELECT local_government_code, street_address_id, any_value(zipcode) AS postal_code
+    SELECT local_government_code, street_address_id, any_value(postal_code) AS postal_code
     FROM {{ ref('stg_japan_address_code_town_postal_code') }}
     WHERE match_type IN ('abr', 'name', 'sub')
     GROUP BY local_government_code, street_address_id
-    HAVING count(DISTINCT zipcode) = 1
+    HAVING count(DISTINCT postal_code) = 1
 )
 SELECT
     t.local_government_code,
@@ -164,7 +164,7 @@ SELECT
     {{ half_width('t.larger_section_town') }} AS larger_section_town,
     {{ half_width('t.chome') }} AS chome,
     {{ half_width('t.small_administrative_unit') }} AS small_administrative_unit,
-    t.koaza_aka_code = '2' AS is_kyoto_street,
+    t.small_administrative_unit_common_name_code = '2' AS is_kyoto_street,
     {{ half_width('t.street_address_qualifier') }} AS street_address_qualifier,
     t.chome IS NOT NULL OR t.larger_section_town LIKE '%丁目' OR h.larger_section_town IS NOT NULL AS has_chome,
     coalesce(c.residence_count, 0)::INTEGER AS residence_count,

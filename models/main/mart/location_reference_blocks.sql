@@ -19,7 +19,7 @@ WITH town AS (
         larger_section_town || coalesce({{ chome_kanji('chome') }}, '') AS raw_name,
         small_administrative_unit AS raw_koaza
     FROM {{ ref('stg_address_br_town') }}
-    WHERE status_flg <> '3' AND larger_section_town IS NOT NULL
+    WHERE confirmation_status_code <> '3' AND larger_section_town IS NOT NULL
 ),
 block AS (
     -- 番号に全角の数字が混じる行がある (「２１」)。ジオコーダーは半角で引くのでそろえる

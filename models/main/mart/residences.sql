@@ -9,7 +9,7 @@ SELECT
     residence_branch_id,
     block_number,
     -- 住居番号と枝番を「-」でつないだ 1 つの文字列 (「3-2」)
-    rsdt_num || coalesce('-' || rsdt_num2, '') AS residence_number,
+    residence_number || coalesce('-' || residence_branch_number, '') AS residence_number,
     ST_X(geometry) AS longitude,
     ST_Y(geometry) AS latitude
 FROM {{ ref('stg_address_br_rsdtdsp_rsdt') }}

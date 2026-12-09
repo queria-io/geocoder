@@ -2,7 +2,7 @@
 
 -- 町字ごとの、登記所備付地図の筆の数を parcel_coverages の区分ごとに数えたもの。地図で町字 (小地域) と市区町村を塗るために使う。
 -- 町字に結び付かない筆 (reason が town_unmatched) は street_address_id が NULL の行に市区町村ごとにまとめる。
--- small_area_code は町字と最も重なる小地域 (japan_address_code の対応表の town_share が最大のもの)
+-- small_area_code は町字と最も重なる小地域 (japan_address_code の town_small_areas の town_share が最大のもの)
 WITH small_area AS (
     SELECT local_government_code, street_address_id, small_area_code
     FROM {{ ref('stg_japan_address_code_town_small_area') }}

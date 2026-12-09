@@ -31,7 +31,7 @@ columns:
     description: "筆の大字・小字・丁目の名前で検索した町字。1 つに決まらないときは NULL"
   - name: city_code
     title: 原典の市区町村コード
-    description: "登記所備付地図の市区町村コード（5桁）。geospatial の chizu.parcel と city_code・file・fude_id で結合する"
+    description: "登記所備付地図の市区町村コード（5桁）。geospatial の cadastral_maps.parcels の city_code・file・parcel_id と、この表の city_code・file・fude_id で結合する"
   - name: file
     title: ファイル名
     description: "筆が載っている地図 XML のファイル名"

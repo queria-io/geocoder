@@ -12,7 +12,7 @@ WITH former AS (
         m.prefecture_code,
         m.county_or_city,
         m.suffix,
-        m.current_lg_code,
+        m.current_local_government_code,
         unnest(m.name_variants) AS variant
     FROM {{ ref('stg_codh_municipality') }} m
     WHERE NOT m.is_current
@@ -20,7 +20,7 @@ WITH former AS (
 successor AS (
     SELECT
         f.*,
-        coalesce(o.current_lg_code, f.current_lg_code) AS local_government_code,
+        coalesce(o.current_local_government_code, f.current_local_government_code) AS local_government_code,
         coalesce(o.past_share, 1.0) AS share
     FROM former f
     LEFT JOIN {{ ref('stg_codh_current_overlap') }} o
