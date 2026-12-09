@@ -7,13 +7,17 @@
 -- 正引きと同じく、地番図の重心が ABR の点から 30m を超えてずれる市区町村 (municipal_map_misaligned) は入れない。
 -- 形は ST_MakeValid で直してから重ねる。差を取った残りは多角形の部分だけを持つ
 -- Worker は市区町村と 1km メッシュのファイルを丸ごと読むので、区画の外接矩形が掛かる 1km メッシュごとに行を持つ
-WITH matched AS (
-    SELECT m.* REPLACE (ST_MakeValid(m.geometry) AS geometry)
+WITH one_to_one AS (
+    -- 区画と筆のどちらから見ても 1 対 1 のものだけ。形の無い区画も数に入れてから、形の無いものを落とす
+    SELECT m.*
     FROM {{ ref('stg_municipal_chibanzu_parcel_match') }} m
-    WHERE m.geometry IS NOT NULL
-    -- 区画と筆のどちらから見ても 1 対 1 のものだけ
     QUALIFY count(*) OVER (PARTITION BY m.source_id, m.source_row) = 1
         AND count(*) OVER (PARTITION BY m.file, m.fude_id) = 1
+),
+matched AS (
+    SELECT m.* REPLACE (ST_MakeValid(m.geometry) AS geometry)
+    FROM one_to_one m
+    WHERE m.geometry IS NOT NULL
 ),
 city AS (
     SELECT c.local_government_code
@@ -38,18 +42,22 @@ other AS (
         AND NOT ST_Touches(p.geometry, o.geometry)
     GROUP BY p.source_id, p.source_row
 ),
--- 地番図のある市区町村ごとの範囲。全国の公共座標の筆から、この範囲に代表点のある筆だけを見る。
--- 川や道の長い筆は代表点が区画から離れるので、範囲は 0.05 度 (5km ほど) 広げる
+-- 地番図のある市区町村ごとの範囲。全国の公共座標の筆から、外接矩形がこの範囲と重なる筆だけを見る
+-- (川や道の長い筆は代表点が区画から離れるので、代表点ではなく形の外接矩形で絞る)
 extent AS (
-    SELECT city_code, min(ST_XMin(geometry)) - 0.05 AS x0, max(ST_XMax(geometry)) + 0.05 AS x1,
-        min(ST_YMin(geometry)) - 0.05 AS y0, max(ST_YMax(geometry)) + 0.05 AS y1
+    SELECT city_code, min(ST_XMin(geometry)) AS x0, max(ST_XMax(geometry)) AS x1,
+        min(ST_YMin(geometry)) AS y0, max(ST_YMax(geometry)) AS y1
     FROM placed
     GROUP BY city_code
 ),
 nearby_official AS (
     SELECT ST_MakeValid(o.geometry) AS geometry
     FROM {{ ref('stg_geospatial_chizu_parcel_shape') }} o
-    WHERE EXISTS (SELECT 1 FROM extent e WHERE o.lng BETWEEN e.x0 AND e.x1 AND o.lat BETWEEN e.y0 AND e.y1)
+    WHERE EXISTS (
+        SELECT 1 FROM extent e
+        WHERE ST_XMin(o.geometry) <= e.x1 AND ST_XMax(o.geometry) >= e.x0
+            AND ST_YMin(o.geometry) <= e.y1 AND ST_YMax(o.geometry) >= e.y0
+    )
 ),
 -- 公共座標の登記所備付地図の筆と内側で重なるところ
 official AS (

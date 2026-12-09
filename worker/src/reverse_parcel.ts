@@ -67,7 +67,7 @@ export const EDGE_M = 0.01;
 
 const M_PER_DEG = 111_320;
 
-/** 点から線分までの距離 (m)。数 m の比べ合いなので正距円筒で近似する */
+/** 点から線分までの距離 (m)。数 m の距離の比較なので正距円筒で近似する */
 const segmentM = (lng: number, lat: number, a: readonly number[], b: readonly number[]): number => {
   const kx = M_PER_DEG * Math.cos((lat * Math.PI) / 180);
   const [ax, ay] = [(a[0] - lng) * kx, (a[1] - lat) * M_PER_DEG];
