@@ -10,5 +10,6 @@
   "match_number": "main.index_number",
   "code_link": "code.code_link",
   "small_area": "code.small_area",
-  "city_history": "code.city_history"
+  "city_history": "code.city_history",
+  "reverse_parcel": "main.reverse_parcel"
 }

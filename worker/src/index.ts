@@ -50,6 +50,7 @@ import {
   ErrNoCodeTables,
   geocode,
   nearby,
+  parcelNear,
   type ForwardEnv,
 } from "./forward";
 import { autocomplete } from "./autocomplete";
@@ -246,7 +247,46 @@ const ReverseCodes = z
   })
   .openapi("ReverseCodes");
 
-const REVERSE_INCLUDES = ["address", "codes"] as const;
+const REVERSE_INCLUDES = ["address", "codes", "parcel"] as const;
+
+const ReverseParcel = z
+  .object({
+    land_number: z.string().openapi({
+      description: "登記所備付地図 (法務省) の地番。原典のまま (「27-16」)",
+      example: "27-16",
+    }),
+    larger_section_town: z
+      .string()
+      .nullable()
+      .openapi({ description: "登記所備付地図の大字・町。原典のまま" }),
+    chome: z
+      .string()
+      .nullable()
+      .openapi({ description: "登記所備付地図の丁目。原典のまま (全角数字)。無ければ null" }),
+    small_administrative_unit: z.string().nullable().openapi({
+      description:
+        "登記所備付地図の小字。原典に無ければ null。null は小字が無いことを意味しない (ほかのデータから補わない)。null のときは、大字・丁目・地番だけで完全な所在地とはみなさない",
+    }),
+    registry_map: z
+      .object({
+        file: z.string().openapi({ description: "筆が載っている地図 XML のファイル名" }),
+        fude_id: z.string().openapi({ description: "地図 XML の中の筆の ID" }),
+        url: z
+          .string()
+          .nullable()
+          .openapi({ description: "登記所備付地図 (法務省) の配布ファイルの URL" }),
+      })
+      .openapi({ description: "対応する登記所備付地図の筆" }),
+    municipal_map: z
+      .object({
+        url: z
+          .string()
+          .nullable()
+          .openapi({ description: "市区町村の地番図の案内ページ (出典と利用条件)" }),
+      })
+      .openapi({ description: "点を含んだ市区町村の地番図の区画の出典" }),
+  })
+  .openapi("ReverseParcel");
 
 const ReverseAddress = z
   .object({
@@ -287,6 +327,10 @@ const ReverseResult = z
         "include=address のときだけ。市区町村の中でいちばん近い町字・街区・住居の点の住所。町字の形は見ていないので、境目の近くでは隣の町字になることがある。市区町村に入らなければ null",
     }),
     codes: ReverseCodes.optional().openapi({ description: "include=codes のときだけ" }),
+    parcel: ReverseParcel.nullable().optional().openapi({
+      description:
+        "include=parcel のときだけ。点を含む筆の地番。任意座標系の登記所備付地図の筆に 1 対 1 で対応した市区町村の地番図の区画から引く。点を含む区画がちょうど 1 つで、辺の上でなく、同じ場所に公共座標の登記所備付地図の筆や地番図のほかの区画が重ならず、区画が境界で決めた市区町村 (政令市は区) のものであるときだけ返し、ほかは null。地番図の無い市区町村も null。address は近くの点の住所のままで、この地番に置き換えない",
+    }),
     source: Source,
   })
   .openapi("ReverseResult");
@@ -302,6 +346,7 @@ const reverseRoute = createRoute({
       include: includeParam({
         address: "近くの町字・街区・住居の住所 (address)",
         codes: "都道府県コード・市区町村コード・地域メッシュ (codes)",
+        parcel: "点を含む筆の地番 (parcel)。地番図のある市区町村だけ",
       }),
     }),
   },
@@ -332,7 +377,11 @@ const reverse = async (lat: number, lng: number, groups: ReadonlySet<string>, en
   );
   const lg_code = lgCodeOf(city_code);
   const withAddress = groups.has("address");
-  const address = withAddress && lg_code ? await nearby(env, lg_code, lat, lng) : null;
+  const withParcel = groups.has("parcel");
+  const [address, parcel] = await Promise.all([
+    withAddress && lg_code ? nearby(env, lg_code, lat, lng) : null,
+    withParcel && lg_code ? parcelNear(env, lg_code, meshCodes(lat, lng).mesh_1km, lat, lng) : null,
+  ]);
   return {
     latitude: lat,
     longitude: lng,
@@ -343,12 +392,14 @@ const reverse = async (lat: number, lng: number, groups: ReadonlySet<string>, en
     ...(groups.has("codes")
       ? { codes: { prefecture_code, city_code, ...meshCodes(lat, lng) } }
       : {}),
+    ...(withParcel ? { parcel } : {}),
     source: {
-      dataset: address ? DATASET : null,
+      dataset: address || parcel ? DATASET : null,
       version: versionOf(env.BOUNDARY_TILES_FILE),
       attribution: [
         ...(level === null ? [] : [ATTRIBUTION[level]]),
         ...(address ? [ABR_ATTRIBUTION] : []),
+        ...(parcel ? [PARCEL_MATCH_ATTRIBUTION] : []),
       ],
     },
   };
@@ -1210,7 +1261,7 @@ app.openapi(reverseRoute, async (c) => {
   const { latitude: lat, longitude: lng, include } = c.req.valid("query");
   const groups = parseNames(include, REVERSE_INCLUDES);
   if (groups === null)
-    return fail(c, 400, "include に使えるのは address・codes です", "no-store") as never;
+    return fail(c, 400, "include に使えるのは address・codes・parcel です", "no-store") as never;
   // 鍵は丸めた座標と境界タイルのファイル名から作る。元の URL のままだと書き方の違う同じ座標や
   // 余計なクエリで項目が割れ、タイルを向け替えても古い答えが 1 日残る
   const url = new URL(c.req.url);
@@ -1219,7 +1270,7 @@ app.openapi(reverseRoute, async (c) => {
   cacheUrl.searchParams.set("longitude", String(lng));
   cacheUrl.searchParams.set("tiles", c.env.BOUNDARY_TILES_FILE);
   cacheUrl.searchParams.set("include", [...groups].sort().join(","));
-  if (groups.has("address")) {
+  if (groups.has("address") || groups.has("parcel")) {
     const version = await tryCatchAsync(() => dataVersion(c.env));
     if (!version.ok) {
       console.error("geocoder: reverse", version.error);
