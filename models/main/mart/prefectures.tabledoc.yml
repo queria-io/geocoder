@@ -1,7 +1,12 @@
 $schema: https://tabledoc.queria.io/schemas/table/v1.json
-title: 都道府県
-description: |-
-  都道府県の名前と代表点です。
+title:
+  ja: 都道府県
+  en: Prefectures
+description:
+  ja: |-
+    都道府県の名前と代表点です。
+  en: |-
+    Names and representative points of prefectures.
 topics:
   - 住所
   - ジオコーディング

@@ -1,11 +1,20 @@
 $schema: https://tabledoc.queria.io/schemas/table/v1.json
-title: 町字
-description: |-
-  全国の町字の名前・別名・代表点と、代表点が入る国勢調査の小地域です。住所の文字列を町字に当てるのに使います。
+title:
+  ja: 町字
+  en: Street addresses (machi-aza)
+description:
+  ja: |-
+    全国の町字の名前・別名・代表点と、代表点が入る国勢調査の小地域です。住所の文字列を町字に照合するのに使います。
 
-  - 名前の中の全角の英数字・記号は半角に正規化しています
-  - 代表点の作り方は point_level で分かれます
-  - 町字と小地域は 1 対 1 ではありません。small_area_code は代表点 1 点で決めたものです
+    - 名前の中の全角の英数字・記号は半角に正規化しています
+    - 代表点の作り方は point_level で分かれます
+    - 町字と小地域は 1 対 1 ではありません。small_area_code は代表点 1 点で決めたものです
+  en: |-
+    Names, alternative names, and representative points of street addresses (machi-aza) nationwide, and the Census small area that contains each representative point. Used to match an address string to a street address.
+
+    - Full-width alphanumeric characters and symbols in names are normalized to half-width.
+    - How the representative point is made depends on `point_level`.
+    - Street addresses and small areas are not one to one. `small_area_code` is determined by one representative point.
 topics:
   - 住所
   - 町字
@@ -47,19 +56,19 @@ columns:
     description: "この町字か同じ大字・町に丁目があれば true"
   - name: residence_count
     title: 住居表示の住所の数
-    description: "residential_addresses の表にあるこの町字の行の数。住居表示を実施していない町字は 0"
+    description: "`residential_addresses` テーブルにあるこの町字の行の数。住居表示を実施していない町字は 0"
   - name: parcel_count
     title: 地番の数
-    description: "parcel の表にあるこの町字の地番の数"
+    description: "`parcels` テーブルにあるこの町字の地番の数"
   - name: larger_section_town_alias
     title: 大字・町名の別名
   - name: small_administrative_unit_alias
     title: 小字名の別名
   - name: displayed_address_flag
     title: 住居表示フラグ
-    description: "true は住居表示の町字で、block・residence まで引ける"
+    description: "true は住居表示の町字で、block・residence まで取得できる"
   - name: has_land_numbers
-    title: 一部だけ住居表示
+    title: 地番の住所も残る住居表示の町字
     description: "住居表示の町字に地番の住所も残っていれば true"
   - name: land_numbering
     title: 地番の振り方
@@ -77,12 +86,12 @@ columns:
     title: 効力発生日
   - name: longitude
     title: 経度
-    description: "代表点の経度。元データ (ABR 位置参照拡張) のまま。出どころは point_level"
+    description: "代表点の経度。元データ (ABR 位置参照拡張) のまま。作り方は point_level"
   - name: latitude
     title: 緯度
-    description: "代表点の緯度。元データ (ABR 位置参照拡張) のまま。出どころは point_level"
+    description: "代表点の緯度。元データ (ABR 位置参照拡張) のまま。作り方は point_level"
   - name: point_level
-    title: 代表点の出どころ
+    title: 代表点の作り方
     description: "代表点の作り方（town・parent_town・oaza_mean など）"
   - name: small_area_code
     title: 小地域コード

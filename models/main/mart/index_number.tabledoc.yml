@@ -1,9 +1,16 @@
 $schema: https://tabledoc.queria.io/schemas/table/v1.json
-title: 照合の番号
-description: |
-  住所の照合に使う番号の索引のうち、町字の表（residential_addresses・parcel）に無い番号の点。番号を振る区域で引く地番、地番の親番、
-  位置参照情報（過去の版を含む）の街区・地番を、区域（index_area の area_id）と番号と出典ごとに 1 行持つ。
-  「アドレス・ベース・レジストリ」（デジタル庁）（https://dataset.address-br.digital.go.jp/）と「街区レベル位置参照情報　国土交通省」を加工して作成。
+title:
+  ja: 照合の番号
+  en: Matching numbers
+description:
+  ja: |-
+    住所の照合に使う番号の索引のうち、町字のテーブル（`residential_addresses`・`parcels`）に無い番号の点です。番号を振る区域で検索する地番、地番の親番、位置参照情報（過去の版を含む）の街区・地番を、区域（`index_area` の `area_id`）・番号・出典ごとに 1 行持ちます。
+
+    「アドレス・ベース・レジストリ」（デジタル庁）（https://dataset.address-br.digital.go.jp/）と「街区レベル位置参照情報　国土交通省」を加工して作成しました。
+  en: |-
+    Among the number indexes used for address matching, the points for numbers that are not in the street address tables (`residential_addresses` and `parcels`). One row per area (`area_id` of `index_area`), number, and source, for parcel numbers searched in an area where numbers are assigned, parent numbers of parcel numbers, and blocks and parcel numbers of the location reference information (including past versions).
+
+    Created by processing the "Address Base Registry" (Digital Agency) (https://dataset.address-br.digital.go.jp/) and the "Block-Level Location Reference Information" (Ministry of Land, Infrastructure, Transport and Tourism).
 topics:
   - 住所
   - ジオコーディング
