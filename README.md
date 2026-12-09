@@ -1,6 +1,6 @@
 # Queria Geocoder
 
-日本の住所を緯度・経度と地域コード（市区町村コード・国勢調査の小地域コード・地域メッシュコード）に変えるジオコーダーです。地図上の点から住所を調べること、フォームの住所の入力補助（書きかけの住所の続きの候補）、町字 ID・郵便番号・小地域コード・3 次メッシュを互いに変換することもできます。
+日本の住所を緯度・経度と地域コード（市区町村コード・国勢調査の小地域コード・地域メッシュコード）に変えるジオコーダーです。地図上の点から住所を取得すること、フォームの住所の入力補助（書きかけの住所の続きの候補）、町字 ID・郵便番号・小地域コード・3 次メッシュを互いに変換することもできます。
 
 このリポジトリは、Queria が運用する API（geocoder.queria.io）のソースです。自分の Cloudflare アカウントで同じ API を動かすこともできます（[セルフホスト](#セルフホスト)）。
 
@@ -30,7 +30,7 @@ curl -s -G https://geocoder.queria.io/v1/forward --data-urlencode "address=東�
 
 ## 市区町村名のない住所
 
-「霞が関1-3-1」のように市区町村名を書かない住所は、町字の名前からその町字を持つ市区町村を探して照合する。候補にするのは、住所に書かれた町名・小字・丁目・番号（住居表示の街区符号か地番の本番）が最も深くまで実在する市区町村である（「霞が関1-3-1」なら、霞が関 1 丁目に 3 番がある市区町村）。候補が複数あるときは、座標の細かさの順（号・地番の点を持つ候補が先、町字の代表点しかない候補が後）、同じ細かさなら人口の多い順に並べて返し、各結果の `ambiguous` を `true`、`candidates` を候補の数にする。丁目を省いた町名（「学園南」）は、その町名の丁目を持つ市区町村をすべて候補にする。照合し直すのは人口の多い順に、`limit` の上限と同じ 10 の市区町村までで、それより多い候補は返さないが `candidates` には数える。
+「霞が関1-3-1」のように市区町村名を書かない住所は、町字の名前からその町字を持つ市区町村を検索して照合する。候補にするのは、住所に書かれた町名・小字・丁目・番号（住居表示の街区符号か地番の本番）が最も深くまで実在する市区町村である（「霞が関1-3-1」なら、霞が関 1 丁目に 3 番がある市区町村）。候補が複数あるときは、座標の細かさの順（号・地番の点を持つ候補が先、町字の代表点しかない候補が後）、同じ細かさなら人口の多い順に並べて返し、各結果の `ambiguous` を `true`、`candidates` を候補の数にする。丁目を省いた町名（「学園南」）は、その町名の丁目を持つ市区町村をすべて候補にする。照合し直すのは人口の多い順に、`limit` の上限と同じ 10 の市区町村までで、それより多い候補は返さないが `candidates` の数には含める。
 
 - `/v1/forward` と `/v1/forward/batch` は `limit` の数まで候補を返す（既定の `limit=1` では先頭の 1 件）。`/v1/forward/batch` は住所ごとに `/v1/forward` と同じ `{ "address", "results" }` を、渡した住所と同じ順・同じ数で返す
 - 市区町村名のある住所でも、甲乙丙丁を書かない番号が甲乙丙丁だけ違う複数の地番に当たるとき（「甲288」と「乙288」があって「288」と書いた住所）は、すべてを候補として返し、`ambiguous` を `true` にする
@@ -61,7 +61,7 @@ curl -s https://geocoder.queria.io/v1/codes/postal_code/1020094
 
 | 体系 | コード |
 |---|---|
-| `street_address` | 町字。全国地方公共団体コード（6 桁）とアドレス・ベース・レジストリの町字 ID（7 桁）をつないだ 13 桁 |
+| `street_address` | 町字。全国地方公共団体コード（6 桁）とアドレス・ベース・レジストリの町字 ID（7 桁）を連結した 13 桁 |
 | `postal_code` | 郵便番号（7 桁） |
 | `small_area` | 国勢調査の小地域コード（9 桁、内訳区画は 11 桁） |
 | `city` | 全国地方公共団体コード（5 桁か、検査数字つきの 6 桁） |
@@ -69,12 +69,12 @@ curl -s https://geocoder.queria.io/v1/codes/postal_code/1020094
 
 - 対応は japan_address_code の対応表（町字と小地域・郵便番号・3 次メッシュ、小地域と 3 次メッシュ）と同じ。郵便番号と小地域・3 次メッシュは直接の対応表が無いので、町字を経由した組を返す（`share` は null）
 - 郵便番号は、ABR の町字マスタの番号と、町域名が一致したか町域が細分されていて全部同じ番号のものだけを使う。町域名の前方一致で当てた番号と、市区町村全体の番号（「以下に掲載がない場合」）は返さない
-- `share` は、渡したコードの区域のうち、そのコードの区域に入る割合（面積か、町字と小地域の対応の種類から）。分からなければ null
-- 市区町村は名前と代表点と、コードの履歴（`history`）を返す。1970 年 4 月以降に合併などで使われなくなったコードも引け、区域を引き継いだ今の市区町村が `history.current` に、この市区町村が引き継いだ旧市区町村が `history.former` に入る
+- `share` は、渡したコードの区域のうち、そのコードの区域に入る割合（面積か、町字と小地域の対応の種類から）。判定できなければ null
+- 市区町村は名前と代表点と、コードの履歴（`history`）を返す。1970 年 4 月以降に合併などで使われなくなったコードも検索でき、区域を引き継いだ今の市区町村が `history.current` に、この市区町村が引き継いだ旧市区町村が `history.former` に入る
 
 ## 旧市区町村の値を今の市区町村に組み替える
 
-`POST /v1/codes/city/current` は、市区町村コードごとの値を、今の市区町村ごとの合計にする。合併前の年の統計を今の市区町村で比べるのに使う。
+`POST /v1/codes/city/current` は、市区町村コードごとの値を、今の市区町村ごとの合計にする。合併前の年の統計を今の市区町村で比較するのに使う。
 
 ```bash
 curl -s https://geocoder.queria.io/v1/codes/city/current \
@@ -97,17 +97,17 @@ JOIN geocoder.code.city_history h ON h.lg_code = t.lg_code
 GROUP BY h.current_lg_code
 ```
 
-## 照合が苦手な住所
+## 照合しにくい住所
 
 - 誤記は、市区町村名の書き損じだけを、前後の都道府県名・区名から市区町村が 1 つに決まるときに読み飛ばして照合する（「兵庫県戸市東灘区」）。町字と番号の書き損じは、照合できた階層までの結果になる
 - 合併などで無くなった市区町村の名前で書いた住所は、範囲を引き継いだ今の市区町村に読み替えて照合する。町字まで照合できないものは、市区町村か都道府県までの結果になる
 - 建物名・部屋番号は照合しない。番号より後ろの文字は `unmatched_address` に残す
-- 座標は住所の代表点（号・街区・地番・町字の点）で、建物の位置ではない。番号の点がデータに無い町字は、町字の代表点になる（`coordinates_level` で分かる）
-- 照合の根拠（座標を取った点の出典と行、使った段）は `include=evidence` で確かめられる
+- 座標は住所の代表点（号・街区・地番・町字の点）で、建物の位置ではない。番号の点がデータに無い町字は、町字の代表点になる（`coordinates_level` で確認できる）
+- 照合の根拠（座標を取った点の出典と行、使った段）は `include=evidence` で確認できる
 
 ## 統計データとの結合
 
-`include=small_area` を付けると、国勢調査の小地域コード（`small_area_code`）を返す。[Queria](https://queria.io) の公開データセットは同じコードで国勢調査の表を持っているので、SQL で結合できる。
+`include=small_area` を付けると、国勢調査の小地域コード（`small_area_code`）を返す。[Queria](https://queria.io) の公開データセットは同じコードで国勢調査のテーブルを持っているので、SQL で結合できる。
 
 ```sql
 -- 東京都千代田区紀尾井町1-3 の small_area_code は 131010100
@@ -121,7 +121,7 @@ WHERE key_code = '131010100'
 API のバージョンは、仕様書の `info.version` と GeoJSON の `result_info.api_version` に出している（今は `0.4.0`）。バージョンはセマンティックバージョニングで付け、1.0.0 からは、`/v1` で次を守る。1.0.0 より前は互換性を約束しないが、下の「変えないもの」を変えるときは変更履歴に書く。
 
 - 変えないもの: パスとパラメーターの名前と意味、応答の項目の名前と型、列挙の値（`match_level`・`coordinates_level`・`evidence.point.point_type`・`evidence.steps` など）の意味、エラーの形（HTTP のステータスと `error.code`）
-- 足すことがあるもの: 応答の項目、`include` の名前、列挙の値。使う側は、知らない項目と値を無視する
+- 追加することがあるもの: 応答の項目、`include` の名前、列挙の値。使う側は、知らない項目と値を無視する
 - 変わりうるもの: 照合の結果（座標、`match_level`、候補とその順）。データの毎月の更新と照合の改善で変わる。結果に使ったデータのバージョンは `source.version`（GeoJSON では `result_info.db_version`）に出す
 - 変えないものを変えるときは `/v2` を作り、`/v1` は告知してから止める
 
@@ -165,7 +165,7 @@ export AWS_ACCESS_KEY_ID=…
 export AWS_SECRET_ACCESS_KEY=…
 ```
 
-住所の表と境界タイルをバケットにコピーして、デプロイする。
+住所のテーブルと境界タイルをバケットにコピーして、デプロイする。
 
 ```bash
 pnpm mirror
@@ -177,7 +177,7 @@ pnpm self-host
 
 `https://geocoder.<アカウントのサブドメイン>.workers.dev` で API が動く。設定は [`worker/wrangler.self-host.jsonc`](https://github.com/queria-io/geocoder/blob/main/worker/wrangler.self-host.jsonc) にある。
 
-- `pnpm mirror` は [`fdl mirror`](https://fdl.queria.io/reference/cli#fdl-mirror) で、`https://data.queria.io/datasets/queria/geocoder/` の今のバージョンを `s3://geocoder-data/datasets/queria/geocoder/` にコピーする。コピーしたバージョンの表は、データセットのバージョンが変わるまで同じ。バケット名を変えるときは `R2_BUCKET` に入れ、`wrangler.self-host.jsonc` の `bucket_name` も合わせる
+- `pnpm mirror` は [`fdl mirror`](https://fdl.queria.io/reference/cli#fdl-mirror) で、`https://data.queria.io/datasets/queria/geocoder/` の今のバージョンを `s3://geocoder-data/datasets/queria/geocoder/` にコピーする。コピーしたバージョンのテーブルは、データセットのバージョンが変わるまで同じ。バケット名を変えるときは `R2_BUCKET` に入れ、`wrangler.self-host.jsonc` の `bucket_name` も合わせる
 - データの更新は月に 1 回ほど（Queria の更新に合わせる）。最新のデータにするときは `pnpm mirror` をもう一度実行する。コピー済みのファイルは飛ばすので、新しいファイルだけをコピーする。自分でデータを更新するので、API を呼ぶときに Queria のサーバーは使わず、Queria への料金もかからない。`pnpm mirror --prune` で、今のバージョンが使わない古いファイルをバケットから消せる
 - `pnpm mirror` は data.queria.io への要求を 1 分に 200 回までに間引くので、トークンなしの上限（IP アドレスごとに 1 分 300 回）の中でコピーできる。最初のコピーは約 4,900 ファイル・約 7 GB で、1 時間ほどかかる。読み込みが途中で止まったファイルは何度か取り直す。それでも止まったら、もう一度実行すれば続きからコピーする
 - 境界タイルは設定の `BOUNDARY_TILES_FILE` が指すファイルに固定される。新しい境界を使うときは、本番の `worker/wrangler.jsonc` と同じ値に書き換え、そのファイルを同じ手順でバケットに置いてデプロイし直す
@@ -187,7 +187,7 @@ pnpm self-host
 
 ## このリポジトリ
 
-- 直下: ジオコーダーが読む表を作る Queria のデータセット `geocoder`（このページの以下）
+- 直下: ジオコーダーが読むテーブルを作る Queria のデータセット `geocoder`（このページの以下）
 - [`worker/`](https://github.com/queria-io/geocoder/blob/main/worker/README.md): geocoder.queria.io を出す Cloudflare Worker（API と API の説明のページ）
 - [`examples/addresses.csv`](https://github.com/queria-io/geocoder/blob/main/examples/addresses.csv): `POST /v1/forward/batch` を試すための住所の CSV（役所などの住所と、郡や都道府県を省いたものなど書き方を変えたもの）
 
@@ -197,13 +197,13 @@ pnpm self-host
 
 ## データセット
 
-元にするのは Queria の公開データセット [address_br](https://github.com/queria-io/dataset-address-br)（アドレス・ベース・レジストリ）、e_stat（国勢調査の小地域境界と市区町村コードの履歴）、nlftp（国交省の街区・大字町丁目レベル位置参照情報）、codh（CODH の歴史的行政区域データセット）、japan_address_code（町字と小地域・郵便番号・3 次メッシュの対応表）、[estimated_parcels](https://github.com/queria-io/dataset-estimated-parcels)（任意座標系の登記所備付地図の筆の推定位置）、[municipal_chiban](https://github.com/queria-io/dataset-municipalities)（市区町村が公開した地番参考図）、[municipal_chibanzu](https://github.com/queria-io/dataset-municipal-chibanzu)（任意座標系の登記所備付地図の筆に対応した市区町村の地番図の区画）。取得はせず、それを読んで次の表を作る。
+元にするのは Queria の公開データセット [address_br](https://github.com/queria-io/dataset-address-br)（アドレス・ベース・レジストリ）、e_stat（国勢調査の小地域境界と市区町村コードの履歴）、nlftp（国交省の街区・大字町丁目レベル位置参照情報）、codh（CODH の歴史的行政区域データセット）、japan_address_code（町字と小地域・郵便番号・3 次メッシュの対応表）、[estimated_parcels](https://github.com/queria-io/dataset-estimated-parcels)（任意座標系の登記所備付地図の筆の推定位置）、[municipal_chiban](https://github.com/queria-io/dataset-municipalities)（市区町村が公開した地番参考図）、[municipal_chibanzu](https://github.com/queria-io/dataset-municipal-chibanzu)（任意座標系の登記所備付地図の筆に対応した市区町村の地番図の区画）。取得はせず、それを読んで次のテーブルを作る。
 
-| 表 | 中身 |
+| テーブル | 中身 |
 |---|---|
 | `town` | 町字の名前・別名・代表点と、代表点が入る小地域 |
-| `index_town_name` | 町字ごとの名前・丁目・小字と、その町字にある番号（街区符号・地番の本番）の索引。市区町村名を書かない住所から、その住所を持つ市区町村を引くのに使う |
-| `index_former_city` | 合併などで無くなった市区町村の名前から、その範囲を引き継いだ今の市区町村を引く索引。旧市区町村名で書いた住所の照合に使う |
+| `index_town_name` | 町字ごとの名前・丁目・小字と、その町字にある番号（街区符号・地番の本番）の索引。市区町村名を書かない住所から、その住所を持つ市区町村を検索するのに使う |
+| `index_former_city` | 合併などで無くなった市区町村の名前から、その範囲を引き継いだ今の市区町村を検索する索引。旧市区町村名で書いた住所の照合に使う |
 | `block` | 住居表示の街区（「○番」）の代表点 |
 | `residence` | 住居表示の住居（「○号」）の代表点 |
 | `prefecture`・`city` | 都道府県・市区町村の名前と代表点 |
@@ -213,13 +213,13 @@ pnpm self-host
 | `address_point_candidate` | 住所ごとの代表点の候補（出典ごとに 1 行） |
 | `address_point` | 住所ごとに選択した代表点（代表点のある住所のみ。出典が複数あれば優先順位の高い 1 つ） |
 | `point_priority` | 代表点の種類・出典ごとの優先順位と、地価公示の標準地で計測した誤差 |
-| `index_area` | 住所の照合に使う区域の索引。大字・町、丁目、小字を連結した名前を、ABR と位置参照情報（過去の版を含む）の表記のまま持つ。丁目に分かれた大字・町は、丁目を省いた名前も持つ |
-| `code_link` | 町字・郵便番号・小地域・3 次メッシュのコードの対応。japan_address_code の対応表を、引く向きの両方に並べ直したもの。`/v1/codes` が読む |
+| `index_area` | 住所の照合に使う区域の索引。大字・町、丁目、小字を連結した名前を、ABR と位置参照情報（過去のバージョンを含む）の表記のまま持つ。丁目に分かれた大字・町は、丁目を省いた名前も持つ |
+| `code_link` | 町字・郵便番号・小地域・3 次メッシュのコードの対応。japan_address_code の対応表を、検索する向きの両方に並べ直したもの。`/v1/codes` が読む |
 | `small_area` | 国勢調査の小地域の名前と代表点。`/v1/codes` が読む |
-| `city_history` | 1970 年 4 月以降の市区町村コード（今は無いものを含む）と、その区域を引き継いだ今の市区町村（政令指定都市の区は市にまとめる）。`/v1/codes` が旧市区町村のコードを引くのと、統計を今の市区町村に組み替えるのに読む |
-| `index_number` | 住所の照合に使う番号の索引のうち、町字の表に無い番号の点（番号を振る区域で引く地番、地番の親番、位置参照情報の街区・地番）。区域・番号・出典ごとに 1 行 |
+| `city_history` | 1970 年 4 月以降の市区町村コード（今は無いものを含む）と、その区域を引き継いだ今の市区町村（政令指定都市の区は市にまとめる）。`/v1/codes` が旧市区町村のコードを検索するのと、統計を今の市区町村に組み替えるのに読む |
+| `index_number` | 住所の照合に使う番号の索引のうち、町字のテーブルに無い番号の点（番号を振る区域で引く地番、地番の親番、位置参照情報の街区・地番）。区域・番号・出典ごとに 1 行 |
 | `index_residence_exact` | 完全一致で補完する住居番号の点。市区町村が公開した住居表示台帳から、既存の街区に照合でき、住居番号と位置が一意な点を収録 |
-| `reverse_parcel` | 座標から地番を引く（`/v1/reverse` の `include=parcel`）ための、任意座標系の登記所備付地図の筆に 1 対 1 で対応した市区町村の地番図の区画。地番図のほかの区画と公共座標の筆に重なるところを除いた範囲（GeoJSON）と、原典の大字・丁目・小字・地番を持つ |
+| `reverse_parcel` | 座標から地番を検索する（`/v1/reverse` の `include=parcel`）ための、任意座標系の登記所備付地図の筆に 1 対 1 で対応した市区町村の地番図の区画。地番図のほかの区画と公共座標の筆に重なるところを除いた範囲（GeoJSON）と、原典の大字・丁目・小字・地番を持つ |
 
 住居表示・地番のテーブルと番号の索引（`residential_address`・`parcel`・`index_number`・`index_residence_exact`）は市区町村（`local_government_code`）ごと、町字のテーブルと照合の区域（`town`・`index_area`）は都道府県（`prefecture_code`）ごと、町名の索引（`index_town_name`）は名前の 1 文字目の文字コードを 64 で割った余り（`name_bucket`）ごと、コードの対応（`code_link`）は体系とコードの頭 2 桁（`system`・`code_prefix`）ごと、小地域（`small_area`）は都道府県ごと、逆引きの地番の区画（`reverse_parcel`）は市区町村と 1km メッシュ（`local_government_code`・`mesh_1km`）ごとにファイルを分けてある。ファイルの中は、町字のテーブルと `index_area` は `local_government_code` の順、住居表示・地番のテーブルは町字ごとのキーの順、`index_number` と `index_residence_exact` は `area_id` の順、`index_town_name` は `name_key` の順に並べてある。市区町村や町字で絞って読むと、Parquet のフッターの統計から当たる行グループだけを読めばよい。行グループの大きさは `dbt_project.yml` で決めている。座標は `geometry` ではなく `longitude` / `latitude` の数値の列で持つ。
 
@@ -244,4 +244,4 @@ uv sync
 scripts/build.sh   # fdl clone → dbt → fdl commit で公開まで行う
 ```
 
-address_br の更新（毎月）の翌日に、`.github/workflows/sync.yml` が作り直し、作り直したデータを置き直すために本番のビルドを流す。
+address_br の更新（毎月）の翌日に、`.github/workflows/sync.yml` が作り直し、作り直したデータを置き直すために本番のビルドを実行する。
