@@ -24,8 +24,30 @@
     "DATA_URL": "https://data.queria.io/",
     "DATA_SOURCE": "datasets/queria/geocoder/",
     // バージョンを固定するときだけ ID を書く。空なら refs/heads/main に従う
-    "DATA_PIN": "",
+    "DATA_PIN": "01a25847-70bd-7aad-b9e4-0cfc7ed6067f",
   },
   // IP ごとの回数の上限 (src/index.ts)。費用を守るためのもので、ふつうの使い方では当たらない高さ
   "observability": { "enabled": true, "head_sampling_rate": 1, "issues": { "enabled": true } },
+  // stg (geocoder.stg.queria.io)。キーの照合は stg の queria-api-keys-stg。
+  // データは本番と同じ data.queria.io の公開データセットを読むだけ (stg のバケットに索引は無い)。
+  // named env はバインディングを継承しないので全部書き直す。workers.dev と preview URL は出さない（入口は stg のドメインだけ）
+  "env": {
+    "stg": {
+      "name": "queria-geocoder-stg",
+      "workers_dev": false,
+      "preview_urls": false,
+      "routes": [{ "pattern": "geocoder.stg.queria.io", "custom_domain": true }],
+      "r2_buckets": [{ "binding": "BUCKET", "bucket_name": "queria-assets" }],
+      "services": [
+        { "binding": "GATEWAY", "service": "queria-data-gateway", "entrypoint": "Internal" },
+        { "binding": "KEYS", "service": "queria-api-keys-stg" },
+      ],
+      "vars": {
+        "BOUNDARY_TILES_FILE": "boundaries-20261027.pmtiles",
+        "DATA_URL": "https://data.queria.io/",
+        "DATA_SOURCE": "datasets/queria/geocoder/",
+        "DATA_PIN": "",
+      },
+    },
+  },
 }

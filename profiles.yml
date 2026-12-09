@@ -58,6 +58,10 @@ geocoder:
           alias: codh
           is_ducklake: true
           read_only: true
+        - path: "ducklake:{{ env_var('UPSTREAM_GEOSPATIAL', 'https://data.queria.io/datasets/queria/geospatial/metadata.db') }}"
+          alias: geospatial
+          is_ducklake: true
+          read_only: true
         - path: "ducklake:{{ env_var('UPSTREAM_ESTIMATED_PARCELS', 'https://data.queria.io/datasets/queria/estimated_parcels/metadata.db') }}"
           alias: estimated_parcels
           is_ducklake: true
@@ -68,5 +72,9 @@ geocoder:
           read_only: true
         - path: "ducklake:{{ env_var('UPSTREAM_MUNICIPAL_CHIBANZU', 'https://data.queria.io/datasets/queria/municipal_chibanzu/metadata.db') }}"
           alias: municipal_chibanzu
+          is_ducklake: true
+          read_only: true
+        - path: "ducklake:{{ env_var('UPSTREAM_MUNICIPAL_RESIDENTIAL_ADDRESS', 'https://data.queria.io/datasets/queria/municipal_residential_address/metadata.db') }}"
+          alias: municipal_residential_address
           is_ducklake: true
           read_only: true

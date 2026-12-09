@@ -31,7 +31,12 @@ export type NumberPoint = {
 };
 
 /** 区域 1 つ分の番号。has は点の無い番号も含めて、番号を 1 つでも持つか */
-export type Numbers = { has: boolean; points: ReadonlyMap<string, NumberPoint> };
+export type Numbers = {
+  has: boolean;
+  points: ReadonlyMap<string, NumberPoint>;
+  /** 照合の索引から補完する住居番号。区域と番号の完全一致に限る */
+  exactResidences?: ReadonlyMap<string, NumberPoint>;
+};
 
 export type Area = {
   /** 索引に載っている区域の名前 (出典の表記のまま) */
@@ -81,7 +86,11 @@ const NUM =
  */
 const BUILDING = /[A-Za-z]|[ァ-ヺ](?:-?[ァ-ヺ])+(?![-]?[ァ-ヺ一-鿿々])/;
 
-type Option = { score: readonly [number, number, number, number, number]; located: Located };
+type Option = {
+  score: readonly [number, number, number, number, number];
+  located: Located;
+  supplemental?: true;
+};
 
 const better = (a: Option["score"], b: Option["score"]): boolean => {
   const i = a.findIndex((x, j) => x !== b[j]);
@@ -122,6 +131,7 @@ const options = (
   const m = direct ?? (skip ? NUM.exec(t.slice(at)) : null);
   const skipped = skip ? at : 0;
   const hits: { cover: number; guessed: number; rank: number; located: Located }[] = [];
+  let supplement: Option | null = null;
   if (m) {
     // 2 つ目より後ろに丁目と書かれた数字があれば、その手前までを番号にする (「10-3丁目5」は 10)
     const read = marked.slice(e + skipped, e + skipped + m[0].length + 1);
@@ -134,6 +144,25 @@ const options = (
     const keys = [...Array(parts.length).keys()].map((j) =>
       parts.slice(0, parts.length - j).join("-"),
     );
+    // 照合の索引の住居番号は、読み飛ばしや番号の省略が無く、住所の残り全体に当たるときだけ使う。
+    const exact =
+      s === 0 && direct !== null && chomeAt < 0 && t === `${m[0]}-`
+        ? numbers(k).exactResidences?.get(parts.join("-"))
+        : undefined;
+    if (exact !== undefined && exact.machiazaId !== null) {
+      supplement = {
+        score: [k.length + m[0].length, 0, 0, -exact.rank, 0],
+        supplemental: true,
+        located: {
+          point: exact.point,
+          area: k,
+          machiazaId: exact.machiazaId,
+          number: exact,
+          rest: "",
+          via: { start: 0, skipped: "", dropped: false, added: false, own: null },
+        },
+      };
+    }
     // 番号を引く順: 書かれたとおりの番号、頭の甲乙丙丁を外した番号、(番号に甲乙丙丁が無ければ) 甲乙丙丁を付けた番号。
     // それぞれ長い順に引き、区域そのものか地番を振る区域で当たった段で止める。甲乙丙丁を付けた番号は、
     // 当たったものをすべて候補にする (住所からはどれか決められない)
@@ -205,10 +234,12 @@ const options = (
       });
     }
   }
-  return hits.map((h) => ({
+  const result = hits.map<Option>((h) => ({
     score: [h.cover, -h.guessed, -skipped, -h.rank, -s],
     located: h.located,
   }));
+  if (supplement !== null) result.push(supplement);
+  return result;
 };
 
 /**
@@ -235,6 +266,7 @@ export const locate = (
 ): Located | null => {
   const { marked, plain: r } = prepared(rest);
   let best: Option | null = null;
+  let supplement: Option | null = null;
   // 住所の頭から読める区域の名前の長さ (最長)。途中から読むのは、この名前より後ろから始まる区域だけ
   let head = 0;
   for (let e = r.length; e > 0 && head === 0; e--) if (areas.has(r.slice(0, e))) head = e;
@@ -246,11 +278,18 @@ export const locate = (
     // 名前の無い区域 (町字の無い市区町村の、市区町村そのものの区域) は住所の頭でだけ読む
     for (let e = r.length; e > s || (s === 0 && e === 0); e--) {
       if (!areas.has(r.slice(s, e))) continue;
-      for (const o of options(r, marked, s, e, areas, numbers))
-        if (best === null || better(o.score, best.score)) best = o;
+      for (const o of options(r, marked, s, e, areas, numbers)) {
+        if (o.supplemental) {
+          if (supplement === null || better(o.score, supplement.score)) supplement = o;
+        } else if (best === null || better(o.score, best.score)) {
+          best = o;
+        }
+      }
     }
   }
-  return best?.located ?? null;
+  // 同じ入力を既存の住居表示や地番で最後まで照合できたときは、その点を維持する。
+  if (best?.located.number && /^-*$/.test(best.located.rest)) return best.located;
+  return supplement?.located ?? best?.located ?? null;
 };
 
 /** 照合で番号を引くかもしれない区域の名前。照合の前に、この区域の番号を読んでおく */

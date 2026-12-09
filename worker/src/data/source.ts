@@ -8,10 +8,11 @@ import {
   r2Store,
   type Ref,
   retryOnce,
+  type Store,
   tableFiles,
   type DataFile,
   type Version,
-} from "@queria-io/fdl-js";
+} from "@queria-io/fdl";
 
 import tables from "./tables.json";
 
@@ -26,8 +27,10 @@ const PARTITION_COLUMNS = [
   "name_bucket",
   "system",
   "code_prefix",
+  "mesh_1km",
 ] as const;
-const PARTITION_SEGMENT = new RegExp(`(?:^|/)(${PARTITION_COLUMNS.join("|")})=([^/]+)/`, "g");
+// 区切りの「/」は先読みにして消費しない。消費すると、続けて書いた 2 つ目の列 (「system=…/code_prefix=…/」の code_prefix) を拾えない
+const PARTITION_SEGMENT = new RegExp(`(?:^|/)(${PARTITION_COLUMNS.join("|")})=([^/]+)(?=/)`, "g");
 
 /** 分けたファイルのパスにある「列=値/」。読むファイルを列の値で選ぶ */
 export type Partition = Partial<Record<(typeof PARTITION_COLUMNS)[number], string>>;
@@ -130,24 +133,102 @@ const fromManifestOnce = (bucket: R2Bucket, source: string): Promise<Resolved> =
   return found;
 };
 
+/**
+ * 書いたあとは変わらないオブジェクトか。データファイル (Parquet) とバージョンのファイルは、バージョンごとに別のキーに
+ * 置かれる。refs・HEAD・fdl.json・expired.json は変わる
+ */
+export const immutable = (key: string): boolean =>
+  key.endsWith(".parquet") || (key.includes("versions/") && !key.endsWith("/expired.json"));
+
+/** 変わらないオブジェクトを拠点に置く期間。data.queria.io と同じ 1 日 (凍結・非公開化が届くまでの上限) */
+const IMMUTABLE_TTL = 86_400;
+/**
+ * 変わるオブジェクト (refs など) を拠点に置く期間。data-gateway の判定のキャッシュと同じ 60 秒。
+ * Sync で main が進んでから読む先が切り替わるまで、最大でこれだけ遅れる
+ */
+const MUTABLE_TTL = 60;
+/** 無いオブジェクトも置く (expired.json はふつう無い)。置いた印のヘッダー */
+const MISSING = "x-fdl-missing";
+
+/**
+ * data.queria.io から読んだものを拠点の Cache API に置いて読む。isolate をまたいで残るので、冷えた isolate でも
+ * refs・バージョンのファイル・よく読む行グループを data.queria.io まで取りに行かずに済む。
+ * キャッシュは読みを省くだけで、match に失敗したら store から読み、put の失敗は無視する。
+ * 大きさ (size) は置かない (FDL の tables.json にあるので、ふつうは問い合わせない)
+ */
+export const cachedStore = (
+  store: Store,
+  cache: Pick<Cache, "match" | "put">,
+  base = "https://fdl.invalid/object/",
+): Store => {
+  const url = (kind: string, key: string, suffix = "") =>
+    `${base}${kind}/${encodeURI(key)}${suffix}`;
+  const match = (at: string) => cache.match(at).catch(() => undefined);
+  const put = (at: string, ttl: number, body: string | ArrayBuffer | null) =>
+    cache
+      .put(
+        at,
+        new Response(body ?? "", {
+          headers: {
+            "cache-control": `public, max-age=${ttl}`,
+            ...(body === null ? { [MISSING]: "1" } : {}),
+          },
+        }),
+      )
+      .catch(() => {});
+  return {
+    text: async (key) => {
+      const at = url("text", key);
+      const hit = await match(at);
+      if (hit) return hit.headers.has(MISSING) ? null : hit.text();
+      const text = await store.text(key);
+      // 変わらないオブジェクトが無いのは、まだ書かれていないか読み違い。置かずに次も読みに行く
+      if (immutable(key)) {
+        if (text !== null) await put(at, IMMUTABLE_TTL, text);
+      } else await put(at, MUTABLE_TTL, text);
+      return text;
+    },
+    size: (key) => store.size(key),
+    range: async (key, offset, length) => {
+      if (!immutable(key)) return store.range(key, offset, length);
+      const at = url("range", key, `?offset=${offset}&length=${length}`);
+      const hit = await match(at);
+      if (hit) return hit.arrayBuffer();
+      const bytes = await store.range(key, offset, length);
+      await put(at, IMMUTABLE_TTL, bytes);
+      return bytes;
+    },
+  };
+};
+
 const refs = new Map<string, { ref: Ref; last?: { id: string; resolved: Resolved } }>();
 
 /**
  * 読む先。pin があればそのバージョンに固定する (新しいバージョンに問題があったときの逃げ道)。
  * 無ければ覚えている refs/heads/main のバージョンですぐ答え、refs は waitUntil で裏で読み直す。
- * Sync で main が進めば次のリクエストから新しいバージョンを読み、読み直しに失敗したら前のバージョンを使い続ける
+ * Sync で main が進めば次のリクエストから新しいバージョンを読み、読み直しに失敗したら前のバージョンを使い続ける。
+ * cache (拠点の Cache API) を渡すと、refs とバージョンのファイルをそこに置いて読む (refs は 60 秒)
  */
 export const resolveTables = async (
   bucket: R2Bucket,
   source: string,
   pin = "",
   waitUntil: (p: Promise<unknown>) => void = () => {},
+  cache?: Pick<Cache, "match" | "put">,
 ): Promise<Resolved> => {
   if (source.endsWith(".json")) return fromManifestOnce(bucket, source);
   const key = source + "@" + pin;
   let entry = refs.get(key);
   if (!entry) {
-    entry = { ref: openRef(r2Store(bucket, source), pin || "refs/heads/main") };
+    const store = r2Store(bucket, source);
+    entry = {
+      ref: openRef(
+        cache
+          ? cachedStore(store, cache, `https://fdl.invalid/object/${encodeURI(source)}`)
+          : store,
+        pin || "refs/heads/main",
+      ),
+    };
     refs.set(key, entry);
   }
   const e = entry;

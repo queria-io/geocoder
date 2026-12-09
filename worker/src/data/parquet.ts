@@ -10,7 +10,7 @@ import {
   readWhere as readWhereFdl,
   rowRangesFor,
   type Store,
-} from "@queria-io/fdl-js";
+} from "@queria-io/fdl";
 
 /**
  * 静的アセットを fdl-js の store にする。静的アセットは Range を受けないので、最初の読みでファイルを丸ごと取り、

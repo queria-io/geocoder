@@ -16,13 +16,18 @@ import { cityPoint, locateSteps, pointOf, prefPoint } from "../evidence";
 import type { PrefRow } from "../repository/types";
 import type { ParcelRow } from "../repository/parcel";
 import type { RsdtdspRow } from "../repository/rsdtdsp";
-import type { MatchNumberRow } from "./index";
+import type { MatchExactResidenceRow, MatchNumberRow } from "./index";
 
 export type LocateDeps = {
   /** 市区町村 1 つ分の区域の索引 */
   index: (lgCode: string) => Promise<CityIndex>;
   /** 区域の番号ごとの点 (match_number)。渡した区域の行をまとめて読む */
   numbers: (lgCode: string, areaIds: readonly number[]) => Promise<MatchNumberRow[]>;
+  /** 区域と番号の完全一致で補完する住居番号の点 (match_residence_exact) */
+  exactResidences?: (
+    lgCode: string,
+    areaIds: readonly number[],
+  ) => Promise<MatchExactResidenceRow[]>;
   /** 町字の住居表示・地番の行。渡した町字の行をまとめて読む */
   rsdt: (lgCode: string, machiazaIds: readonly string[]) => Promise<RsdtdspRow[]>;
   parcels: (lgCode: string, machiazaIds: readonly string[]) => Promise<ParcelRow[]>;
@@ -59,10 +64,11 @@ const loadNumbers = async (
 ): Promise<Map<string, Numbers>> => {
   const mids = keys.flatMap((k) => index.machiazaIds.get(k) ?? []);
   const ids = keys.flatMap((k) => index.areaIds.get(k) ?? []);
-  const [rsdt, parcel, numbers] = await Promise.all([
+  const [rsdt, parcel, numbers, exactResidences] = await Promise.all([
     deps.rsdt(lgCode, mids),
     deps.parcels(lgCode, mids),
     deps.numbers(lgCode, ids),
+    deps.exactResidences?.(lgCode, ids) ?? [],
   ]);
   return new Map(
     keys.map((k) => {
@@ -74,6 +80,7 @@ const loadNumbers = async (
           rsdt: rsdt.filter((r) => m.has(r.machiaza_id)),
           parcel: parcel.filter((r) => m.has(r.machiaza_id)),
           numbers: numbers.filter((r) => a.has(Number(r.area_id))),
+          exactResidences: exactResidences.filter((r) => a.has(Number(r.area_id))),
         }),
       ];
     }),
@@ -146,7 +153,8 @@ const toResult = async (
     prc_num2: residential ? null : (parts[1] ?? null),
     prc_num3: residential ? null : (parts[2] ?? null),
   };
-  const level = matchLevelOf(ids);
+  // 番号索引からの住居番号も住所の照合段は号まで。ABR に無い ID は null のまま。
+  const level = n?.pointType === "rsdt" ? "rsdtdsp_rsdt" : matchLevelOf(ids);
   const rest = (town === null ? whole : found.rest).replace(/^-+|-+$/g, "");
   const point = found.number;
   return {

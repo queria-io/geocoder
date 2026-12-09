@@ -6,7 +6,7 @@ import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises"
 import { dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { httpStore, open, tableFiles } from "@queria-io/fdl-js";
+import { httpStore, open, tableFiles } from "@queria-io/fdl";
 
 const repo = (
   process.argv[2] ??

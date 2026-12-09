@@ -743,3 +743,149 @@ describe("推定位置 (estimated_parcels) の地番の点", () => {
     ]);
   });
 });
+
+describe("照合の索引から補完する住居番号", () => {
+  const block = {
+    lg_code: "131148",
+    machiaza_id: "0001001",
+    blk_id: "001",
+    rsdt_id: null,
+    rsdt2_id: null,
+    blk_num: "1",
+    rsdt_num: null,
+    rsdt_num2: null,
+    lng: 139.6,
+    lat: 35.7,
+  };
+  const index = cityIndex([area(1, "中央一丁目", block.machiaza_id, [139.6, 35.7])]);
+  const rows = ["1-84-2", "1-90"].map((num) => ({
+    area_id: 1,
+    num,
+    point_type: "rsdt",
+    source: "municipal_residential_address",
+    rank: 8,
+    machiaza_id: block.machiaza_id,
+    blk_id: block.blk_id,
+    lng: 139.61,
+    lat: 35.71,
+  }));
+  const ab = {
+    rsdt: [block],
+    parcel: [],
+    numbers: [],
+    exactResidences: rows,
+  };
+  const numbers = numbersOf(ab);
+  const at = (rest: string, supplied = numbers) =>
+    locate(norm(rest, true), index.areas, (k) => (k === "中央1-" ? supplied : EMPTY_NUMBERS));
+
+  it("同じ表記の住居番号が別の町字を指すときは補完しない", () => {
+    const duplicateAlias = { ...rows[0], area_id: 2 };
+    const distinctTown = { ...duplicateAlias, machiaza_id: "0002001" };
+    expect(
+      numbersOf({ ...ab, exactResidences: [rows[0], duplicateAlias] }).exactResidences?.size,
+    ).toBe(1);
+    expect(
+      numbersOf({ ...ab, exactResidences: [rows[0], distinctTown] }).exactResidences,
+    ).toBeUndefined();
+  });
+
+  it("区域と番・号・枝番が完全一致した番号だけ補完する", () => {
+    expect(at("中央一丁目1番84-2号")?.number?.parts).toEqual(["1", "84", "2"]);
+    expect(at("中央1-1-90")?.number?.parts).toEqual(["1", "90"]);
+    for (const rest of [
+      "中央一丁目1-84",
+      "中央一丁目1-84-3",
+      "中央一丁目1-90-2",
+      "中央一丁目1-90建物",
+      "中央一丁目字上1-90",
+      "住所中央一丁目1-90",
+    ])
+      expect(at(rest)?.number?.source, rest).not.toBe("municipal_residential_address");
+  });
+
+  it("既存の号や地番が最後まで一致した住所は既存の点を返す", () => {
+    const existingResidence = numbersOf({
+      ...ab,
+      rsdt: [block, { ...block, rsdt_id: "0090", rsdt_num: "90" }],
+    });
+    expect(at("中央一丁目1-90", existingResidence)?.number?.ids?.rsdt_id).toBe("0090");
+    const existingParcel = numbersOf({
+      ...ab,
+      parcel: [
+        {
+          lg_code: block.lg_code,
+          machiaza_id: block.machiaza_id,
+          prc_id: "parcel",
+          prc_num1: "1",
+          prc_num2: "84",
+          prc_num3: "2",
+          lng: 139.62,
+          lat: 35.72,
+        },
+      ],
+    });
+    expect(at("中央一丁目1-84-2", existingParcel)?.number?.ids?.prc_id).toBe("parcel");
+  });
+
+  it("住居番号の照合段と出典を返し、ABR の住居 ID は空欄にする", async () => {
+    const base = {
+      pref: "東京都",
+      county: null,
+      city: "中野区",
+      ward: null,
+    };
+    const deps: LocateDeps = {
+      index: async () => index,
+      numbers: async () => [],
+      exactResidences: async () => rows,
+      rsdt: async () => [block],
+      parcels: async () => [],
+      town: async () => ({
+        ...base,
+        lgCode: block.lg_code,
+        machiazaId: block.machiaza_id,
+        rsdtAddrFlg: "1",
+        kyotoSt: null,
+        oazaCho: "中央",
+        chome: "一丁目",
+        koaza: null,
+        machiazaDist: null,
+        hasChome: true,
+        parcelCount: 0,
+        rsdtdspCount: 1,
+        lon: block.lng,
+        lat: block.lat,
+      }),
+      city: () => ({ ...base, lgCode: block.lg_code, lon: block.lng, lat: block.lat }),
+    };
+    const [got] = await withLocated(
+      {
+        matched_address: "東京都中野区",
+        unmatched_address: null,
+        match_level: "city",
+        score: 1,
+        ids: { ...emptyIDs(), lg_code: block.lg_code },
+        structured_address: { ...emptySA(), ...base },
+        coordinates: null,
+        machiaza: emptyMachiaza(),
+      },
+      "東京都中野区中央一丁目1-84-2",
+      deps,
+    );
+    expect(got).toMatchObject({
+      unmatched_address: null,
+      ids: { machiaza_id: block.machiaza_id, blk_id: block.blk_id, rsdt_id: null, rsdt2_id: null },
+      match_level: "rsdtdsp_rsdt",
+      coordinate_level: "rsdtdsp_rsdt",
+      coordinate_source: "municipal_residential_address",
+      coordinates: [139.61, 35.71],
+      structured_address: { blk_num: "1", rsdt_num: "84", rsdt_num2: "2" },
+      evidence_point: {
+        dataset: "municipal_residential_address",
+        point_type: "rsdt",
+        keys: { blk_id: block.blk_id, rsdt_id: null, rsdt2_id: null, number: "1-84-2" },
+      },
+    });
+  });
+});
