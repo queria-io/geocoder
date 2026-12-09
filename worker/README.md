@@ -148,6 +148,8 @@ GET /v1/codes/postal_code/1020094
 
 Cloudflare の Workers Builds で、production ブランチへのマージで本番に出る (ルート `worker`、ビルド `pnpm build`、
 デプロイ `npx wrangler deploy`)。
+main へのマージでは stg の `queria-geocoder-stg` (https://geocoder.stg.queria.io、Cloudflare Access の内側) に出る
+(デプロイ `pnpm run deploy:stg`。ビルドもこの中で走る)。stg は API キーを stg の Queria で照合し、住所の表は本番と同じ data.queria.io から読む。
 
 住所の表は data.queria.io のデータセット queria/geocoder を、data-gateway へのサービスバインディング (`GATEWAY`、entrypoint は `Internal`) で読む。
 この入口は同じ Cloudflare アカウントの Worker 用で、トークンなしで公開データを読める。R2 のバインディングでは読まない。
@@ -159,7 +161,7 @@ Worker と一緒にデプロイする。Worker は静的アセットに表があ
 ファイルのあるバージョンでは何も置かず、data.queria.io から読む。静的アセットを読むのは、そのバージョンが data.queria.io で今読むバージョン
 (refs/heads/main か DATA_PIN) と同じときだけで、Sync で main が進んだときや DATA_PIN で固定したときは、デプロイし
 直すまで data.queria.io から読む。Sync が成功すると、`.github/workflows/sync.yml` が本番のビルドの deploy hook
-(GitHub Actions の secret `GEOCODER_DEPLOY_HOOK_URL`) を呼び、新しいバージョンを静的アセットに置き直す。production 以外のブランチのビルドは止めてある (確認用のビルドは `wrangler preview` と
+(GitHub Actions の secret `GEOCODER_DEPLOY_HOOK_URL`) を呼び、新しいバージョンを静的アセットに置き直す。production と main 以外のブランチのビルドは止めてある (確認用のビルドは `wrangler preview` と
 設定の二重持ちが要るため)。PR では `.github/workflows/worker.yml` が試験・型・整形を見る。
 
 main へのマージでは本番に出ない。main に入ったのに本番に出ていない変更は、`.github/workflows/release-pr.yml` が
