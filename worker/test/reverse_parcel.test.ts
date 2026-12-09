@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 
 import { filesFor } from "../src/data/source";
-import { parcelAt, type ReverseParcelRow, ringsOf, strictlyInside } from "../src/reverse_parcel";
+import { meshCodes } from "../src/answer";
+import {
+  parcelAt,
+  parcelMesh,
+  type ReverseParcelRow,
+  ringsOf,
+  strictlyInside,
+} from "../src/reverse_parcel";
 
 /** 経度 x0〜x1、緯度 y0〜y1 の四角 (GeoJSON の Polygon) */
 const box = (x0: number, y0: number, x1: number, y1: number, hole?: number[]) =>
@@ -74,6 +81,9 @@ describe("strictlyInside", () => {
     expect(strictlyInside(ringsOf(multi), 137.0025, 34.0005)).toBe(true);
     expect(strictlyInside(ringsOf(multi), 137.0015, 34.0005)).toBe(false);
   });
+  it("読めない値は空", () => {
+    expect(ringsOf("{")).toEqual([]);
+  });
   it("多角形でない値は空", () => {
     expect(ringsOf(JSON.stringify({ type: "Point", coordinates: [137, 34] }))).toEqual([]);
     expect(ringsOf(null)).toEqual([]);
@@ -139,5 +149,17 @@ describe("filesFor (逆引きの地番の区画)", () => {
   });
   it("メッシュを渡さなければ読まない", () => {
     expect(filesFor(keys, { local_government_code: "222119" })).toEqual([]);
+  });
+});
+
+describe("parcelMesh", () => {
+  it("線から離れた点は codes の 3 次メッシュと同じ", () => {
+    expect(parcelMesh(35.6812, 139.7671)).toBe(meshCodes(35.6812, 139.7671).mesh_1km);
+    expect(parcelMesh(34.7197, 137.8473)).toBe(meshCodes(34.7197, 137.8473).mesh_1km);
+  });
+  it("線のすぐ手前は切り捨てで手前のメッシュ", () => {
+    // 緯度 35.675 (= 4281 / 120) の線の 1cm ほど南
+    expect(parcelMesh(35.675 - 1e-7, 139.7671)).toBe("53394601");
+    expect(parcelMesh(35.675, 139.7671)).toBe("53394611");
   });
 });

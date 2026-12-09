@@ -2,4 +2,4 @@
 -- Queria の公開データセットの表をこのデータセットの raw とみなす
 SELECT lng, lat, geometry
 FROM geospatial.chizu.parcel
-WHERE geometry IS NOT NULL
+WHERE geometry IS NOT NULL AND crs <> '任意座標系'

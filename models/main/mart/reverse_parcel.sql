@@ -4,10 +4,11 @@
 --   - 地番図のほかの区画と重なるところ (どちらの区画か決まらない)
 --   - 公共座標の登記所備付地図の筆と重なるところ (その筆の地番が正本)
 -- 地番は原典 (登記所備付地図) の大字・丁目・小字・地番のまま持つ。小字は原典に無ければ NULL で、補わない。
--- 正引きと同じく、地番図の重心が ABR の点から 30m を超えてずれる市区町村 (extra_parcel が使わない市区町村) は入れない。
+-- 正引きと同じく、地番図の重心が ABR の点から 30m を超えてずれる市区町村 (municipal_map_misaligned) は入れない。
+-- 形は ST_MakeValid で直してから重ねる。差を取った残りは多角形の部分だけを持つ
 -- Worker は市区町村と 1km メッシュのファイルを丸ごと読むので、区画の外接矩形が掛かる 1km メッシュごとに行を持つ
 WITH matched AS (
-    SELECT m.*
+    SELECT m.* REPLACE (ST_MakeValid(m.geometry) AS geometry)
     FROM {{ ref('stg_municipal_chibanzu_parcel_match') }} m
     WHERE m.geometry IS NOT NULL
     -- 区画と筆のどちらから見ても 1 対 1 のものだけ
@@ -15,9 +16,12 @@ WITH matched AS (
         AND count(*) OVER (PARTITION BY m.file, m.fude_id) = 1
 ),
 city AS (
-    SELECT DISTINCT local_government_code
-    FROM {{ ref('extra_parcel') }}
-    WHERE source = 'municipal_chibanzu'
+    SELECT c.local_government_code
+    FROM {{ ref('city') }} c
+    WHERE NOT EXISTS (
+        SELECT 1 FROM {{ ref('municipal_map_misaligned') }} x
+        WHERE x.source = 'municipal_chibanzu' AND x.local_government_code = c.local_government_code
+    )
 ),
 placed AS (
     SELECT c.local_government_code, m.*
@@ -34,15 +38,16 @@ other AS (
         AND NOT ST_Touches(p.geometry, o.geometry)
     GROUP BY p.source_id, p.source_row
 ),
--- 地番図のある市区町村ごとの範囲。全国の公共座標の筆から、この範囲 (少し広げる) に代表点のある筆だけを見る
+-- 地番図のある市区町村ごとの範囲。全国の公共座標の筆から、この範囲に代表点のある筆だけを見る。
+-- 川や道の長い筆は代表点が区画から離れるので、範囲は 0.05 度 (5km ほど) 広げる
 extent AS (
-    SELECT city_code, min(ST_XMin(geometry)) - 0.01 AS x0, max(ST_XMax(geometry)) + 0.01 AS x1,
-        min(ST_YMin(geometry)) - 0.01 AS y0, max(ST_YMax(geometry)) + 0.01 AS y1
+    SELECT city_code, min(ST_XMin(geometry)) - 0.05 AS x0, max(ST_XMax(geometry)) + 0.05 AS x1,
+        min(ST_YMin(geometry)) - 0.05 AS y0, max(ST_YMax(geometry)) + 0.05 AS y1
     FROM placed
     GROUP BY city_code
 ),
 nearby_official AS (
-    SELECT o.geometry
+    SELECT ST_MakeValid(o.geometry) AS geometry
     FROM {{ ref('stg_geospatial_chizu_parcel_shape') }} o
     WHERE EXISTS (SELECT 1 FROM extent e WHERE o.lng BETWEEN e.x0 AND e.x1 AND o.lat BETWEEN e.y0 AND e.y1)
 ),
@@ -58,12 +63,12 @@ official AS (
 shaped AS (
     SELECT
         p.*,
-        CASE
+        ST_CollectionExtract(CASE
             WHEN o.geometry IS NULL AND f.geometry IS NULL THEN p.geometry
             WHEN o.geometry IS NULL THEN ST_Difference(p.geometry, f.geometry)
             WHEN f.geometry IS NULL THEN ST_Difference(p.geometry, o.geometry)
             ELSE ST_Difference(ST_Difference(p.geometry, o.geometry), f.geometry)
-        END AS area
+        END, 3) AS area
     FROM placed p
     LEFT JOIN other o USING (source_id, source_row)
     LEFT JOIN official f USING (source_id, source_row)

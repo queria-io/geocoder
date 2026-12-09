@@ -73,6 +73,7 @@ import {
   PUBLIC_POINT_TYPES,
 } from "./public";
 import { type Level, resolveAreas, type TilePoint } from "./lookup";
+import { parcelMesh } from "./reverse_parcel";
 import { emptyIDs, emptyMachiaza, emptySA, type MatchedResult } from "./address";
 import { tryCatchAsync } from "./result";
 import { httpBucket } from "./data/http";
@@ -380,7 +381,13 @@ const reverse = async (lat: number, lng: number, groups: ReadonlySet<string>, en
   const withParcel = groups.has("parcel");
   const [address, parcel] = await Promise.all([
     withAddress && lg_code ? nearby(env, lg_code, lat, lng) : null,
-    withParcel && lg_code ? parcelNear(env, lg_code, meshCodes(lat, lng).mesh_1km, lat, lng) : null,
+    // 地番の区画が読めなくても、住所とコードは返す
+    withParcel && lg_code
+      ? parcelNear(env, lg_code, parcelMesh(lat, lng), lat, lng).catch((e: unknown) => {
+          console.error("geocoder: reverse parcel", e);
+          return null;
+        })
+      : null,
   ]);
   return {
     latitude: lat,

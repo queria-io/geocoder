@@ -32,13 +32,34 @@ export type ReverseParcel = {
 
 type Ring = readonly (readonly [number, number])[];
 
+const parse = (text: string): { type?: string; coordinates?: unknown } | null => {
+  try {
+    return JSON.parse(text) as { type?: string; coordinates?: unknown };
+  } catch {
+    return null;
+  }
+};
+
 /** GeoJSON の Polygon・MultiPolygon の輪。ほかの形や読めない値は空 */
 export const ringsOf = (shape: unknown): Ring[] => {
   if (typeof shape !== "string") return [];
-  const g = JSON.parse(shape) as { type?: string; coordinates?: unknown };
+  const g = parse(shape);
+  if (g === null) return [];
   if (g.type === "Polygon") return g.coordinates as Ring[];
   if (g.type === "MultiPolygon") return (g.coordinates as Ring[][]).flat();
   return [];
+};
+
+/**
+ * 点の 1km メッシュ (3 次メッシュ、8 桁)。reverse_parcel.sql と同じく、緯度 × 120・(経度 − 100) × 80 の切り捨てで決める
+ * (/v1/reverse の codes.mesh_1km は 1/1000 秒に丸めてから割るので、線の 1cm 手前で食い違うことがある)
+ */
+export const parcelMesh = (lat: number, lng: number): string => {
+  const y = Math.floor(lat * 120);
+  const x = Math.floor((lng - 100) * 80);
+  const [p, u] = [Math.floor(y / 80), Math.floor(x / 80)];
+  const [q, v] = [Math.floor((y % 80) / 10), Math.floor((x % 80) / 10)];
+  return `${p}${String(u).padStart(2, "0")}${q}${v}${y % 10}${x % 10}`;
 };
 
 /** 辺からこれより近い点は、どちらの区画か決めない (m) */
