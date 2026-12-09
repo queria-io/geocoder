@@ -22,5 +22,9 @@ models:
         data_type: varchar
       - name: point_source
         data_type: varchar
+      - name: longitude
+        data_type: double
+      - name: latitude
+        data_type: double
       - name: reason
         data_type: varchar

@@ -41,6 +41,12 @@ columns:
   - name: point_source
     title: 点の出典
     description: "選ばれる点の出典。address_br はアドレス・ベース・レジストリ、municipal_chiban は市区町村が公開した地番参考図、municipal_chibanzu は市区町村の地番図の区画、estimated_parcels は登記所備付地図の筆の推定位置、nlftp は街区レベル位置参照情報。町字までのときは NULL"
+  - name: longitude
+    title: 経度
+    description: "ジオコーダーが返す点（筆の点か親番の点）の経度。町字までのときは NULL"
+  - name: latitude
+    title: 緯度
+    description: "ジオコーダーが返す点の緯度。町字までのときは NULL"
   - name: reason
     title: 筆の点が無い理由
     description: "町字までのときだけ。local_coordinates は任意座標系の図面で地番図も推定位置も無い、no_registry_point は公共座標の図面だがアドレス・ベース・レジストリにその地番の点が無い、town_unmatched は筆の町字が 1 つに決まらない"

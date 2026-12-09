@@ -39,7 +39,7 @@ located AS (
     WHERE regexp_full_match(r.land_number, '[0-9]+(-[0-9]+){0,2}')
 ),
 parcel_point AS (
-    SELECT local_government_code, street_address_id, number, point_type, source
+    SELECT local_government_code, street_address_id, number, point_type, source, longitude, latitude
     FROM {{ ref('address_point') }}
     WHERE NOT displayed_address_flag
 )
@@ -58,6 +58,9 @@ SELECT
         ELSE 'street_address'
     END AS coverage,
     coalesce(own.source, parent.source) AS point_source,
+    -- ジオコーダーが返す点 (筆の点か親番の点)。町字までのときは NULL
+    coalesce(own.longitude, parent.longitude) AS longitude,
+    coalesce(own.latitude, parent.latitude) AS latitude,
     CASE
         WHEN own.source IS NOT NULL OR parent.source IS NOT NULL THEN NULL
         -- 筆の大字・小字・丁目の名前が町字に 1 つに決まらない
