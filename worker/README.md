@@ -72,7 +72,23 @@ GET /v1/reverse?latitude=35.6812&longitude=139.7671
 - `include=codes` で都道府県・市区町村コードと地域メッシュを足す
 - `include=address` で近くの住所を足す。市区町村の町字の代表点から近い 3 つを選び、その町字の街区・住居の点まで寄せる
   (150m より遠ければ町字の代表点)。町字の形は持っていないので、境目の近くでは隣の町字を返すことがある
-- `source.dataset` は、`include=address` で住所を返したときだけ `queria/geocoder`。境界タイルだけを読んだときは null
+- `include=parcel` で点を含む筆の地番を足す (`parcel`)。任意座標系の登記所備付地図の筆に 1 対 1 で対応した市区町村の地番図の区画
+  (`main.reverse_parcel`) から引く。点を含む区画がちょうど 1 つで、辺の上 (1cm 以内) でなく、同じ場所に公共座標の登記所備付地図の筆や
+  地番図のほかの区画が重ならず、区画が境界タイルで決めた市区町村 (政令市は区) のものであるときだけ返し、ほかは null。
+  地番図の無い市区町村も null。読むのはその市区町村の、点の入る 1km メッシュのファイル 1 つだけ。`address` は近くの点の住所のままで、
+  この地番に置き換えない
+
+  ```json
+  "parcel": {
+    "land_number": "…", "larger_section_town": "…", "chome": null, "small_administrative_unit": null,
+    "registry_map": { "file": "….xml", "fude_id": "H…", "url": "https://…" },
+    "municipal_map": { "url": "https://…" }
+  }
+  ```
+
+  大字・丁目・小字・地番は登記所備付地図の値をそのまま返す。小字は原典に無ければ null で、近くの住所や他のデータから補わない。
+  null は小字が無いことを意味しないので、大字・丁目・地番だけを完全な所在地として扱わない
+- `source.dataset` は、`include=address` で住所を、`include=parcel` で地番を返したときだけ `queria/geocoder`。境界タイルだけを読んだときは null
 - 座標が数値でない・範囲外は 400
 
 ```

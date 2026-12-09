@@ -48,6 +48,10 @@ models:
         residential_address: *by_city
         index_number: *by_city
         index_residence_exact: *by_city
+        # 逆引きの地番の区画は、点の入る 1km メッシュのファイルだけを丸ごと読む (区画の形を持つので市区町村ごとだと大きい)
+        reverse_parcel:
+          <<: *by_city
+          +partitioned_by: [local_government_code, mesh_1km]
         # 町字の表は市区町村ごとに 1 回ずつ読む (1 市区町村は平均 384 行)。30,720 行の行グループだと
         # 1 市区町村のたびに 3 万行を展開し、ばらばらの市区町村の一括変換で CPU の上限を超えた。
         # 町字のテーブルだけ別のスキーマに置き、行グループを 4,096 行にする

@@ -26,8 +26,10 @@ const PARTITION_COLUMNS = [
   "name_bucket",
   "system",
   "code_prefix",
+  "mesh_1km",
 ] as const;
-const PARTITION_SEGMENT = new RegExp(`(?:^|/)(${PARTITION_COLUMNS.join("|")})=([^/]+)/`, "g");
+// 区切りの「/」は先読みにして消費しない。消費すると、続けて書いた 2 つ目の列 (「system=…/code_prefix=…/」の code_prefix) を拾えない
+const PARTITION_SEGMENT = new RegExp(`(?:^|/)(${PARTITION_COLUMNS.join("|")})=([^/]+)(?=/)`, "g");
 
 /** 分けたファイルのパスにある「列=値/」。読むファイルを列の値で選ぶ */
 export type Partition = Partial<Record<(typeof PARTITION_COLUMNS)[number], string>>;

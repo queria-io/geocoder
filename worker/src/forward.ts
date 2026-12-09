@@ -40,6 +40,12 @@ import { machiazaKey, RSDTDSP_COLUMNS, type RsdtdspRow } from "./repository/rsdt
 import type { BasicResult, CityResult } from "./repository/types";
 import type { CityRow, PrefRow } from "./repository/types";
 import { nearestAddress, type Nearby } from "./nearby";
+import {
+  parcelAt,
+  REVERSE_PARCEL_COLUMNS,
+  type ReverseParcel,
+  type ReverseParcelRow,
+} from "./reverse_parcel";
 import { FORMER_CITY_COLUMNS, type FormerCityRow } from "./names";
 import { TOWN_NAME_COLUMNS, type TownNameRow } from "./names";
 import {
@@ -109,8 +115,8 @@ const startRequest = () => {
  */
 type Files = { store: Store; opened: Map<string, Promise<ParquetFile>> };
 
-/** 行を絞って読む表 (市区町村と都道府県の表は丸ごと読む) */
-type KeyedTable = Exclude<TableName, "city" | "pref" | "city_history">;
+/** 行を絞って読む表 (市区町村と都道府県の表と、逆引きの地番の区画のメッシュのファイルは丸ごと読む) */
+type KeyedTable = Exclude<TableName, "city" | "pref" | "city_history" | "reverse_parcel">;
 
 /** 表ごとの、行グループを絞る列と読む列 */
 const KEEP: Record<KeyedTable, { sortKey: string; columns: string[] }> = {
@@ -570,6 +576,30 @@ export const nearby = async (
   startRequest();
   const s = session(await builtFor(env));
   return nearestAddress(await s.towns(lgCode), s.rows, lat, lng);
+};
+
+/**
+ * 座標の地番。lgCode は境界タイルで決めた市区町村 (6 桁)、mesh1km は点の 1km メッシュ。
+ * その市区町村・メッシュの地番図の区画だけを読む。表の無いバージョンでは null
+ */
+export const parcelNear = async (
+  env: ForwardEnv,
+  lgCode: string,
+  mesh1km: string,
+  lat: number,
+  lng: number,
+): Promise<ReverseParcel | null> => {
+  startRequest();
+  const built = await builtFor(env);
+  const files = await built.open(
+    "reverse_parcel",
+    { local_government_code: lgCode, mesh_1km: mesh1km },
+    built.files(),
+  );
+  const rows = await Promise.all(
+    files.map((f) => readRows<ReverseParcelRow>(f, { columns: [...REVERSE_PARCEL_COLUMNS] })),
+  );
+  return parcelAt(rows.flat(), lng, lat);
 };
 
 /** /v1/autocomplete が読む口 (src/autocomplete.ts)。市区町村と都道府県は持っている表、町字と番号は市区町村のファイルから引く */

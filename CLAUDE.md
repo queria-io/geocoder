@@ -5,7 +5,7 @@ Queria のジオコーダー。住所と座標・地域コードを相互に引�
 
 - 直下: ジオコーダーが読む表を作る dbt のデータセット (Queria の `geocoder`)。address_br・e_stat・nlftp を読んで
   local_government_code 順の Parquet にする (行グループは町字の表が 4,096 行、ほかは 30,720 行)。毎月 `.github/workflows/sync.yml` が作り直す
-- `worker/`: Cloudflare Workers の API。DuckDB もデータベースも使わない。逆引き (`/v1/reverse`) は R2 の境界 PMTiles、
+- `worker/`: Cloudflare Workers の API。DuckDB もデータベースも使わない。逆引き (`/v1/reverse`) は R2 の境界 PMTiles (`include=parcel` の地番は直下のデータセットの `reverse_parcel`)、
   正引きは直下のデータセットの Parquet を Range で読む
 
 改修では [DESIGN.md](DESIGN.md) の 5 つの観点（精度・処理速度・メモリ使用量・データモデル・説明可能性）で影響を確認し、PR に記載する。
