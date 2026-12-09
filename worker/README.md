@@ -148,7 +148,7 @@ GET /v1/codes/postal_code/1020094
 
 Cloudflare の Workers Builds で、production ブランチへのマージで本番に出る (ルート `worker`、ビルド `pnpm build`、
 デプロイ `npx wrangler deploy`)。
-main へのマージでは stg の `queria-geocoder-stg` (https://geocoder.stg.queria.io、Cloudflare Access の内側) に出る
+main へのマージでは stg の `queria-geocoder-stg` (https://geocoder.stg.queria.io) に出る
 (デプロイ `pnpm run deploy:stg`。ビルドもこの中で走る)。stg は API キーを stg の Queria で照合し、住所の表は本番と同じ data.queria.io から読む。
 
 住所の表は data.queria.io のデータセット queria/geocoder を、data-gateway へのサービスバインディング (`GATEWAY`、entrypoint は `Internal`) で読む。
