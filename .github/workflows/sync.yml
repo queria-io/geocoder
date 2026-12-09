@@ -25,6 +25,9 @@ jobs:
       dataset_name: geocoder
       # parcel の作成で DuckDB の一時ファイルが 11GB を超え、ランナーのディスクが足りなくなる
       free_disk: true
+      # parcel_coverage は全国の筆（約 2 億行）を読むので、既定の 90 分では終わらない
+      # （12/9 の run 48196759286 は 90 分で打ち切られた時点で parcel_coverage の途中だった）
+      timeout_minutes: 240
     secrets:
       DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
 
