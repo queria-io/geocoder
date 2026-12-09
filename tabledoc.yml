@@ -4,7 +4,7 @@ title: ジオコーダー用 住所マスタ
 description: |-
   住所の文字列と座標・地域コードを相互に引くための住所マスタです。Queria のジオコーダー（geocoder.queria.io）がこのテーブルを読みます。
 
-  出典：「アドレス・ベース・レジストリ」（デジタル庁）、「国勢調査 町丁・字等別境界データ」（総務省統計局）、「街区レベル位置参照情報」（国土交通省）、「地番参考図」（各市区町村）、「郵便番号データ」（日本郵便）。Queria が加工したものです。
+  出典：「アドレス・ベース・レジストリ」（デジタル庁）、「国勢調査 町丁・字等別境界データ」（総務省統計局）、「街区レベル位置参照情報」（国土交通省）、「登記所備付地図データ」（法務省）、「地番参考図」（各市区町村）、「郵便番号データ」（日本郵便）。Queria が加工したものです。
 image: cover.png
 topics:
   - 住所
@@ -21,6 +21,8 @@ licenses:
   - CC-BY-4.0
   - CC-BY-2.1-JP
   - JP-PDL-1.0
+  # 登記所備付地図 (geospatial の chizu.parcel) は筆と町字・地番の対応 (parcel_coverage) だけに使う
+  - JP-MOJ-CHIZU
 
 sources:
   - id: dataset
@@ -32,6 +34,9 @@ sources:
   - id: isj
     title: 街区レベル位置参照情報（国土交通省）
     url: https://nlftp.mlit.go.jp/isj/
+  - id: chizu
+    title: 登記所備付地図データ（法務省）
+    url: https://www.moj.go.jp/MINJI/minji05_00494.html
   - id: estimated_parcels
     title: 登記所備付地図の筆の推定位置（Queria）
     url: https://github.com/queria-io/dataset-estimated-parcels

@@ -1,0 +1,30 @@
+version: 2
+
+models:
+  - name: town_coverage
+    access: public
+    columns:
+      - name: local_government_code
+        data_type: varchar
+      - name: street_address_id
+        data_type: varchar
+      - name: small_area_code
+        data_type: varchar
+      - name: parcel_count
+        data_type: bigint
+      - name: address_br_count
+        data_type: bigint
+      - name: municipal_count
+        data_type: bigint
+      - name: estimated_count
+        data_type: bigint
+      - name: parent_count
+        data_type: bigint
+      - name: street_address_count
+        data_type: bigint
+      - name: local_coordinates_count
+        data_type: bigint
+      - name: no_registry_point_count
+        data_type: bigint
+      - name: town_unmatched_count
+        data_type: bigint

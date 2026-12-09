@@ -40,7 +40,7 @@ numbered AS (
     SELECT
         source,
         city_code,
-        replace(regexp_replace({{ half_width('oaza') }}, '^大字', ''), '字', '') AS oaza,
+        {{ oaza_key('oaza') }} AS oaza,
         coalesce(CAST({{ chome_number("nullif(chome, '')") }} AS VARCHAR), '') AS chome_number,
         nullif(split_part(num, '-', 1), '') AS land_number_1,
         nullif(split_part(num, '-', 2), '') AS land_number_2,
@@ -49,7 +49,7 @@ numbered AS (
         latitude
     -- 「12番3」「12番」は「12-3」「12」に読む
     FROM (
-        SELECT *, regexp_replace(replace(translate({{ half_width('chiban') }}, 'ｲﾛ', 'イロ'), '番', '-'), '-$', '') AS num
+        SELECT *, {{ land_number_text('chiban') }} AS num
         FROM source
     )
     -- 番号だけの地番 (「12」「12-3」「12-3-4」) を使う。「-13」のように親番の欠けた地番や、文字の混じる地番は使わない。
@@ -58,19 +58,6 @@ numbered AS (
         regexp_full_match(num, '[0-9]+(-[0-9]+){0,2}')
         OR source = 'municipal_chibanzu' AND regexp_full_match(num, '[0-9]+-[イロ][0-9]*')
     )
-),
-town AS (
-    SELECT
-        left(local_government_code, 5) AS city_code,
-        replace(regexp_replace(larger_section_town || coalesce(small_administrative_unit, ''), '^大字', ''), '字', '') AS oaza,
-        coalesce(chome_number, '') AS chome_number,
-        any_value(local_government_code) AS local_government_code,
-        any_value(street_address_id) AS street_address_id
-    FROM {{ ref('town') }}
-    -- 地番が町字の中で 1 つに決まらない町字 (parcel_unique が false) は使わない
-    WHERE larger_section_town IS NOT NULL AND parcel_unique IS NOT FALSE
-    GROUP BY ALL
-    HAVING count(*) = 1
 ),
 abr AS (
     SELECT local_government_code, street_address_id, land_number_1, land_number_2, land_number_3, longitude, latitude
@@ -95,7 +82,7 @@ matched AS (
             WHERE p.local_government_code = t.local_government_code AND p.street_address_id = t.street_address_id AND p.land_number_1 = e.land_number_1
         ) AS abr_parent
     FROM numbered e
-    JOIN town t USING (city_code, oaza, chome_number)
+    JOIN {{ ref('town_by_name') }} t USING (city_code, oaza, chome_number)
     LEFT JOIN abr a
         ON a.local_government_code = t.local_government_code AND a.street_address_id = t.street_address_id AND a.land_number_1 = e.land_number_1
         AND a.land_number_2 IS NOT DISTINCT FROM e.land_number_2 AND a.land_number_3 IS NOT DISTINCT FROM e.land_number_3
