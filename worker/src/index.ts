@@ -1819,6 +1819,8 @@ const handle = (request: Request, env: EntryEnv, ctx: ExecutionContext) =>
     {
       ...env,
       DATA: dataOf(env),
+      // data.queria.io から読むときだけ、読んだものを拠点の Cache API に置く (テストは手元の R2 を読み、置かない)
+      ...(env.DATA_URL ? { CACHE: caches.default } : {}),
       BUCKET: bucketOf(env),
       waitUntil: (p: Promise<unknown>) => ctx.waitUntil(p),
     },
