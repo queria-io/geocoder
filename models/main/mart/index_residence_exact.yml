@@ -1,0 +1,26 @@
+version: 2
+
+models:
+  - name: index_residence_exact
+    access: public
+    columns:
+      - name: area_id
+        data_type: bigint
+      - name: local_government_code
+        data_type: varchar
+      - name: num
+        data_type: varchar
+      - name: point_type
+        data_type: varchar
+      - name: source
+        data_type: varchar
+      - name: rank
+        data_type: integer
+      - name: street_address_id
+        data_type: varchar
+      - name: block_id
+        data_type: varchar
+      - name: longitude
+        data_type: double
+      - name: latitude
+        data_type: double
