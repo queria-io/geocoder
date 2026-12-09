@@ -12,7 +12,7 @@ import {
   tableFiles,
   type DataFile,
   type Version,
-} from "@queria-io/fdl-js";
+} from "@queria-io/fdl";
 
 import tables from "./tables.json";
 

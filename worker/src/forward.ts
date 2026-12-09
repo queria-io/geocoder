@@ -10,7 +10,7 @@ import {
   r2Store,
   readRows,
   type Store,
-} from "@queria-io/fdl-js";
+} from "@queria-io/fdl";
 import { englishAddress, type Roma } from "./english";
 
 import { assetsStore, openFile, readWhere, valueOf } from "./data/parquet";
