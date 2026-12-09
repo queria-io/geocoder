@@ -8,24 +8,45 @@
 -- - coverage が street_address: どちらも無く、町字までしか引けない。reason に理由
 -- 町字と地番は extra_parcel と同じ規則 (town_by_name・oaza_key・land_number_text) で付け直す。
 -- 道・水路・筆界未定地など、番号だけの地番 (「12」「12-3」「12-3-4」) でない筆は収録しない
+-- 大字・小字・丁目の組み合わせごとに 1 回だけ町字を引く。筆は約 2 億あるが組み合わせは数十万なので、
+-- 名前のそろえ方 (正規表現・丁目の番号) を筆ごとに計算しない
 WITH registry AS (
     SELECT
         city_code,
         file,
         fude_id,
         crs,
-        {{ oaza_key("oaza || coalesce(koaza, '')") }} AS oaza,
-        coalesce(CAST({{ chome_number("nullif(chome, '')") }} AS VARCHAR), '') AS chome_number,
+        coalesce(oaza, '') AS oaza,
+        coalesce(koaza, '') AS koaza,
+        coalesce(chome, '') AS chome,
         {{ land_number_text('chiban') }} AS land_number
     FROM {{ ref('stg_geospatial_chizu_parcel') }}
 ),
-city AS (
-    SELECT DISTINCT left(local_government_code, 5) AS city_code, local_government_code FROM {{ ref('town') }}
+town_key AS (
+    SELECT
+        k.city_code,
+        k.oaza,
+        k.koaza,
+        k.chome,
+        coalesce(t.local_government_code, c.local_government_code) AS local_government_code,
+        t.street_address_id
+    FROM (
+        SELECT
+            *,
+            {{ oaza_key("oaza || koaza") }} AS oaza_name,
+            coalesce(CAST({{ chome_number("nullif(chome, '')") }} AS VARCHAR), '') AS chome_number
+        FROM (SELECT DISTINCT city_code, oaza, koaza, chome FROM registry)
+    ) k
+    LEFT JOIN {{ ref('town_by_name') }} t
+        ON t.city_code = k.city_code AND t.oaza = k.oaza_name AND t.chome_number = k.chome_number
+    LEFT JOIN (
+        SELECT DISTINCT left(local_government_code, 5) AS city_code, local_government_code FROM {{ ref('town') }}
+    ) c ON c.city_code = k.city_code
 ),
 located AS (
     SELECT
-        coalesce(t.local_government_code, c.local_government_code) AS local_government_code,
-        t.street_address_id,
+        k.local_government_code,
+        k.street_address_id,
         r.city_code,
         r.file,
         r.fude_id,
@@ -34,8 +55,7 @@ located AS (
         split_part(r.land_number, '-', 1) AS land_number_1,
         contains(r.land_number, '-') AS has_branch
     FROM registry r
-    LEFT JOIN {{ ref('town_by_name') }} t USING (city_code, oaza, chome_number)
-    LEFT JOIN city c USING (city_code)
+    JOIN town_key k USING (city_code, oaza, koaza, chome)
     WHERE regexp_full_match(r.land_number, '[0-9]+(-[0-9]+){0,2}')
 ),
 parcel_point AS (
@@ -77,4 +97,3 @@ LEFT JOIN parcel_point own
 LEFT JOIN parcel_point parent
     ON l.has_branch AND parent.local_government_code = l.local_government_code AND parent.street_address_id = l.street_address_id
     AND parent.number = l.land_number_1
-ORDER BY l.local_government_code, l.street_address_id, l.city_code, l.file, l.fude_id
