@@ -50,6 +50,38 @@ const area = (
 });
 
 describe("locate", () => {
+  it("町字の「頬」と「頰」はどちらの入力でも同じ地番に照合する", () => {
+    const index = cityIndex([
+      { ...area(1, "日野田頰町", "0666000", [135.81, 34.94]), lg_code: "261092" },
+    ]);
+    const numbers = numbersOf({
+      rsdt: [],
+      parcel: [],
+      numbers: [
+        {
+          area_id: 1,
+          num: "1-47",
+          point_type: "parcel",
+          source: "parcel_match",
+          rank: 2,
+          machiaza_id: "0666000",
+          lng: 135.812,
+          lat: 34.942,
+        },
+      ],
+    });
+
+    for (const input of ["日野田頬町1-47", "日野田頰町1-47"]) {
+      const result = locate(norm(input, true), index.areas, (key) =>
+        key === "日野田頬町" ? numbers : EMPTY_NUMBERS,
+      );
+      expect(result?.machiazaId).toBe("0666000");
+      expect(result?.number?.parts).toEqual(["1", "47"]);
+      expect(result?.number?.source).toBe("parcel_match");
+      expect(result?.point).toEqual([135.812, 34.942]);
+    }
+  });
+
   const index = cityIndex([
     area(1, "本町一丁目", "0001001", [140, 40]),
     area(2, "本町", "0001000", [141, 41]),
