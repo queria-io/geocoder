@@ -1,5 +1,4 @@
--- address_br.main.mart_town を読む。Queria の公開データセットの表をこのデータセットの raw とみなす
-SELECT * EXCLUDE (rsdt_addr_flg, wake_num_flg) RENAME (lg_code AS local_government_code, machiaza_id AS street_address_id, machiaza_type AS street_address_type, pref_code AS prefecture_code, pref_name AS prefecture, pref_name_kana AS prefecture_kana, pref_name_roma AS prefecture_en, county_name AS county, county_name_roma AS county_en, city_name AS city, city_name_kana AS city_kana, city_name_roma AS city_en, ward_name AS ward, ward_name_kana AS ward_kana, ward_name_roma AS ward_en, oaza_cho AS larger_section_town, oaza_cho_kana AS larger_section_town_kana, oaza_cho_roma AS larger_section_town_en, koaza AS small_administrative_unit, koaza_kana AS small_administrative_unit_kana, koaza_roma AS small_administrative_unit_en, post_code AS postal_code, efct_date AS effective_date, machiaza_dist AS street_address_qualifier, alias_oaza AS larger_section_town_alias, alias_koaza AS small_administrative_unit_alias),
-    rsdt_addr_flg = '1' AS displayed_address_flag,
-    CASE wake_num_flg WHEN '1' THEN 'here' WHEN '2' THEN 'elsewhere' END AS land_numbering
-FROM address_br.main.mart_town
+-- address_br.addresses.towns を読む。Queria の公開データセットの表をこのデータセットの raw とみなす
+SELECT * EXCLUDE (land_numbering_code),
+    CASE land_numbering_code WHEN '1' THEN 'here' WHEN '2' THEN 'elsewhere' END AS land_numbering
+FROM address_br.addresses.towns

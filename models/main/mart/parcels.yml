@@ -1,0 +1,20 @@
+version: 2
+
+models:
+  - name: parcels
+    access: public
+    columns:
+      - name: street_address_code
+        data_type: varchar
+      - name: local_government_code
+        data_type: varchar
+      - name: street_address_id
+        data_type: varchar
+      - name: land_id
+        data_type: varchar
+      - name: land_number
+        data_type: varchar
+      - name: longitude
+        data_type: double
+      - name: latitude
+        data_type: double

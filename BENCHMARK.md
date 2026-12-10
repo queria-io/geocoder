@@ -84,7 +84,7 @@
 - 登記所備付地図（法務省）の任意座標系の地図の筆に、町字と地番で 1 対 1 に対応した市区町村の地番図の区画（[municipal_chibanzu](https://github.com/queria-io/dataset-municipal-chibanzu)）の重心。アドレス・ベース・レジストリに地番の点がない筆を、上の地番参考図に同じ筆がないときに埋める。枝番が「イ」「ロ」で始まる地番も含む。座標系の取り違えの判定は地番参考図と同じ
 - 登記所備付地図（法務省）の筆のうち、任意座標系の地図の筆を建物と道路に合わせて置いた推定位置（[estimated_parcels](https://github.com/queria-io/dataset-estimated-parcels)）の重心。アドレス・ベース・レジストリに地番の点がない筆を埋める
 - 位置参照情報の大字・町丁目の代表点。町字の代表点がない町字でも、市区町村の代表点を返さずに済む
-- 出典間の優先順位は、地価公示の標準地で出典ごとの誤差を計測して決めている（[`point_priority`](models/main/mart/point_priority.sql)。ABR の親番の点と、位置参照情報の住居表示の街区の点は未計測）
+- 出典間の優先順位は、地価公示の標準地で出典ごとの誤差を計測して決めている（[`point_priorities`](models/main/mart/point_priorities.sql)。ABR の親番の点と、位置参照情報の住居表示の街区の点は未計測）
 
 ## 比較方法
 
@@ -93,7 +93,7 @@
 1. 正解には、ジオコーダーの出力に由来しない公的な座標を用いた。国土交通省の地価公示の標準地、国土地理院の指定避難所、国土数値情報の学校、厚生労働省の介護サービス事業所と障害福祉サービス事業所が、住所とともに公表している緯度・経度である
 2. 住所は公表されている文字列をそのまま入力した。郡や都道府県の省略、全角・半角の混在、建物名を含むものも除いていない
 3. 住所は書き方の型に分け、出典と型の組ごとに 20 件までを選んだ（[`truth-forward.py`](worker/bench/truth-forward.py) で作成し、[`truth-forward.csv`](worker/bench/golden/truth-forward.csv) に固定）。無作為に選ぶと、よくある書き方ばかりになり、市区町村名のない住所や地割のような書き方がほとんど入らないためである。そのため、全体の値は実際の住所の分布での値とは異なる
-4. 照合の規則を直すときに結果を見た住所（[`exclude.csv`](worker/bench/exclude.csv)）と、正解の座標が住所の場所でない住所や住所に誤記のある住所（[`wrong-truth.csv`](worker/bench/wrong-truth.csv)、市区町村の役所の点が入っているもの、町名を書き損じたものなど）は選んでいない。ただし Queria Geocoder の出典の優先順位（`point_priority`）は地価公示の標準地で計測して決めているため、地価公示の住所は Queria Geocoder に有利な結果になりうる
+4. 照合の規則を直すときに結果を見た住所（[`exclude.csv`](worker/bench/exclude.csv)）と、正解の座標が住所の場所でない住所や住所に誤記のある住所（[`wrong-truth.csv`](worker/bench/wrong-truth.csv)、市区町村の役所の点が入っているもの、町名を書き損じたものなど）は選んでいない。ただし Queria Geocoder の出典の優先順位（`point_priorities`）は地価公示の標準地で計測して決めているため、地価公示の住所は Queria Geocoder に有利な結果になりうる
 5. 4 種とも、計測した時点の最新バージョンで計測した
    - abr-geocoder 2.3.1（全国データ、2026 年 11 月 3 日取得）
    - normalize-japanese-addresses 3.1.3

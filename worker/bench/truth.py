@@ -12,7 +12,7 @@ c.sql(f"ATTACH 'ducklake:{data}/e_stat/metadata.db' AS e_stat (READ_ONLY)")
 c.sql(f"""
 COPY (
   WITH areas AS (
-    SELECT CAST(key_code AS VARCHAR) AS code, geometry FROM e_stat.boundary.small_area
+    SELECT CAST(key_code AS VARCHAR) AS code, geometry FROM e_stat.boundary.small_area_boundaries
     USING SAMPLE {n} ROWS (reservoir, 42)
   ),
   candidates AS (

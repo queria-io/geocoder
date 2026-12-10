@@ -1,0 +1,48 @@
+$schema: https://tabledoc.queria.io/schemas/table/v1.json
+title:
+  ja: 住居表示の住所
+  en: Residential addresses
+description:
+  ja: |-
+    住居表示の住所（「○番」「○番○号」）と代表点です。街区だけの行と、街区と住居の行を 1 つのテーブルに収録しています。
+
+    - 住居表示を実施した町字の分だけです
+  en: |-
+    Residential addresses (such as "1-ban" and "1-ban 2-go") with representative points. Rows with only a block and rows with a block and a residence are combined in one table.
+
+    - Only street addresses that have implemented residential addresses are included.
+topics:
+  - 住所
+  - 住居表示
+  - ジオコーディング
+sources: [dataset]
+columns:
+  - name: street_address_code
+    title: 町字キー
+    description: "local_government_code と street_address_id を連結したもの (13桁)。この順に並ぶ"
+  - name: local_government_code
+    title: 全国地方公共団体コード
+    description: "6桁（検査数字あり）"
+    entity: city
+  - name: street_address_id
+    title: 町字ID
+    description: "towns と local_government_code・street_address_id で結合する"
+  - name: block_id
+    title: 街区ID
+  - name: residence_id
+    title: 住居ID
+    description: "街区だけの行は NULL"
+  - name: residence_branch_id
+    title: 住居2ID
+  - name: block_number
+    title: 街区符号
+    description: "住所の「○番」の部分"
+  - name: residence_number
+    title: 住居番号
+    description: "住所の「○号」の部分。枝番は「-」で連結する（「3-2」）。街区だけの行は NULL"
+  - name: longitude
+    title: 経度
+    description: "代表点の経度。代表点の無い行は NULL"
+  - name: latitude
+    title: 緯度
+    description: "代表点の緯度。代表点の無い行は NULL"

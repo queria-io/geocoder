@@ -1,0 +1,30 @@
+version: 2
+
+models:
+  - name: parcel_coverages
+    access: public
+    columns:
+      - name: local_government_code
+        data_type: varchar
+      - name: street_address_id
+        data_type: varchar
+      - name: city_code
+        data_type: varchar
+      - name: file
+        data_type: varchar
+      - name: fude_id
+        data_type: varchar
+      - name: land_number
+        data_type: varchar
+      - name: crs
+        data_type: varchar
+      - name: coverage
+        data_type: varchar
+      - name: point_source
+        data_type: varchar
+      - name: longitude
+        data_type: double
+      - name: latitude
+        data_type: double
+      - name: reason
+        data_type: varchar

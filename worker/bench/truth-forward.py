@@ -80,43 +80,43 @@ COPY (
   WITH land AS (
     SELECT 'land' AS source, CAST(point_id AS VARCHAR) AS id, location AS address,
       latitude AS lat, longitude AS lng, left(city_code, 5) AS city_code
-    FROM reinfolib.main.mart_land_prices
-    WHERE land_price_type = 0 AND year = (SELECT max(year) FROM reinfolib.main.mart_land_prices)
+    FROM reinfolib.real_estate.land_prices
+    WHERE land_price_type = 0 AND year = (SELECT max(year) FROM reinfolib.real_estate.land_prices)
       AND location IS NOT NULL AND latitude IS NOT NULL AND longitude IS NOT NULL
   ),
   shelter AS (
     -- site_id は「E」＋市区町村コード 5 桁＋連番。政令市は区ではなく市のコード (横浜市は 14100)。
     -- 指定した市区町村のコードで、所在地と違うことがある (室蘭市の住所に登別市のコード)
     SELECT 'shelter', site_id, address, latitude, longitude, substr(site_id, 2, 5)
-    FROM gsi.main.designated_shelter
+    FROM gsi.disaster.designated_shelters
     WHERE address IS NOT NULL AND latitude IS NOT NULL AND longitude IS NOT NULL
   ),
   kaigo AS (
     SELECT 'kaigo', establishment_number, address, latitude, longitude, city_code
-    FROM mhlw.kaigo.establishment
+    FROM mhlw.long_term_care.establishments
     WHERE address IS NOT NULL AND latitude IS NOT NULL AND longitude IS NOT NULL
     QUALIFY row_number() OVER (PARTITION BY establishment_number ORDER BY service_type) = 1
   ),
   school AS (
-    SELECT 'school', school_code, address, ST_Y(geometry), ST_X(geometry), admin_code
-    FROM nlftp.facility.school
+    SELECT 'school', school_code, address, ST_Y(geometry), ST_X(geometry), city_code
+    FROM nlftp.facility.schools
     WHERE address IS NOT NULL AND geometry IS NOT NULL AND school_status = '開校中'
   ),
   shougai AS (
     -- 住所は都道府県・市区町村 (address_city) とそれより後ろ (address_detail) に分かれている。
     -- city_code は所在地ではなく指定した自治体 (都道府県のこともある) のコードなので、市区町村は address_city から決める
-    SELECT 'shougai', s.establishment_number, s.address_city || s.address_detail, s.latitude, s.longitude, c.lg_code_5
-    FROM mhlw.shougai.establishment s
+    SELECT 'shougai', s.establishment_number, s.address_city || s.address_detail, s.latitude, s.longitude, c.city_code
+    FROM mhlw.disability_welfare.establishments s
     JOIN (
-      SELECT DISTINCT lg_code_5, pref_name || coalesce(county_name, '') || city_name || coalesce(ward_name, '') AS name
-      FROM address_br.main.mart_city
+      SELECT DISTINCT city_code, prefecture || coalesce(county, '') || city || coalesce(ward, '') AS name
+      FROM address_br.addresses.cities
     ) c ON c.name = s.address_city
     WHERE s.address_detail IS NOT NULL AND s.latitude IS NOT NULL AND s.longitude IS NOT NULL
     QUALIFY row_number() OVER (PARTITION BY s.establishment_number ORDER BY s.service_type) = 1
   ),
   wd AS (
     SELECT id, property, value, latitude, longitude, language, ordinal, rank
-    FROM wikidata.items.statement
+    FROM wikidata.items.statements
     WHERE property IN ('P6375', 'P625', 'P131', 'P429') AND rank <> 'deprecated' AND snak_type = 'value'
   ),
   -- 市区町村の全国地方公共団体コード (6 桁の頭 5 桁)。都道府県のコード (「130001」) は除く
@@ -147,11 +147,12 @@ COPY (
     UNION ALL SELECT * FROM school UNION ALL SELECT * FROM shougai UNION ALL SELECT * FROM wikidata
   ),
   town AS (
-    SELECT DISTINCT left(lg_code, 5) AS city5, lg_code,
-      regexp_replace(oaza_cho, '^大?字', '') AS oaza, chome,
-      regexp_replace(koaza, '^小?字', '') AS koaza, koaza AS koaza_raw, wake_num_flg
-    FROM address_br.main.mart_town
-    WHERE status_flg <> '3' AND oaza_cho IS NOT NULL
+    SELECT DISTINCT left(local_government_code, 5) AS city5, local_government_code AS lg_code,
+      regexp_replace(larger_section_town, '^大?字', '') AS oaza, chome,
+      regexp_replace(small_administrative_unit, '^小?字', '') AS koaza, small_administrative_unit AS koaza_raw,
+      land_numbering_code AS wake_num_flg
+    FROM address_br.addresses.towns
+    WHERE confirmation_status_code <> '3' AND larger_section_town IS NOT NULL
   ),
   excluded AS (
     SELECT source, id FROM read_csv('{exclude}', all_varchar = true)
@@ -159,8 +160,8 @@ COPY (
     SELECT source, id FROM read_csv('{wrong}', all_varchar = true)
   ),
   cities AS (
-    SELECT lg_code_5 AS city_code, any_value(county_name) AS county_name, any_value(city_name) AS city_name
-    FROM address_br.main.mart_city GROUP BY ALL
+    SELECT city_code, any_value(county) AS county_name, any_value(city) AS city_name
+    FROM address_br.addresses.cities GROUP BY ALL
   ),
   typed AS (
     SELECT r.*, {pattern} AS pattern

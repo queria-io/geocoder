@@ -28,9 +28,9 @@ INSTALL ducklake;
 LOAD ducklake;
 ATTACH 'ducklake:https://data.queria.io/datasets/queria/e_stat/metadata.db' AS e_stat (READ_ONLY);
 
-SELECT g.address, g.small_area_code, s.area_name, s.jinko AS population, s.setai AS households
+SELECT g.address, g.small_area_code, s.area_name, s.population, s.households
 FROM geocode(['東京都千代田区丸の内1-9-1', '東京都千代田区千代田1-1']) g
-LEFT JOIN e_stat.boundary.small_area s ON s.key_code = g.small_area_code;
+LEFT JOIN e_stat.boundary.small_area_boundaries s ON s.key_code = g.small_area_code;
 ```
 
-年齢別の人口や世帯の家族類型は e_stat の `census` スキーマの表にあり、`area = small_area_code` で同じように結合する。表の一覧は [Queria のデータセットのページ](https://queria.io/datasets/queria/e_stat) にある。値は住所の点が入る小地域のもので、町字の代表点しか分からない住所 (`coordinates_level` が `machiaza`) では代表点の入る小地域の値になる。
+年齢別の人口や世帯の家族類型は e_stat の `census` スキーマの表にあり、`area_code = small_area_code` で同じように結合する。表の一覧は [Queria のデータセットのページ](https://queria.io/datasets/queria/e_stat) にある。値は住所の点が入る小地域のもので、町字の代表点しか分からない住所 (`coordinates_level` が `machiaza`) では代表点の入る小地域の値になる。

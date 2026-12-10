@@ -1,0 +1,20 @@
+version: 2
+
+models:
+  - name: location_reference_blocks
+    access: public
+    columns:
+      - name: street_address_code
+        data_type: varchar
+      - name: local_government_code
+        data_type: varchar
+      - name: street_address_id
+        data_type: varchar
+      - name: block_number
+        data_type: varchar
+      - name: is_residential_address
+        data_type: boolean
+      - name: longitude
+        data_type: double
+      - name: latitude
+        data_type: double

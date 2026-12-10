@@ -14,7 +14,7 @@ models:
         data_type: varchar
       - name: numbering_name
         data_type: varchar
-      - name: own_point
+      - name: has_own_point
         data_type: boolean
       - name: longitude
         data_type: double

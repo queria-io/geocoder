@@ -1,10 +1,17 @@
 $schema: https://tabledoc.queria.io/schemas/dataset/v1.json
 name: geocoder
-title: ジオコーダー用 住所マスタ
-description: |-
-  住所の文字列と座標・地域コードを相互に引くための住所マスタです。Queria のジオコーダー（geocoder.queria.io）がこのテーブルを読みます。
+title:
+  ja: ジオコーダー用 住所マスタ
+  en: Address master for the geocoder
+description:
+  ja: |-
+    住所の文字列と座標・地域コードを相互に変換するための住所マスタです。Queria のジオコーダー（geocoder.queria.io）がこのテーブルを読みます。
 
-  出典：「アドレス・ベース・レジストリ」（デジタル庁）、「国勢調査 町丁・字等別境界データ」（総務省統計局）、「街区レベル位置参照情報」（国土交通省）、「登記所備付地図データ」（法務省）、「地番参考図」（各市区町村）、市区町村が公開した住居表示台帳、「郵便番号データ」（日本郵便）。Queria が加工したものです。
+    出典：「アドレス・ベース・レジストリ」（デジタル庁）、「国勢調査 町丁・字等別境界データ」（総務省統計局）、「街区レベル位置参照情報」（国土交通省）、「登記所備付地図データ」（法務省）、「地番参考図」（各市区町村）、市区町村が公開した住居表示台帳、「郵便番号データ」（日本郵便）。Queria が加工したものです。
+  en: |-
+    An address master for converting between address strings and coordinates or area codes. The Queria geocoder (geocoder.queria.io) reads these tables.
+
+    Source: "Address Base Registry" (Digital Agency), "Census Town and Block Boundary Data" (Statistics Bureau of Japan, Ministry of Internal Affairs and Communications), "Block-Level Location Reference Information" (Ministry of Land, Infrastructure, Transport and Tourism), "Registry Office Map Data" (Ministry of Justice), "Parcel Reference Maps" (each municipality), residential address registers published by municipalities, and "Postal Code Data" (Japan Post). Processed by Queria.
 image: cover.png
 topics:
   - 住所
@@ -21,7 +28,7 @@ licenses:
   - CC-BY-4.0
   - CC-BY-2.1-JP
   - JP-PDL-1.0
-  # 登記所備付地図 (geospatial の chizu.parcel) は筆と町字・地番の対応 (parcel_coverage) だけに使う
+  # 登記所備付地図 (geospatial の cadastral_maps.parcels) は逆引きの地番の区画 (reverse_parcels) に使う
   - JP-MOJ-CHIZU
 
 sources:
@@ -71,8 +78,12 @@ spatial_coverage: [JP]
 update_frequency: monthly
 schemas:
   - name: main
-    title: メイン
+    title:
+      ja: メイン
+      en: Main
   - name: town
-    title: 町字
+    title:
+      ja: 町字
+      en: Street addresses (machi-aza)
 
 synonyms: [ジオコーダー, ジオコーディング, 住所マスタ]

@@ -16,17 +16,17 @@ WITH town AS (
         replace(replace(regexp_replace(larger_section_town, '^大字', ''), 'ヶ', 'ケ'), 'ヵ', 'ケ') AS name,
         {{ chome_number('chome') }} AS chome,
         nullif(replace(replace(regexp_replace(small_administrative_unit, '^字', ''), 'ヶ', 'ケ'), 'ヵ', 'ケ'), '') AS small_administrative_unit
-    FROM {{ ref('town') }}
+    FROM {{ ref('towns') }}
     WHERE larger_section_town IS NOT NULL
 ),
 number AS (
     SELECT DISTINCT local_government_code, street_address_id, n
     FROM (
-        SELECT local_government_code, street_address_id, TRY_CAST(block_number AS INTEGER) AS n FROM {{ ref('block') }}
+        SELECT local_government_code, street_address_id, TRY_CAST(block_number AS INTEGER) AS n FROM {{ ref('blocks') }}
         UNION ALL
-        SELECT left(street_address_code, 6), substr(street_address_code, 7), TRY_CAST(land_number_1 AS INTEGER) FROM {{ land_number_parts(ref('parcel')) }}
+        SELECT left(street_address_code, 6), substr(street_address_code, 7), TRY_CAST(land_number_1 AS INTEGER) FROM {{ land_number_parts(ref('parcels')) }}
         UNION ALL
-        SELECT left(street_address_code, 6), substr(street_address_code, 7), TRY_CAST(block_number AS INTEGER) FROM {{ ref('nlftp_block') }}
+        SELECT left(street_address_code, 6), substr(street_address_code, 7), TRY_CAST(block_number AS INTEGER) FROM {{ ref('location_reference_blocks') }}
     )
     WHERE n IS NOT NULL
 ),

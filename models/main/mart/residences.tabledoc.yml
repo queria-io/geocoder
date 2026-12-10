@@ -1,0 +1,41 @@
+$schema: https://tabledoc.queria.io/schemas/table/v1.json
+title:
+  ja: 住居表示 住居
+  en: Residences in residential addresses
+description:
+  ja: |-
+    住居表示の住居（「○丁目1番3号」の「3号」）と代表点です。
+  en: |-
+    Residences of residential addresses (the "3" in "1-chome 1-ban 3-go") with their representative points.
+topics:
+  - 住所
+  - 住居表示
+  - 住居
+  - ジオコーディング
+sources: [dataset]
+columns:
+  - name: local_government_code
+    title: 全国地方公共団体コード
+    description: "6桁（検査数字あり）"
+    entity: city
+  - name: street_address_id
+    title: 町字ID
+    description: "towns と local_government_code・street_address_id で結合する"
+  - name: block_id
+    title: 街区ID
+  - name: residence_id
+    title: 住居ID
+  - name: residence_branch_id
+    title: 住居2ID
+  - name: block_number
+    title: 街区符号
+    description: "住所の「○番」の部分"
+  - name: residence_number
+    title: 住居番号
+    description: "住所の「○号」の部分。枝番は「-」で連結する（「3-2」）。街区だけの行は NULL"
+  - name: longitude
+    title: 経度
+    description: "代表点の経度。元データ (ABR 位置参照拡張) のまま。代表点の無い行は NULL"
+  - name: latitude
+    title: 緯度
+    description: "代表点の緯度。元データ (ABR 位置参照拡張) のまま。代表点の無い行は NULL"

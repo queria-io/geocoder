@@ -1,0 +1,59 @@
+$schema: https://tabledoc.queria.io/schemas/table/v1.json
+title:
+  ja: 町字ごとの照合範囲
+  en: Parcel coverage by street address
+description:
+  ja: |-
+    町字ごとに、登記所備付地図の筆の数を、照合範囲と点の出典で集計したものです。`parcel_coverages` を集計しています。
+
+    - 町字が 1 つに決まらない筆は、street_address_id が NULL の行に市区町村ごとにまとめます
+    - 市区町村の割合は local_government_code で合計して求めます
+  en: |-
+    For each street address, the number of parcels of the registry maps (登記所備付地図) counted by coverage and by point source. It aggregates `parcel_coverages`.
+
+    - Parcels whose street address cannot be determined are grouped per municipality in the row where `street_address_id` is NULL.
+    - The ratio for a municipality is obtained by summing over `local_government_code`.
+topics:
+  - 住所
+  - ジオコーディング
+  - 地番
+  - 筆
+sources: [chizu, dataset, gis, geocoder]
+columns:
+  - name: local_government_code
+    title: 全国地方公共団体コード
+    description: "6桁（検査数字あり）"
+    entity: city
+  - name: street_address_id
+    title: 町字ID
+    description: "町字が 1 つに決まらない筆をまとめた行は NULL"
+  - name: small_area_code
+    title: 小地域コード
+    description: "町字と最も重なる国勢調査の小地域（町丁・字等）のコード"
+  - name: parcel_count
+    title: 筆の数
+    description: "番号だけの地番を持つ筆の数"
+  - name: address_br_count
+    title: 筆の点（アドレス・ベース・レジストリ）
+    description: "アドレス・ベース・レジストリの点に当たる筆の数"
+  - name: municipal_count
+    title: 筆の点（地番図）
+    description: "市区町村の地番図（municipal_chiban・municipal_chibanzu）の点に当たる筆の数"
+  - name: estimated_count
+    title: 筆の点（推定位置）
+    description: "登記所備付地図の筆の推定位置の点に当たる筆の数"
+  - name: parent_count
+    title: 親番の点
+    description: "親番の点に当たる筆の数"
+  - name: street_address_count
+    title: 町字の点まで
+    description: "筆の点も親番の点も無い筆の数"
+  - name: local_coordinates_count
+    title: 任意座標系で点なし
+    description: "町字までの筆のうち、任意座標系の図面で地番図も推定位置も無いもの"
+  - name: no_registry_point_count
+    title: 公共座標で点なし
+    description: "町字までの筆のうち、公共座標の図面だがアドレス・ベース・レジストリに点が無いもの"
+  - name: town_unmatched_count
+    title: 町字が決まらない
+    description: "町字までの筆のうち、筆の町字が 1 つに決まらないもの"
