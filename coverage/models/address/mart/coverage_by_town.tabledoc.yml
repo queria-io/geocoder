@@ -18,7 +18,7 @@ topics:
   - ジオコーディング
   - 地番
   - 筆
-sources: [chizu, dataset, gis]
+sources: [chizu, dataset, gis, geocoder]
 columns:
   - name: local_government_code
     title: 全国地方公共団体コード

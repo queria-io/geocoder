@@ -1,0 +1,29 @@
+name: "geocoder_coverage"
+version: "1.0.0"
+
+profile: "geocoder_coverage"
+
+model-paths: ["models"]
+# macros は geocoder の macros へのリンク。地番と町字の名前は geocoder と同じ規則でそろえる
+macro-paths: ["macros", "../shared/macros"]
+
+clean-targets:
+  - "target"
+  - "dbt_packages"
+
+models:
+  geocoder_coverage:
+    +database: geocoder_coverage
+    address:
+      +schema: address
+      +pre-hook:
+        - "CREATE SCHEMA IF NOT EXISTS geocoder_coverage.address"
+        - "CALL geocoder_coverage.set_option('parquet_compression', 'zstd', schema => 'address')"
+      # 他のデータセットの表を読む stg。ビューにすると利用者の手元に無いカタログを指し、
+      # テーブルにすると同じ行を 2 重に持つので、ephemeral にする
+      stg:
+        +materialized: ephemeral
+      intermediate:
+        +materialized: ephemeral
+      mart:
+        +materialized: table

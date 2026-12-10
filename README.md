@@ -189,6 +189,7 @@ pnpm self-host
 
 - 直下: ジオコーダーが読むテーブルを作る Queria のデータセット `geocoder`（このページの以下）
 - [`worker/`](https://github.com/queria-io/geocoder/blob/main/worker/README.md): geocoder.queria.io を出す Cloudflare Worker（API と API の説明のページ）
+- [`coverage/`](https://github.com/queria-io/geocoder/blob/main/coverage/README.md): 登記所備付地図の筆ごとに、ジオコーダーが地番から筆の点を返せるかを示す Queria のデータセット `geocoder_coverage`
 - [`examples/addresses.csv`](https://github.com/queria-io/geocoder/blob/main/examples/addresses.csv): `POST /v1/forward/batch` を試すための住所の CSV（役所などの住所と、郡や都道府県を省いたものなど書き方を変えたもの）
 
 開発への参加の手順（テストの実行、手元で API を動かす方法）は [CONTRIBUTING.md](https://github.com/queria-io/geocoder/blob/main/CONTRIBUTING.md) にある。
