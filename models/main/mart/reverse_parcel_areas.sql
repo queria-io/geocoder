@@ -12,15 +12,17 @@
 -- 正引きと同じく、地番図の重心が ABR の点から 30m を超えてずれる市区町村 (municipal_map_misaligned) は入れない。
 -- 形は ST_MakeValid で直してから重ねる。差を取った残りは多角形の部分だけを持つ
 WITH one_to_one AS (
-    -- 区画と筆のどちらから見ても 1 対 1 のものだけ。形の無い区画も数に入れてから、形の無いものを落とす
-    SELECT m.*
+    -- 区画と筆のどちらから見ても 1 対 1 のものだけ。形の無い区画も数に入れてから、形の無いものを落とす。
+    -- 数えるのはキーだけで行い、形は 1 対 1 に決まった区画の分だけ読む (形を持ったまま窓関数で数えるとメモリを使う)
+    SELECT m.source_id, m.source_row
     FROM {{ ref('stg_municipal_chibanzu_parcel_match') }} m
     QUALIFY count(*) OVER (PARTITION BY m.source_id, m.source_row) = 1
         AND count(*) OVER (PARTITION BY m.file, m.fude_id) = 1
 ),
 matched AS (
     SELECT m.* REPLACE (ST_MakeValid(m.geometry) AS geometry)
-    FROM one_to_one m
+    FROM {{ ref('stg_municipal_chibanzu_parcel_match') }} m
+    SEMI JOIN one_to_one k USING (source_id, source_row)
     WHERE m.geometry IS NOT NULL
 ),
 city AS (
