@@ -17,12 +17,14 @@ on:
       - "tests/**"
       - "dbt_project.yml"
       - "scripts/local-version.py"
+      - "scripts/pin-upstream.sh"
       - ".github/workflows/accuracy.yml"
   push:
     branches: [main]
     paths:
       - "worker/**"
       - "scripts/local-version.py"
+      - "scripts/pin-upstream.sh"
       - ".github/workflows/accuracy.yml"
   workflow_run:
     workflows: [Apply]
@@ -37,7 +39,8 @@ jobs:
   gate:
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    # Apply と同じ全国のモデルを作るため、同じ上限を使う
+    timeout-minutes: 240
     permissions:
       actions: read
       contents: read
@@ -110,7 +113,8 @@ jobs:
           export FDL_WORKING="$PWD/.fdl/work.sqlite" FDL_DATA_PATH="$PWD/$data/"
           # 上流のデータセットは、いまのバージョンのカタログを読む。main のカタログを読むと、
           # 作り直している間に上流が新しいバージョンを出したときに DuckDB が壊れたカタログを読んで落ちる
-          eval "$(scripts/pin-upstream.sh)"
+          pins="$(scripts/pin-upstream.sh)"
+          eval "$pins"
           # 比較の基準は PR の分岐元のモデル (本番のデータは main から Apply が作る)。main では作り直さない
           if [ "$PR" = true ]; then
             git worktree add -q ../base "$BASE_SHA"
