@@ -28,7 +28,7 @@ licenses:
   - CC-BY-4.0
   - CC-BY-2.1-JP
   - JP-PDL-1.0
-  # 登記所備付地図 (geospatial の cadastral_maps.parcels) は筆と町字・地番の対応 (parcel_coverages) だけに使う
+  # 登記所備付地図 (geospatial の cadastral_maps.parcels) は逆引きの地番の区画 (reverse_parcels) に使う
   - JP-MOJ-CHIZU
 
 sources:

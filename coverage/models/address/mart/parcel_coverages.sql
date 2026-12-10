@@ -1,12 +1,12 @@
 {{ config(materialized='table') }}
 
 -- 登記所備付地図の筆ごとに、ジオコーダーがその地番に返す点。地番で筆まで引けるか、親番や町字までかを地図で示すために使う。
--- 点は points (point_priorities の順で選んだ住所ごとの点) から取り、ジオコーダーと同じ点を選ぶ。
+-- 点は geocoder の points (point_priorities の順で選んだ住所ごとの点) から取り、ジオコーダーと同じ点を選ぶ。
 -- - coverage が land_number: その地番の点がある。point_source が出典 (address_br・municipal_chiban・municipal_chibanzu・estimated_parcels・nlftp)
 -- - coverage が parent_land_number: その筆の点が無く、親番の点 (枝番の点の平均や街区レベル位置参照情報の点) に当たる。
 --   point_source は親番の点の出典
 -- - coverage が street_address: どちらも無く、町字までしか引けない。reason に理由
--- 町字と地番は extra_parcel と同じ規則 (town_by_name・oaza_key・land_number_text) で付け直す。
+-- 町字と地番は geocoder の extra_parcel と同じ規則 (town_by_name・oaza_key・land_number_text) で付け直す。
 -- 道・水路・筆界未定地など、番号だけの地番 (「12」「12-3」「12-3-4」) でない筆は収録しない
 -- 大字・小字・丁目の組み合わせごとに 1 回だけ町字を引く。筆は約 2 億あるが組み合わせは数十万なので、
 -- 名前のそろえ方 (正規表現・丁目の番号) を筆ごとに計算しない
@@ -40,7 +40,7 @@ town_key AS (
     LEFT JOIN {{ ref('town_by_name') }} t
         ON t.city_code = k.city_code AND t.oaza = k.oaza_name AND t.chome_number = k.chome_number
     LEFT JOIN (
-        SELECT DISTINCT left(local_government_code, 5) AS city_code, local_government_code FROM {{ ref('towns') }}
+        SELECT DISTINCT left(local_government_code, 5) AS city_code, local_government_code FROM {{ ref('stg_geocoder_town') }}
     ) c ON c.city_code = k.city_code
 ),
 located AS (
@@ -60,7 +60,7 @@ located AS (
 ),
 parcel_point AS (
     SELECT local_government_code, street_address_id, number, point_type, source, longitude, latitude
-    FROM {{ ref('points') }}
+    FROM {{ ref('stg_geocoder_point') }}
     WHERE NOT displayed_address_flag
 )
 SELECT

@@ -6,13 +6,13 @@ description:
   ja: |-
     登記所備付地図の筆ごとに、ジオコーダーがその地番に返す点の種類と出典です。地番から筆の点まで取得できるか、親番や町字の点までかを示します。
 
-    - 点は points と同じ規則（point_priorities の順）で選びます
+    - 点は geocoder データセットの points から、ジオコーダーと同じ規則（point_priorities の順）で選びます
     - 町字と地番は、地番図・推定位置の照合と同じ規則で付け直します
     - 道・水路・筆界未定地など、番号だけの地番でない筆は収録しません
   en: |-
     For each parcel of the registry maps (登記所備付地図), the type and source of the point that the geocoder returns for its parcel number. It shows whether a parcel number can be resolved to the point of the parcel, or only to the point of the parent number or the street address.
 
-    - Points are selected by the same rule as `points` (in the order of `point_priorities`).
+    - Points are taken from `points` of the geocoder dataset, by the same rule as the geocoder (in the order of `point_priorities`).
     - Street addresses and parcel numbers are reassigned by the same rule as the matching of parcel maps and estimated positions.
     - Parcels whose parcel number is not a plain number, such as roads, waterways, and parcels with undetermined boundaries, are not included.
 topics:
@@ -20,7 +20,7 @@ topics:
   - ジオコーディング
   - 地番
   - 筆
-sources: [chizu, dataset]
+sources: [chizu, dataset, geocoder]
 columns:
   - name: local_government_code
     title: 全国地方公共団体コード
