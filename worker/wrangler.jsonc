@@ -3,8 +3,7 @@
   "name": "queria-geocoder",
   "main": "src/index.ts",
   // アイコンと共有画像 (site/brand を pnpm build:web で public/ に置く)。/v1・/docs・/openapi.json は Worker が返す。
-  // 住所の表 (pnpm build:data で public/data/ に置く) は Worker が ASSETS から読む。外からは返さない
-  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/data/*"] },
+  "assets": { "directory": "./public" },
   "compatibility_date": "2025-12-01",
   // 無料で geocoder.queria.io で出す。workers.dev は計測用に残す
   "workers_dev": true,
@@ -24,7 +23,7 @@
     "DATA_URL": "https://data.queria.io/",
     "DATA_SOURCE": "datasets/queria/geocoder/",
     // バージョンを固定するときだけ ID を書く。空なら refs/heads/main に従う
-    "DATA_PIN": "",
+    "DATA_PIN": "01a25847-70bd-7aad-b9e4-0cfc7ed6067f",
   },
   // IP ごとの回数の上限 (src/index.ts)。費用を守るためのもので、ふつうの使い方では当たらない高さ
   "observability": { "enabled": true, "head_sampling_rate": 1, "issues": { "enabled": true } },
