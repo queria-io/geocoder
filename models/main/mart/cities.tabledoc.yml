@@ -1,0 +1,58 @@
+$schema: https://tabledoc.queria.io/schemas/table/v1.json
+title:
+  ja: 市区町村
+  en: Cities
+description:
+  ja: |-
+    全国の市区町村（政令市の区を含む）の名前と代表点です。住所の先頭から市区町村を切り出すのに使います。
+
+    - 名前の中の全角の英数字・記号は半角に正規化しています
+    - 人口は令和2年国勢調査の値です
+  en: |-
+    Names and representative points of cities, wards, towns, and villages nationwide (including wards of designated cities). Used to split the municipality off the beginning of an address.
+
+    - Full-width alphanumeric characters and symbols in names are normalized to half-width.
+    - Population is from the 2020 Census.
+topics:
+  - 住所
+  - ジオコーディング
+sources:
+  - dataset
+  - id: e-stat
+    url: https://www.e-stat.go.jp/
+columns:
+  - name: local_government_code
+    title: 全国地方公共団体コード
+    description: "6桁（検査数字あり）"
+    entity: city
+  - name: prefecture_code
+    title: 都道府県コード
+  - name: prefecture
+    title: 都道府県名
+  - name: county
+    title: 郡名
+  - name: city
+    title: 市区町村名
+  - name: ward
+    title: 政令市区名
+  - name: longitude
+    title: 経度
+    description: "代表点の経度"
+  - name: latitude
+    title: 緯度
+    description: "代表点の緯度"
+  - name: population
+    title: 人口
+    description: "令和2年国勢調査の総人口。政令市（区を持つ市）と、調査の後にできた区は空"
+  - name: prefecture_en
+    title: 都道府県名のローマ字
+    description: "「Tokyo」「Hokkaido」"
+  - name: county_en
+    title: 郡名のローマ字
+    description: "「Ishikari-gun」"
+  - name: city_en
+    title: 市区町村名のローマ字
+    description: "「Chiyoda-ku」「Sapporo-shi」"
+  - name: ward_en
+    title: 政令市区名のローマ字
+    description: "「Chuo-ku」"

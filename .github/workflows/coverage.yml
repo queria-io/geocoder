@@ -1,0 +1,32 @@
+name: Apply coverage
+
+# coverage/ の geocoder_coverage データセット (筆ごとの地番の照合範囲) を作り直す。
+# 全国の筆 (約 2 億行) を読むので、ジオコーダーのデータ (sync.yml) とは別に作る
+on:
+  push:
+    branches: [main]
+    paths:
+      - "coverage/**"
+      - "macros/**"
+      - ".github/workflows/coverage.yml"
+  schedule:
+    - cron: "0 19 3 * *" # ジオコーダーの Apply（0 19 2 * *）の翌日に、その更新を受けて作り直す
+  workflow_dispatch:
+
+concurrency:
+  group: coverage
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    # Queria への書き込みは GitHub Actions の OIDC で 1 時間のトークンを取って行う
+    permissions:
+      contents: read
+      id-token: write
+    uses: queria-io/dataset-shared/.github/workflows/sync.yml@main
+    with:
+      directory: coverage
+      free_disk: true
+      timeout_minutes: 350
+    secrets:
+      DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}

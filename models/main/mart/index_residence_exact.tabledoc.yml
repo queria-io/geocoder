@@ -1,8 +1,14 @@
 $schema: https://tabledoc.queria.io/schemas/table/v1.json
-title: 完全一致で補完する住居番号
-description: |
-  市区町村が公開した住居表示の台帳の住居番号点を、デジタル庁の「アドレス・ベース・レジストリ」の町字・街区に照合して作成しました。
-  町字と番・号・枝番がすべて一致し、既存の番号で住所の残り全体に照合できないときに使います。
+title:
+  ja: 完全一致で補完する住居番号
+  en: Residence numbers added by exact match
+description:
+  ja: |-
+    市区町村が公開した住居表示の台帳の住居番号点を、デジタル庁の「アドレス・ベース・レジストリ」の町字・街区に照合して作成しました。
+    町字と番・号・枝番がすべて一致し、既存の番号で住所の残り全体に照合できないときに使います。
+  en: |-
+    Created by matching the residence number points of the residential address registers published by municipalities to the street addresses and blocks of the "Address Base Registry" of the Digital Agency.
+    It is used when the street address and the block number, residence number, and branch number all match, and the rest of the address cannot be matched with an existing number.
 topics:
   - 住所
   - ジオコーディング
@@ -15,7 +21,7 @@ columns:
     title: 全国地方公共団体コード
     description: "6桁（検査数字あり）"
     entity: city
-  - name: num
+  - name: number
     title: 番号
     description: "街区符号・住居番号・枝番を「-」で連結したもの（「12-3-1」）"
   - name: point_type
@@ -26,7 +32,7 @@ columns:
     description: "municipal_residential_address は市区町村が公開した台帳を加工した住居番号点"
   - name: rank
     title: 優先順
-    description: "point_priority の rank"
+    description: "point_priorities の rank"
   - name: street_address_id
     title: 町字ID
     description: "照合した ABR の町字ID"

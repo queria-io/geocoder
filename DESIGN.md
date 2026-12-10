@@ -23,7 +23,7 @@ API として、1 リクエストあたりの応答時間を短く保つ。
 
 Workers の 1 リクエストのメモリ上限は 128MB である。辞書全体をメモリに載せる構成は採らない。
 
-- 住居表示・地番のテーブルと番号の索引は市区町村ごと、町字のテーブルと照合の区域は都道府県ごと、町名の索引は頭の文字ごとのファイルに分け、ファイルの中を local_government_code・町字の順に並べた Parquet で保持する。1 ファイルは最大 8 MiB 程度で、Worker と一緒に静的アセットとしてデプロイし、住所の市区町村のファイルだけを丸ごと読む (静的アセットに無いときは R2 から行グループだけを Range リクエストで読む)。全国の辞書をメモリに載せる構成（jageocoder の辞書は約 4.5GB）は Workers では動かない
+- 住居表示・地番のテーブルと番号の索引は市区町村ごと、町字のテーブルと照合の区域は都道府県ごと、町名の索引は頭の文字ごとのファイルに分け、ファイルの中を local_government_code・町字の順に並べた Parquet で保持する。Worker は住所の市区町村のファイルのフッターと、要る行グループだけを Range リクエストで読み、読んだ範囲を拠点の Cache API に置く。全国の辞書をメモリに載せる構成（jageocoder の辞書は約 4.5GB）は Workers では動かない
 - 開いたファイルのメタデータは問い合わせごとに読み、isolate には残さない。全部のファイルのメタデータを解釈して持つと約 100 MB になり、上限に近い。R2 から読むときだけ、解釈する前のフッター（全部のファイルで約 11 MB）を isolate に置き、読み込みの回数を増やさない
 - 全国を対象とする索引が必要な場合も、名前ごとに分割したファイルを読む構成にして、1 回の読み込み量を抑える
 - 検証方法: 1 件あたりの読み込み量（2 と同じ）と、最大の市区町村を読んだときの読み込み量を計測する（未実装。「今後の改善点」を参照）
@@ -32,8 +32,8 @@ Workers の 1 リクエストのメモリ上限は 128MB である。辞書全�
 
 表の数を抑え、結合キーを 1 つに統一する。
 
-- 住所はすべて ABR の町字 ID（local_government_code + street_address_id）で結合する。新しい出典は、共通の `address_point_candidate` に出典ごとの行を追加する。出典間の優先順位は [`point_priority`](models/main/mart/point_priority.sql) で誤差を計測して決める
-- 町字 ID と他のコード（小地域・郵便番号・町字の形状）の対応表は japan_address_code を参照し、このリポジトリでは作らない。依存の向きは address_br → japan_address_code → geocoder に固定し、japan_address_code からジオコーダーを参照しない（循環依存を作らない）。japan_address_code に未収録の町字は、従来の方法で処理する。`/v1/codes` が読む `code_link` は japan_address_code の対応表を引く向きに並べ直してファイルを分けただけのもので、対応を新しく作らない
+- 住所はすべて ABR の町字 ID（local_government_code + street_address_id）で結合する。新しい出典は、共通の `point_candidates` に出典ごとの行を追加する。出典間の優先順位は [`point_priorities`](models/main/mart/point_priorities.sql) で誤差を計測して決める
+- 町字 ID と他のコード（小地域・郵便番号・町字の形状）の対応表は japan_address_code を参照し、このリポジトリでは作らない。依存の向きは address_br → japan_address_code → geocoder に固定し、japan_address_code からジオコーダーを参照しない（循環依存を作らない）。japan_address_code に未収録の町字は、従来の方法で処理する。`/v1/codes` が読む `code_links` は japan_address_code の対応表を引く向きに並べ直してファイルを分けただけのもので、対応を新しく作らない
 - Worker の照合は、照合の索引と町字・住居表示・地番の表を使う。完全一致で補完する住居番号は、専用の `index_residence_exact` にまとめる。データ更新と Worker のデプロイが別のため、この索引に対応した Worker から補完が有効になる
 - データセットの表と列は Queria の vocabulary の名前で持つ。照合のコード（`worker/src/locate/` など）は ABR の形（`lg_code`・`prc_num1` など）で行を扱い、読むときに [`worker/src/data/columns.ts`](worker/src/data/columns.ts) の 1 か所で名前と値（「45-11」の分割、真偽の旗、点の種類・出典の値）を変える
 - 公開・再配布・商用利用が可能なデータだけを使い、行ごとに出典を記録する

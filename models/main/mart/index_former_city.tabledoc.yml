@@ -1,9 +1,16 @@
 $schema: https://tabledoc.queria.io/schemas/table/v1.json
-title: 旧市区町村名の索引
-description: |-
-  合併などでなくなった市区町村の名前から、その範囲を引き継いだ現在の市区町村を引く索引です。旧市区町村名で書いた住所の照合に使います。
+title:
+  ja: 旧市区町村名の索引
+  en: Index of former municipality names
+description:
+  ja: |-
+    合併などでなくなった市区町村の名前から、その範囲を引き継いだ現在の市区町村を検索する索引です。旧市区町村名で書いた住所の照合に使います。
 
-  - 出典は『歴史的行政区域データセットβ版』（CODH作成） doi:10.20676/00000447（CC BY 4.0）で、Queria が加工したものです
+    - 出典は『歴史的行政区域データセットβ版』（CODH作成） doi:10.20676/00000447（CC BY 4.0）で、Queria が加工したものです
+  en: |-
+    An index to look up, from the name of a municipality that no longer exists (for example, because of a merger), the current municipalities that took over its area. Used to match addresses written with a former municipality name.
+
+    - The source is "Historical Administrative Boundary Dataset Beta" (created by CODH) doi:10.20676/00000447 (CC BY 4.0), processed by Queria.
 topics:
   - 住所
   - ジオコーディング
@@ -30,6 +37,6 @@ columns:
   - name: share
     title: 範囲の割合
     description: "旧市区町村の面積のうち、今の市区町村に入る割合（0〜1）"
-  - name: one_pref
+  - name: is_single_prefecture
     title: 1 つの都道府県だけの名前
     description: "同じ名前の旧市区町村が 1 つの都道府県だけにあれば true"

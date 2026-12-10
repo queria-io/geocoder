@@ -13,7 +13,7 @@ import {
 } from "@queria-io/fdl";
 import { englishAddress, type Roma } from "./english";
 
-import { assetsStore, openFile, readWhere, valueOf } from "./data/parquet";
+import { openFile, readWhere, valueOf } from "./data/parquet";
 import { dataColumn, dataColumns, dataSystem, toInternal } from "./data/columns";
 import {
   CITY_COLUMNS,
@@ -32,7 +32,6 @@ import {
   filesFor,
   nameBucket,
   type Partition,
-  resolveAssets,
   resolveTables,
   type Resolved,
   type TableName,
@@ -72,11 +71,6 @@ import {
 import type { AutocompleteDeps } from "./autocomplete";
 
 export type ForwardEnv = {
-  /**
-   * Worker の静的アセット。pnpm build:data で表を置いていて、そのバージョンが R2 で今読むバージョンと
-   * 同じなら、R2 ではなくここから読む
-   */
-  ASSETS?: Fetcher;
   DATA: R2Bucket;
   /**
    * 表の置き場 (DATA の中のキー)。「…/」なら FDL のリポジトリで、refs/heads/main が指すバージョンを読む。
@@ -168,37 +162,16 @@ const cityPart = (lgCode: string): Partition => ({
 
 const prefOf = (lgCode: string) => lgCode.slice(0, 2);
 
-/** 表を読む先。静的アセットか R2 か。問い合わせごとに files を作る */
-type Opener = {
-  files: (stats: ForwardStats) => Files;
-  sizes: Resolved["sizes"];
-  /** 範囲の読みを開いたファイルで数えるか (静的アセットはファイルを丸ごと取るときに store で数える) */
-  countRanges: boolean;
-  /**
-   * フッターと大きさを isolate の中で持つか。R2 では読み直すと 1 ファイルにつき R2 の読み込みが 1 回増えるので
-   * 持つ。フッターは解釈したメタデータの 1/9 ほどの大きさで、全部のファイルでも約 11 MB。表のファイルが
-   * 変われば Built ごと作り直して手放す (前のバージョンのフッターを残さない)
-   */
-  keepFooters: boolean;
-};
+/**
+ * 表を読む先。問い合わせごとに files を作る。フッターと大きさは isolate の中で持つ (読み直すと 1 ファイルにつき
+ * 読み込みが 1 回増える)。フッターは解釈したメタデータの 1/9 ほどの大きさで、全部のファイルでも約 11 MB。
+ * 表のファイルが変われば Built ごと作り直して手放す (前のバージョンのフッターを残さない)
+ */
+type Opener = { files: (stats: ForwardStats) => Files; sizes: Resolved["sizes"] };
 
-const r2Opener = (store: Store, sizes: Resolved["sizes"]): Opener => ({
+const opener = (store: Store, sizes: Resolved["sizes"]): Opener => ({
   files: (stats) => ({ store, opened: new Map(), stats }),
   sizes,
-  countRanges: true,
-  keepFooters: true,
-});
-
-// 静的アセットの読みは、ファイルを丸ごと取るときに数える (切り出しは数えない)
-const assetsOpener = (assets: Fetcher, sizes: Resolved["sizes"]): Opener => ({
-  files: (stats) => ({
-    store: assetsStore(assets, new Map(), counter(stats)),
-    opened: new Map(),
-    stats,
-  }),
-  sizes,
-  countRanges: false,
-  keepFooters: false,
 });
 
 /** isolate の中で使い回すもの。表のファイルが変われば作り直す */
@@ -211,8 +184,7 @@ type Built = {
   files: (stats: ForwardStats) => Files;
   /** 表 name の、want の行が入るファイルを開く (問い合わせの中では 1 回だけ開く) */
   open: (name: TableName, want: Partition, files: Files) => Promise<ParquetFile[]>;
-  /** 町字を読むときに、町字から先で読む表のファイルも開いておくか。R2 では開くのはフッターだけなので読みを
-   * 並べられる。静的アセットでは開くとファイルを丸ごと取るので、要るときまで開かない */
+  /** 町字を読むときに、町字から先で読む表のファイルも開いておくか。開くのはフッターだけなので読みを並べられる */
   prefetch: boolean;
   /** 地域コードの対応 (code_link・small_area) があるか。無いバージョンでは /v1/codes が答えない */
   hasCodes: boolean;
@@ -224,20 +196,14 @@ type Built = {
 
 let cached: { key: string; built: Built } | null = null;
 
-const build = async (
-  opener: Opener,
-  { tables }: Resolved,
-  prefetch: boolean,
-  stats: ForwardStats,
-): Promise<Built> => {
-  const { countRanges, keepFooters } = opener;
-  const cache: FooterCache | undefined = keepFooters ? memoryFooterCache() : undefined;
+const build = async (opener: Opener, { tables }: Resolved, stats: ForwardStats): Promise<Built> => {
+  const cache: FooterCache = memoryFooterCache();
   // 目録のファイルは大きさが分からない。問い合わせごとに大きさを問い合わせないよう、フッターと一緒に持つ
   // 読み終えた値だけを覚える (読んでいる途中の Promise を別のリクエストに渡すと、渡したリクエストが先に終わったときに決着しない)
   const bytes = new Map<string, number>();
   const sizeOf = async (store: Store, key: string) => {
     const known = opener.sizes[key];
-    if (known || !keepFooters) return known;
+    if (known) return known;
     const kept = bytes.get(key);
     if (kept !== undefined) return { bytes: kept };
     const n = await store.size(key);
@@ -248,7 +214,7 @@ const build = async (
   const openOnce = ({ store, opened, stats }: Files, key: string) => {
     const hit = opened.get(key);
     if (hit) return hit;
-    const onRead = countRanges ? counter(stats) : undefined;
+    const onRead = counter(stats);
     const p = Promise.resolve(sizeOf(store, key)).then((size) =>
       openFile(store, key, size, { onRead, cache }),
     );
@@ -281,7 +247,7 @@ const build = async (
     pref: (lgCode) => prefByCode.get(lgCode),
     files: opener.files,
     open,
-    prefetch,
+    prefetch: true,
     hasCodes: tables.code_link.length > 0 && tables.small_area.length > 0,
     tree: onceOnly(async () => treeOf(cities, formerRows)),
     cityHistory: onceOnly(async () => {
@@ -458,32 +424,30 @@ const session = (built: Built, stats: ForwardStats): Session => {
 export const dataVersion = async (env: ForwardEnv): Promise<string> =>
   (await sourceOf(env)).resolved.version;
 
-/** 表を読む先。静的アセットに置いてあればそこ、無ければ R2 */
-type Source = { resolved: Resolved; opener: Opener; inAssets: boolean };
+/** 表を読む先。読んだ範囲は拠点の Cache API に置く (env.CACHE があるとき) */
+type Source = { resolved: Resolved; opener: Opener };
 
 const sourceOf = async (env: ForwardEnv): Promise<Source> => {
-  const assets = env.ASSETS ? await resolveAssets(env.ASSETS).catch(() => null) : null;
-  const tables = resolveTables(env.DATA, env.DATA_SOURCE, env.DATA_PIN, env.waitUntil, env.CACHE);
-  // R2 の読む先を読めないときは、静的アセットに置いたデータで答える
-  const resolved = assets ? await tables.catch(() => assets) : await tables;
-  // 静的アセットは、R2 で今読むバージョン (refs/heads/main か DATA_PIN) と同じときだけ使う。
-  // Sync で main が進んだときや DATA_PIN で固定したときは、デプロイし直すまで R2 から読む
-  if (env.ASSETS && assets?.version === resolved.version)
-    return { resolved: assets, opener: assetsOpener(env.ASSETS, assets.sizes), inAssets: true };
+  const resolved = await resolveTables(
+    env.DATA,
+    env.DATA_SOURCE,
+    env.DATA_PIN,
+    env.waitUntil,
+    env.CACHE,
+  );
   const store = r2Store(env.DATA);
   return {
     resolved,
-    opener: r2Opener(env.CACHE ? cachedStore(store, env.CACHE) : store, resolved.sizes),
-    inAssets: false,
+    opener: opener(env.CACHE ? cachedStore(store, env.CACHE) : store, resolved.sizes),
   };
 };
 
 const builtFor = async (env: ForwardEnv, stats: ForwardStats): Promise<Built> => {
   const t0 = Date.now();
-  const { resolved, opener, inAssets } = await sourceOf(env);
+  const { resolved, opener } = await sourceOf(env);
   const key = JSON.stringify(resolved.tables);
   // 読み終えた値だけを覚える (読んでいる途中の Promise を別のリクエストに渡すと、渡したリクエストが先に終わったときに決着しない)
-  if (cached?.key !== key) cached = { key, built: await build(opener, resolved, !inAssets, stats) };
+  if (cached?.key !== key) cached = { key, built: await build(opener, resolved, stats) };
   stats.setup_ms = Date.now() - t0;
   return cached.built;
 };
@@ -620,7 +584,7 @@ export const parcelNear = async (
   const built = await builtFor(env, stats);
   const files = await built.open(
     "reverse_parcel",
-    { local_government_code: lgCode, mesh_1km: mesh1km },
+    { local_government_code: lgCode, mesh_1km_code: mesh1km },
     built.files(stats),
   );
   const rows = await Promise.all(

@@ -1,0 +1,34 @@
+version: 2
+
+models:
+  - name: reverse_parcels
+    access: public
+    columns:
+      - name: local_government_code
+        data_type: varchar
+      - name: mesh_1km_code
+        data_type: varchar
+      - name: larger_section_town
+        data_type: varchar
+      - name: chome
+        data_type: varchar
+      - name: small_administrative_unit
+        data_type: varchar
+      - name: land_number
+        data_type: varchar
+      - name: city_code
+        data_type: varchar
+      - name: file
+        data_type: varchar
+      - name: fude_id
+        data_type: varchar
+      - name: official_source_url
+        data_type: varchar
+      - name: source_id
+        data_type: varchar
+      - name: source_row
+        data_type: ubigint
+      - name: municipal_source_url
+        data_type: varchar
+      - name: geometry
+        data_type: varchar

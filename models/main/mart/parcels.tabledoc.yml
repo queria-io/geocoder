@@ -1,0 +1,40 @@
+$schema: https://tabledoc.queria.io/schemas/table/v1.json
+title:
+  ja: 地番の住所
+  en: Parcel number addresses
+description:
+  ja: |-
+    地番の住所（「○番地」「○番○」）と代表点です。住居表示でない町字の分を収録しています。
+
+    - 座標の付く筆は一部だけです
+  en: |-
+    Parcel number addresses (such as "1-banchi" and "1-ban 2") with representative points. It covers street addresses that do not use residential addresses.
+
+    - Only some parcels have coordinates.
+topics:
+  - 住所
+  - 地番
+  - ジオコーディング
+sources: [dataset]
+columns:
+  - name: street_address_code
+    title: 町字キー
+    description: "local_government_code と street_address_id を連結したもの (13桁)。この順に並ぶ"
+  - name: local_government_code
+    title: 全国地方公共団体コード
+    description: "6桁（検査数字あり）"
+    entity: city
+  - name: street_address_id
+    title: 町字ID
+    description: "towns と local_government_code・street_address_id で結合する"
+  - name: land_id
+    title: 地番ID
+  - name: land_number
+    title: 地番
+    description: "本番・枝番・枝番の枝番を「-」で連結したもの（「45-11」）"
+  - name: longitude
+    title: 経度
+    description: "代表点の経度。代表点の無い筆は NULL"
+  - name: latitude
+    title: 緯度
+    description: "代表点の緯度。代表点の無い筆は NULL"

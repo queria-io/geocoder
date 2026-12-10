@@ -51,6 +51,20 @@ describe("columns", () => {
     });
   });
 
+  it("真偽の列と番号の列は、データセットの is_・has_ の名前と number で読む", () => {
+    expect(dataColumns(["own_point", "kyoto_street", "parcel_unique", "one_pref", "num"])).toEqual([
+      "has_own_point",
+      "is_kyoto_street",
+      "is_parcel_unique",
+      "is_single_prefecture",
+      "number",
+    ]);
+    expect(toInternal(["num", "own_point"], { number: "45-11", has_own_point: true })).toEqual({
+      num: "45-11",
+      own_point: true,
+    });
+  });
+
   it("コードの体系はファイルのパスの値と行の値の両方で対応させる", () => {
     expect(dataSystem("machiaza")).toBe("street_address");
     expect(dataSystem("small_area")).toBe("small_area");

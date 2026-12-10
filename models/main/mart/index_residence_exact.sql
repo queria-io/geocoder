@@ -5,7 +5,7 @@
 SELECT
     a.area_id,
     r.local_government_code,
-    r.number AS num,
+    r.number AS number,
     p.point_type,
     p.source,
     p.rank,
@@ -21,7 +21,7 @@ JOIN (
     SELECT DISTINCT area_id, local_government_code, street_address_id
     FROM {{ ref('index_area') }}
 ) a USING (local_government_code, street_address_id)
-JOIN {{ ref('point_priority') }} p
+JOIN {{ ref('point_priorities') }} p
     ON p.point_type = 'residence_number' AND p.source = 'municipal_residential_address'
 QUALIFY count(*) OVER (PARTITION BY a.area_id, r.number) = 1
 ORDER BY a.area_id, r.number, p.rank, r.latitude, r.longitude

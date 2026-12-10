@@ -6,6 +6,8 @@ on:
     paths-ignore:
       - "worker/**" # Worker の変更ではデータを作り直さない
       - "integrations/**" # 呼び出し例の変更ではデータを作り直さない
+      - "coverage/**" # 照合範囲のデータセット (coverage.yml) の変更ではジオコーダーのデータを作り直さない
+      - ".github/workflows/coverage.yml"
   schedule:
     - cron: "0 19 2 * *" # address_br の Sync（0 19 1 * *）の翌日に、その更新を受けて作り直す
   workflow_dispatch:
@@ -25,24 +27,7 @@ jobs:
       dataset_name: geocoder
       # parcel の作成で DuckDB の一時ファイルが 11GB を超え、ランナーのディスクが足りなくなる
       free_disk: true
-      # parcel_coverage は全国の筆（約 2 億行）を読むので、既定の 90 分では終わらない
-      # （12/9 の run 48196759286 は 90 分で打ち切られた時点で parcel_coverage の途中だった）
+      # 12/8 の成功は 70〜80 分で、既定の 90 分に近い
       timeout_minutes: 240
     secrets:
       DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
-
-  # 本番の Worker は、デプロイのときの最新バージョンのデータを静的アセットに置いて読む (worker/scripts/build-data.mjs)。
-  # データを作り直したら、production ブランチの本番のビルドを流して新しいバージョンを置き直す
-  deploy:
-    needs: sync
-    runs-on: ubuntu-latest
-    steps:
-      - name: 本番のビルドを流す
-        env:
-          DEPLOY_HOOK_URL: ${{ secrets.GEOCODER_DEPLOY_HOOK_URL }}
-        run: |
-          if [ -z "$DEPLOY_HOOK_URL" ]; then
-            echo "::warning::GEOCODER_DEPLOY_HOOK_URL が無いので、本番のビルドを流さない"
-            exit 0
-          fi
-          curl -fsS -X POST "$DEPLOY_HOOK_URL" > /dev/null

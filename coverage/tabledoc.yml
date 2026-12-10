@@ -1,0 +1,67 @@
+$schema: https://tabledoc.queria.io/schemas/dataset/v1.json
+name: geocoder_coverage
+title:
+  ja: ジオコーダーの地番の照合範囲
+  en: Parcel number coverage of the geocoder
+description:
+  ja: |-
+    登記所備付地図の筆ごとに、Queria のジオコーダー（geocoder.queria.io）がその地番から筆の点を返せるか、親番や町字の点までかを示すデータです。筆ごとの表と、町字ごとに集計した表があります。点は geocoder データセットの表から、ジオコーダーと同じ規則で選びます。
+
+    出典：「登記所備付地図データ」（法務省）、「アドレス・ベース・レジストリ」（デジタル庁）、「国勢調査 町丁・字等別境界データ」（総務省統計局）、「街区レベル位置参照情報」（国土交通省）、「地番参考図」（各市区町村）。Queria が加工したものです。
+  en: |-
+    For each parcel of the registry maps (登記所備付地図), whether the Queria geocoder (geocoder.queria.io) returns the point of the parcel for its parcel number, or only the point of the parent number or the street address. It has a table per parcel and a table aggregated per street address. Points are selected from the tables of the geocoder dataset by the same rule as the geocoder.
+
+    Source: "Registry Office Map Data" (Ministry of Justice), "Address Base Registry" (Digital Agency), "Census Town and Block Boundary Data" (Statistics Bureau of Japan, Ministry of Internal Affairs and Communications), "Block-Level Location Reference Information" (Ministry of Land, Infrastructure, Transport and Tourism), and "Parcel Reference Maps" (each municipality). Processed by Queria.
+topics:
+  - 住所
+  - ジオコーディング
+  - 地番
+  - 筆
+language: ja
+licenses:
+  - JP-MOJ-CHIZU
+  - JP-DIGITAL-ADDRESS-BR
+  - JP-GOV-STD-2.0
+  - JP-MLIT-NLFTP
+  # 筆の推定位置 (estimated_parcels) は CC BY 4.0。地番図 (municipal_chiban・municipal_chibanzu) は市区町村ごとに CC BY 4.0・CC BY 2.1 JP・公共データ利用規約 1.0 など
+  - CC-BY-4.0
+  - CC-BY-2.1-JP
+  - JP-PDL-1.0
+
+sources:
+  - id: chizu
+    title: 登記所備付地図データ（法務省）
+    url: https://www.moj.go.jp/MINJI/minji05_00494.html
+  - id: dataset
+    title: アドレス・ベース・レジストリ（デジタル庁）
+    url: https://dataset.address-br.digital.go.jp/
+  - id: gis
+    title: 国勢調査 町丁・字等別境界データ（総務省統計局）
+    url: https://www.e-stat.go.jp/gis
+  - id: geocoder
+    title: ジオコーダー用 住所マスタ（Queria）
+    url: https://github.com/queria-io/geocoder
+
+contributors:
+  - id: moj
+    title: 法務省
+    url: https://www.moj.go.jp/
+    roles: [rightsHolder]
+  - id: digital
+    title: デジタル庁
+    url: https://www.digital.go.jp/
+    roles: [rightsHolder]
+  - id: stat
+    title: 総務省統計局
+    url: https://www.stat.go.jp/
+    roles: [rightsHolder]
+
+spatial_coverage: [JP]
+update_frequency: monthly
+schemas:
+  - name: address
+    title:
+      ja: 住所
+      en: Addresses
+
+synonyms: [地番の照合範囲, ジオコーダーの照合範囲]
