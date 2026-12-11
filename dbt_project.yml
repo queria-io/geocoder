@@ -42,6 +42,8 @@ models:
         # (Worker は行グループの最小・最大で絞って読むので、展開する行が増える)。分けるテーブルは 1 スレッドで書き、
         # 書き出しの区切りを行グループ (30,720 行と 4,096 行) の倍数にして並びを保つ。
         # 入力が local_government_code の順なので、1 スレッドなら市区町村ごとのファイルも 1 つずつ書き終わる
+        # pre-hook の threads = 1 は SELECT 全体に効く。重い表 (parcels・towns・index_area・index_number・reverse_parcels) は
+        # 計算を <表>_rows (reverse_parcels は reverse_parcel_areas) で並列に行い、ここでは並べ替えて書くだけにする
         parcels: &by_city
           +partitioned_by: local_government_code
           +pre-hook:
