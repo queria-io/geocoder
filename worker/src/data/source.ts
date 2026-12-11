@@ -27,7 +27,7 @@ const PARTITION_COLUMNS = [
   "name_bucket",
   "system",
   "code_prefix",
-  "mesh_1km",
+  "mesh_1km_code",
 ] as const;
 // 区切りの「/」は先読みにして消費しない。消費すると、続けて書いた 2 つ目の列 (「system=…/code_prefix=…/」の code_prefix) を拾えない
 const PARTITION_SEGMENT = new RegExp(`(?:^|/)(${PARTITION_COLUMNS.join("|")})=([^/]+)(?=/)`, "g");
