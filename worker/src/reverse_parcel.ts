@@ -1,9 +1,9 @@
-// 座標 → 地番。市区町村の地番図の区画 (address.reverse_parcels) のうち、点を内側に含むものがちょうど 1 つなら、
+// 座標 → 地番。市区町村の地番図の区画 (main.reverse_parcel) のうち、点を内側に含むものがちょうど 1 つなら、
 // その区画に 1 対 1 で対応する登記所備付地図の筆の地番を返す。区画の範囲は、地番図のほかの区画と
-// 公共座標の登記所備付地図の筆に重なるところを除いてある (models/main/mart/reverse_parcels.sql)。
+// 公共座標の登記所備付地図の筆に重なるところを除いてある (models/main/mart/reverse_parcel.sql)。
 // R2 や Worker に依らない純関数だけを置く
 
-/** address.reverse_parcels の列 */
+/** main.reverse_parcel の列 */
 export const REVERSE_PARCEL_COLUMNS = [
   "larger_section_town",
   "chome",
@@ -15,7 +15,7 @@ export const REVERSE_PARCEL_COLUMNS = [
   "source_id",
   "source_row",
   "municipal_source_url",
-  "geometry",
+  "shape",
 ] as const;
 
 export type ReverseParcelRow = Record<(typeof REVERSE_PARCEL_COLUMNS)[number], unknown>;
@@ -41,9 +41,9 @@ const parse = (text: string): { type?: string; coordinates?: unknown } | null =>
 };
 
 /** GeoJSON の Polygon・MultiPolygon の輪。ほかの形や読めない値は空 */
-export const ringsOf = (geometry: unknown): Ring[] => {
-  if (typeof geometry !== "string") return [];
-  const g = parse(geometry);
+export const ringsOf = (shape: unknown): Ring[] => {
+  if (typeof shape !== "string") return [];
+  const g = parse(shape);
   if (g === null) return [];
   if (g.type === "Polygon") return g.coordinates as Ring[];
   if (g.type === "MultiPolygon") return (g.coordinates as Ring[][]).flat();
@@ -51,7 +51,7 @@ export const ringsOf = (geometry: unknown): Ring[] => {
 };
 
 /**
- * 点の 1km メッシュ (3 次メッシュ、8 桁)。reverse_parcels.sql と同じく、緯度 × 120・(経度 − 100) × 80 の切り捨てで決める
+ * 点の 1km メッシュ (3 次メッシュ、8 桁)。reverse_parcel.sql と同じく、緯度 × 120・(経度 − 100) × 80 の切り捨てで決める
  * (/v1/reverse の codes.mesh_1km は 1/1000 秒に丸めてから割るので、線の 1cm 手前で食い違うことがある)
  */
 export const parcelMesh = (lat: number, lng: number): string => {
@@ -127,7 +127,7 @@ export const parcelAt = (
 ): ReverseParcel | null => {
   const hits = new Map(
     rows
-      .filter((r) => strictlyInside(ringsOf(r.geometry), lng, lat))
+      .filter((r) => strictlyInside(ringsOf(r.shape), lng, lat))
       .map((r) => [`${String(r.source_id)}\u0000${String(r.source_row)}`, r]),
   );
   const [only] = hits.values();

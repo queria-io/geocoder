@@ -38,11 +38,6 @@ const RENAMED: Readonly<Record<string, string>> = {
   current_lg_code: "current_local_government_code",
   lng: "longitude",
   lat: "latitude",
-  num: "number",
-  own_point: "has_own_point",
-  kyoto_street: "is_kyoto_street",
-  parcel_unique: "is_parcel_unique",
-  one_pref: "is_single_prefecture",
 };
 
 /** Internal columns built from one dataset column: the part of a number joined with "-", or a flag */
