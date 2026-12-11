@@ -1,0 +1,1 @@
+coverage/ は別のデータセット (geocoder_coverage)。このファイルがあると、リポジトリの直下の tabledoc がこのフォルダを読まない
