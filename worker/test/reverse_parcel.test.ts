@@ -36,7 +36,7 @@ const box = (x0: number, y0: number, x1: number, y1: number, hole?: number[]) =>
     ],
   });
 
-const row = (geometry: string, over: Partial<ReverseParcelRow> = {}): ReverseParcelRow => ({
+const row = (shape: string, over: Partial<ReverseParcelRow> = {}): ReverseParcelRow => ({
   larger_section_town: "国府台",
   chome: null,
   small_administrative_unit: null,
@@ -47,7 +47,7 @@ const row = (geometry: string, over: Partial<ReverseParcelRow> = {}): ReversePar
   source_id: "s1",
   source_row: 1,
   municipal_source_url: "https://example.test/chibanzu",
-  geometry,
+  shape,
   ...over,
 });
 
@@ -128,10 +128,8 @@ describe("parcelAt", () => {
     expect(parcelAt([a, { ...a }], 137.0005, 34.0005)?.land_number).toBe("27-16");
   });
   it("地番か筆の無い行は返さない", () => {
-    expect(
-      parcelAt([row(a.geometry as string, { land_number: "" })], 137.0005, 34.0005),
-    ).toBeNull();
-    expect(parcelAt([row(a.geometry as string, { fude_id: null })], 137.0005, 34.0005)).toBeNull();
+    expect(parcelAt([row(a.shape as string, { land_number: "" })], 137.0005, 34.0005)).toBeNull();
+    expect(parcelAt([row(a.shape as string, { fude_id: null })], 137.0005, 34.0005)).toBeNull();
   });
   it("行が無ければ null", () => {
     expect(parcelAt([], 137.0005, 34.0005)).toBeNull();
@@ -140,12 +138,12 @@ describe("parcelAt", () => {
 
 describe("filesFor (逆引きの地番の区画)", () => {
   const keys = [
-    "d/address/reverse_parcels/local_government_code=222119/mesh_1km_code=51374664/a.parquet",
-    "d/address/reverse_parcels/local_government_code=222119/mesh_1km_code=51374665/b.parquet",
-    "d/address/reverse_parcels/local_government_code=112224/mesh_1km_code=53394611/c.parquet",
+    "d/main/reverse_parcel/local_government_code=222119/mesh_1km=51374664/a.parquet",
+    "d/main/reverse_parcel/local_government_code=222119/mesh_1km=51374665/b.parquet",
+    "d/main/reverse_parcel/local_government_code=112224/mesh_1km=53394611/c.parquet",
   ];
   it("市区町村とメッシュが同じファイルだけを読む", () => {
-    expect(filesFor(keys, { local_government_code: "222119", mesh_1km_code: "51374664" })).toEqual([
+    expect(filesFor(keys, { local_government_code: "222119", mesh_1km: "51374664" })).toEqual([
       keys[0],
     ]);
   });
