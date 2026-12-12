@@ -1,5 +1,3 @@
-{{ config(materialized='table') }}
-
 -- 地番を引く表。ジオコーダーは町字 1 つ分だけ読むので、street_address_code (local_government_code と street_address_id を
 -- つないだもの) の順に並べ、行グループの最小・最大で絞れるようにする。
 -- 地番の半角カナは、ほかの表と同じ全角にそろえる

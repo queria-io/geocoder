@@ -1,5 +1,3 @@
-{{ config(materialized='table') }}
-
 -- 町字ごとの名前・別名・代表点と、代表点が入る国勢調査の小地域。
 -- local_government_code で絞って読むので、その順に並べる
 WITH town AS (
