@@ -23,7 +23,7 @@
     "DATA_URL": "https://data.queria.io/",
     "DATA_SOURCE": "datasets/queria/geocoder/",
     // バージョンを固定するときだけ ID を書く。空なら refs/heads/main に従う
-    "DATA_PIN": "01a25847-70bd-7aad-b9e4-0cfc7ed6067f",
+    "DATA_PIN": "01a268e8-02b2-7fca-a727-78b476bf294f",
   },
   // IP ごとの回数の上限 (src/index.ts)。費用を守るためのもので、ふつうの使い方では当たらない高さ
   "observability": { "enabled": true, "head_sampling_rate": 1, "issues": { "enabled": true } },
