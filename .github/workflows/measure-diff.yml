@@ -2,6 +2,7 @@ name: Measure diff write
 
 # 前の版との差分の行だけを書く作り方 (scripts/measure_diff.py) と、変わった分割だけを書き直す
 # 作り方 (scripts/measure_partition.py) が、どれだけ重いかを測る。
+# 版ごとに変わった分割の数を数える (scripts/measure_changes.py)。
 # 公開中の版を読むだけで、fdl commit も push もしない
 on:
   push:
@@ -18,7 +19,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - table: parcel
+          - remote: https://data.queria.io/datasets/queria/geocoder/
+            table: parcel,parcels
+            partition: local_government_code
+          - remote: https://data.queria.io/datasets/queria/address_br/
+            table: parcels
             partition: local_government_code
     steps:
       - uses: actions/checkout@v4
@@ -35,15 +40,9 @@ jobs:
       - run: |
           uv lock --quiet --upgrade-package "fdl-cli==0.44.1"
           uv sync
-      - name: 公開中の版を取り出す
-        run: |
-          uv run fdl clone https://data.queria.io/datasets/queria/geocoder/ .fdl/work.sqlite
-          uv run fdl status .fdl/work.sqlite --json | tee status.json
-      - name: 測る
+      - name: 版ごとに変わった分割を数える
         env:
+          REMOTE: ${{ matrix.remote }}
           TABLE: ${{ matrix.table }}
           PARTITION: ${{ matrix.partition }}
-        run: |
-          data_path=$(uv run python -c 'import json; print(json.load(open("status.json"))["data_path"])')
-          uv run python scripts/measure_partition.py "$PWD/.fdl/work.sqlite" "$data_path" "$TABLE" $PARTITION
-          df -h / /mnt || true
+        run: uv run python scripts/measure_changes.py "$REMOTE" "$TABLE" "$PARTITION" 4
