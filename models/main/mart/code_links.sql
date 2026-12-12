@@ -1,4 +1,4 @@
-{{ config(materialized='table') }}
+{{ config(materialized='incremental', incremental_strategy='replace_partitions') }}
 
 -- 地域コードの対応。1 行が「あるコード (system・code) の区域と重なる、別の体系のコード」の 1 組。
 -- /v1/codes がコードから対応する他のコードを引くのに使う。対応は japan_address_code の表をそのまま使い、

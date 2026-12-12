@@ -1,4 +1,4 @@
-{{ config(materialized='table') }}
+{{ config(materialized='incremental', incremental_strategy='replace_partitions') }}
 
 -- 照合の索引の番号。町字の表 (residential_addresses・parcel) に無い番号の点を、区域（index_area の名前）と番号と
 -- 出典ごとに 1 行持つ。町字に付いた住居表示の号・街区と地番の点は、Worker が町字の表から引く。

@@ -1,4 +1,4 @@
-{{ config(materialized='table') }}
+{{ config(materialized='incremental', incremental_strategy='replace_partitions') }}
 
 -- 住居表示の住所を引く表。街区だけの行 (「○番」) と、街区と住居の行 (「○番○号」) を 1 つにする。
 -- 住居表示を実施した町字の分だけ。ジオコーダーは町字 1 つ分だけ読むので、

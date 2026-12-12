@@ -42,6 +42,10 @@ models:
         # (Worker は行グループの最小・最大で絞って読むので、展開する行が増える)。分けるテーブルは 1 スレッドで書き、
         # 書き出しの区切りを行グループ (30,720 行と 4,096 行) の倍数にして並びを保つ。
         # 入力が local_government_code の順なので、1 スレッドなら市区町村ごとのファイルも 1 つずつ書き終わる
+        #
+        # 分けるテーブルは、モデルの config() で incremental_strategy='replace_partitions' にし、前の版と分割ごとに
+        # 中身を比べて変わった分割だけを入れ直す (shared/macros/replace_partitions.sql)。全部を書き直すと約 1,900 個の
+        # ファイルがすべて新しくなり、data.queria.io の保存の確認が 120 秒を超えて push が落ちる
         parcels: &by_city
           +partitioned_by: local_government_code
           +pre-hook:

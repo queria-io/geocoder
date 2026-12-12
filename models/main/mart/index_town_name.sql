@@ -1,4 +1,4 @@
-{{ config(materialized='table') }}
+{{ config(materialized='incremental', incremental_strategy='replace_partitions') }}
 
 -- 市区町村名を書かない住所 (「霞が関1-3-1」「本町1-2」) から、その住所を持つ市区町村を引く索引。
 -- 町字ごとに 1 行で、大字・町の名前 (頭の「大字」を外し、「ヶ」を「ケ」にそろえる)、丁目の番号 (「5丁目」の 5)、
