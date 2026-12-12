@@ -37,10 +37,18 @@ def main():
     for seq, vid, created in versions:
         alias = f"v{seq}"
         con.execute(f"ATTACH 'ducklake:{remote.rstrip('/')}/versions/{vid}/metadata.db' AS {alias} (READ_ONLY)")
-        found = con.execute(
-            "SELECT table_schema, table_name FROM information_schema.tables "
-            f"WHERE table_catalog = '{alias}' AND table_name IN ({', '.join(repr(n) for n in names.split(','))})"
-        ).fetchone()
+        # 表の名前は版によって変わる (改名)。候補の名前にあればそれを、無ければ名前に
+        # 候補を含み分割の列を持つ表のうち名前の短いものを使う
+        matches = con.execute(
+            "SELECT t.table_schema, t.table_name FROM information_schema.tables t "
+            "JOIN information_schema.columns c USING (table_catalog, table_schema, table_name) "
+            f"WHERE t.table_catalog = '{alias}' AND c.column_name = '{part}' "
+            f"AND ({' OR '.join(f'contains(t.table_name, {n!r})' for n in names.split(','))}) "
+            "ORDER BY length(t.table_name), t.table_name"
+        ).fetchall()
+        print(f"{alias}: tables {matches}", flush=True)
+        exact = [m for m in matches if m[1] in names.split(",")]
+        found = (exact or matches or [None])[0]
         if not found:
             print(f"{alias}: no table", flush=True)
             continue
