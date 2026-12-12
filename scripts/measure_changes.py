@@ -17,7 +17,10 @@ import duckdb
 
 
 def main():
+    # 分割の列も名前が版によって変わる (lg_code → local_government_code)。行のハッシュは
+    # 値だけから作るので、列の名前が変わっても値と並びが同じなら同じになる
     remote, names, part, count = sys.argv[1:]
+    parts = part.split(",")
     log = subprocess.run(
         ["fdl", "log", remote, "--ref", "refs/heads/main"], capture_output=True, text=True, check=True
     ).stdout
@@ -42,7 +45,7 @@ def main():
         matches = con.execute(
             "SELECT t.table_schema, t.table_name FROM information_schema.tables t "
             "JOIN information_schema.columns c USING (table_catalog, table_schema, table_name) "
-            f"WHERE t.table_catalog = '{alias}' AND c.column_name = '{part}' "
+            f"WHERE t.table_catalog = '{alias}' AND c.column_name IN ({', '.join(repr(x) for x in parts)}) "
             f"AND ({' OR '.join(f'contains(t.table_name, {n!r})' for n in names.split(','))}) "
             "ORDER BY length(t.table_name), t.table_name"
         ).fetchall()
@@ -62,6 +65,7 @@ def main():
             "WHERE table_catalog = ? AND table_schema = ? AND table_name = ? ORDER BY ordinal_position",
             [alias, *found],
         ).fetchall()
+        part = next(c for c, _ in cols if c in parts)
         expr = ", ".join(f'"{c}"::BLOB' if t.startswith("GEOMETRY") else f'"{c}"' for c, t in cols)
         start = time.monotonic()
         con.execute(
