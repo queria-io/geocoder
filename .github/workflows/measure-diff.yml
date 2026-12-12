@@ -1,6 +1,7 @@
 name: Measure diff write
 
-# 前の版との差分の行だけを書く作り方が、どれだけ重いかを測る (scripts/measure_diff.py)。
+# 前の版との差分の行だけを書く作り方 (scripts/measure_diff.py) と、変わった分割だけを書き直す
+# 作り方 (scripts/measure_partition.py) が、どれだけ重いかを測る。
 # 公開中の版を読むだけで、fdl commit も push もしない
 on:
   push:
@@ -19,8 +20,6 @@ jobs:
         include:
           - table: parcel
             partition: local_government_code
-          - table: address_point_candidate
-            partition: ""
     steps:
       - uses: actions/checkout@v4
         with:
@@ -46,5 +45,5 @@ jobs:
           PARTITION: ${{ matrix.partition }}
         run: |
           data_path=$(uv run python -c 'import json; print(json.load(open("status.json"))["data_path"])')
-          uv run python scripts/measure_diff.py "$PWD/.fdl/work.sqlite" "$data_path" "$TABLE" $PARTITION
+          uv run python scripts/measure_partition.py "$PWD/.fdl/work.sqlite" "$data_path" "$TABLE" $PARTITION
           df -h / /mnt || true
