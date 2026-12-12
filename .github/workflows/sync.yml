@@ -11,6 +11,14 @@ on:
   schedule:
     - cron: "0 19 2 * *" # address_br の Sync（0 19 1 * *）の翌日に、その更新を受けて作り直す
   workflow_dispatch:
+    inputs:
+      push_version:
+        # Apply が fdl push で落ちたとき、ログの ::error:: に出るバージョン ID を渡すと、
+        # ビルドせずに apply をそのバージョンへ進めて main に入れる (dataset-shared の README「保存だけやり直す」)
+        description: ビルドせずに apply を進めるバージョン ID (fdl push が落ちたときのログに出る)
+        required: false
+        type: string
+        default: ""
 
 concurrency:
   group: sync
@@ -29,5 +37,11 @@ jobs:
       free_disk: true
       # 12/8 の成功は 70〜80 分で、既定の 90 分に近い
       timeout_minutes: 240
+      # main への push では、コードが変わったモデルとそれを読むモデルだけを作り直す。
+      # 上流の版は scripts/pin-upstream.sh で固定しているので、変えていない表は前のビルドのまま正しい。
+      # 全部を作り直すとすべての表のファイルが新しくなり、v66 では data.queria.io の
+      # 確認が 120 秒を超えて push が落ちた
+      changed_only: true
+      push_version: ${{ inputs.push_version }}
     secrets:
       DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
