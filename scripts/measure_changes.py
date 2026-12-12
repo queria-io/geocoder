@@ -50,7 +50,12 @@ def main():
         exact = [m for m in matches if m[1] in names.split(",")]
         found = (exact or matches or [None])[0]
         if not found:
-            print(f"{alias}: no table", flush=True)
+            listing = con.execute(
+                "SELECT table_schema || '.' || table_name, string_agg(column_name, ',' ORDER BY ordinal_position) "
+                f"FROM information_schema.columns WHERE table_catalog = '{alias}' GROUP BY ALL ORDER BY 1"
+            ).fetchall()
+            print(f"{alias}: no table. tables: {listing}", flush=True)
+            con.execute(f"DETACH {alias}")
             continue
         cols = con.execute(
             "SELECT column_name, data_type FROM information_schema.columns "
