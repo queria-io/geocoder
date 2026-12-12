@@ -1,3 +1,5 @@
+{{ config(materialized='incremental', incremental_strategy='replace_partitions') }}
+
 -- 台帳で一意に確認できた住居番号点。区域と番号の完全一致にだけ使う。
 -- 通常の番号索引と分け、旧バージョンの Worker が番号の前方一致に使うことを防ぐ。
 SELECT

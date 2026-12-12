@@ -1,3 +1,5 @@
+{{ config(materialized='incremental', incremental_strategy='replace_partitions') }}
+
 -- 照合の索引の区域。住所の名前の部分（大字・町、丁目、小字）を、出典の名前のまま 1 行ずつ持つ。
 -- Worker は市区町村 1 つ分の行を読み、住所と同じ正規化を名前に当てて最長一致で引く。
 -- 番号は index_number を区域の番号 (area_id) で引く。区域の点は、番号まで読めなかったときに返す点
