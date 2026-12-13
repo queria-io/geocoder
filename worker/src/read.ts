@@ -4,7 +4,8 @@
 //      旧市区町村名・旧区名は今の市区町村の別名として木に載せる
 //   3. 木に無い文字は読み飛ばしてよい。今の都道府県・郡・市区町村の名前を含む文字は読み飛ばさない
 //   4. 読み方が複数あれば、一致した文字数の多いもの、読み飛ばしの少ないもの、細かい階層まで読めたもの、点の優先順の高いもの、
-//      人口の多い市区町村の順に採る。市区町村だけが違って同じ強さの読み方は、全部を候補として返す
+//      人口の多い市区町村の順に採る。一致した文字数・読み飛ばし・階層が同じで市区町村だけが違う読み方は、全部を候補として
+//      人口の多い順に返す (点の優先順は出典の違いで、住所がどの市区町村を指すかは決めない)
 import { emptyIDs, emptyMachiaza, emptySA, formatAddress, type MatchedResult } from "./address";
 import type { CityResult } from "./repository/types";
 import type { Located } from "./locate/locate";
@@ -414,10 +415,12 @@ export const read = async (deps: ReadDeps, address: string): Promise<MatchedResu
   };
   const sorted = tried.toSorted((x, y) => cmp(x.score, y.score));
   const best = sorted[0] as Tried;
-  // 人口だけが違う読み方は、市区町村を決められないので候補として全部返す
-  const ties = sorted.filter((t) => cmp(t.score.slice(0, 4), best.score.slice(0, 4)) === 0);
-  // 同じ市区町村の読み方が並べば、並べ替えた順で先のものを採る
-  const uniq = ties.filter((t, i) => ties.findIndex((u) => u.code === t.code) === i);
+  // 一致した文字数・読み飛ばし・階層が同じで、点の優先順か人口だけが違う読み方は、市区町村を決められないので候補として全部返す
+  const ties = sorted.filter((t) => cmp(t.score.slice(0, 3), best.score.slice(0, 3)) === 0);
+  // 同じ市区町村の読み方が並べば、並べ替えた順 (点の優先順) で先のものを採り、市区町村は人口の多い順に並べる
+  const uniq = ties
+    .filter((t, i) => ties.findIndex((u) => u.code === t.code) === i)
+    .toSorted((x, y) => (y.score[4] ?? 0) - (x.score[4] ?? 0));
   const out = await Promise.all(
     uniq.map(async (t) => {
       const city = cityOf(deps.tree, t.code) as CityResult;
