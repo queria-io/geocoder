@@ -22,12 +22,17 @@ models:
       # 小さくして、1 市区町村で読む量を数百 KB に抑える。設定はスキーマに付く
       # (dbt は __dbt_tmp に書いてから改名するので、テーブルに付けても効かない)
       #
-      # 行グループは DuckDB が並列に書く単位 (122,880 行) を割り切る大きさにする。32,768 行
+      # Worker は読むキー (番号の索引は area_id、住居表示・地番は町字のキー) の行が入る行グループを丸ごと展開する。
+      # 展開する行は「行グループの大きさ + キー 1 つの行数」になるので、行グループはキー 1 つの行数の 10 倍前後にする。
+      # キー 1 つの行数は、番号の索引・住居表示・地番とも中央値で数百〜1,200 行なので 8,192 行にする。
+      # 小さくするほど展開は減るが、フッター (行グループごとの統計) が大きくなり、Worker が isolate の中に持つ量が増える
+      #
+      # 行グループは DuckDB が並列に書く単位 (122,880 行) を割り切る 2 の累乗にする。32,768 行
       # だと単位の端の端数が別の単位の行と 1 つの行グループにまとめられ、並べた順が
       # 行グループの中で崩れて local_government_code の範囲が重なった
       +pre-hook:
         - "CREATE SCHEMA IF NOT EXISTS geocoder.address"
-        - "CALL geocoder.set_option('parquet_row_group_size', 30720, schema => 'address')"
+        - "CALL geocoder.set_option('parquet_row_group_size', 8192, schema => 'address')"
         - "CALL geocoder.set_option('parquet_compression', 'zstd', schema => 'address')"
       # 他のデータセットの表を読む stg。ビューにすると利用者の手元に無いカタログを指し、
       # テーブルにすると同じ行を 2 重に持つので、ephemeral にする
@@ -40,7 +45,7 @@ models:
         # 町名の索引は頭の文字 (name_bucket=…/) ごとにファイルを分ける。
         # DuckDB は分けて書くとき、並列に書くと並びが崩れ、1 つの値の行が多くの行グループに散る
         # (Worker は行グループの最小・最大で絞って読むので、展開する行が増える)。分けるテーブルは 1 スレッドで書き、
-        # 書き出しの区切りを行グループ (30,720 行と 4,096 行) の倍数にして並びを保つ。
+        # 書き出しの区切りを行グループ (8,192 行と 4,096 行) の倍数にして並びを保つ。
         # 入力が local_government_code の順なので、1 スレッドなら市区町村ごとのファイルも 1 つずつ書き終わる
         # pre-hook の threads = 1 は SELECT 全体に効く。重い表 (parcels・towns・index_area・index_number・reverse_parcels) は
         # 計算を <表>_rows (reverse_parcels は reverse_parcel_areas) で並列に行い、ここでは並べ替えて書くだけにする
@@ -63,8 +68,7 @@ models:
         reverse_parcels:
           <<: *by_city
           +partitioned_by: [local_government_code, mesh_1km_code]
-        # 町字の表は市区町村ごとに 1 回ずつ読む (1 市区町村は平均 384 行)。30,720 行の行グループだと
-        # 1 市区町村のたびに 3 万行を展開し、ばらばらの市区町村の一括変換で CPU の上限を超えた。
+        # 町字の表は市区町村ごとに 1 回ずつ読む (1 市区町村は平均 384 行)。キー 1 つの行数が少ないので、
         # 町字のテーブルだけ別のスキーマに置き、行グループを 4,096 行にする
         towns: &by_prefecture
           +schema: town
