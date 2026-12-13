@@ -1,4 +1,4 @@
-{{ config(materialized='table') }}
+{{ config(materialized='incremental', incremental_strategy='replace_partitions') }}
 
 -- 国勢調査の小地域の名前と代表点。/v1/codes が小地域の名前と点を返すのに使う。
 -- small_area_code で絞って読むので、その順に並べる

@@ -48,12 +48,20 @@ describe("キーの照合", () => {
     });
     const response = await app.request(
       "/v1/reverse?latitude=35.68&longitude=139.76&key=qa_x",
-      { headers: { Origin: "https://a.example" } },
+      { headers: { Origin: "https://a.example", Referer: "https://a.example/map" } },
       { ...env, KEYS },
     );
     expect(response.status).toBe(403);
     expect(await response.json()).toEqual({ error: { code: "origin_not_allowed", message: "no" } });
-    expect(seen).toEqual([{ api: "geocoder", key: "qa_x", origin: "https://a.example", ip: null }]);
+    expect(seen).toEqual([
+      {
+        api: "geocoder",
+        key: "qa_x",
+        origin: "https://a.example",
+        referer: "https://a.example/map",
+        ip: null,
+      },
+    ]);
   });
 
   it("照合の Worker が落ちたら、CORS つきの JSON で 502 を返す", async () => {

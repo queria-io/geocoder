@@ -1,7 +1,7 @@
 -- 座標から地番を引く (/v1/reverse の include=parcel) ための、市区町村の地番図の区画。
 -- 範囲の計算は reverse_parcel_areas (説明もそちら) で並列に行い、ここでは 1km メッシュごとの行に分けて書くだけにする
 -- (分けて書く表は並びを保つために 1 スレッドで書く)。書いたあとに reverse_parcel_areas を消す
-{{ config(post_hook=["DROP TABLE IF EXISTS " ~ ref('reverse_parcel_areas')]) }}
+{{ config(materialized='incremental', incremental_strategy='replace_partitions', post_hook=["DROP TABLE IF EXISTS " ~ ref('reverse_parcel_areas')]) }}
 
 -- 1km メッシュ (3 次メッシュ) の番号。緯度は 30 秒、経度は 45 秒ごと
 WITH cells AS (
