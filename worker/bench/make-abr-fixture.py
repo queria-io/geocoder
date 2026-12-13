@@ -22,7 +22,7 @@ if rsdtdsp:
     # dbt_project.yml と同じ行グループ・圧縮で、machiaza_key の順に書き直す
     con.sql(f"""
     COPY (SELECT * FROM read_parquet('{rsdtdsp}') ORDER BY machiaza_key, blk_id, rsdt_id NULLS FIRST, rsdt2_id NULLS FIRST)
-    TO '{out / 'rsdtdsp.parquet'}' (FORMAT parquet, COMPRESSION zstd, ROW_GROUP_SIZE 30720)
+    TO '{out / 'rsdtdsp.parquet'}' (FORMAT parquet, COMPRESSION zstd, ROW_GROUP_SIZE 8192)
     """)
     con.sql(f"CREATE VIEW rsdtdsp_count AS SELECT lg_code, machiaza_id, count(*)::INTEGER AS n FROM read_parquet('{out / 'rsdtdsp.parquet'}') GROUP BY ALL")
 else:
@@ -30,7 +30,7 @@ else:
 if parcel:
     con.sql(f"""
     COPY (SELECT * FROM read_parquet('{parcel}') ORDER BY machiaza_key, prc_id)
-    TO '{out / 'parcel.parquet'}' (FORMAT parquet, COMPRESSION zstd, ROW_GROUP_SIZE 30720)
+    TO '{out / 'parcel.parquet'}' (FORMAT parquet, COMPRESSION zstd, ROW_GROUP_SIZE 8192)
     """)
     con.sql(f"CREATE VIEW parcel_count AS SELECT lg_code, machiaza_id, count(*)::INTEGER AS n FROM read_parquet('{out / 'parcel.parquet'}') GROUP BY ALL")
 else:
