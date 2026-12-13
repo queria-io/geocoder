@@ -50,9 +50,11 @@ import {
   ErrEmptyAddress,
   ErrNoCodeTables,
   geocode,
+  lookupFor,
   nearby,
   parcelNear,
   type ForwardEnv,
+  type Lookup,
 } from "./forward";
 import { autocomplete } from "./autocomplete";
 import { LINKED, lookupCode, normalizeCode } from "./codes";
@@ -931,8 +933,9 @@ const answer = async (
   limit: number,
   groups: ReadonlySet<Include>,
   area?: string,
+  lookup?: () => Promise<Lookup>,
 ) => {
-  const { results, postalCode, english } = await geocode(env, address, limit, area);
+  const { results, postalCode, english } = await geocode(env, address, limit, area, lookup);
   const extras = await Promise.all(
     results.map(async (r): Promise<Extras> => ({
       postal_code: groups.has("codes") ? await postalCode(r) : null,
@@ -1002,8 +1005,9 @@ const forwardOne = async (
   limit: number,
   groups: ReadonlySet<Include>,
   area: string | undefined,
+  lookup: () => Promise<Lookup>,
 ): Promise<Answered | null> => {
-  const r = await tryCatchAsync(() => answer(env, address, limit, groups, area));
+  const r = await tryCatchAsync(() => answer(env, address, limit, groups, area, lookup));
   if (r.ok) return r.value;
   if (r.error instanceof ErrEmptyAddress || r.error instanceof ErrAddressTooLong) return null;
   throw r.error;
@@ -1020,10 +1024,13 @@ const forwardItems = async (
   if (groups === null) return { error: `include に使えるのは ${INCLUDES.join(",")} です` } as const;
   const area = areaOf(options.prefecture_code, options.city_code);
   const limit = options.limit ?? 1;
-  // 1 件ずつ照合する。同じ市区町村の住所が続けば、読んだ表を使い回せる
+  // 1 件ずつ照合する。読む口は一括の住所で 1 つを使い回すので、同じ市区町村の行は 1 回だけ読む
   const answered = await tryCatchAsync(async () => {
+    // 読む口は有効な住所が来て初めて作る (空・長すぎる住所だけなら表を読まない)
+    let opened: Promise<Lookup> | undefined;
+    const lookup = () => (opened ??= lookupFor(c.env));
     const out: (Answered | null)[] = [];
-    for (const a of addresses) out.push(await forwardOne(c.env, a, limit, groups, area));
+    for (const a of addresses) out.push(await forwardOne(c.env, a, limit, groups, area, lookup));
     return { pairs: out, version: await dataVersion(c.env) };
   });
   if (!answered.ok) return { failed: answered.error } as const;
