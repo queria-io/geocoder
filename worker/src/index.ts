@@ -50,11 +50,11 @@ import {
   ErrEmptyAddress,
   ErrNoCodeTables,
   geocode,
-  lookupFor,
+  openBatch,
+  type Batch,
   nearby,
   parcelNear,
   type ForwardEnv,
-  type Lookup,
 } from "./forward";
 import { autocomplete } from "./autocomplete";
 import { LINKED, lookupCode, normalizeCode } from "./codes";
@@ -929,13 +929,13 @@ const smallAreaOf = async (env: Env, r: MatchedResult) =>
 /** 1 つの住所を当てて、頼まれた項目のための値も引く */
 const answer = async (
   env: Env,
+  batch: () => Promise<Batch>,
   address: string,
   limit: number,
   groups: ReadonlySet<Include>,
   area?: string,
-  lookup?: () => Promise<Lookup>,
 ) => {
-  const { results, postalCode, english } = await geocode(env, address, limit, area, lookup);
+  const { results, postalCode, english } = await geocode(batch, address, limit, area);
   const extras = await Promise.all(
     results.map(async (r): Promise<Extras> => ({
       postal_code: groups.has("codes") ? await postalCode(r) : null,
@@ -1001,13 +1001,13 @@ type Answered = Awaited<ReturnType<typeof answer>>;
  */
 const forwardOne = async (
   env: Env,
+  batch: () => Promise<Batch>,
   address: string,
   limit: number,
   groups: ReadonlySet<Include>,
   area: string | undefined,
-  lookup: () => Promise<Lookup>,
 ): Promise<Answered | null> => {
-  const r = await tryCatchAsync(() => answer(env, address, limit, groups, area, lookup));
+  const r = await tryCatchAsync(() => answer(env, batch, address, limit, groups, area));
   if (r.ok) return r.value;
   if (r.error instanceof ErrEmptyAddress || r.error instanceof ErrAddressTooLong) return null;
   throw r.error;
@@ -1024,13 +1024,12 @@ const forwardItems = async (
   if (groups === null) return { error: `include に使えるのは ${INCLUDES.join(",")} です` } as const;
   const area = areaOf(options.prefecture_code, options.city_code);
   const limit = options.limit ?? 1;
-  // 1 件ずつ照合する。読む口は一括の住所で 1 つを使い回すので、同じ市区町村の行は 1 回だけ読む
+  // 1 件ずつ照合する。読み口は一括で 1 つにし、同じ市区町村の行は一括の中で 1 回だけ読む
   const answered = await tryCatchAsync(async () => {
-    // 読む口は有効な住所が来て初めて作る (空・長すぎる住所だけなら表を読まない)
-    let opened: Promise<Lookup> | undefined;
-    const lookup = () => (opened ??= lookupFor(c.env));
+    let opened: Promise<Batch> | undefined;
+    const batch = () => (opened ??= openBatch(c.env));
     const out: (Answered | null)[] = [];
-    for (const a of addresses) out.push(await forwardOne(c.env, a, limit, groups, area, lookup));
+    for (const a of addresses) out.push(await forwardOne(c.env, batch, a, limit, groups, area));
     return { pairs: out, version: await dataVersion(c.env) };
   });
   if (!answered.ok) return { failed: answered.error } as const;

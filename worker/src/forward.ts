@@ -478,48 +478,35 @@ export const areaFilter = (
 };
 
 /**
- * 照合に使う表と、町字・番号を読む口。一括の住所で 1 つを使い回すと、同じ市区町村の行は
- * 一括の中で 1 回だけ読んでデコードする。読んだ行は使い回す間ずっと持つ
+ * 照合の読み口。一括変換の住所はこれを 1 つ共有し、同じ市区町村の町字・番号の行を一括の中で 1 回だけ読む。
+ * 読んだ行は一括が終われば手放す (isolate には残さない)
  */
-export type Lookup = {
-  built: Built;
-  session: Session;
-  stats: ForwardStats;
-  cold: boolean;
-  /** ログに書き終えた分。住所ごとのログには、前の住所からの差だけを書く */
-  logged: ForwardStats;
-};
+export type Batch = { built: Built; session: Session; stats: ForwardStats; cold: boolean };
 
-export const lookupFor = async (env: ForwardEnv): Promise<Lookup> => {
+export const openBatch = async (env: ForwardEnv): Promise<Batch> => {
   const stats = emptyStats();
   const cold = cached === null;
   const built = await builtFor(env, stats);
-  return { built, session: session(built, stats), stats, cold, logged: emptyStats() };
+  return { built, session: session(built, stats), stats, cold };
 };
 
-/** 前のログからの読みの量。使い回す読む口では、住所ごとの量はこの差になる */
-const statsSince = (l: Lookup): ForwardStats => {
-  const { stats, logged } = l;
-  const delta: ForwardStats = {
-    reads: stats.reads - logged.reads,
-    bytes: stats.bytes - logged.bytes,
-    r2_ms: stats.r2_ms - logged.r2_ms,
-    cities: stats.cities.slice(logged.cities.length),
-    rows: stats.rows - logged.rows,
-    setup_ms: stats.setup_ms - logged.setup_ms,
-  };
-  l.logged = { ...stats, cities: [...stats.cities] };
-  return delta;
-};
+/** 一括の中の 1 件で増えた分。ログに 1 件ごとの読みを出す */
+const since = (before: ForwardStats, now: ForwardStats): ForwardStats => ({
+  reads: now.reads - before.reads,
+  bytes: now.bytes - before.bytes,
+  r2_ms: now.r2_ms - before.r2_ms,
+  cities: now.cities.slice(before.cities.length),
+  rows: now.rows - before.rows,
+  setup_ms: now.setup_ms - before.setup_ms,
+});
 
 export const geocode = async (
-  env: ForwardEnv,
+  /** 一括で共有する読み口。空や長すぎる住所では開かない */
+  open: () => Promise<Batch>,
   address: string,
   limit: number,
   /** 都道府県コード (2 桁) か市区町村コード (5 桁)。渡されたら、その中の結果だけを返す */
   area?: string,
-  /** 一括の住所で使い回す読む口を返す。無ければこの住所のためだけに作る。住所を検査してから呼ぶ */
-  shared?: () => Promise<Lookup>,
 ): Promise<{
   results: MatchedResult[];
   postalCode: (r: MatchedResult) => Promise<string | null>;
@@ -527,9 +514,10 @@ export const geocode = async (
 }> => {
   // 空の住所と長すぎる住所は照合しない (一括の住所は API で長さを検証しない。照合の計算量は住所の長さの 3 乗で増える)
   checkAddress(address);
+  const batch = await open();
+  const { built, session: s, stats } = batch;
+  const before = { ...stats, cities: [...stats.cities] };
   const t0 = Date.now();
-  const lookup = await (shared ? shared() : lookupFor(env));
-  const { built, session: s } = lookup;
   const inArea = areaFilter(built.cities, area);
   const a = norm(address);
   // 住所のいちばん前に書かれた都道府県名。住所全体と一致したら、市区町村以下は推定しない
@@ -558,12 +546,11 @@ export const geocode = async (
   console.log(
     JSON.stringify({
       geocode: true,
-      cold: lookup.cold,
+      cold: batch.cold && before.reads === 0,
       wall_ms: Date.now() - t0,
-      ...statsSince(lookup),
+      ...since(before, stats),
     }),
   );
-  lookup.cold = false;
   // 市区町村まで読めなければ、住所に書かれた都道府県の代表点を返す
   const results =
     found.length > 0
