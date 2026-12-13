@@ -477,12 +477,49 @@ export const areaFilter = (
   return (code) => codes.has((code ?? "").slice(0, 5));
 };
 
+/**
+ * 照合に使う表と、町字・番号を読む口。一括の住所で 1 つを使い回すと、同じ市区町村の行は
+ * 一括の中で 1 回だけ読んでデコードする。読んだ行は使い回す間ずっと持つ
+ */
+export type Lookup = {
+  built: Built;
+  session: Session;
+  stats: ForwardStats;
+  cold: boolean;
+  /** ログに書き終えた分。住所ごとのログには、前の住所からの差だけを書く */
+  logged: ForwardStats;
+};
+
+export const lookupFor = async (env: ForwardEnv): Promise<Lookup> => {
+  const stats = emptyStats();
+  const cold = cached === null;
+  const built = await builtFor(env, stats);
+  return { built, session: session(built, stats), stats, cold, logged: emptyStats() };
+};
+
+/** 前のログからの読みの量。使い回す読む口では、住所ごとの量はこの差になる */
+const statsSince = (l: Lookup): ForwardStats => {
+  const { stats, logged } = l;
+  const delta: ForwardStats = {
+    reads: stats.reads - logged.reads,
+    bytes: stats.bytes - logged.bytes,
+    r2_ms: stats.r2_ms - logged.r2_ms,
+    cities: stats.cities.slice(logged.cities.length),
+    rows: stats.rows - logged.rows,
+    setup_ms: stats.setup_ms - logged.setup_ms,
+  };
+  l.logged = { ...stats, cities: [...stats.cities] };
+  return delta;
+};
+
 export const geocode = async (
   env: ForwardEnv,
   address: string,
   limit: number,
   /** 都道府県コード (2 桁) か市区町村コード (5 桁)。渡されたら、その中の結果だけを返す */
   area?: string,
+  /** 一括の住所で使い回す読む口を返す。無ければこの住所のためだけに作る。住所を検査してから呼ぶ */
+  shared?: () => Promise<Lookup>,
 ): Promise<{
   results: MatchedResult[];
   postalCode: (r: MatchedResult) => Promise<string | null>;
@@ -490,11 +527,9 @@ export const geocode = async (
 }> => {
   // 空の住所と長すぎる住所は照合しない (一括の住所は API で長さを検証しない。照合の計算量は住所の長さの 3 乗で増える)
   checkAddress(address);
-  const stats = emptyStats();
   const t0 = Date.now();
-  const cold = cached === null;
-  const built = await builtFor(env, stats);
-  const s = session(built, stats);
+  const lookup = await (shared ? shared() : lookupFor(env));
+  const { built, session: s } = lookup;
   const inArea = areaFilter(built.cities, area);
   const a = norm(address);
   // 住所のいちばん前に書かれた都道府県名。住所全体と一致したら、市区町村以下は推定しない
@@ -520,7 +555,15 @@ export const geocode = async (
         )
       ).filter((x) => inArea(x.ids.lg_code));
   // ログには住所を書かない。読んだ量と時間だけ (住所と結果は src/request_log.ts で別に記録する)
-  console.log(JSON.stringify({ geocode: true, cold, wall_ms: Date.now() - t0, ...stats }));
+  console.log(
+    JSON.stringify({
+      geocode: true,
+      cold: lookup.cold,
+      wall_ms: Date.now() - t0,
+      ...statsSince(lookup),
+    }),
+  );
+  lookup.cold = false;
   // 市区町村まで読めなければ、住所に書かれた都道府県の代表点を返す
   const results =
     found.length > 0
