@@ -3,17 +3,10 @@
 // 町字と照合の区域は都道府県ごと、住居表示・地番・番号は市区町村ごと、町名の索引は頭の文字ごとのファイルに
 // 分かれていて、要るファイルだけを開く。開いたファイル (フッター)、読んだ行、静的アセットから取ったファイルの
 // 中身は問い合わせが終われば手放す (isolate には残さない)
-import {
-  type FooterCache,
-  memoryFooterCache,
-  type ParquetFile,
-  r2Store,
-  readRows,
-  type Store,
-} from "@queria-io/fdl";
+import { type FooterCache, type ParquetFile, r2Store, readRows, type Store } from "@queria-io/fdl";
 import { englishAddress, type Roma } from "./english";
 
-import { openFile, readWhere, valueOf } from "./data/parquet";
+import { boundedFooterCache, openFile, readWhere, valueOf } from "./data/parquet";
 import { dataColumn, dataColumns, dataSystem, toInternal } from "./data/columns";
 import {
   CITY_COLUMNS,
@@ -164,7 +157,7 @@ const prefOf = (lgCode: string) => lgCode.slice(0, 2);
 
 /**
  * 表を読む先。問い合わせごとに files を作る。フッターと大きさは isolate の中で持つ (読み直すと 1 ファイルにつき
- * 読み込みが 1 回増える)。フッターは解釈したメタデータの 1/9 ほどの大きさで、全部のファイルでも約 11 MB。
+ * 読み込みが 1 回増える)。フッターは解釈したメタデータの 1/9 ほどの大きさで、合計は FOOTER_LIMIT までに抑える。
  * 表のファイルが変われば Built ごと作り直して手放す (前のバージョンのフッターを残さない)
  */
 type Opener = { files: (stats: ForwardStats) => Files; sizes: Resolved["sizes"] };
@@ -196,8 +189,14 @@ type Built = {
 
 let cached: { key: string; built: Built } | null = null;
 
+/**
+ * isolate に持つフッターの上限。全部のファイルのフッターは行グループ 30,720 行で約 11 MB、8,192 行で約 28 MB。
+ * 1 つの isolate が読むのは一部の市区町村なので、普段は上限に届かない
+ */
+const FOOTER_LIMIT = 32 * 1024 * 1024;
+
 const build = async (opener: Opener, { tables }: Resolved, stats: ForwardStats): Promise<Built> => {
-  const cache: FooterCache = memoryFooterCache();
+  const cache: FooterCache = boundedFooterCache(FOOTER_LIMIT);
   // 目録のファイルは大きさが分からない。問い合わせごとに大きさを問い合わせないよう、フッターと一緒に持つ
   // 読み終えた値だけを覚える (読んでいる途中の Promise を別のリクエストに渡すと、渡したリクエストが先に終わったときに決着しない)
   const bytes = new Map<string, number>();

@@ -33,6 +33,41 @@ export const openFile = async (
   return openParquet(store, file, options);
 };
 
+/**
+ * フッターをメモリに持つ。合計が limit バイトを超えたら、いちばん長く使っていないものから捨てる。
+ * フッターの合計は表の行数 ÷ 行グループの大きさに比例して増えるので、上限が無いとデータが増えるほど
+ * isolate のメモリ (128 MB) を圧迫する。捨てたフッターは次に使うときに読み直す (1 ファイルにつき読み 1 回)
+ */
+export const boundedFooterCache = (limit: number): FooterCache => {
+  const kept = new Map<string, ArrayBuffer>();
+  let total = 0;
+  const evict = () => {
+    for (const [key, footer] of kept) {
+      if (total <= limit) return;
+      kept.delete(key);
+      total -= footer.byteLength;
+    }
+  };
+  return {
+    get: async (key) => {
+      const footer = kept.get(key);
+      if (footer === undefined) return undefined;
+      // Map は入れた順に回るので、使ったものを後ろに付け直すと先頭が最も長く使っていないものになる
+      kept.delete(key);
+      kept.set(key, footer);
+      return footer;
+    },
+    put: async (key, footer) => {
+      const old = kept.get(key);
+      if (old !== undefined) total -= old.byteLength;
+      kept.delete(key);
+      kept.set(key, footer);
+      total += footer.byteLength;
+      evict();
+    },
+  };
+};
+
 type Value = string | number;
 
 /** 列の値を比較できる形にする。BIGINT の列 (area_id) は hyparquet が bigint で返すので数にする */
