@@ -48,26 +48,46 @@ other AS (
         AND NOT ST_Touches(p.geometry, o.geometry)
     GROUP BY p.source_id, p.source_row
 ),
--- 地番図のある市区町村の範囲に掛かる 0.1 度 (10km ほど) のマス。範囲の外接矩形を 1 マスずつ広げる
+-- 地番図のある市区町村の範囲 (外接矩形)
+extent AS (
+    SELECT min(ST_YMin(geometry)) AS y0, max(ST_YMax(geometry)) AS y1,
+        min(ST_XMin(geometry)) AS x0, max(ST_XMax(geometry)) AS x1
+    FROM placed
+    GROUP BY city_code
+),
+-- 範囲に掛かる 0.1 度 (10km ほど) のマス。外接矩形を 1 マスずつ広げる
 -- (川や道の長い筆は代表点が区画から離れるので、隣のマスに代表点のある筆も見る)
 tile AS (
     SELECT DISTINCT y * 10000 + x AS tile
-    FROM (
-        SELECT min(ST_YMin(geometry)) AS y0, max(ST_YMax(geometry)) AS y1,
-            min(ST_XMin(geometry)) AS x0, max(ST_XMax(geometry)) AS x1
-        FROM placed
-        GROUP BY city_code
-    ) e,
+    FROM extent e,
         range(CAST(floor(e.y0 * 10) AS BIGINT) - 1, CAST(floor(e.y1 * 10) AS BIGINT) + 2) ys(y),
         range(CAST(floor(e.x0 * 10) AS BIGINT) - 1, CAST(floor(e.x1 * 10) AS BIGINT) + 2) xs(x)
 ),
+official_shape AS (
+    SELECT o.geometry, CAST(floor(o.lat * 10) AS BIGINT) * 10000 + CAST(floor(o.lng * 10) AS BIGINT) AS tile
+    FROM {{ ref('stg_geospatial_chizu_parcel_shape') }} o
+),
 -- 全国の公共座標の筆 (2 億行を超える) から、代表点がそのマスにある筆だけを等号の結合で選ぶ。
 -- 範囲の比較で結合すると、全国の筆の形を抱えたまま範囲結合になり、メモリと一時ファイルを使い切った
+-- 代表点が広げたマスの外にあって範囲に届く筆は、縦か横に 0.1 度を超える。その大きな筆だけは外接矩形で選ぶ
 nearby_official AS (
     SELECT ST_MakeValid(o.geometry) AS geometry
-    FROM {{ ref('stg_geospatial_chizu_parcel_shape') }} o
-    SEMI JOIN tile t
-        ON CAST(floor(o.lat * 10) AS BIGINT) * 10000 + CAST(floor(o.lng * 10) AS BIGINT) = t.tile
+    FROM official_shape o
+    SEMI JOIN tile t USING (tile)
+    UNION ALL
+    SELECT ST_MakeValid(o.geometry) AS geometry
+    FROM (
+        SELECT o.*
+        FROM official_shape o
+        ANTI JOIN tile t USING (tile)
+        WHERE ST_YMax(o.geometry) - ST_YMin(o.geometry) > 0.1
+            OR ST_XMax(o.geometry) - ST_XMin(o.geometry) > 0.1
+    ) o
+    WHERE EXISTS (
+        SELECT 1 FROM extent e
+        WHERE ST_XMin(o.geometry) <= e.x1 AND ST_XMax(o.geometry) >= e.x0
+            AND ST_YMin(o.geometry) <= e.y1 AND ST_YMax(o.geometry) >= e.y0
+    )
 ),
 -- 公共座標の登記所備付地図の筆と内側で重なるところ
 official AS (
