@@ -50,7 +50,8 @@ models:
         #
         # 市区町村ごとの表 (住居表示・地番・番号の索引) は、Worker が町字・区域の値で 1 つの行グループを選び、
         # 行グループを丸ごと展開して要る数十〜数百行を取り出す。30,720 行だと 1 回の引きで 3 万行を展開するので、
-        # 町字の表と同じ 4,096 行にする。スキーマの設定なので、書く間だけ 4,096 行にして post-hook で戻す
+        # 8,192 行にする (1 回の引きの展開は約 7 割減る。4,096 行にするとさらに減るが、全部のファイルのフッターが
+        # 約 50 MB になり isolate のメモリを圧迫する)。スキーマの設定なので、書く間だけ 8,192 行にして post-hook で戻す
         # (dbt の threads は 1 なので、ほかのモデルの書き込みと重ならない)。replace_partitions は変わった市区町村の
         # ファイルだけを書き直すので、変わっていない市区町村は 30,720 行のまま残る。Worker はどちらも読める
         parcels: &by_city
@@ -58,7 +59,7 @@ models:
           +pre-hook:
             - "SET threads = 1"
             - "SET partitioned_write_flush_threshold = 491520"
-            - "CALL geocoder.set_option('parquet_row_group_size', 4096, schema => 'address')"
+            - "CALL geocoder.set_option('parquet_row_group_size', 8192, schema => 'address')"
           +post-hook:
             - "RESET threads"
             - "RESET partitioned_write_flush_threshold"
