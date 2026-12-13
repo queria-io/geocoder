@@ -52,8 +52,9 @@ located AS (
         r.fude_id,
         r.crs,
         r.land_number,
-        split_part(r.land_number, '-', 1) AS land_number_1,
-        contains(r.land_number, '-') AS has_branch
+        -- 親番。枝番の無い地番は NULL にして、親番の点を引かない。
+        -- 結合の条件を等号だけにして、ハッシュ結合で引く
+        CASE WHEN contains(r.land_number, '-') THEN split_part(r.land_number, '-', 1) END AS parent_land_number
     FROM registry r
     JOIN town_key k USING (city_code, oaza, koaza, chome)
     WHERE regexp_full_match(r.land_number, '[0-9]+(-[0-9]+){0,2}')
@@ -95,5 +96,5 @@ LEFT JOIN parcel_point own
     ON own.local_government_code = l.local_government_code AND own.street_address_id = l.street_address_id
     AND own.number = l.land_number
 LEFT JOIN parcel_point parent
-    ON l.has_branch AND parent.local_government_code = l.local_government_code AND parent.street_address_id = l.street_address_id
-    AND parent.number = l.land_number_1
+    ON parent.local_government_code = l.local_government_code AND parent.street_address_id = l.street_address_id
+    AND parent.number = l.parent_land_number

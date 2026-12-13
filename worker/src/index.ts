@@ -1779,7 +1779,8 @@ app.notFound((c) => fail(c, 404, "このパスはありません", "no-store"));
 /**
  * 入口が受ける env。表は DATA_URL (data.queria.io) を、data-gateway へのサービスバインディング (GATEWAY、
  * entrypoint は Internal) で読む。同じゾーンの Worker からは data.queria.io を fetch で読めない。
- * セルフホストと手元の開発 (wrangler.self-host.jsonc) は GATEWAY を置かず、DATA_URL を公開の URL として読む。
+ * 手元の開発 (cloudflare.config.ts の development) は GATEWAY を置かず、DATA_URL を公開の URL として読む。
+ * セルフホスト (self-host) は DATA_URL を置かず、DATA (自分の R2) に置いた表を読む。
  * テストは DATA_URL を置かず、DATA (手元の R2) に置いた表を読む
  */
 type EntryEnv = Omit<Env, "DATA" | "BUCKET"> & {
@@ -1789,7 +1790,7 @@ type EntryEnv = Omit<Env, "DATA" | "BUCKET"> & {
   /** Queria の API トークン (任意、secret)。公開の URL から読むときに名乗り、data.queria.io の上限をトークンごとにする */
   QUERIA_TOKEN?: string;
   BUCKET?: R2Bucket;
-  /** 境界タイル (boundaries/…) を R2 の BUCKET でなく URL から読むとき (wrangler.self-host.jsonc) */
+  /** 境界タイル (boundaries/…) を R2 の BUCKET でなく URL から読むとき (cloudflare.config.ts の development と bench) */
   ASSETS_URL?: string;
 };
 

@@ -1,4 +1,4 @@
-// 精度チェック用の入口 (wrangler dev -c bench/local/wrangler.jsonc)。本体の Worker をそのまま使い、
+// 精度チェック用の入口 (cf dev --mode bench)。本体の Worker をそのまま使い、
 // DATA だけを差し替える。URL のキー (本番のファイル) はその URL から、ほかのキー (PR で作り直した表と
 // FDL のメタデータ) は手元のサーバー (serve.ts) から、Range で読む
 import app, { type Env } from "../../src/index";

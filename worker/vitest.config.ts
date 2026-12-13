@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 
-import { cloudflareTest } from "@cloudflare/vitest-pool-workers";
+import { cloudflareTest } from "@cloudflare/vitest-plugin";
 import { defineConfig, type Plugin } from "vitest/config";
 
 /** テストの PMTiles・Parquet (test/fixture*.pmtiles / .parquet) を ArrayBuffer として import できるようにする */
@@ -19,8 +19,7 @@ export default defineConfig({
   test: { exclude: ["bench/**", "node_modules/**"], testTimeout: 20_000 },
   plugins: [
     pmtilesFixture,
-    cloudflareTest({
-      wrangler: { configPath: "./wrangler.test.jsonc" },
-    }),
+    // cloudflare.config.ts を mode test で読む (表は手元の R2 の DATA に置く)
+    cloudflareTest({ config: true }),
   ],
 });

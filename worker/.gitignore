@@ -7,3 +7,4 @@ bench/*.csv
 bench/*.jsonl
 bench/abr/
 .dev.vars
+.cloudflare/

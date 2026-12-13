@@ -146,8 +146,8 @@ GET /v1/codes/postal_code/1020094
 
 ## デプロイ
 
-Cloudflare の Workers Builds で、production ブランチへのマージで本番に出る (ルート `worker`、ビルド `pnpm build`、
-デプロイ `npx wrangler deploy`)。
+Cloudflare の Workers Builds で、production ブランチへのマージで本番に出る (ルート `worker`、デプロイ `pnpm run deploy`。
+ビルドもこの中で走る)。
 main へのマージでは stg の `queria-geocoder-stg` (https://geocoder.stg.queria.io) に出る
 (デプロイ `pnpm run deploy:stg`。ビルドもこの中で走る)。stg は API キーを stg の Queria で照合し、住所の表は本番と同じ data.queria.io から読む。
 
@@ -156,7 +156,7 @@ main へのマージでは stg の `queria-geocoder-stg` (https://geocoder.stg.q
 
 読んだ refs・バージョンのファイル・Parquet の範囲は、拠点の Cache API に置く (`src/data/source.ts` の `cachedStore`。refs は 60 秒、
 ほかは 1 日)。冷えた isolate でも、拠点に置いたものは data.queria.io まで取りに行かない。Sync で main が進めば、デプロイなしで
-新しいバージョンを読む (`DATA_PIN` で固定していなければ)。production と main 以外のブランチのビルドは止めてある (確認用のビルドは `wrangler preview` と
+新しいバージョンを読む (`DATA_PIN` で固定していなければ)。production と main 以外のブランチのビルドは止めてある (確認用のビルドは
 設定の二重持ちが要るため)。PR では `.github/workflows/worker.yml` が試験・型・整形を見る。
 
 main へのマージでは本番に出ない。main に入ったのに本番に出ていない変更は、`.github/workflows/release-pr.yml` が

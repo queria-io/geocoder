@@ -150,14 +150,14 @@ Workers の[有料プラン](https://developers.cloudflare.com/workers/platform/
 ```bash
 cd worker
 pnpm install
-npx wrangler login
+pnpm exec cf auth login
 export CLOUDFLARE_ACCOUNT_ID=…   # アカウントが複数あるときだけ。ダッシュボードの右側に出るアカウント ID
-npx wrangler r2 bucket create geocoder-data --location apac
+pnpm exec cf r2 buckets create --name geocoder-data --location-hint apac
 ```
 
-`--location apac` で、バケットをアジア太平洋に置く。日本から使うなら、こちらのほうが速い。
+`--location-hint apac` で、バケットをアジア太平洋に置く。日本から使うなら、こちらのほうが速い。
 
-ダッシュボードの R2 の「API トークンの管理」で、[API トークン](https://developers.cloudflare.com/r2/api/tokens/)（S3 互換の鍵）を作る。wrangler では作れない。権限は「オブジェクトの読み取りと書き込み」、対象は作ったバケットだけでよい。表示された鍵を環境変数に入れる。
+ダッシュボードの R2 の「API トークンの管理」で、[API トークン](https://developers.cloudflare.com/r2/api/tokens/)（S3 互換の鍵）を作る。権限は「オブジェクトの読み取りと書き込み」、対象は作ったバケットだけでよい。表示された鍵を環境変数に入れる。
 
 ```bash
 export AWS_ENDPOINT_URL=https://<アカウント ID>.r2.cloudflarestorage.com
@@ -170,17 +170,17 @@ export AWS_SECRET_ACCESS_KEY=…
 ```bash
 pnpm mirror
 curl -fL -o /tmp/boundaries-20261027.pmtiles https://assets.queria.io/boundaries/boundaries-20261027.pmtiles
-npx wrangler r2 object put geocoder-data/boundaries/boundaries-20261027.pmtiles --file /tmp/boundaries-20261027.pmtiles --remote
+pnpm exec cf r2 objects put boundaries/boundaries-20261027.pmtiles --bucket-name geocoder-data --file /tmp/boundaries-20261027.pmtiles
 rm /tmp/boundaries-20261027.pmtiles
 pnpm self-host
 ```
 
-`https://geocoder.<アカウントのサブドメイン>.workers.dev` で API が動く。設定は [`worker/wrangler.self-host.jsonc`](https://github.com/queria-io/geocoder/blob/main/worker/wrangler.self-host.jsonc) にある。
+`https://geocoder.<アカウントのサブドメイン>.workers.dev` で API が動く。設定は [`worker/cloudflare.config.ts`](https://github.com/queria-io/geocoder/blob/main/worker/cloudflare.config.ts) の `self-host` にある。
 
-- `pnpm mirror` は [`fdl mirror`](https://fdl.queria.io/reference/cli#fdl-mirror) で、`https://data.queria.io/datasets/queria/geocoder/` の今のバージョンを `s3://geocoder-data/datasets/queria/geocoder/` にコピーする。コピーしたバージョンのテーブルは、データセットのバージョンが変わるまで同じ。バケット名を変えるときは `R2_BUCKET` に入れ、`wrangler.self-host.jsonc` の `bucket_name` も合わせる
+- `pnpm mirror` は [`fdl mirror`](https://fdl.queria.io/reference/cli#fdl-mirror) で、`https://data.queria.io/datasets/queria/geocoder/` の今のバージョンを `s3://geocoder-data/datasets/queria/geocoder/` にコピーする。コピーしたバージョンのテーブルは、データセットのバージョンが変わるまで同じ。バケット名を変えるときは `R2_BUCKET` に入れ、`cloudflare.config.ts` の `self-host` のバケット名も合わせる
 - データの更新は月に 1 回ほど（Queria の更新に合わせる）。最新のデータにするときは `pnpm mirror` をもう一度実行する。コピー済みのファイルは飛ばすので、新しいファイルだけをコピーする。自分でデータを更新するので、API を呼ぶときに Queria のサーバーは使わず、Queria への料金もかからない。`pnpm mirror --prune` で、今のバージョンが使わない古いファイルをバケットから消せる
 - `pnpm mirror` は data.queria.io への要求を 1 分に 200 回までに間引くので、トークンなしの上限（IP アドレスごとに 1 分 300 回）の中でコピーできる。最初のコピーは約 4,900 ファイル・約 7 GB で、1 時間ほどかかる。読み込みが途中で止まったファイルは何度か取り直す。それでも止まったら、もう一度実行すれば続きからコピーする
-- 境界タイルは設定の `BOUNDARY_TILES_FILE` が指すファイルに固定される。新しい境界を使うときは、本番の `worker/wrangler.jsonc` と同じ値に書き換え、そのファイルを同じ手順でバケットに置いてデプロイし直す
+- 境界タイルは設定の `BOUNDARY_TILES_FILE` が指すファイルに固定される。新しい境界を使うときは、`worker/cloudflare.config.ts` の値を書き換え、そのファイルを同じ手順でバケットに置いてデプロイし直す
 - API キーの照合と回数の上限は付けていない。外に公開するときは、Cloudflare の WAF のレート制限などで上限をかける
 - 入力の住所と座標は Queria に送られない。API の呼び出しで Queria に届く通信はない
 - リクエストのログは記録しない（記録先の secret `REQUEST_LOG_URL`・`REQUEST_LOG_TOKEN` を設定したときだけ記録する）

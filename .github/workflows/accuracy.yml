@@ -133,7 +133,7 @@ jobs:
       - name: Worker とデータで住所を照合して評価する
         run: |
           pnpm exec tsx bench/local/serve.ts "../$FDL_LOCAL_DATA" 8788 &
-          pnpm exec wrangler dev -c bench/local/wrangler.jsonc --port 8787 > bench/wrangler.log 2>&1 &
+          pnpm exec cf dev --mode bench --port 8787 --host 127.0.0.1 > bench/worker.log 2>&1 &
           for _ in $(seq 1 60); do curl -sf -o /dev/null http://127.0.0.1:8787/openapi.json && break; sleep 2; done
           set -o pipefail
           BASE=http://127.0.0.1:8787 pnpm exec vitest run -c bench/vitest.config.ts bench/local/prefecture.test.ts
@@ -156,5 +156,5 @@ jobs:
           name: accuracy-${{ github.event.pull_request.number }}-${{ github.run_id }}
           path: |
             worker/bench/*.jsonl
-            worker/bench/wrangler.log
+            worker/bench/worker.log
           retention-days: 30
