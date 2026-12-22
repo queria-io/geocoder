@@ -26,16 +26,27 @@ geocoder_coverage:
             # fdl commit はインライン化された行を断るので、常に切る
             DATA_INLINING_ROW_LIMIT: 0
         # 元にする Queria の公開データセット。読むだけ。
+        # データファイルはどのバージョンも tables/ にある。メタデータの data_path は書いた時点の置き場なので、
+        # DATA_PATH で tables/ を渡して上書きする (https://fdl.queria.io/spec/reading)
         # main.py が UPSTREAM_<エイリアス> に、ビルドを始めたときのバージョンのメタデータを入れる
         - path: "ducklake:{{ env_var('UPSTREAM_GEOCODER', 'https://data.queria.io/datasets/queria/geocoder/metadata.db') }}"
           alias: geocoder
           is_ducklake: true
           read_only: true
+          options:
+            DATA_PATH: "https://data.queria.io/datasets/queria/geocoder/tables/"
+            OVERRIDE_DATA_PATH: true
         - path: "ducklake:{{ env_var('UPSTREAM_GEOSPATIAL', 'https://data.queria.io/datasets/queria/geospatial/metadata.db') }}"
           alias: geospatial
           is_ducklake: true
           read_only: true
+          options:
+            DATA_PATH: "https://data.queria.io/datasets/queria/geospatial/tables/"
+            OVERRIDE_DATA_PATH: true
         - path: "ducklake:{{ env_var('UPSTREAM_JAPAN_ADDRESS_CODE', 'https://data.queria.io/datasets/queria/japan_address_code/metadata.db') }}"
           alias: japan_address_code
           is_ducklake: true
           read_only: true
+          options:
+            DATA_PATH: "https://data.queria.io/datasets/queria/japan_address_code/tables/"
+            OVERRIDE_DATA_PATH: true
