@@ -1,4 +1,6 @@
 {{ config(materialized='table') }}
+-- depends_on: {{ ref('towns') }}
+{% set official_cities = reverse_parcel_city_codes() %}
 
 -- reverse_parcels の途中の表。区画ごとに、地番図のほかの区画と公共座標の筆に重なるところを除いた範囲 (area) を持つ。
 -- reverse_parcels は分けて書くために 1 スレッドで動くので、重い重ね合わせはこの表で並列に計算しておく。
@@ -66,6 +68,8 @@ tile AS (
 official_shape AS (
     SELECT o.geometry, CAST(floor(o.lat * 10) AS BIGINT) * 10000 + CAST(floor(o.lng * 10) AS BIGINT) AS tile
     FROM {{ ref('stg_geospatial_chizu_parcel_shape') }} o
+    -- 地番図のある市区町村とその隣りだけを読む (macros/reverse_parcel_city_codes.sql)
+    WHERE o.city_code IN ({% for c in official_cities %}'{{ c }}'{{ ',' if not loop.last }}{% else %}NULL{% endfor %})
 ),
 -- 全国の公共座標の筆 (2 億行を超える) から、代表点がそのマスにある筆だけを等号の結合で選ぶ。
 -- 範囲の比較で結合すると、全国の筆の形を抱えたまま範囲結合になり、メモリと一時ファイルを使い切った

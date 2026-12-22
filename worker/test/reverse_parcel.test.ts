@@ -81,6 +81,10 @@ describe("strictlyInside", () => {
     expect(strictlyInside(ringsOf(multi), 137.0025, 34.0005)).toBe(true);
     expect(strictlyInside(ringsOf(multi), 137.0015, 34.0005)).toBe(false);
   });
+  it("解析済みの GeoJSON (Parquet の JSON 型の列) も読む", () => {
+    const shape = JSON.parse(box(137.0, 34.0, 137.001, 34.001)) as unknown;
+    expect(strictlyInside(ringsOf(shape), 137.0005, 34.0005)).toBe(true);
+  });
   it("読めない値は空", () => {
     expect(ringsOf("{")).toEqual([]);
   });

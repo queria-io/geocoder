@@ -40,10 +40,19 @@ const parse = (text: string): { type?: string; coordinates?: unknown } | null =>
   }
 };
 
-/** GeoJSON の Polygon・MultiPolygon の輪。ほかの形や読めない値は空 */
+type Shape = { type?: string; coordinates?: unknown };
+
+/**
+ * GeoJSON の Polygon・MultiPolygon の輪。ほかの形や読めない値は空。
+ * 列が Parquet の JSON 型なら読み込み側が解析済みのオブジェクトで渡し、文字列の列なら GeoJSON の文字列で渡る
+ */
 export const ringsOf = (geometry: unknown): Ring[] => {
-  if (typeof geometry !== "string") return [];
-  const g = parse(geometry);
+  const g: Shape | null =
+    typeof geometry === "string"
+      ? parse(geometry)
+      : typeof geometry === "object" && geometry !== null
+        ? geometry
+        : null;
   if (g === null) return [];
   if (g.type === "Polygon") return g.coordinates as Ring[];
   if (g.type === "MultiPolygon") return (g.coordinates as Ring[][]).flat();
