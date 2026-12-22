@@ -354,7 +354,7 @@ describe("/v1/autocomplete", () => {
     );
     expect(response.status).toBe(400);
     expect(await response.json()).toEqual({
-      error: { code: "invalid_request", message: "limit は 1〜20 の整数で渡してください" },
+      error: { code: "invalid_request", message: "limit must be an integer from 1 to 20" },
     });
   });
 });

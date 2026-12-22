@@ -2,7 +2,7 @@
 
 日本の住所と座標・地域コードを相互に引く API。geocoder.queria.io で出している。API のバージョンが 1.0.0 より前は答えの形を変えることがある (変えるときは変更履歴に書く)。
 
-`/v1/*` は API キーを照合してから処理する (`src/keys.ts`)。キーは `key` のクエリか `Authorization: Bearer` で受け、照合と回数の上限は queria.io の照合の Worker (`queria-api-keys`) を service binding (`KEYS`) で呼んで決める。無効なキーは 401、止めたキーと登録していない Origin は 403、上限を超えると 429 で、どれもデータを読む前に返す。`KEYS` が無いとき (セルフホスト・`pnpm dev`・試験) は照合しない。places-search は entrypoint `Internal` で呼び、places-search の入口で照合した呼び出しをここでは数えない。
+`/v1/*` は API キーを照合してから処理する ([src/api/app.ts](src/api/app.ts))。キーは `Authorization: Bearer` で受け (`key` のクエリは Origin を登録したブラウザ用のキーだけ)、照合と回数の上限は queria.io の照合の Worker (`queria-api-keys`) を service binding (`KEYS`) で呼んで決める。キーなしと無効なキーは 401、止めたキーと登録していない Origin は 403、上限を超えると 429 で、どれもデータを読む前に返す。`KEYS` が無いとき (セルフホスト・`pnpm dev`・試験) は照合しない。places-search は entrypoint `Internal` で呼び、places-search の入口で照合した呼び出しをここでは数えない。
 
 DuckDB もデータベースも使わない。地図用に R2 (`queria-assets`) へ置いた境界の PMTiles
 から、点の入るタイルを Range で 1 枚だけ読み、点を含む多角形を
@@ -31,7 +31,7 @@ GET /v1/forward?address=東京都千代田区紀尾井町1-3
     "coordinates_level": "residence_number",
     "local_government_code": "131016"
   }],
-  "source": { "dataset": "queria/geocoder", "version": "geocoder-20261101", "attribution": ["「アドレス・ベース・レジストリ」（デジタル庁）…を加工して作成"] }
+  "source": { "dataset": "queria/geocoder", "version": "geocoder-20261101", "attribution": "「アドレス・ベース・レジストリ」（デジタル庁）…を加工して作成" }
 }
 ```
 
@@ -43,7 +43,7 @@ GET /v1/forward?address=東京都千代田区紀尾井町1-3
   `evidence` (照合の根拠。座標を取った点の出典と行の鍵、照合した区域と番号、照合で使った段)
 - `format`: `json` (既定)・`geojson` (abr-geocoder の /geocode と同じ FeatureCollection、abr-geocoder の項目は全部入る)・
   `csv` (1 件 1 行、BOM 付き UTF-8。入れ子は `structured_address.prefecture` のような列にほどく。出典は `X-Attribution` ヘッダに URL エンコードで入れる)
-- `source.dataset` は結果に使った Queria のデータセット (所有者/名前)、`source.version` はそのバージョン、`source.attribution` は出典表示。答えを載せるときは出典も一緒に載せる
+- `source.dataset` は結果に使った Queria のデータセット (所有者/名前)、`source.version` はそのバージョン、`source.attribution` は出典表示 (複数は「 / 」でつないだ 1 つの文字列)。答えを載せるときは出典も一緒に載せる
 
 住所は URL エンコードして渡す。日本語をそのまま URL に入れると、Worker に届く前に Cloudflare の入口が本文の無い 400 を返す。
 ブラウザや多くの HTTP ライブラリは自分で直すが、curl は直さない。
@@ -62,7 +62,7 @@ GET /v1/reverse?latitude=35.6812&longitude=139.7671
   "local_government_code": "131016",
   "small_area_code": "13101001001",
   "match_level": "small_area",
-  "source": { "dataset": null, "version": "boundaries-20261027", "attribution": ["「国勢調査 境界データ（小地域）」（総務省統計局、e-Stat）を加工して作成"] }
+  "source": { "dataset": null, "version": "boundaries-20261027", "attribution": "「国勢調査 境界データ（小地域）」（総務省統計局、e-Stat）を加工して作成" }
 }
 ```
 
@@ -95,6 +95,8 @@ GET /v1/reverse?latitude=35.6812&longitude=139.7671
 GET /v1/autocomplete?address=千代田区紀尾井町&limit=3
 ```
 
+任意の `session` を渡せます。同じ session の autocomplete の呼び出しは、まとめて 1 件と数えます。入力欄に入力を始めるたびに新しい値を作ってください（UUID を推奨）。1 つの session は 50 回の呼び出しか、最初の呼び出しから 180 秒で終わります。その後に同じ値で呼ぶと、新しい 1 件として数えます。値には半角英数字・`_`・`-` の 8〜64 文字を使えます。
+
 ```json
 {
   "address": "千代田区紀尾井町",
@@ -103,7 +105,7 @@ GET /v1/autocomplete?address=千代田区紀尾井町&limit=3
     { "address": "東京都千代田区紀尾井町1番", "level": "block_number", "number": "1", … },
     { "address": "東京都千代田区紀尾井町2番", "level": "block_number", "number": "2", … }
   ],
-  "source": { "dataset": "queria/geocoder", "version": "geocoder-…", "attribution": ["…"] }
+  "source": { "dataset": "queria/geocoder", "version": "geocoder-…", "attribution": "…" }
 }
 ```
 
@@ -127,7 +129,7 @@ GET /v1/codes/postal_code/1020094
     "street_address": [{ "code": "1310160056000", "name": "東京都千代田区紀尾井町", "latitude": 35.681411, "longitude": 139.73495, "share": null }],
     "postal_code": [], "small_area": [], "mesh_1km": []
   },
-  "source": { "dataset": "queria/geocoder", "version": "geocoder-20261201-…", "attribution": ["…"] }
+  "source": { "dataset": "queria/geocoder", "version": "geocoder-20261201-…", "attribution": "…" }
 }
 ```
 
@@ -181,7 +183,7 @@ pnpm tsx bench/run.ts bench/border.csv
 正引きは、実際の住所と座標の組 (地価公示・指定避難所・介護サービス事業所から各 1,000 件) を
 本番の API に流し、当たった段・市区町村の一致・座標の誤差 (中央値・90%・95%・100m 超・1km 超) を出す。
 元の座標は建物や土地の位置なので、こちらが返す代表点との差も誤差に入る。
-本番に流すときは `QUERIA_API_KEY` に API キーを渡す (キーなしの試用は 1 日 100 回まで)。
+本番に流すときは `QUERIA_API_KEY` に API キーを渡す。
 
 ```bash
 uv run --with 'duckdb>=1.4,<2' python bench/truth-forward.py 1000 > bench/truth-forward.csv

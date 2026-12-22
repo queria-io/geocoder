@@ -147,6 +147,14 @@ describe("/v1/codes/city/current", () => {
       body: JSON.stringify(body),
     });
 
+  it("rows の要素にある未定義のキーは 400", async () => {
+    const response = await post({ rows: [{ code: "05201", values: { n: 1 }, valuess: {} }] });
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({
+      error: { code: "invalid_request", message: "Unknown parameter: valuess" },
+    });
+  });
+
   it("rows が無ければ 400", async () => {
     expect((await post({ rows: [] })).status).toBe(400);
   });
@@ -157,13 +165,13 @@ describe("/v1/codes/city/current", () => {
     });
     expect(response.status).toBe(400);
     expect(((await response.json()) as { error: { message: string } }).error.message).toMatch(
-      /^rows に/,
+      /^Pass rows/,
     );
   });
 
-  it("表を読めなければ 502 (この試験の R2 には無い)", async () => {
+  it("表を読めなければ 500 (この試験の R2 には無い)", async () => {
     const response = await post({ rows: [{ code: "05201", values: { n: 1 } }] });
-    expect(response.status).toBe(502);
+    expect(response.status).toBe(500);
   });
 
   it("GET も 405 (コードの形の誤りにしない)", async () => {

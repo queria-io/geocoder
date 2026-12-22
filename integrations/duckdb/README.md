@@ -1,9 +1,9 @@
 # DuckDB
 
-[`geocode.sql`](geocode.sql) を流すと、住所の一覧を受け取るテーブルマクロ `geocode` ができる。API キーは先に変数 `queria_api_key` に入れる。API キーは [queria.io の設定の「APIキー」](https://queria.io/settings/developer-keys) でログインして発行する。
+[`geocode.sql`](geocode.sql) を流すと、住所の一覧を受け取るテーブルマクロ `geocode` ができる。API キーは先に HTTP のシークレットに入れる。キーは `Authorization: Bearer` で送られ、URL には載らない。API キーは [queria.io の設定の「キー」](https://queria.io/settings/keys) でログインし、「APIキー」を選び、「Webページで使う」にチェックを入れずに作る。
 
 ```sql
-SET VARIABLE queria_api_key = 'qa_...';
+CREATE SECRET queria (TYPE http, BEARER_TOKEN 'qa_...', SCOPE 'https://geocoder.queria.io/');
 .read geocode.sql
 SELECT * FROM geocode(['東京都千代田区紀尾井町1-3', '東京都千代田区千代田1-1']);
 ```

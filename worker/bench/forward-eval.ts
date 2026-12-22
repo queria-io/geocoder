@@ -55,7 +55,7 @@ const BASE = process.env.BASE ?? "https://geocoder.queria.io";
 // 既定は /v1/forward/batch の上限 (src/index.ts の BATCH_MAX)。小さく割って並べると、1 回の CPU が上限に当たりにくく速い
 const BATCH = Number(process.env.BATCH ?? 25);
 const LANES = Number(process.env.LANES ?? 1);
-// キーなしの試用は IP ごとに 1 日 100 回までなので、何千件も流すとほとんど断られる
+// デプロイした API はキーなしを 401 で断る
 const KEY = process.env.QUERIA_API_KEY;
 if (KEY === undefined && BASE.startsWith("https://")) {
   throw new Error("Set QUERIA_API_KEY to run against a deployed API");
