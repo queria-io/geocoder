@@ -92,6 +92,9 @@ type Option = {
   supplemental?: true;
 };
 
+/** 住居表示の番号の点の種類 (ほかは地番) */
+export const RESIDENTIAL: ReadonlySet<string> = new Set(["rsdt", "block"]);
+
 const better = (a: Option["score"], b: Option["score"]): boolean => {
   const i = a.findIndex((x, j) => x !== b[j]);
   return i >= 0 && a[i] > b[i];
@@ -287,8 +290,11 @@ export const locate = (
       }
     }
   }
-  // 同じ入力を既存の住居表示や地番で最後まで照合できたときは、その点を維持する。
-  if (best?.located.number && /^-*$/.test(best.located.rest)) return best.located;
+  // 同じ入力を既存の住居表示で最後まで照合できたときは、その点を維持する。地番で最後まで照合できたときも維持するが、
+  // 補完の住居番号があれば住居表示の区域なので、同じ番号の地番より住居番号を先にする (numbersOf と同じ順)
+  const full = best?.located.number && /^-*$/.test(best.located.rest) ? best.located : null;
+  if (full && (supplement === null || RESIDENTIAL.has((full.number as NumberPoint).pointType)))
+    return full;
   return supplement?.located ?? best?.located ?? null;
 };
 

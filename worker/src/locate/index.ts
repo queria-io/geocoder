@@ -2,7 +2,7 @@
 // 町字の表 (rsdtdsp・parcel) と match_number から読み、正規化した名前ごとにまとめる
 import type { ParcelRow } from "../repository/parcel";
 import type { RsdtdspRow } from "../repository/rsdtdsp";
-import { type Area, type NumberPoint, type Numbers } from "./locate";
+import { type Area, type NumberPoint, type Numbers, RESIDENTIAL } from "./locate";
 import { norm, numberKey } from "./norm";
 
 export type MatchAreaRow = {
@@ -99,8 +99,6 @@ type Loaded = {
   numbers: MatchNumberRow[];
   exactResidences?: MatchExactResidenceRow[];
 };
-
-const RESIDENTIAL = new Set(["rsdt", "block"]);
 
 /**
  * 区域の行から読んだ番号を、番号ごとに優先順の最も小さい点 1 つにまとめる。
