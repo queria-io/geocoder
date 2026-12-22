@@ -4,9 +4,9 @@
 //   - 「…/」: FDL のデータセット。refs/heads/main が指すバージョンの tables.json (表ごとのファイル一覧) を fdl-js で引く。
 //     Sync で main が進めば、デプロイなしで読む先が切り替わる
 import {
-  openRef,
+  type Followed,
+  follow,
   r2Store,
-  type Ref,
   retryOnce,
   type Store,
   tableFiles,
@@ -201,7 +201,7 @@ export const cachedStore = (
   };
 };
 
-const refs = new Map<string, { ref: Ref; last?: { id: string; resolved: Resolved } }>();
+const refs = new Map<string, Followed<Resolved>>();
 
 /**
  * 読む先。pin があればそのバージョンに固定する (新しいバージョンに問題があったときの逃げ道)。
@@ -218,24 +218,15 @@ export const resolveTables = async (
 ): Promise<Resolved> => {
   if (source.endsWith(".json")) return fromManifestOnce(bucket, source);
   const key = source + "@" + pin;
-  let entry = refs.get(key);
-  if (!entry) {
+  let followed = refs.get(key);
+  if (!followed) {
     const store = r2Store(bucket, source);
-    entry = {
-      ref: openRef(
-        cache
-          ? cachedStore(store, cache, `https://fdl.invalid/object/${encodeURI(source)}`)
-          : store,
-        pin || "refs/heads/main",
-      ),
-    };
-    refs.set(key, entry);
+    followed = follow(
+      cache ? cachedStore(store, cache, `https://fdl.invalid/object/${encodeURI(source)}`) : store,
+      (v) => fromVersion(source, v),
+      pin || "refs/heads/main",
+    );
+    refs.set(key, followed);
   }
-  const e = entry;
-  const v = await e.ref.current();
-  if (!pin) waitUntil(e.ref.refresh().catch(console.error));
-  if (e.last?.id === v.record.id) return e.last.resolved;
-  const resolved = fromVersion(source, v);
-  e.last = { id: v.record.id, resolved };
-  return resolved;
+  return (await followed(waitUntil)).value;
 };

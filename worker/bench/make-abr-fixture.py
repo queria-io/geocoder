@@ -19,7 +19,7 @@ parcel = Path(sys.argv[4]) if len(sys.argv) > 4 else None
 out.mkdir(parents=True, exist_ok=True)
 con = duckdb.connect()
 if rsdtdsp:
-    # dbt_project.yml と同じ行グループ・圧縮で、machiaza_key の順に書き直す
+    # dbt_project.yml の address の既定値（30,720 行）と zstd 圧縮で、machiaza_key の順に書き直す
     con.sql(f"""
     COPY (SELECT * FROM read_parquet('{rsdtdsp}') ORDER BY machiaza_key, blk_id, rsdt_id NULLS FIRST, rsdt2_id NULLS FIRST)
     TO '{out / 'rsdtdsp.parquet'}' (FORMAT parquet, COMPRESSION zstd, ROW_GROUP_SIZE 30720)

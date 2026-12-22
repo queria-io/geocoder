@@ -79,6 +79,35 @@ describe("heads", () => {
 });
 
 describe("read", () => {
+  it("returns every city when only the point's source differs, most populous first", async () => {
+    // 市区町村名の無い住所で、同じ町名と番号が 2 つの市にある。片方は優先順の高い点、片方は低い点を持つ
+    const two = treeOf(
+      [
+        city("182010", "福井県", "福井市", { population: 2 }),
+        city("292010", "奈良県", "奈良市", { population: 3 }),
+      ],
+      [],
+    );
+    const rankOf: Record<string, number> = { "182010": 1, "292010": 5 };
+    const hit = await read(
+      {
+        tree: two,
+        names: async (k) =>
+          "大和田町".startsWith(k)
+            ? ["182010", "292010"].map((c) => ({ name_key: k, name: "大和田町", lg_code: c }))
+            : [],
+        locate: async (code, rest) => {
+          if (!rest.startsWith("大和田町23")) return null;
+          const f = at("大和田町", "", "23");
+          return { ...f, number: f.number && { ...f.number, rank: rankOf[code] ?? 9 } };
+        },
+        result: deps.result,
+      },
+      "大和田町23",
+    );
+    expect(hit.map((r) => r.ids.lg_code)).toEqual(["292010", "182010"]);
+    expect(hit.map((r) => r.candidates)).toEqual([2, 2]);
+  });
   it("reads the area and number under the city", async () => {
     expect(await first("兵庫県神戸市東灘区住吉宮町1")).toBe("兵庫県神戸市東灘区住吉宮町");
   });

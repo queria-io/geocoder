@@ -35,8 +35,7 @@ models:
         +materialized: ephemeral
       mart:
         +materialized: table
-        # Worker はファイルを丸ごと読む (Workers の静的アセットは Range を受けない)。1 ファイルを数 MB に収めるよう、
-        # 住居表示・地番・番号の索引は市区町村 (local_government_code=…/)、町字と照合の区域は都道府県 (prefecture_code=…/)、
+        # Worker は要るファイルの行グループだけを Range で読む。住居表示・地番・番号の索引は市区町村 (local_government_code=…/)、町字と照合の区域は都道府県 (prefecture_code=…/)、
         # 町名の索引は頭の文字 (name_bucket=…/) ごとにファイルを分ける。
         # DuckDB は分けて書くとき、並列に書くと並びが崩れ、1 つの値の行が多くの行グループに散る
         # (Worker は行グループの最小・最大で絞って読むので、展開する行が増える)。分けるテーブルは 1 スレッドで書き、
@@ -48,14 +47,24 @@ models:
         # 分けるテーブルは、モデルの config() で incremental_strategy='replace_partitions' にし、前の版と分割ごとに
         # 中身を比べて変わった分割だけを入れ直す (shared/macros/replace_partitions.sql)。全部を書き直すと約 1,900 個の
         # ファイルがすべて新しくなり、data.queria.io の保存の確認が 120 秒を超えて push が落ちる
+        #
+        # 市区町村ごとの表 (住居表示・地番・番号の索引) は、Worker が町字・区域の値で 1 つの行グループを選び、
+        # 行グループを丸ごと展開して要る数百〜千行ほどを取り出す。30,720 行だと 1 回の引きで 3 万行を展開するので、
+        # 8,192 行にする (1 回の引きの展開は約 7 割減る。4,096 行にするとさらに減るが、全部のファイルのフッターが
+        # 約 50 MB になり isolate のメモリを圧迫する)。決め方: 読むキー 1 つの行数 (中央値 700〜1,200 行) の 10 倍前後で、
+        # 並列に書く単位 (122,880 行) を割り切る 2 の累乗。キーの粒度か読み方を変えたときに選び直す。スキーマの設定なので、書く間だけ 8,192 行にして post-hook で戻す
+        # (dbt の threads は 1 なので、ほかのモデルの書き込みと重ならない)。replace_partitions は変わった市区町村の
+        # ファイルだけを書き直すので、変わっていない市区町村は 30,720 行のまま残る。Worker はどちらも読める
         parcels: &by_city
           +partitioned_by: local_government_code
           +pre-hook:
             - "SET threads = 1"
             - "SET partitioned_write_flush_threshold = 491520"
-          +post-hook: &reset_write
+            - "CALL geocoder.set_option('parquet_row_group_size', 8192, schema => 'address')"
+          +post-hook:
             - "RESET threads"
             - "RESET partitioned_write_flush_threshold"
+            - "CALL geocoder.set_option('parquet_row_group_size', 30720, schema => 'address')"
         residential_addresses: *by_city
         index_number: *by_city
         index_residence_exact: *by_city
@@ -75,7 +84,9 @@ models:
             - "CALL geocoder.set_option('parquet_compression', 'zstd', schema => 'town')"
             - "SET threads = 1"
             - "SET partitioned_write_flush_threshold = 491520"
-          +post-hook: *reset_write
+          +post-hook: &reset_write
+            - "RESET threads"
+            - "RESET partitioned_write_flush_threshold"
         # 照合の区域も市区町村ごとに 1 回ずつ読むので、町字のテーブルと同じ置き場にする
         index_area: *by_prefecture
         # 町名の索引も頭 2 文字で行グループを絞って読むので、町字のテーブルと同じ置き場にする

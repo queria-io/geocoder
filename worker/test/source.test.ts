@@ -16,19 +16,19 @@ describe("fromManifest", () => {
 
 describe("fromVersion", () => {
   const record = { id: "01a196c3-445e-72dd-a258-2c4a98588ebd", created_at: "2026-11-01T11:04:40Z" };
-  const version = (dataDir: string, tables: object) =>
+  const version = (tables: object) =>
     ({
-      config: { fdl: "0.1", data_dir: dataDir },
+      config: { fdl: "0.1" },
       record,
       files: { tables },
     }) as unknown as Version;
   const parcel = (files: object[], extra = {}) => ({ "address.parcels": { files, ...extra } });
 
   it("FDL の tables.json から表ごとのキーを作る", () => {
-    const v = version("data/", parcel([{ path: "main/p1.parquet" }, { path: "main/p2.parquet" }]));
+    const v = version(parcel([{ path: "main/p1.parquet" }, { path: "main/p2.parquet" }]));
     const r = fromVersion("root/", v);
     expect(r.version).toBe("geocoder-20261101-01a196c3");
-    expect(r.tables.parcel).toEqual(["root/data/main/p1.parquet", "root/data/main/p2.parquet"]);
+    expect(r.tables.parcel).toEqual(["root/tables/main/p1.parquet", "root/tables/main/p2.parquet"]);
     expect(r.tables.town).toEqual([]);
   });
 
@@ -36,13 +36,13 @@ describe("fromVersion", () => {
     const path = "main/index_residence_exact/local_government_code=131148/0.parquet";
     const r = fromVersion(
       "root/",
-      version("data/", {
+      version({
         "address.index_residence_exact": { files: [{ path }] },
       }),
     );
     expect(r.tables.match_number).toEqual([]);
     expect(filesFor(r.tables.match_residence_exact, { local_government_code: "131148" })).toEqual([
-      "root/data/" + path,
+      "root/tables/" + path,
     ]);
     expect(filesFor(r.tables.match_residence_exact, { local_government_code: "131016" })).toEqual(
       [],
@@ -51,26 +51,23 @@ describe("fromVersion", () => {
 
   it("tables.json にファイルの大きさとフッターの長さがあれば、キーごとに持つ", () => {
     const v = version(
-      "d/",
       parcel([
         { path: "main/p1.parquet", bytes: 1000, footer_bytes: 100 },
         { path: "main/p2.parquet" },
       ]),
     );
     expect(fromVersion("root/", v).sizes).toEqual({
-      "root/d/main/p1.parquet": { bytes: 1000, footer: 100 },
+      "root/tables/main/p1.parquet": { bytes: 1000, footer: 100 },
     });
   });
 
   it("削除ファイルや列の改名がある表、置き場の外のファイルは読まない", () => {
     const deletes = { path: "d", rows: 1, bytes: 1 };
-    expect(() =>
-      fromVersion("root/", version("data/", parcel([{ path: "p", deletes }]))),
-    ).toThrow();
+    expect(() => fromVersion("root/", version(parcel([{ path: "p", deletes }])))).toThrow();
     const renamed = parcel([], { renamed_columns: true, columns: [] });
-    expect(() => fromVersion("root/", version("data/", renamed))).toThrow();
+    expect(() => fromVersion("root/", version(renamed))).toThrow();
     const outside = parcel([{ path: "../p.parquet" }]);
-    expect(() => fromVersion("root/", version("data/", outside))).toThrow();
+    expect(() => fromVersion("root/", version(outside))).toThrow();
   });
 });
 

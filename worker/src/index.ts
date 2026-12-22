@@ -4,7 +4,6 @@ import { WorkerEntrypoint } from "cloudflare:workers";
 // DuckDB もデータベースも使わない。地図用に R2 へ置いた境界の PMTiles から、点の入るタイルを
 // Range で 1 枚だけ読み、点を含む多角形を JS で探す。待機中の費用はかからず、1 回の問い合わせは
 // R2 の読み 1〜2 回と数ミリ秒の計算で済む
-import { logEntry, type RequestLogEntry, type RequestLogEnv, sendLog } from "./request_log";
 import {
   EtagMismatch,
   PMTiles,
@@ -13,9 +12,16 @@ import {
   type Source,
 } from "pmtiles";
 
-import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
+import { createRoute, z } from "@hono/zod-openapi";
+import {
+  type ApiBindings,
+  apiApp,
+  ErrorSchema,
+  type Issue,
+  reject,
+  SessionSchema,
+} from "./api/app";
 import type { Context } from "hono";
-import { cors } from "hono/cors";
 
 import {
   ABR_ATTRIBUTION,
@@ -50,11 +56,11 @@ import {
   ErrEmptyAddress,
   ErrNoCodeTables,
   geocode,
-  lookupFor,
+  openBatch,
+  type Batch,
   nearby,
   parcelNear,
   type ForwardEnv,
-  type Lookup,
 } from "./forward";
 import { autocomplete } from "./autocomplete";
 import { LINKED, lookupCode, normalizeCode } from "./codes";
@@ -80,14 +86,11 @@ import { parcelMesh } from "./reverse_parcel";
 import { emptyIDs, emptyMachiaza, emptySA, type MatchedResult } from "./address";
 import { tryCatchAsync } from "./result";
 import { httpBucket } from "./data/http";
-import { checkKey, type KeyService } from "./keys";
 
-export interface Env extends ForwardEnv, RequestLogEnv {
+export interface Env extends ForwardEnv, ApiBindings {
   BUCKET: R2Bucket;
   /** R2 の boundaries/ に置いた境界タイルのファイル名 */
   BOUNDARY_TILES_FILE: string;
-  /** API キーの照合 (keys.ts)。無いときは照合しない */
-  KEYS?: KeyService;
 }
 
 /** R2 のオブジェクトを PMTiles の Source として読む */
@@ -134,32 +137,8 @@ const ATTRIBUTION: Record<Level, string> = {
   prefecture: "「国土数値情報（行政区域データ）」（国土交通省）を加工して作成",
 };
 
-/** エラーの code。HTTP のステータスごとに 1 つで、一度出したら意味を変えない */
-const ERROR_CODES = {
-  400: "invalid_request",
-  404: "not_found",
-  405: "method_not_allowed",
-  429: "rate_limited",
-  502: "internal",
-} as const;
-
-/** キーの照合で断ったときの code (keys.ts)。401 と 403 はここからだけ返る */
-const KEY_ERROR_CODES = ["invalid_key", "key_suspended", "origin_not_allowed"] as const;
-
-const fail = <S extends keyof typeof ERROR_CODES>(
-  c: Context,
-  status: S,
-  message: string,
-  cacheControl: string,
-  headers: Record<string, string> = {},
-) =>
-  c.json({ error: { code: ERROR_CODES[status], message } }, status, {
-    ...headers,
-    "Cache-Control": cacheControl,
-  });
-
-const methodNotAllowed = (c: Context, allow: string) =>
-  fail(c, 405, `${allow} で呼んでください`, "no-store", { Allow: allow });
+const methodNotAllowed = (allow: string) =>
+  reject("method_not_allowed", `Use ${allow}`, { Allow: allow });
 
 /**
  * 緯度・経度の文字列。空や数値でないものは弾き、小数 6 桁 (約 10cm) に丸める。
@@ -178,33 +157,21 @@ const coord = (name: string, min: number, max: number, example: string) =>
 
 const Level = z.enum(["prefecture", "city", "small_area"]).nullable();
 
-const ErrorBody = z
-  .object({
-    error: z.object({
-      code: z.enum([...Object.values(ERROR_CODES), ...KEY_ERROR_CODES]).openapi({
-        description:
-          "エラーの種類。invalid_request は 400、invalid_key は 401、key_suspended と origin_not_allowed は 403、not_found は 404、method_not_allowed は 405、rate_limited は 429、internal は 502",
-      }),
-      message: z.string().openapi({ description: "人が読む説明" }),
-    }),
-  })
-  .openapi("Error");
-
 /** キーの照合で返すことのある応答。どの /v1 の口にも付く */
 const KEY_RESPONSES = {
   401: {
-    content: { "application/json": { schema: ErrorBody } },
+    content: { "application/json": { schema: ErrorSchema } },
     description: "API キーが正しくない (invalid_key)",
   },
   403: {
-    content: { "application/json": { schema: ErrorBody } },
+    content: { "application/json": { schema: ErrorSchema } },
     description:
       "キーが止められている (key_suspended) か、キーに登録していない Origin から呼んだ (origin_not_allowed)",
   },
   429: {
-    content: { "application/json": { schema: ErrorBody } },
+    content: { "application/json": { schema: ErrorSchema } },
     description:
-      "呼び出しの回数が上限を超えた。無料のキーは 1 分に 300 回・1 日 5 万回、Pro のキーは 1 分に 3,000 回、キーなしは IP アドレスごとに 1 分に 10 回・1 日 100 回",
+      "呼び出しの回数が上限を超えた。無料のキーは 1 分に 300 回・1 日 5 万回、Pro のキーは 1 分に 3,000 回",
   },
 } as const;
 
@@ -218,9 +185,9 @@ const Source = z
         "結果に使った Queria のデータセット (所有者/名前)。境界タイルだけを読んだ逆引き (include=address なし) は null",
     }),
     version: z.string().openapi({ description: "結果に使ったデータのバージョン" }),
-    attribution: z
-      .array(z.string())
-      .openapi({ description: "出典の表示。結果を公開するときは一緒に表示する" }),
+    attribution: z.string().openapi({
+      description: "出典の表示 (複数は「 / 」でつなぐ)。結果を公開するときは一緒に表示する",
+    }),
   })
   .openapi("Source");
 
@@ -357,12 +324,12 @@ const reverseRoute = createRoute({
   responses: {
     200: { content: { "application/json": { schema: ReverseResult } }, description: "判定の結果" },
     400: {
-      content: { "application/json": { schema: ErrorBody } },
-      description: "座標が範囲外か数値でない",
+      content: { "application/json": { schema: ErrorSchema } },
+      description: "座標が範囲外か数値でない、または未定義のパラメータ (unknown parameters) がある",
     },
     ...KEY_RESPONSES,
-    502: {
-      content: { "application/json": { schema: ErrorBody } },
+    500: {
+      content: { "application/json": { schema: ErrorSchema } },
       description: "境界か住所のデータを読み込めない",
     },
   },
@@ -412,65 +379,38 @@ const reverse = async (lat: number, lng: number, groups: ReadonlySet<string>, en
         ...(level === null ? [] : [ATTRIBUTION[level]]),
         ...(address ? [ABR_ATTRIBUTION] : []),
         ...(parcel ? [PARCEL_MATCH_ATTRIBUTION] : []),
-      ],
+      ].join(" / "),
     },
   };
   return { body, cacheable: !parcelFailed };
 };
 
-export const app = new OpenAPIHono<{ Bindings: Env }>({
-  defaultHook: (result, c) =>
-    result.success
-      ? undefined
-      : fail(
-          c,
-          400,
-          c.req.path === "/v1/codes/city/current"
-            ? `rows に code (文字列) と values (数値か null の項目) の組を 1〜${REGROUP_MAX} 件の配列で渡してください`
-            : c.req.path.startsWith("/v1/codes/")
-              ? CODES_PARAM_ERROR
-              : c.req.path.endsWith("/batch") &&
-                  result.error.issues.some(
-                    (i) => i.path.includes("address") || i.path.includes("addresses"),
-                  )
-                ? `住所を 1〜${BATCH_MAX} 件渡してください (POST は addresses の配列、GET は address の繰り返し)`
-                : result.error.issues.some((i) => i.path.includes("address"))
-                  ? "address を 1〜100 文字で渡してください"
-                  : result.error.issues.some((i) => i.path.includes("limit"))
-                    ? `limit は 1〜${c.req.path === "/v1/autocomplete" ? AUTOCOMPLETE_MAX : 10} の整数で渡してください`
-                    : result.error.issues.some((i) => i.path.includes("max_level"))
-                      ? `max_level は ${PUBLIC_MAX_LEVELS.join("・")} のどれかで渡してください`
-                      : result.error.issues.some((i) => i.path.includes("format"))
-                        ? "format は json・geojson・csv のどれかで渡してください"
-                        : result.error.issues.some(
-                              (i) =>
-                                i.path.includes("prefecture_code") || i.path.includes("city_code"),
-                            )
-                          ? "prefecture_code は 2 桁、city_code は 5 桁か 6 桁の数字で渡してください"
-                          : result.error.issues.some((i) => i.path.includes("addresses"))
-                            ? `addresses に住所の文字列を 1〜${BATCH_MAX} 件の配列で渡してください`
-                            : "latitude と longitude を数値で渡してください",
-          "no-store",
-        ),
-});
-
-app.use("*", cors({ origin: "*", allowMethods: ["GET", "POST"] }));
-
-// API キーと Origin を照合し、上限を数える (keys.ts)。データを読む前に断る
-app.use("/v1/*", async (c, next) => {
-  if (c.req.method === "OPTIONS") return next();
-  // 照合の Worker が落ちたときも、ほかの失敗と同じ JSON で返す
-  const checked = await checkKey(c.env.KEYS, "geocoder", c.req.raw).catch((e: unknown) => {
-    console.error("key check failed", e);
-    return null;
-  });
-  if (checked === null) return fail(c, 502, "API キーを照合できませんでした", "no-store");
-  if (!checked.ok) {
-    return c.json({ error: { code: checked.code, message: checked.message } }, checked.status, {
-      "Cache-Control": "no-store",
-    });
+/** 入力の誤りの説明。どの項目が悪いかを、項目の名前と受ける形で書く */
+const invalidMessage = (issues: readonly Issue[], path: string): string => {
+  const at = (name: string) => issues.some((i) => i.path.includes(name));
+  if (path === "/v1/codes/city/current") {
+    return `Pass rows as an array of 1 to ${REGROUP_MAX} pairs of code (a string) and values (numbers or null)`;
   }
-  return next();
+  if (path.startsWith("/v1/codes/")) return CODES_PARAM_ERROR;
+  if (path.endsWith("/batch") && (at("address") || at("addresses"))) {
+    return `Pass 1 to ${BATCH_MAX} addresses (POST: an addresses array, GET: address repeated)`;
+  }
+  if (at("address")) return "Pass address of 1 to 100 characters";
+  if (at("limit")) {
+    return `limit must be an integer from 1 to ${path === "/v1/autocomplete" ? AUTOCOMPLETE_MAX : 10}`;
+  }
+  if (at("max_level")) return `max_level must be one of ${PUBLIC_MAX_LEVELS.join(", ")}`;
+  if (at("format")) return "format must be json, geojson or csv";
+  if (at("prefecture_code") || at("city_code")) {
+    return "prefecture_code must be 2 digits and city_code 5 or 6 digits";
+  }
+  if (at("addresses")) return `Pass addresses as an array of 1 to ${BATCH_MAX} strings`;
+  return "Pass latitude and longitude as numbers";
+};
+
+// エラーの形・CORS・API キーの照合 (/v1/*) は共通 (src/api/app.ts)
+export const app = apiApp<{ Bindings: Env }>("geocoder", invalidMessage, {
+  sessionPaths: ["/v1/autocomplete"],
 });
 
 const nullableStrings = (keys: readonly string[]) =>
@@ -783,7 +723,7 @@ const GeocodeFeatureCollection = z
         }),
       }),
     ),
-    attribution: z.array(z.string()).openapi({ description: "出典の表示" }),
+    attribution: z.string().openapi({ description: "出典の表示 (複数は「 / 」でつなぐ)" }),
   })
   .openapi("GeocodeFeatureCollection", {
     description: "format=geojson のとき。abr-geocoder の /geocode と同じ形",
@@ -842,7 +782,12 @@ const limitParam = z
   .pipe(z.number().int().min(1).max(10))
   .optional()
   .openapi({
-    param: { name: "limit", in: "query", description: "返す候補の数の上限 (1〜10、既定 1)" },
+    param: {
+      name: "limit",
+      in: "query",
+      description:
+        "返す候補の数の上限 (1〜10、既定 1)。住所の答えは 1 件目で、ほかの候補は確かめるためのものなので、共通の上限 (20) より小さくする",
+    },
     type: "integer",
     example: 1,
   } as never);
@@ -893,12 +838,13 @@ const forwardRoute = createRoute({
       description: "照合の結果。照合できなければ results (features) が空",
     },
     400: {
-      content: { "application/json": { schema: ErrorBody } },
-      description: "住所が空か 100 文字を超える、またはパラメータが不正",
+      content: { "application/json": { schema: ErrorSchema } },
+      description:
+        "住所が空か 100 文字を超える、またはパラメータが不正 (unknown parameters を含む)",
     },
     ...KEY_RESPONSES,
-    502: {
-      content: { "application/json": { schema: ErrorBody } },
+    500: {
+      content: { "application/json": { schema: ErrorSchema } },
       description: "住所のデータを読み込めない",
     },
   },
@@ -929,13 +875,13 @@ const smallAreaOf = async (env: Env, r: MatchedResult) =>
 /** 1 つの住所を当てて、頼まれた項目のための値も引く */
 const answer = async (
   env: Env,
+  batch: () => Promise<Batch>,
   address: string,
   limit: number,
   groups: ReadonlySet<Include>,
   area?: string,
-  lookup?: () => Promise<Lookup>,
 ) => {
-  const { results, postalCode, english } = await geocode(env, address, limit, area, lookup);
+  const { results, postalCode, english } = await geocode(batch, address, limit, area);
   const extras = await Promise.all(
     results.map(async (r): Promise<Extras> => ({
       postal_code: groups.has("codes") ? await postalCode(r) : null,
@@ -944,14 +890,6 @@ const answer = async (
     })),
   );
   return results.map((r, i) => [r, extras[i]] as const);
-};
-
-/** 照合の記録を応答の後に送る。記録先が無ければ何もしない。送れなくても応答には響かせない */
-const record = (c: Context<{ Bindings: Env }>, entries: RequestLogEntry[]) => {
-  if (!c.env.REQUEST_LOG_URL) return;
-  c.executionCtx.waitUntil(
-    sendLog(c.env, entries).catch((e: unknown) => console.error("geocoder: log", e)),
-  );
 };
 
 /** 座標を取った点の出典が source の答え */
@@ -974,16 +912,17 @@ const attributionFor = (
   chibanMap = false,
   parcelMatch = false,
   municipalResidence = false,
-) => [
-  ABR_ATTRIBUTION,
-  ...(isj ? [ISJ_ATTRIBUTION] : []),
-  ...(chibanMap ? [CHIBAN_MAP_ATTRIBUTION] : []),
-  ...(parcelMatch ? [PARCEL_MATCH_ATTRIBUTION] : []),
-  ...(municipalResidence ? [MUNICIPAL_RESIDENCE_ATTRIBUTION] : []),
-  ...(estimated ? [ESTIMATED_PARCELS_ATTRIBUTION] : []),
-  ...(former ? [FORMER_CITY_ATTRIBUTION] : []),
-  ...(groups.has("small_area") ? [SMALL_AREA_ATTRIBUTION] : []),
-];
+) =>
+  [
+    ABR_ATTRIBUTION,
+    ...(isj ? [ISJ_ATTRIBUTION] : []),
+    ...(chibanMap ? [CHIBAN_MAP_ATTRIBUTION] : []),
+    ...(parcelMatch ? [PARCEL_MATCH_ATTRIBUTION] : []),
+    ...(municipalResidence ? [MUNICIPAL_RESIDENCE_ATTRIBUTION] : []),
+    ...(estimated ? [ESTIMATED_PARCELS_ATTRIBUTION] : []),
+    ...(former ? [FORMER_CITY_ATTRIBUTION] : []),
+    ...(groups.has("small_area") ? [SMALL_AREA_ATTRIBUTION] : []),
+  ].join(" / ");
 
 /** 単発と一括で共通の引数 */
 type ForwardOptions = {
@@ -1001,54 +940,34 @@ type Answered = Awaited<ReturnType<typeof answer>>;
  */
 const forwardOne = async (
   env: Env,
+  batch: () => Promise<Batch>,
   address: string,
   limit: number,
   groups: ReadonlySet<Include>,
   area: string | undefined,
-  lookup: () => Promise<Lookup>,
 ): Promise<Answered | null> => {
-  const r = await tryCatchAsync(() => answer(env, address, limit, groups, area, lookup));
+  const r = await tryCatchAsync(() => answer(env, batch, address, limit, groups, area));
   if (r.ok) return r.value;
   if (r.error instanceof ErrEmptyAddress || r.error instanceof ErrAddressTooLong) return null;
   throw r.error;
 };
 
-/** 照合した住所たちを応答の形にし、記録も送る。単発は 1 件、一括は住所の数だけ */
-const forwardItems = async (
-  c: Context<{ Bindings: Env }>,
-  endpoint: string,
-  addresses: readonly string[],
-  options: ForwardOptions,
-) => {
+/** 照合した住所たちを応答の形にする。単発は 1 件、一括は住所の数だけ */
+const forwardItems = async (env: Env, addresses: readonly string[], options: ForwardOptions) => {
   const groups = parseInclude(options.include);
-  if (groups === null) return { error: `include に使えるのは ${INCLUDES.join(",")} です` } as const;
+  if (groups === null) return { error: `include takes ${INCLUDES.join(", ")}` } as const;
   const area = areaOf(options.prefecture_code, options.city_code);
   const limit = options.limit ?? 1;
-  // 1 件ずつ照合する。読む口は一括の住所で 1 つを使い回すので、同じ市区町村の行は 1 回だけ読む
+  // 1 件ずつ照合する。読み口は一括で 1 つにし、同じ市区町村の行は一括の中で 1 回だけ読む
   const answered = await tryCatchAsync(async () => {
-    // 読む口は有効な住所が来て初めて作る (空・長すぎる住所だけなら表を読まない)
-    let opened: Promise<Lookup> | undefined;
-    const lookup = () => (opened ??= lookupFor(c.env));
+    let opened: Promise<Batch> | undefined;
+    const batch = () => (opened ??= openBatch(env));
     const out: (Answered | null)[] = [];
-    for (const a of addresses) out.push(await forwardOne(c.env, a, limit, groups, area, lookup));
-    return { pairs: out, version: await dataVersion(c.env) };
+    for (const a of addresses) out.push(await forwardOne(env, batch, a, limit, groups, area));
+    return { pairs: out, version: await dataVersion(env) };
   });
   if (!answered.ok) return { failed: answered.error } as const;
   const { pairs, version } = answered.value;
-  record(
-    c,
-    addresses.flatMap((a, i) =>
-      pairs[i] === null
-        ? []
-        : [
-            logEntry(
-              endpoint,
-              a,
-              (pairs[i] ?? []).map(([r]) => r),
-            ),
-          ],
-    ),
-  );
   const flat = pairs.flatMap((p) => p ?? []);
   return {
     groups,
@@ -1076,16 +995,14 @@ const forwardItems = async (
 
 app.openapi(forwardRoute, async (c) => {
   const { address, format, ...options } = c.req.valid("query");
-  const out = await forwardItems(c, "forward", [address], options);
-  if ("error" in out && out.error !== undefined)
-    return fail(c, 400, out.error, "no-store") as never;
+  const out = await forwardItems(c.env, [address], options);
+  if ("error" in out && out.error !== undefined) return reject("invalid_request", out.error);
   if ("failed" in out) {
     console.error("geocoder: forward", out.failed);
-    return fail(c, 502, "住所の表を読めませんでした", "no-store") as never;
+    return reject("internal", "Cannot read the address tables");
   }
   const [answered] = out.pairs;
-  if (answered === null)
-    return fail(c, 400, "address を 1〜100 文字で渡してください", "no-store") as never;
+  if (answered === null) return reject("invalid_request", "Pass address of 1 to 100 characters");
   const { groups, limit, items, source } = out;
   const [{ results }] = items;
   const { version, attribution } = source;
@@ -1115,7 +1032,7 @@ app.openapi(forwardRoute, async (c) => {
       ...headers,
       "Content-Type": "text/csv; charset=utf-8",
       // ヘッダには日本語を書けないので、出典は URL エンコードして渡す
-      "X-Attribution": attribution.map(encodeURIComponent).join(","),
+      "X-Attribution": encodeURIComponent(attribution),
     }) as never;
   }
   return c.json({ address, results, source }, 200, headers) as never;
@@ -1133,7 +1050,7 @@ app.openAPIRegistry.registerComponent("securitySchemes", "ApiKeyBearer", {
 
 app.doc31("/openapi.json", {
   openapi: "3.1.0",
-  security: [{ ApiKeyQuery: [] }, { ApiKeyBearer: [] }, {}],
+  security: [{ ApiKeyBearer: [] }, { ApiKeyQuery: [] }],
   info: {
     title: "Queria Geocoder",
     version: API_VERSION,
@@ -1141,14 +1058,14 @@ app.doc31("/openapi.json", {
       "日本の住所と座標・地域コードを相互に変換する API。",
       [
         "- `GET /v1/forward`: 住所 1 件を座標と地域コードに変換する",
-        `- \`POST /v1/forward/batch\`: 住所を ${BATCH_MAX} 件までまとめて変換する。結果は住所ごとに \`/v1/forward\` と同じ形`,
+        `- \`POST /v1/forward/batch\`: 住所を ${BATCH_MAX} 件までまとめて変換する (1 件ごとに市区町村の町字の表を読むので、共通の上限の 100 件より少ない)。結果は住所ごとに \`/v1/forward\` と同じ形`,
         "- `GET /v1/forward/batch`: POST と同じ一括変換を、住所をクエリに入れて呼ぶ。DuckDB の `read_json` のように URL しか読めないツール向け",
         "- `GET /v1/reverse`: 座標から市区町村・国勢調査の小地域のコードを取得する",
         "- `GET /v1/autocomplete`: 途中まで書いた住所の続きの候補 (都道府県・市区町村・町字・番地) を返す",
         "- `GET /v1/codes/{system}/{code}`: 町字 ID・郵便番号・小地域コード・市区町村コード・3 次メッシュを、名前・代表点と他の体系のコードに変換する",
       ].join("\n"),
       "結果に含める項目は `include` で選ぶ（例: `include=ids,codes,small_area`）。既定は座標と照合の結果だけ。",
-      "API キーを `key` のクエリか `Authorization: Bearer` で渡す。キーは [queria.io](https://queria.io/settings/developer-keys) でログインして発行する。ブラウザから呼ぶときは、呼び出し元の Origin をキーに登録する。呼び出しの回数の上限は、無料のキーが 1 分に 300 回・1 日 5 万回、Pro のキーが 1 分に 3,000 回、キーなしの試用が IP アドレスごとに 1 分に 10 回・1 日 100 回（一括は 1 回の呼び出しで 1 回と数える）。無料のキーで結果を公開するときは `source.attribution` の出典も表示する。",
+      "API キーを `Authorization: Bearer` で渡す (`key` のクエリは Origin を登録したブラウザ用のキーだけ)。キーは [queria.io](https://queria.io/settings/developer-keys) でログインして発行する。呼び出しの回数の上限は、無料のキーが 1 分に 300 回・1 日 5 万回、Pro のキーが 1 分に 3,000 回（一括は 1 回の呼び出しで 1 回と数える）。無料のキーで結果を公開するときは `source.attribution` の出典も表示する。",
       "`info.version` はセマンティックバージョニングで付ける。1.0.0 より前は互換性を約束しない。1.0.0 からは、応答の項目と列挙の値を消さず、意味を変えない (足すことはある。知らない項目と値は無視する)。1.0.0 より前に変えるときも変更履歴に書く。照合の結果は、データの更新と照合の改善で変わる。互換性の約束と変更履歴は [GitHub](https://github.com/queria-io/geocoder#api-の互換性) にある。",
       "概要と精度は [queria.io/geocoder](https://queria.io/geocoder)、ソースコードとセルフホストの手順は [GitHub](https://github.com/queria-io/geocoder) を参照。",
     ].join("\n\n"),
@@ -1171,10 +1088,13 @@ const BATCH_RESPONSES = {
     },
     description: "住所ごとに、/v1/forward と同じ results を返す。limit も同じく効く",
   },
-  400: { content: { "application/json": { schema: ErrorBody } }, description: "パラメータが不正" },
+  400: {
+    content: { "application/json": { schema: ErrorSchema } },
+    description: "パラメータが不正 (unknown parameters を含む)",
+  },
   ...KEY_RESPONSES,
-  502: {
-    content: { "application/json": { schema: ErrorBody } },
+  500: {
+    content: { "application/json": { schema: ErrorSchema } },
     description: "住所のデータを読み込めない",
   },
 };
@@ -1251,12 +1171,11 @@ const batch = async (
   addresses: string[],
   options: ForwardOptions,
 ) => {
-  const out = await forwardItems(c, "forward/batch", addresses, options);
-  if ("error" in out && out.error !== undefined)
-    return fail(c, 400, out.error, "no-store") as never;
+  const out = await forwardItems(c.env, addresses, options);
+  if ("error" in out && out.error !== undefined) return reject("invalid_request", out.error);
   if ("failed" in out) {
     console.error("geocoder: batch", out.failed);
-    return fail(c, 502, "住所の表を読めませんでした", "no-store") as never;
+    return reject("internal", "Cannot read the address tables");
   }
   return c.json({ results: out.items, source: out.source }, 200, {
     "Cache-Control": "no-store",
@@ -1289,8 +1208,7 @@ const DOCS_HTML = `<!doctype html>
 app.openapi(reverseRoute, async (c) => {
   const { latitude: lat, longitude: lng, include } = c.req.valid("query");
   const groups = parseNames(include, REVERSE_INCLUDES);
-  if (groups === null)
-    return fail(c, 400, "include に使えるのは address・codes・parcel です", "no-store") as never;
+  if (groups === null) return reject("invalid_request", "include takes address, codes and parcel");
   // 鍵は丸めた座標と境界タイルのファイル名から作る。元の URL のままだと書き方の違う同じ座標や
   // 余計なクエリで項目が割れ、タイルを向け替えても古い答えが 1 日残る
   const url = new URL(c.req.url);
@@ -1303,7 +1221,7 @@ app.openapi(reverseRoute, async (c) => {
     const version = await tryCatchAsync(() => dataVersion(c.env));
     if (!version.ok) {
       console.error("geocoder: reverse", version.error);
-      return fail(c, 502, "住所の表を読めませんでした", "no-store");
+      return reject("internal", "Cannot read the address tables");
     }
     cacheUrl.searchParams.set("data", version.value);
   }
@@ -1314,7 +1232,7 @@ app.openapi(reverseRoute, async (c) => {
   const result = await tryCatchAsync(() => reverse(lat, lng, groups, c.env));
   if (!result.ok) {
     console.error("geocoder: reverse", result.error);
-    return fail(c, 502, "境界タイルか住所の表を読めませんでした", "no-store");
+    return reject("internal", "Cannot read the boundary tiles or the address tables");
   }
   const { body, cacheable } = result.value;
   if (!cacheable) return c.json(body, 200, { "Cache-Control": "no-store" });
@@ -1381,6 +1299,14 @@ const autocompleteRoute = createRoute({
           param: { name: "address", in: "query", description: "途中まで書いた住所" },
           example: "東京都千代田区紀尾",
         }),
+      session: SessionSchema.openapi({
+        param: {
+          name: "session",
+          in: "query",
+          description:
+            "同じ session の autocomplete の呼び出しは、まとめて 1 件と数えます。入力欄に入力を始めるたびに新しい値を作ってください（UUID を推奨）。1 つの session は 50 回の呼び出しか、最初の呼び出しから 180 秒で終わります。その後に同じ値で呼ぶと、新しい 1 件として数えます。",
+        },
+      }),
       limit: z
         .string()
         .regex(/^\d+$/)
@@ -1426,12 +1352,13 @@ const autocompleteRoute = createRoute({
       description: "候補",
     },
     400: {
-      content: { "application/json": { schema: ErrorBody } },
-      description: "住所が空か 100 文字を超える、または limit が不正",
+      content: { "application/json": { schema: ErrorSchema } },
+      description:
+        "住所が空か 100 文字を超える、またはクエリパラメータが不正 (unknown parameters を含む)",
     },
     ...KEY_RESPONSES,
-    502: {
-      content: { "application/json": { schema: ErrorBody } },
+    500: {
+      content: { "application/json": { schema: ErrorSchema } },
       description: "住所のデータを読み込めない",
     },
   },
@@ -1452,11 +1379,11 @@ app.openapi(autocompleteRoute, async (c) => {
   }));
   if (!answered.ok) {
     console.error("geocoder: autocomplete", answered.error);
-    return fail(c, 502, "住所の表を読めませんでした", "no-store") as never;
+    return reject("internal", "Cannot read the address tables");
   }
   const { version, results } = answered.value;
   return c.json(
-    { address, results, source: { dataset: DATASET, version, attribution: [ABR_ATTRIBUTION] } },
+    { address, results, source: { dataset: DATASET, version, attribution: ABR_ATTRIBUTION } },
     200,
     {
       "Cache-Control": "public, max-age=86400",
@@ -1464,7 +1391,7 @@ app.openapi(autocompleteRoute, async (c) => {
   ) as never;
 });
 
-const CODES_PARAM_ERROR = `体系は ${PUBLIC_SYSTEMS.join("・")} のどれかで渡してください`;
+const CODES_PARAM_ERROR = `system must be one of ${PUBLIC_SYSTEMS.join(", ")}`;
 
 /** 体系ごとのコードの書き方。仕様書と 400 のメッセージに使う */
 const CODE_FORMATS: Record<PublicSystem, string> = {
@@ -1474,6 +1401,15 @@ const CODE_FORMATS: Record<PublicSystem, string> = {
   small_area: "国勢調査の小地域コード (9 桁、内訳区画は 11 桁)",
   city: "全国地方公共団体コード (5 桁か、検査数字つきの 6 桁)",
   mesh_1km: "標準地域メッシュ (3 次、8 桁)",
+};
+
+/** 400 のメッセージに書くコードの形 */
+const CODE_SHAPES: Record<PublicSystem, string> = {
+  street_address: "13 digits (the local government code and the street address ID)",
+  postal_code: "7 digits (8 characters with a hyphen)",
+  small_area: "9 or 11 digits",
+  city: "5 or 6 digits",
+  mesh_1km: "8 digits",
 };
 
 const RelatedCode = z
@@ -1579,41 +1515,37 @@ const codesRoute = createRoute({
   responses: {
     200: { content: { "application/json": { schema: CodeResult } }, description: "変換の結果" },
     400: {
-      content: { "application/json": { schema: ErrorBody } },
-      description: "体系が無いか、コードの形が体系と合わない",
+      content: { "application/json": { schema: ErrorSchema } },
+      description:
+        "体系が無いか、コードの形が体系と合わない、または未定義のパラメータ (unknown parameters) がある",
     },
     404: {
-      content: { "application/json": { schema: ErrorBody } },
+      content: { "application/json": { schema: ErrorSchema } },
       description: "コードがデータに無い",
     },
     ...KEY_RESPONSES,
-    502: {
-      content: { "application/json": { schema: ErrorBody } },
+    500: {
+      content: { "application/json": { schema: ErrorSchema } },
       description: "コードの対応表を読み込めない",
     },
   },
 });
 
 /** 結果に使ったデータの出典。小地域と郵便番号は、その体系が結果に入るときだけ */
-const codesAttribution = (systems: ReadonlySet<string>) => [
-  ABR_ATTRIBUTION,
-  ...(systems.has("city_history") ? [CITY_HISTORY_ATTRIBUTION] : []),
-  ...(systems.has("small_area") ? [SMALL_AREA_ATTRIBUTION] : []),
-  ...(systems.has("postal_code") ? [POSTAL_ATTRIBUTION] : []),
-];
+const codesAttribution = (systems: ReadonlySet<string>) =>
+  [
+    ABR_ATTRIBUTION,
+    ...(systems.has("city_history") ? [CITY_HISTORY_ATTRIBUTION] : []),
+    ...(systems.has("small_area") ? [SMALL_AREA_ATTRIBUTION] : []),
+    ...(systems.has("postal_code") ? [POSTAL_ATTRIBUTION] : []),
+  ].join(" / ");
 
 app.openapi(codesRoute, async (c) => {
   const { system, code: raw } = c.req.valid("param");
   // /v1/codes/city/current は POST だけの口。GET はコードの形の誤りではなく 405 で返す
-  if (system === "city" && raw === "current") return methodNotAllowed(c, "POST") as never;
+  if (system === "city" && raw === "current") return methodNotAllowed("POST");
   const code = normalizeCode(toInternalSystem(system), raw);
-  if (code === null)
-    return fail(
-      c,
-      400,
-      `${system} は ${CODE_FORMATS[system]} で渡してください`,
-      "no-store",
-    ) as never;
+  if (code === null) return reject("invalid_request", `A ${system} code is ${CODE_SHAPES[system]}`);
   const answered = await tryCatchAsync(async () => {
     const version = await dataVersion(c.env);
     return {
@@ -1625,18 +1557,15 @@ app.openapi(codesRoute, async (c) => {
     console.error("geocoder: codes", answered.error);
     const error =
       answered.error instanceof ErrNoCodeTables
-        ? "コードの対応表がまだ公開されていません"
-        : "コードの対応表を読めませんでした";
-    return fail(c, 502, error, "no-store") as never;
+        ? "The code tables are not published yet"
+        : "Cannot read the code tables";
+    return reject("internal", error);
   }
   const { version, found } = answered.value;
   if (found === null)
-    return fail(
-      c,
-      404,
-      `${system} の ${code} はデータにありません`,
-      "public, max-age=3600",
-    ) as never;
+    return reject("not_found", `No ${system} has the code ${code}`, {
+      "Cache-Control": "public, max-age=3600",
+    });
   const systems = new Set<string>([
     found.system,
     ...LINKED.filter((s) => found.related[s].length > 0),
@@ -1728,13 +1657,13 @@ const regroupRoute = createRoute({
       description: "組み替えた結果",
     },
     400: {
-      content: { "application/json": { schema: ErrorBody } },
+      content: { "application/json": { schema: ErrorSchema } },
       description:
-        "コードの形が合わないか、同じ市区町村を 2 度、または政令指定都市とその区を両方渡した",
+        "コードの形が合わない、同じ市区町村を 2 度渡した、政令指定都市とその区を両方渡した、または未定義のパラメータ (unknown parameters) がある",
     },
     ...KEY_RESPONSES,
-    502: {
-      content: { "application/json": { schema: ErrorBody } },
+    500: {
+      content: { "application/json": { schema: ErrorSchema } },
       description: "市区町村コードの履歴を読み込めない",
     },
   },
@@ -1750,12 +1679,12 @@ app.openapi(regroupRoute, async (c) => {
     console.error("geocoder: codes/city/current", loaded.error);
     const error =
       loaded.error instanceof ErrNoCodeTables
-        ? "市区町村コードの履歴がまだ公開されていません"
-        : "市区町村コードの履歴を読めませんでした";
-    return fail(c, 502, error, "no-store") as never;
+        ? "The history of city codes is not published yet"
+        : "Cannot read the history of city codes";
+    return reject("internal", error);
   }
   const out = regroup(loaded.value.history, rows);
-  if (!out.ok) return fail(c, 400, out.error, "no-store") as never;
+  if (!out.ok) return reject("invalid_request", out.error);
   return c.json(
     {
       rows: out.rows.map(({ lg_code, ...r }) => ({ local_government_code: lg_code, ...r })),
@@ -1763,7 +1692,7 @@ app.openapi(regroupRoute, async (c) => {
       source: {
         dataset: DATASET,
         version: loaded.value.version,
-        attribution: [CITY_HISTORY_ATTRIBUTION],
+        attribution: CITY_HISTORY_ATTRIBUTION,
       },
     },
     200,
@@ -1775,13 +1704,12 @@ app.openapi(regroupRoute, async (c) => {
 app.get("/", (c) => c.redirect("/docs", 302));
 app.get("/docs", (c) => c.html(DOCS_HTML, 200, { "Cache-Control": "public, max-age=3600" }));
 
-app.all("/v1/autocomplete", (c) => methodNotAllowed(c, "GET"));
-app.all("/v1/codes/city/current", (c) => methodNotAllowed(c, "POST"));
-app.all("/v1/codes/*", (c) => methodNotAllowed(c, "GET"));
-app.all("/v1/reverse", (c) => methodNotAllowed(c, "GET"));
-app.all("/v1/forward", (c) => methodNotAllowed(c, "GET"));
-app.all("/v1/forward/batch", (c) => methodNotAllowed(c, "GET, POST"));
-app.notFound((c) => fail(c, 404, "このパスはありません", "no-store"));
+app.all("/v1/autocomplete", () => methodNotAllowed("GET"));
+app.all("/v1/codes/city/current", () => methodNotAllowed("POST"));
+app.all("/v1/codes/*", () => methodNotAllowed("GET"));
+app.all("/v1/reverse", () => methodNotAllowed("GET"));
+app.all("/v1/forward", () => methodNotAllowed("GET"));
+app.all("/v1/forward/batch", () => methodNotAllowed("GET, POST"));
 
 /**
  * 入口が受ける env。表は DATA_URL (data.queria.io) を、data-gateway へのサービスバインディング (GATEWAY、

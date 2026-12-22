@@ -2,7 +2,7 @@ import { env } from "cloudflare:workers";
 import { type ParquetFile, r2Store, type Store } from "@queria-io/fdl";
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { openFile, readWhere } from "../src/data/parquet";
+import { boundedFooterCache, openFile, readWhere } from "../src/data/parquet";
 // 3 市区町村・行グループ 3 つの town (test/make-parquet-fixture.py)
 import fixture from "./fixture-town.parquet";
 
@@ -67,5 +67,29 @@ describe("readWhere", () => {
     // 131024 は 2 つ目、132012 は 2 つ目と 3 つ目の行グループに入る。2 つ目は 1 回だけ読むので、
     // 132012 だけを読んだときと同じ回数で済む
     expect(reads - before).toBe(second);
+  });
+});
+
+describe("boundedFooterCache", () => {
+  const footer = (n: number) => new ArrayBuffer(n);
+
+  it("drops the footer used least recently when the total goes over the limit", async () => {
+    const cache = boundedFooterCache(10);
+    await cache.put("a", footer(4));
+    await cache.put("b", footer(4));
+    await cache.get("a");
+    await cache.put("c", footer(4));
+    expect(await cache.get("a")).toBeDefined();
+    expect(await cache.get("b")).toBeUndefined();
+    expect(await cache.get("c")).toBeDefined();
+  });
+
+  it("counts a footer put again only once", async () => {
+    const cache = boundedFooterCache(8);
+    await cache.put("a", footer(4));
+    await cache.put("a", footer(4));
+    await cache.put("b", footer(4));
+    expect(await cache.get("a")).toBeDefined();
+    expect(await cache.get("b")).toBeDefined();
   });
 });
