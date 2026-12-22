@@ -36,7 +36,12 @@ export default defineConfig(({ mode }) => {
           entrypoint,
           workersDev: false,
           previewUrls: false,
-          observability: { enabled: true, headSamplingRate: 1, issues: { enabled: true } },
+          observability: {
+            enabled: true,
+            headSamplingRate: 1,
+            issues: { enabled: true },
+            logs: { invocationLogs: false },
+          },
           domains: ["geocoder.stg.queria.io"],
           env: {
             BOUNDARY_TILES_FILE,
@@ -135,7 +140,12 @@ export default defineConfig(({ mode }) => {
           // 無料で geocoder.queria.io で出す。workers.dev は計測用に残す
           workersDev: true,
           previewUrls: true,
-          observability: { enabled: true, headSamplingRate: 1, issues: { enabled: true } },
+          observability: {
+            enabled: true,
+            headSamplingRate: 1,
+            issues: { enabled: true },
+            logs: { invocationLogs: false },
+          },
           domains: ["geocoder.queria.io"],
           env: {
             BOUNDARY_TILES_FILE,
@@ -144,7 +154,7 @@ export default defineConfig(({ mode }) => {
             DATA_PIN: bindings.text("01a26c94-6e39-7c1f-8237-c8847ec25059"),
             BUCKET,
             GATEWAY,
-            // API キーの照合と上限 (src/keys.ts)。queria.io の queria-api-keys
+            // API キーの照合と上限。queria.io の queria-api-keys
             KEYS: bindings.worker({ worker: "queria-api-keys" }),
           },
         },

@@ -836,7 +836,7 @@ describe("照合の索引から補完する住居番号", () => {
       expect(at(rest)?.number?.source, rest).not.toBe("municipal_residential_address");
   });
 
-  it("既存の号や地番が最後まで一致した住所は既存の点を返す", () => {
+  it("既存の号が最後まで一致した住所は既存の点を返し、同じ番号の地番より住居番号を先にする", () => {
     const existingResidence = numbersOf({
       ...ab,
       rsdt: [block, { ...block, rsdt_id: "0090", rsdt_num: "90" }],
@@ -855,9 +855,23 @@ describe("照合の索引から補完する住居番号", () => {
           lng: 139.62,
           lat: 35.72,
         },
+        {
+          lg_code: block.lg_code,
+          machiaza_id: block.machiaza_id,
+          prc_id: "parcel-85",
+          prc_num1: "1",
+          prc_num2: "85",
+          prc_num3: null,
+          lng: 139.63,
+          lat: 35.73,
+        },
       ],
     });
-    expect(at("中央一丁目1-84-2", existingParcel)?.number?.ids?.prc_id).toBe("parcel");
+    expect(at("中央一丁目1-84-2", existingParcel)?.number?.source).toBe(
+      "municipal_residential_address",
+    );
+    // 補完の住居番号が無い番号は、地番で最後まで一致した点を返す
+    expect(at("中央一丁目1-85", existingParcel)?.number?.ids?.prc_id).toBe("parcel-85");
   });
 
   it("住居番号の照合段と出典を返し、ABR の住居 ID は空欄にする", async () => {

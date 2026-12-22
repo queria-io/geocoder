@@ -22,9 +22,9 @@ curl -s -G https://geocoder.queria.io/v1/forward --data-urlencode "address=東�
 
 ## 利用条件
 
-- API キーを `key` のクエリか `Authorization: Bearer` で渡す。キーは [queria.io](https://queria.io/settings/developer-keys) でログインして発行する。ブラウザから呼ぶときは、呼び出し元の Origin をキーに登録する
-- 呼び出しの回数の上限は、無料のキーが 1 分に 300 回・1 日 5 万回、Pro のキーが 1 分に 3,000 回。キーなしでも IP アドレスごとに 1 分に 10 回・1 日 100 回まで試せる。超えると 429 を返す
-- 無効なキーは 401、止めたキーと登録していない Origin からの呼び出しは 403 を返す
+- API キーを `Authorization: Bearer` で渡す。`key` のクエリで渡せるのは、呼び出し元の Origin を登録したブラウザ用のキーだけ。キーは [queria.io](https://queria.io/settings/developer-keys) でログインして発行する
+- 呼び出しの回数の上限は、無料のキーが 1 分に 300 回・1 日 5 万回、Pro のキーが 1 分に 3,000 回。超えると 429 を返す
+- キーなしと無効なキーは 401、止めたキーと登録していない Origin からの呼び出しは 403 を返す
 - 結果を公開するときは、レスポンスの `source.attribution` に入っている元データの出典を表示する（[結果の保存と再利用](#結果の保存と再利用)）
 - geocoder.queria.io は、入力された住所と照合の結果を記録し、照合の改善と地域ごとの利用状況の集計に使う。IP アドレスなど、入力した人を特定できる情報は記録しない
 
@@ -39,6 +39,8 @@ curl -s -G https://geocoder.queria.io/v1/forward --data-urlencode "address=東�
 ## 住所の入力補助
 
 `GET /v1/autocomplete?address=…` は、途中まで書いた住所の続きの候補（都道府県・市区町村・町字・番地）を返す。フォームの住所の入力欄で使う。
+
+任意の `session` を渡せます。同じ session の autocomplete の呼び出しは、まとめて 1 件と数えます。入力欄に入力を始めるたびに新しい値を作ってください（UUID を推奨）。1 つの session は 50 回の呼び出しか、最初の呼び出しから 180 秒で終わります。その後に同じ値で呼ぶと、新しい 1 件として数えます。値には半角英数字・`_`・`-` の 8〜64 文字を使えます。
 
 ```bash
 curl -s -G https://geocoder.queria.io/v1/autocomplete --data-urlencode "address=東京都千代田区紀尾"
@@ -131,11 +133,13 @@ API のバージョンは、仕様書の `info.version` と GeoJSON の `result_
 
 | ステータス | `code` | 意味 |
 |---|---|---|
-| 400 | `invalid_request` | パラメーターが無いか、形が不正 |
+| 400 | `invalid_request` | 必須パラメーターの不足、形式の誤り、未定義のクエリパラメーターや JSON キー |
 | 404 | `not_found` | コードがデータに無い、またはパスが無い |
 | 405 | `method_not_allowed` | 使えない HTTP メソッド（`Allow` ヘッダーに使えるものを書く） |
+| 401 | `invalid_key` | キーが無いか、正しくない |
+| 403 | `key_suspended`・`origin_not_allowed` | 止めたキーか、キーに登録していない Origin |
 | 429 | `rate_limited` | 呼び出しの回数が上限を超えた |
-| 502 | `internal` | 住所や境界のデータを読めない |
+| 500 | `internal` | 住所や境界のデータを読めない |
 
 ## 変更履歴
 
@@ -183,7 +187,7 @@ pnpm self-host
 - 境界タイルは設定の `BOUNDARY_TILES_FILE` が指すファイルに固定される。新しい境界を使うときは、`worker/cloudflare.config.ts` の値を書き換え、そのファイルを同じ手順でバケットに置いてデプロイし直す
 - API キーの照合と回数の上限は付けていない。外に公開するときは、Cloudflare の WAF のレート制限などで上限をかける
 - 入力の住所と座標は Queria に送られない。API の呼び出しで Queria に届く通信はない
-- リクエストのログは記録しない（記録先の secret `REQUEST_LOG_URL`・`REQUEST_LOG_TOKEN` を設定したときだけ記録する）
+- リクエストのログ（入力した住所）は記録しない
 
 ## このリポジトリ
 

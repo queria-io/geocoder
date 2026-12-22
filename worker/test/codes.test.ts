@@ -197,12 +197,12 @@ describe("/v1/codes", () => {
   it("コードの形が体系と合わなければ 400", async () => {
     const { status, body } = await get("street_address/131016");
     expect(status).toBe(400);
-    expect(body.error.message).toContain("13 桁");
+    expect(body.error.message).toContain("13 digits");
   });
 
-  it("表を読めなければ 502 (この試験の R2 には無い)", async () => {
+  it("表を読めなければ 500 (この試験の R2 には無い)", async () => {
     const { status, body } = await get("postal_code/1020094");
-    expect(status).toBe(502);
+    expect(status).toBe(500);
     expect(body.error.code).toBe("internal");
   });
 
@@ -213,7 +213,7 @@ describe("/v1/codes", () => {
     expect(response.status).toBe(405);
     expect(response.headers.get("Allow")).toBe("GET");
     expect(await response.json()).toEqual({
-      error: { code: "method_not_allowed", message: "GET で呼んでください" },
+      error: { code: "method_not_allowed", message: "Use GET" },
     });
   });
 });

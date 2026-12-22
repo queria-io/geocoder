@@ -103,9 +103,8 @@ export const regroup = (h: CityHistory, input: readonly RegroupInput[]): Regroup
   const targets = new Map<string, { rows: RegroupInput[]; from: string[]; kinds: Set<string> }>();
   for (const row of input) {
     const lgCode = cityCode(row.code);
-    if (lgCode === null)
-      return { ok: false, error: `code は 5 桁か 6 桁の数字で渡してください: ${row.code}` };
-    if (seen.has(lgCode)) return { ok: false, error: `同じ市区町村を 2 度渡しています: ${lgCode}` };
+    if (lgCode === null) return { ok: false, error: `code must be 5 or 6 digits: ${row.code}` };
+    if (seen.has(lgCode)) return { ok: false, error: `The same city is passed twice: ${lgCode}` };
     seen.add(lgCode);
     const r = h.get(lgCode);
     if (!r) {
@@ -126,13 +125,13 @@ export const regroup = (h: CityHistory, input: readonly RegroupInput[]): Regroup
   if (mixed)
     return {
       ok: false,
-      error: `政令指定都市とその区を両方渡しています (${mixed[0]})。どちらか一方にしてください`,
+      error: `Pass either a designated city or its wards, not both (${mixed[0]})`,
     };
   const keys = [...new Set(input.flatMap((r) => Object.keys(r.values)))];
   if (keys.length > MAX_KEYS)
     return {
       ok: false,
-      error: `values の項目は全部の行で合わせて ${MAX_KEYS} 種類までにしてください`,
+      error: `values may have at most ${MAX_KEYS} keys across all rows`,
     };
   const rows = [...targets]
     .map(([lgCode, t]) => ({

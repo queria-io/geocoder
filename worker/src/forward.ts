@@ -3,17 +3,10 @@
 // 町字と照合の区域は都道府県ごと、住居表示・地番・番号は市区町村ごと、町名の索引は頭の文字ごとのファイルに
 // 分かれていて、要るファイルだけを開く。開いたファイル (フッター)、読んだ行、静的アセットから取ったファイルの
 // 中身は問い合わせが終われば手放す (isolate には残さない)
-import {
-  type FooterCache,
-  memoryFooterCache,
-  type ParquetFile,
-  r2Store,
-  readRows,
-  type Store,
-} from "@queria-io/fdl";
+import { type FooterCache, type ParquetFile, r2Store, readRows, type Store } from "@queria-io/fdl";
 import { englishAddress, type Roma } from "./english";
 
-import { openFile, readWhere, valueOf } from "./data/parquet";
+import { boundedFooterCache, openFile, readWhere, valueOf } from "./data/parquet";
 import { dataColumn, dataColumns, dataSystem, toInternal } from "./data/columns";
 import {
   CITY_COLUMNS,
@@ -164,7 +157,7 @@ const prefOf = (lgCode: string) => lgCode.slice(0, 2);
 
 /**
  * 表を読む先。問い合わせごとに files を作る。フッターと大きさは isolate の中で持つ (読み直すと 1 ファイルにつき
- * 読み込みが 1 回増える)。フッターは解釈したメタデータの 1/9 ほどの大きさで、全部のファイルでも約 11 MB。
+ * 読み込みが 1 回増える)。フッターは解釈したメタデータの 1/9 ほどの大きさで、合計は FOOTER_LIMIT までに抑える。
  * 表のファイルが変われば Built ごと作り直して手放す (前のバージョンのフッターを残さない)
  */
 type Opener = { files: (stats: ForwardStats) => Files; sizes: Resolved["sizes"] };
@@ -196,8 +189,14 @@ type Built = {
 
 let cached: { key: string; built: Built } | null = null;
 
+/**
+ * isolate に持つフッターの上限。全部のファイルのフッターは行グループ 30,720 行で約 11 MB、8,192 行で約 28 MB。
+ * 1 つの isolate が読むのは一部の市区町村なので、普段は上限に届かない
+ */
+const FOOTER_LIMIT = 32 * 1024 * 1024;
+
 const build = async (opener: Opener, { tables }: Resolved, stats: ForwardStats): Promise<Built> => {
-  const cache: FooterCache = memoryFooterCache();
+  const cache: FooterCache = boundedFooterCache(FOOTER_LIMIT);
   // 目録のファイルは大きさが分からない。問い合わせごとに大きさを問い合わせないよう、フッターと一緒に持つ
   // 読み終えた値だけを覚える (読んでいる途中の Promise を別のリクエストに渡すと、渡したリクエストが先に終わったときに決着しない)
   const bytes = new Map<string, number>();
@@ -478,48 +477,35 @@ export const areaFilter = (
 };
 
 /**
- * 照合に使う表と、町字・番号を読む口。一括の住所で 1 つを使い回すと、同じ市区町村の行は
- * 一括の中で 1 回だけ読んでデコードする。読んだ行は使い回す間ずっと持つ
+ * 照合の読み口。一括変換の住所はこれを 1 つ共有し、同じ市区町村の町字・番号の行を一括の中で 1 回だけ読む。
+ * 読んだ行は一括が終われば手放す (isolate には残さない)
  */
-export type Lookup = {
-  built: Built;
-  session: Session;
-  stats: ForwardStats;
-  cold: boolean;
-  /** ログに書き終えた分。住所ごとのログには、前の住所からの差だけを書く */
-  logged: ForwardStats;
-};
+export type Batch = { built: Built; session: Session; stats: ForwardStats; cold: boolean };
 
-export const lookupFor = async (env: ForwardEnv): Promise<Lookup> => {
+export const openBatch = async (env: ForwardEnv): Promise<Batch> => {
   const stats = emptyStats();
   const cold = cached === null;
   const built = await builtFor(env, stats);
-  return { built, session: session(built, stats), stats, cold, logged: emptyStats() };
+  return { built, session: session(built, stats), stats, cold };
 };
 
-/** 前のログからの読みの量。使い回す読む口では、住所ごとの量はこの差になる */
-const statsSince = (l: Lookup): ForwardStats => {
-  const { stats, logged } = l;
-  const delta: ForwardStats = {
-    reads: stats.reads - logged.reads,
-    bytes: stats.bytes - logged.bytes,
-    r2_ms: stats.r2_ms - logged.r2_ms,
-    cities: stats.cities.slice(logged.cities.length),
-    rows: stats.rows - logged.rows,
-    setup_ms: stats.setup_ms - logged.setup_ms,
-  };
-  l.logged = { ...stats, cities: [...stats.cities] };
-  return delta;
-};
+/** 一括の中の 1 件で増えた分。ログに 1 件ごとの読みを出す */
+const since = (before: ForwardStats, now: ForwardStats): ForwardStats => ({
+  reads: now.reads - before.reads,
+  bytes: now.bytes - before.bytes,
+  r2_ms: now.r2_ms - before.r2_ms,
+  cities: now.cities.slice(before.cities.length),
+  rows: now.rows - before.rows,
+  setup_ms: now.setup_ms - before.setup_ms,
+});
 
 export const geocode = async (
-  env: ForwardEnv,
+  /** 一括で共有する読み口。空や長すぎる住所では開かない */
+  open: () => Promise<Batch>,
   address: string,
   limit: number,
   /** 都道府県コード (2 桁) か市区町村コード (5 桁)。渡されたら、その中の結果だけを返す */
   area?: string,
-  /** 一括の住所で使い回す読む口を返す。無ければこの住所のためだけに作る。住所を検査してから呼ぶ */
-  shared?: () => Promise<Lookup>,
 ): Promise<{
   results: MatchedResult[];
   postalCode: (r: MatchedResult) => Promise<string | null>;
@@ -527,9 +513,10 @@ export const geocode = async (
 }> => {
   // 空の住所と長すぎる住所は照合しない (一括の住所は API で長さを検証しない。照合の計算量は住所の長さの 3 乗で増える)
   checkAddress(address);
+  const batch = await open();
+  const { built, session: s, stats } = batch;
+  const before = { ...stats, cities: [...stats.cities] };
   const t0 = Date.now();
-  const lookup = await (shared ? shared() : lookupFor(env));
-  const { built, session: s } = lookup;
   const inArea = areaFilter(built.cities, area);
   const a = norm(address);
   // 住所のいちばん前に書かれた都道府県名。住所全体と一致したら、市区町村以下は推定しない
@@ -554,16 +541,15 @@ export const geocode = async (
           address,
         )
       ).filter((x) => inArea(x.ids.lg_code));
-  // ログには住所を書かない。読んだ量と時間だけ (住所と結果は src/request_log.ts で別に記録する)
+  // ログには読んだ量と時間だけを書く
   console.log(
     JSON.stringify({
       geocode: true,
-      cold: lookup.cold,
+      cold: batch.cold && before.reads === 0,
       wall_ms: Date.now() - t0,
-      ...statsSince(lookup),
+      ...since(before, stats),
     }),
   );
-  lookup.cold = false;
   // 市区町村まで読めなければ、住所に書かれた都道府県の代表点を返す
   const results =
     found.length > 0
@@ -680,7 +666,7 @@ export class ErrNoCodeTables extends Error {}
 export const codeDeps = async (env: ForwardEnv): Promise<CodeDeps> => {
   const stats = emptyStats();
   const built = await builtFor(env, stats);
-  if (!built.hasCodes) throw new ErrNoCodeTables("code_link と small_area がありません");
+  if (!built.hasCodes) throw new ErrNoCodeTables("code_link and small_area are missing");
   const s = session(built, stats);
   const files = built.files(stats);
   const links = rowsOf<LinkRow, string>(built, "code_link", files);
@@ -705,6 +691,6 @@ export const codeDeps = async (env: ForwardEnv): Promise<CodeDeps> => {
 /** /v1/codes/city/current が読む口。履歴の表が無いバージョンでは ErrNoCodeTables */
 export const cityHistoryOf = async (env: ForwardEnv): Promise<CityHistory> => {
   const h = await (await builtFor(env, emptyStats())).cityHistory();
-  if (h === null) throw new ErrNoCodeTables("city_history がありません");
+  if (h === null) throw new ErrNoCodeTables("city_history is missing");
   return h;
 };

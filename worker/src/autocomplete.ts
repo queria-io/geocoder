@@ -219,14 +219,22 @@ const typedNumber = (after: string): { typed: string; exact: boolean } | null =>
   return m[1] !== "" ? { typed: m[1], exact: true } : null;
 };
 
-/** 町字より先の候補 */
-const inCity = async (
+/** 市区町村の中の候補。町字の候補と、読むなら番地の候補を読む口 */
+type InCity = { towns: Suggestion[]; numbers: () => Promise<Suggestion[]> };
+
+const noNumbers = async (): Promise<Suggestion[]> => [];
+
+/**
+ * 町字より先の候補。番地の候補は、住居表示・地番の表を読むので、呼ぶ側が要るときだけ numbers で読む
+ * (市区町村名の無い住所で、町字の候補だけで limit が埋まるときは読まない)
+ */
+const inCityPlan = async (
   deps: AutocompleteDeps,
   c: CityRow,
   rest: string,
   limit: number,
   maxLevel?: MaxLevel,
-) => {
+): Promise<InCity> => {
   const towns = await deps.towns(c.lgCode);
   const r = inputKey(rest);
   const keyed = new Map(towns.map((t) => [t, townKeys(t)]));
@@ -239,24 +247,42 @@ const inCity = async (
     .sort((a, b) => (a.machiazaId < b.machiazaId ? -1 : a.machiazaId > b.machiazaId ? 1 : 0))
     .map(townSuggestion);
   const head = r === "" ? null : longestHead(towns, keys, r);
-  if (head === null) return partial;
+  if (head === null) return { towns: partial, numbers: noNumbers };
   // 町字までの候補でよければ、番地は読まずに、書いた町字を返す
   if (maxLevel === "machiaza") {
     const written = head.items.map(townSuggestion);
     const listed = new Set(partial.map((x) => x.address));
-    return [...partial, ...written.filter((x) => !listed.has(x.address))];
+    return {
+      towns: [...partial, ...written.filter((x) => !listed.has(x.address))],
+      numbers: noNumbers,
+    };
   }
   const number = typedNumber(r.slice(head.name.length));
-  if (number === null) return partial;
+  if (number === null) return { towns: partial, numbers: noNumbers };
   // 町字の名前まで書いてあれば、町字の後に番地の候補を続ける (候補が limit を超えるときは番地を読まない)。
   // 通り名を省いた京都の町字のように、同じ名前の町字が複数あれば、それぞれの番地を続ける
-  if (partial.length >= limit) return partial;
-  const numbers = await Promise.all(
-    head.items.map((t) => numberSuggestions(deps, t, number.typed, number.exact)),
-  );
+  if (partial.length >= limit) return { towns: partial, numbers: noNumbers };
   // 番地の後にも書いてあれば、書いた町字と番地を返す (号や建物の候補は返さない)
-  const written = number.exact ? head.items.map(townSuggestion) : partial;
-  return [...written, ...numbers.flat()];
+  return {
+    towns: number.exact ? head.items.map(townSuggestion) : partial,
+    numbers: async () =>
+      (
+        await Promise.all(
+          head.items.map((t) => numberSuggestions(deps, t, number.typed, number.exact)),
+        )
+      ).flat(),
+  };
+};
+
+const inCity = async (
+  deps: AutocompleteDeps,
+  c: CityRow,
+  rest: string,
+  limit: number,
+  maxLevel?: MaxLevel,
+): Promise<Suggestion[]> => {
+  const { towns, numbers } = await inCityPlan(deps, c, rest, limit, maxLevel);
+  return [...towns, ...(await numbers())];
 };
 
 /**
@@ -288,17 +314,16 @@ const withoutCity = async (
     .slice(0, limit);
   // 市区町村までの候補でよければ、町字の表は読まない
   if (maxLevel === "pref" || maxLevel === "city") return found.map(citySuggestion);
-  const each = await Promise.all(found.map((c) => inCity(deps, c, rest, limit, maxLevel)));
+  const plans = await Promise.all(found.map((c) => inCityPlan(deps, c, rest, limit, maxLevel)));
   // 1 つの市区町村で埋まらないよう、市区町村から 1 つずつ順に取る。町字を先に、番地はその後に並べる
-  const rounds = (pick: (x: Suggestion) => boolean) => {
-    const lists = each.map((xs) => xs.filter(pick));
+  const rounds = (lists: readonly Suggestion[][]) => {
     const longest = Math.max(0, ...lists.map((xs) => xs.length));
-    return Array.from({ length: longest }, (_, i) => lists.flatMap((xs) => xs[i] ?? []));
+    return Array.from({ length: longest }, (_, i) => lists.flatMap((xs) => xs[i] ?? [])).flat();
   };
-  return [
-    ...rounds((x) => x.level === "machiaza"),
-    ...rounds((x) => x.level !== "machiaza"),
-  ].flat();
+  const towns = rounds(plans.map((p) => p.towns));
+  // 町字の候補で limit が埋まれば、番地は並ばないので読まない
+  if (towns.length >= limit) return towns;
+  return [...towns, ...rounds(await Promise.all(plans.map((p) => p.numbers())))];
 };
 
 /** 途中まで書いた住所の続きの候補を、都道府県・市区町村・町字・番地の順に limit 件まで返す */
