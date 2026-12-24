@@ -115,6 +115,6 @@ shaped AS (
     LEFT JOIN other o USING (source_id, source_row)
     LEFT JOIN official f USING (source_id, source_row)
 )
-SELECT *
+SELECT * REPLACE (source_row::BIGINT AS source_row)
 FROM shaped
 WHERE NOT ST_IsEmpty(area) AND ST_Area(area) > 0
