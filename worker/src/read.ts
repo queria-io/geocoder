@@ -315,6 +315,13 @@ const KYOTO_STREET_END = /通|[上下][ルる]|[東西]入[ルる]?/g;
 const keyOf = (codes: ReadonlySet<string> | null) =>
   codes === null ? "" : [...codes].sort().join();
 
+/**
+ * 市区町村名から市区町村が 1 つに決まらない住所か。続く町名を持つ市区町村を最大 MAX_LIMIT まで照合するので、
+ * 1 件で読む量が多い
+ */
+export const citiesUndecided = (tree: Tree, address: string): boolean =>
+  heads(tree, norm(address, true)).at(-1)?.codes?.size !== 1;
+
 export const read = async (deps: ReadDeps, address: string): Promise<MatchedResult[]> => {
   const a = norm(address, true);
   const tried: Tried[] = [];

@@ -22,3 +22,23 @@ export const mapLimit = async <T, R>(
   await Promise.all(Array.from({ length: Math.min(limit, items.length) }, lane));
   return out;
 };
+
+/** 処理を最大 limit 件ずつ動かす口。空きが無ければ、前の処理が終わるまで順に待つ */
+export const limiter = (limit: number) => {
+  const waiting: (() => void)[] = [];
+  let running = 0;
+  return async <T>(f: () => Promise<T>): Promise<T> => {
+    // 空いた枠は次の処理に直接渡す (running を減らさない)
+    if (running >= limit) await new Promise<void>((resolve) => waiting.push(resolve));
+    else running++;
+    try {
+      return await f();
+    } finally {
+      const next = waiting.shift();
+      if (next) next();
+      else running--;
+    }
+  };
+};
+
+export type Limiter = ReturnType<typeof limiter>;
