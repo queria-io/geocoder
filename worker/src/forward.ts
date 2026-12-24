@@ -536,17 +536,14 @@ export const logForward = ({ stats, cold }: Batch, addresses: number, wall_ms: n
   console.log(JSON.stringify({ geocode: true, addresses, cold, wall_ms, ...stats }));
 
 /**
- * 住所ごとの問い合わせの種類。どの市区町村がどの深さまで引かれるかの割合を数えるために書く。
- * 入力した住所と、町字より細かい一致の中身は書かない
+ * 住所ごとの処理の種類。どの深さまで引く住所が多いかを数えるために書く。
+ * 入力した住所と、返した結果の場所 (市区町村を含む) は書かない
  */
-const logKind = (normalized: string, results: readonly MatchedResult[]) =>
+const logKind = (results: readonly MatchedResult[]) =>
   console.log(
     JSON.stringify({
       geocode_kind: true,
-      address_length: Array.from(normalized).length,
-      lg_code: results[0]?.ids.lg_code ?? null,
       match_level: results[0]?.match_level ?? null,
-      results: results.length,
     }),
   );
 
@@ -603,7 +600,7 @@ export const geocode = async (
       : pref && inArea(pref.p.lgCode)
         ? [atPref(prefOnly(pref.p.lgCode, pref.p.prefName), pref.p)]
         : [];
-  logKind(a, results);
+  logKind(results);
   const postalCode = async (r: MatchedResult) =>
     r.ids.lg_code && r.ids.machiaza_id
       ? ((await town(r.ids.lg_code, r.ids.machiaza_id))?.postCode ?? null)
