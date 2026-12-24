@@ -56,6 +56,7 @@ import {
   ErrEmptyAddress,
   ErrNoCodeTables,
   geocode,
+  logForward,
   openBatch,
   type Batch,
   nearby,
@@ -87,6 +88,7 @@ import { parcelMesh } from "./reverse_parcel";
 import { emptyIDs, emptyMachiaza, emptySA, type MatchedResult } from "./address";
 import { tryCatchAsync } from "./result";
 import { httpBucket } from "./data/http";
+import { mapLimit } from "./limit";
 
 export interface Env extends ForwardEnv, ApiBindings {
   BUCKET: R2Bucket;
@@ -970,19 +972,28 @@ const forwardOne = async (
   throw r.error;
 };
 
+/**
+ * 一括で同時に照合する住所の数。照合の時間の大半は読み込みの待ちなので、市区町村の異なる住所は並べるほど早く終わる。
+ * Workers が 1 リクエストで同時に開ける接続は 6 本で、増やしても待ちはあまり減らず、メモリ使用量だけが増える
+ */
+const FORWARD_CONCURRENCY = 4;
+
 /** 照合した住所たちを応答の形にする。単発は 1 件、一括は住所の数だけ */
 const forwardItems = async (env: Env, addresses: readonly string[], options: ForwardOptions) => {
   const groups = parseInclude(options.include);
   if (groups === null) return { error: `include takes ${INCLUDES.join(", ")}` } as const;
   const area = options.local_government_code?.slice(0, 5) ?? options.prefecture_code;
   const limit = options.limit ?? 1;
-  // 1 件ずつ照合する。読み口は一括で 1 つにし、同じ市区町村の行は一括の中で 1 回だけ読む
+  // 並べて照合する。読み口は一括で 1 つにし、同じ市区町村の行は一括の中で 1 回だけ読む
   const answered = await tryCatchAsync(async () => {
     let opened: Promise<Batch> | undefined;
     const batch = () => (opened ??= openBatch(env));
-    const out: (Answered | null)[] = [];
-    for (const a of addresses) out.push(await forwardOne(env, batch, a, limit, groups, area));
-    return { pairs: out, version: await dataVersion(env) };
+    const t0 = Date.now();
+    const pairs = await mapLimit(addresses, FORWARD_CONCURRENCY, (a) =>
+      forwardOne(env, batch, a, limit, groups, area),
+    );
+    if (opened) logForward(await opened, addresses.length, Date.now() - t0);
+    return { pairs, version: await dataVersion(env) };
   });
   if (!answered.ok) return { failed: answered.error } as const;
   const { pairs, version } = answered.value;

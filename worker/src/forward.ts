@@ -489,15 +489,9 @@ export const openBatch = async (env: ForwardEnv): Promise<Batch> => {
   return { built, session: session(built, stats), stats, cold };
 };
 
-/** 一括の中の 1 件で増えた分。ログに 1 件ごとの読みを出す */
-const since = (before: ForwardStats, now: ForwardStats): ForwardStats => ({
-  reads: now.reads - before.reads,
-  bytes: now.bytes - before.bytes,
-  r2_ms: now.r2_ms - before.r2_ms,
-  cities: now.cities.slice(before.cities.length),
-  rows: now.rows - before.rows,
-  setup_ms: now.setup_ms - before.setup_ms,
-});
+/** 1 つのリクエストで読んだ量と時間をログに出す。一括では住所を並べて照合するので、住所ごとには分けない */
+export const logForward = ({ stats, cold }: Batch, addresses: number, wall_ms: number) =>
+  console.log(JSON.stringify({ geocode: true, addresses, cold, wall_ms, ...stats }));
 
 export const geocode = async (
   /** 一括で共有する読み口。空や長すぎる住所では開かない */
@@ -513,10 +507,7 @@ export const geocode = async (
 }> => {
   // 空の住所と長すぎる住所は照合しない (一括の住所は API で長さを検証しない。照合の計算量は住所の長さの 3 乗で増える)
   checkAddress(address);
-  const batch = await open();
-  const { built, session: s, stats } = batch;
-  const before = { ...stats, cities: [...stats.cities] };
-  const t0 = Date.now();
+  const { built, session: s } = await open();
   const inArea = areaFilter(built.cities, area);
   const a = norm(address);
   // 住所のいちばん前に書かれた都道府県名。住所全体と一致したら、市区町村以下は推定しない
@@ -541,15 +532,6 @@ export const geocode = async (
           address,
         )
       ).filter((x) => inArea(x.ids.lg_code));
-  // ログには読んだ量と時間だけを書く
-  console.log(
-    JSON.stringify({
-      geocode: true,
-      cold: batch.cold && before.reads === 0,
-      wall_ms: Date.now() - t0,
-      ...since(before, stats),
-    }),
-  );
   // 市区町村まで読めなければ、住所に書かれた都道府県の代表点を返す
   const results =
     found.length > 0
