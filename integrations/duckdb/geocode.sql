@@ -11,8 +11,8 @@ LOAD httpfs;
 -- そのときは住所「-」を 1 つ送って、下で外す
 CREATE OR REPLACE MACRO geocode_urls(a) AS list_transform(
   range(0, len(a), 10),
-  i -> 'https://geocoder.queria.io/v1/forward/batch?include=ids,codes,small_area&'
-    || array_to_string(list_transform(a[i + 1:i + 10], x -> 'address=' || url_encode(x)), '&')
+  lambda i: 'https://geocoder.queria.io/v1/forward/batch?include=ids,codes,small_area&'
+    || array_to_string(list_transform(a[i + 1:i + 10], lambda x: 'address=' || url_encode(x)), '&')
 );
 
 CREATE OR REPLACE MACRO geocode(addresses) AS TABLE
@@ -32,7 +32,7 @@ SELECT
 FROM (
   SELECT unnest(results) AS item
   FROM read_json(
-    geocode_urls(coalesce(nullif(list_distinct(list_filter(addresses, a -> a IS NOT NULL)), []), ['-'])),
+    geocode_urls(coalesce(nullif(list_distinct(list_filter(addresses, lambda a: a IS NOT NULL)), []), ['-'])),
     columns = {results: 'STRUCT(address VARCHAR, results STRUCT(full_address VARCHAR, latitude DOUBLE, longitude DOUBLE, match_level VARCHAR, coordinates_level VARCHAR, local_government_code VARCHAR, ids STRUCT(street_address_id VARCHAR), codes STRUCT(postal_code VARCHAR), small_area_code VARCHAR, ambiguous BOOLEAN, candidates INTEGER)[])[]'}
   )
 )
