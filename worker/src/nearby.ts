@@ -15,7 +15,7 @@ export type Nearby = {
   lat: number;
   lng: number;
   /** 渡された座標から寄せた先の点までの距離 (m) */
-  distance_m: number;
+  distance: number;
   machiaza_id: string;
 };
 
@@ -79,7 +79,7 @@ export const nearestAddress = async (
       structured_address: r.structured_address,
       lat: town.lat,
       lng: town.lng,
-      distance_m: town.d,
+      distance: town.d,
       machiaza_id: town.machiazaId,
     };
   }
@@ -103,7 +103,7 @@ export const nearestAddress = async (
     structured_address: sa,
     lat: row.lat,
     lng: row.lng,
-    distance_m: row.d,
+    distance: row.d,
     machiaza_id: best.town.machiazaId,
   };
 };

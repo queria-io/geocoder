@@ -90,6 +90,14 @@ describe("forwardAnswer", () => {
     expect([r.ambiguous, r.candidates]).toEqual([true, 3]);
   });
 
+  it("全国地方公共団体コードと 5 桁の codes.city_code を返す", () => {
+    const ids = { ...emptyIDs(), lg_code: "011002" };
+    expect(forwardAnswer(result({ ids }), new Set(["codes"]), none)).toMatchObject({
+      local_government_code: "011002",
+      codes: { city_code: "01100" },
+    });
+  });
+
   it("codes は 6 桁のコードから都道府県と市区町村のコードを出す", () => {
     const r = forwardAnswer(
       result({ ids: { ...emptyIDs(), lg_code: "130001" } }),

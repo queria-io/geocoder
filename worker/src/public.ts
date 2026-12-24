@@ -187,7 +187,7 @@ export const publicNearby = (n: Nearby) => ({
   match_level: publicLevel(n.match_level, n.structured_address, n.machiaza_id),
   latitude: n.lat,
   longitude: n.lng,
-  distance_m: n.distance_m,
+  distance: n.distance,
   street_address_id: n.machiaza_id,
 });
 

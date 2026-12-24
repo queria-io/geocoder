@@ -232,6 +232,38 @@ describe("/openapi.json", () => {
     expect(doc.paths["/v1/reverse"].get?.parameters.map((p) => p.name)).not.toContain("session");
   });
 
+  it("正引きと一括変換の市区町村の入力は local_government_code のみ", async () => {
+    const response = await exports.default.fetch("https://geocoder.test/openapi.json");
+    const doc = (await response.json()) as {
+      paths: Record<string, { get: { parameters: { name: string }[] } }>;
+      components: { schemas: { BatchRequest: { properties: Record<string, unknown> } } };
+    };
+    for (const path of ["/v1/forward", "/v1/forward/batch"]) {
+      const names = doc.paths[path].get.parameters.map((p) => p.name);
+      expect(names).toContain("local_government_code");
+      expect(names).not.toContain("city_code");
+    }
+    const { properties } = doc.components.schemas.BatchRequest;
+    expect(properties).toHaveProperty("local_government_code");
+    expect(properties).not.toHaveProperty("city_code");
+  });
+
+  it("逆引きの住所の距離は distance を必須項目にする", async () => {
+    const response = await exports.default.fetch("https://geocoder.test/openapi.json");
+    type AddressSchema = { properties: Record<string, unknown>; required: string[] };
+    const doc = (await response.json()) as {
+      components: { schemas: { ReverseResult: { properties: { address: AddressSchema } } } };
+    };
+    const { properties, required } = doc.components.schemas.ReverseResult.properties.address;
+    expect(properties.distance).toMatchObject({
+      type: "number",
+      description: expect.stringContaining("メートル"),
+    });
+    expect(required).toContain("distance");
+    expect(properties).not.toHaveProperty("distance_m");
+    expect(required).not.toContain("distance_m");
+  });
+
   it("逆引きの latitude・longitude は数値として書く", async () => {
     const response = await exports.default.fetch("https://geocoder.test/openapi.json");
     const doc = (await response.json()) as {
@@ -323,18 +355,14 @@ describe("/v1/forward", () => {
     });
   });
 
-  it("prefecture_code・city_code の形が違えば 400", async () => {
-    const base = "https://geocoder.test/v1/forward?address=%E6%9D%B1%E4%BA%AC";
-    for (const q of ["prefecture_code=1", "city_code=2520"]) {
-      const response = await exports.default.fetch(`${base}&${q}`);
-      expect(response.status).toBe(400);
-      expect(await response.json()).toEqual({
-        error: {
-          code: "invalid_request",
-          message: "prefecture_code must be 2 digits and city_code 5 or 6 digits",
-        },
-      });
-    }
+  it("prefecture_code が 2 桁でなければ 400", async () => {
+    const response = await exports.default.fetch(
+      "https://geocoder.test/v1/forward?address=東京&prefecture_code=1",
+    );
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({
+      error: { code: "invalid_request", message: "prefecture_code must be 2 digits" },
+    });
   });
 
   it("住所が空なら 400", async () => {
