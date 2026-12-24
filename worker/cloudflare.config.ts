@@ -26,7 +26,8 @@ const BUCKET = bindings.r2({ name: "queria-assets" });
 export default defineConfig(({ mode }) => {
   switch (mode) {
     // キーの照合は stg の queria-api-keys-stg。
-    // データは本番と同じ data.queria.io の公開データセットを読むだけ (stg のバケットに索引は無い)。
+    // データは本番と同じ data.queria.io の公開データセットを読む。住所の照合で行を絞って読む表だけは、
+    // pnpm deploy:index が R2 に置いた索引 (sdb.config.ts) から引く。
     // workers.dev と preview URL は出さない（入口は stg のドメインだけ）
     case "stg":
       return {
@@ -49,6 +50,7 @@ export default defineConfig(({ mode }) => {
             DATA_SOURCE,
             DATA_PIN: DATA_UNPINNED,
             BUCKET,
+            INDEX: bindings.r2({ name: "geocoder-index-stg" }),
             GATEWAY,
             KEYS: bindings.worker({ worker: "queria-api-keys-stg" }),
           },

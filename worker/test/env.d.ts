@@ -19,3 +19,8 @@ declare module "*.parquet" {
   const data: ArrayBuffer;
   export default data;
 }
+
+declare module "virtual:index-fixture" {
+  const files: Record<string, ArrayBuffer>;
+  export default files;
+}

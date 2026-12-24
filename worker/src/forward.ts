@@ -29,6 +29,7 @@ import {
   type Resolved,
   type TableName,
 } from "./data/source";
+import { type Indexed, indexManifest, isIndexed, openIndex } from "./data/indexed";
 import { machiazaKey, RSDTDSP_COLUMNS, type RsdtdspRow } from "./repository/rsdtdsp";
 import type { BasicResult, CityResult } from "./repository/types";
 import type { CityRow, PrefRow } from "./repository/types";
@@ -76,6 +77,11 @@ export type ForwardEnv = {
   /** 応答のあとも裏の処理を続ける (ctx.waitUntil) */
   waitUntil?: (p: Promise<unknown>) => void;
   /**
+   * 行を絞って読む表 (src/data/indexed.ts) の索引を置いた R2。データセットのほかの表も、索引を作ったバージョンで読む。
+   * 無ければ、すべてデータセットの Parquet から読む
+   */
+  INDEX?: R2Bucket;
+  /**
    * 拠点の Cache API (caches.default)。置けば、data.queria.io から読んだものを拠点に置き、冷えた isolate でも
    * 取りに行かずに済ませる (src/data/source.ts の cachedStore)。テストは置かない
    */
@@ -88,10 +94,12 @@ export type ForwardEnv = {
  */
 export type ForwardStats = {
   reads: number;
+  /** 索引 (INDEX) から読んだ分は入らない */
   bytes: number;
   /** 読み込みを待った時間の合計 (読みが並ぶと重なる) */
   r2_ms: number;
   cities: string[];
+  /** 展開した行数。索引 (INDEX) から引いた分は、返った行だけを数える */
   rows: number;
   /** 読む先 (refs・バージョン) と isolate で使い回すもの (市区町村・都道府県・旧市区町村の表) を用意した時間 */
   setup_ms: number;
@@ -161,11 +169,17 @@ const prefOf = (lgCode: string) => lgCode.slice(0, 2);
  * 読み込みが 1 回増える)。フッターは解釈したメタデータの 1/9 ほどの大きさで、合計は FOOTER_LIMIT までに抑える。
  * 表のファイルが変われば Built ごと作り直して手放す (前のバージョンのフッターを残さない)
  */
-type Opener = { files: (stats: ForwardStats) => Files; sizes: Resolved["sizes"] };
+type Opener = {
+  files: (stats: ForwardStats) => Files;
+  sizes: Resolved["sizes"];
+  /** 行を絞って読む表の索引を開く。無ければ Parquet から読む */
+  indexed: (() => Promise<Indexed>) | null;
+};
 
-const opener = (store: Store, sizes: Resolved["sizes"]): Opener => ({
+const opener = (store: Store, sizes: Resolved["sizes"], indexed: Opener["indexed"]): Opener => ({
   files: (stats) => ({ store, opened: new Map(), stats }),
   sizes,
+  indexed,
 });
 
 /** isolate の中で使い回すもの。表のファイルが変われば作り直す */
@@ -176,6 +190,8 @@ type Built = {
   pref: (lgCode: string) => PrefRow | undefined;
   /** 問い合わせごとの files を作る */
   files: (stats: ForwardStats) => Files;
+  /** 行を絞って読む表の索引。無ければ Parquet から読む */
+  indexed: Indexed | null;
   /** 表 name の、want の行が入るファイルを開く (問い合わせの中では 1 回だけ開く) */
   open: (name: TableName, want: Partition, files: Files) => Promise<ParquetFile[]>;
   /** 町字を読むときに、町字から先で読む表のファイルも開いておくか。開くのはフッターだけなので読みを並べられる */
@@ -231,10 +247,11 @@ const build = async (opener: Opener, { tables }: Resolved, stats: ForwardStats):
     open(name, {}, first)
       .then((files) => Promise.all(files.map((t) => readTable<T>(t, columns))))
       .then((rows) => rows.flat());
-  const [cityRows, prefRows, formerRows] = await Promise.all([
+  const [cityRows, prefRows, formerRows, indexed] = await Promise.all([
     whole<CityTableRow>("city", CITY_COLUMNS),
     whole<PrefTableRow>("pref", PREF_COLUMNS),
     whole<FormerCityRow>("former_city", FORMER_CITY_COLUMNS),
+    opener.indexed?.() ?? null,
   ]);
   const cities = cityRows.map(toCity);
   const prefs = prefRows.map(toPref);
@@ -246,6 +263,7 @@ const build = async (opener: Opener, { tables }: Resolved, stats: ForwardStats):
     city: (lgCode) => cityByCode.get(lgCode),
     pref: (lgCode) => prefByCode.get(lgCode),
     files: opener.files,
+    indexed,
     open,
     prefetch: true,
     hasCodes: tables.code_link.length > 0 && tables.small_area.length > 0,
@@ -304,6 +322,21 @@ const readBy =
   ) =>
   async (want: Partition, values: readonly V[]): Promise<T[]> => {
     const { sortKey, columns } = KEEP[name];
+    const { indexed } = built;
+    if (indexed && isIndexed(name)) {
+      const { stats } = files;
+      const rows = await Promise.all(
+        values.map(async (v) => {
+          const t0 = Date.now();
+          const found = await indexed(name, v);
+          stats.reads += 1;
+          stats.r2_ms += Date.now() - t0;
+          stats.rows += found.length;
+          return found;
+        }),
+      );
+      return rows.flat().map((r) => toInternal<T>([...columns, sortKey], r));
+    }
     const opened = await built.open(name, want, files);
     const parts = await Promise.all(
       opened.map(async (t) => {
@@ -376,7 +409,9 @@ const session = (built: Built, stats: ForwardStats): Session => {
     // 開けなくても、使うときに開き直す
     if (built.prefetch)
       for (const c of missing)
-        for (const name of AFTER_TOWN) built.open(name, cityPart(c), files).catch(() => []);
+        for (const name of AFTER_TOWN)
+          if (!(built.indexed && isIndexed(name)))
+            built.open(name, cityPart(c), files).catch(() => []);
     for (const [prefCode, codes] of Map.groupBy(missing, prefOf)) {
       const read = townRows({ prefecture_code: prefCode }, codes);
       for (const c of codes)
@@ -441,27 +476,39 @@ export const dataVersion = async (env: ForwardEnv): Promise<string> =>
   (await sourceOf(env)).resolved.version;
 
 /** 表を読む先。読んだ範囲は拠点の Cache API に置く (env.CACHE があるとき) */
-type Source = { resolved: Resolved; opener: Opener };
+type Source = { resolved: Resolved; opener: Opener; revision: string | null };
 
 const sourceOf = async (env: ForwardEnv): Promise<Source> => {
+  const { INDEX } = env;
+  const manifest = INDEX ? await indexManifest(INDEX) : null;
+  // 固定したバージョンの索引でなければ、Parquet から読む
+  const index =
+    INDEX && manifest && (!env.DATA_PIN || env.DATA_PIN === manifest.version)
+      ? { bucket: INDEX, manifest }
+      : null;
   const resolved = await resolveTables(
     env.DATA,
     env.DATA_SOURCE,
-    env.DATA_PIN,
+    index?.manifest.version ?? env.DATA_PIN,
     env.waitUntil,
     env.CACHE,
   );
   const store = r2Store(env.DATA);
   return {
     resolved,
-    opener: opener(env.CACHE ? cachedStore(store, env.CACHE) : store, resolved.sizes),
+    opener: opener(
+      env.CACHE ? cachedStore(store, env.CACHE) : store,
+      resolved.sizes,
+      index && (() => openIndex(index.bucket, index.manifest)),
+    ),
+    revision: index?.manifest.revision ?? null,
   };
 };
 
 const builtFor = async (env: ForwardEnv, stats: ForwardStats): Promise<Built> => {
   const t0 = Date.now();
-  const { resolved, opener } = await sourceOf(env);
-  const key = JSON.stringify(resolved.tables);
+  const { resolved, opener, revision } = await sourceOf(env);
+  const key = JSON.stringify([revision, resolved.tables]);
   // 読み終えた値だけを覚える (読んでいる途中の Promise を別のリクエストに渡すと、渡したリクエストが先に終わったときに決着しない)
   if (cached?.key !== key) cached = { key, built: await build(opener, resolved, stats) };
   stats.setup_ms = Date.now() - t0;
