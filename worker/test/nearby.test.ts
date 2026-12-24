@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import { distanceM, nearestAddress } from "../src/nearby";
+import { publicNearby } from "../src/public";
 import type { RsdtdspRow } from "../src/repository/rsdtdsp";
 import type { BasicResult } from "../src/repository/types";
 
@@ -61,15 +62,20 @@ const rows = async (_lg: string, mid: string) =>
 describe("nearestAddress", () => {
   it("近くの住居の点まで寄せる", async () => {
     const r = await nearestAddress(towns, rows, 35.6813, 139.7672);
-    expect(r?.matched_address).toBe("東京都千代田区丸の内一丁目9-1");
-    expect(r?.match_level).toBe("rsdtdsp_rsdt");
-    expect(r?.distance_m).toBeLessThan(20);
+    assert.isNotNull(r);
+    expect(r.matched_address).toBe("東京都千代田区丸の内一丁目9-1");
+    expect(r.match_level).toBe("rsdtdsp_rsdt");
+    const address = publicNearby(r);
+    expect(address.distance).toBe(14);
+    expect(address).not.toHaveProperty("distance_m");
   });
 
   it("番号の点が遠ければ町字の代表点を返す", async () => {
     const r = await nearestAddress(towns, rows, 35.6789, 139.7641);
-    expect(r?.matched_address).toBe("東京都千代田区丸の内二丁目");
-    expect(r?.match_level).toBe("machiaza_detail");
+    assert.isNotNull(r);
+    expect(r.matched_address).toBe("東京都千代田区丸の内二丁目");
+    expect(r.match_level).toBe("machiaza_detail");
+    expect(publicNearby(r).distance).toBe(14);
   });
 
   it("座標のある町字が無ければ null", async () => {

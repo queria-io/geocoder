@@ -115,6 +115,11 @@ describe.skipIf(!base)("forward search for a pref name", () => {
       codes: { prefecture_code: "13" },
     });
     expect((await single("東京都", { prefecture_code: "12" })).results).toEqual([]);
-    expect((await single("東京都", { city_code: "13101" })).results).toEqual([]);
+    for (const local_government_code of ["13101", "131016"]) {
+      expect((await single("東京都", { local_government_code })).results).toEqual([]);
+      expect((await single("東京都千代田区", { local_government_code })).results[0]).toMatchObject({
+        codes: { city_code: "13101" },
+      });
+    }
   });
 });

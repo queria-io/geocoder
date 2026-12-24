@@ -27,7 +27,7 @@ models:
       - name: source_id
         data_type: varchar
       - name: source_row
-        data_type: ubigint
+        data_type: bigint
       - name: municipal_source_url
         data_type: varchar
       - name: geometry

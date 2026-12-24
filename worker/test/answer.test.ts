@@ -49,6 +49,18 @@ describe("coordinatesLevel", () => {
 const none = { postal_code: null, estat_small_area_code: null, matched_address_en: null };
 
 describe("forwardAnswer", () => {
+  it("language=en は full_address だけをローマ字にし、ローマ字が無ければ日本語のまま", () => {
+    const r = result({ matched_address: "東京都千代田区紀尾井町" });
+    const en = { ...none, matched_address_en: "Kioicho, Chiyoda-ku, Tokyo" };
+    const groups = new Set(["structured_address"] as const);
+    expect(forwardAnswer(r, groups, en).full_address).toBe("東京都千代田区紀尾井町");
+    expect(forwardAnswer(r, groups, en, "en")).toEqual({
+      ...forwardAnswer(r, groups, en),
+      full_address: "Kioicho, Chiyoda-ku, Tokyo",
+    });
+    expect(forwardAnswer(r, groups, none, "en").full_address).toBe("東京都千代田区紀尾井町");
+  });
+
   it("既定は最小限の項目だけ", () => {
     const r = forwardAnswer(
       result({
@@ -61,7 +73,6 @@ describe("forwardAnswer", () => {
     );
     expect(Object.keys(r)).toEqual([
       "full_address",
-      "full_address_en",
       "unmatched_address",
       "latitude",
       "longitude",
@@ -88,6 +99,14 @@ describe("forwardAnswer", () => {
   it("市区町村を推定した結果には印と候補の数を付ける", () => {
     const r = forwardAnswer(result({ candidates: 3 }), new Set(), none);
     expect([r.ambiguous, r.candidates]).toEqual([true, 3]);
+  });
+
+  it("全国地方公共団体コードと 5 桁の codes.city_code を返す", () => {
+    const ids = { ...emptyIDs(), lg_code: "011002" };
+    expect(forwardAnswer(result({ ids }), new Set(["codes"]), none)).toMatchObject({
+      local_government_code: "011002",
+      codes: { city_code: "01100" },
+    });
   });
 
   it("codes は 6 桁のコードから都道府県と市区町村のコードを出す", () => {
