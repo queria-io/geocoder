@@ -8,6 +8,13 @@ export type Roma = Partial<
   Record<"pref" | "county" | "city" | "ward" | "oaza_cho" | "chome" | "koaza", string | null>
 >;
 
+export const LANGUAGES = ["ja", "en"] as const;
+export type Language = (typeof LANGUAGES)[number];
+
+/** The address in the requested language. An address without romaji stays in Japanese */
+export const addressIn = (language: Language, ja: string, en: string | null): string =>
+  language === "en" ? (en ?? ja) : ja;
+
 const NAMES = ["pref", "county", "city", "ward", "oaza_cho", "chome", "koaza"] as const;
 const NUMBERS = ["blk_num", "rsdt_num", "rsdt_num2", "prc_num1", "prc_num2", "prc_num3"] as const;
 

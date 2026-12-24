@@ -1,6 +1,7 @@
 // API の答えの形。照合の結果 (address.ts の MatchedResult) から外向けの形をここで作る。
 // 項目名と段の値は Queria の vocabulary にそろえる (public.ts)。format=geojson だけ abr-geocoder の答えにそろえる
 import type { CoordinateLevel, MatchedResult } from "./address";
+import { addressIn, type Language } from "./english";
 import { evidenceOf } from "./evidence";
 import {
   publicCoordinateLevel,
@@ -110,9 +111,13 @@ const publicEvidence = (r: MatchedResult) => {
 };
 
 /** 正引きの 1 件。頼まれた組だけ足す。組の中の項目は値が無くても null で入れる */
-export const forwardAnswer = (r: MatchedResult, include: ReadonlySet<Include>, x: Extras) => ({
-  full_address: r.matched_address,
-  full_address_en: x.matched_address_en,
+export const forwardAnswer = (
+  r: MatchedResult,
+  include: ReadonlySet<Include>,
+  x: Extras,
+  language: Language = "ja",
+) => ({
+  full_address: addressIn(language, r.matched_address, x.matched_address_en),
   unmatched_address: r.unmatched_address,
   latitude: r.coordinates?.[1] ?? null,
   longitude: r.coordinates?.[0] ?? null,

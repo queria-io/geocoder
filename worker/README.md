@@ -24,7 +24,6 @@ GET /v1/forward?address=東京都千代田区紀尾井町1-3
 {
   "results": [{
     "full_address": "東京都千代田区紀尾井町1-3",
-    "full_address_en": "1-3 Kioicho, Chiyoda-ku, Tokyo",
     "unmatched_address": null,
     "latitude": 35.679107, "longitude": 139.736395,
     "match_level": "residence_number",
@@ -37,10 +36,14 @@ GET /v1/forward?address=東京都千代田区紀尾井町1-3
 
 - `match_level` は住所がどこまで当たったか、`coordinates_level` は座標を取った点の段。番号まで当たってもその点に
   座標が無ければ町字の代表点で埋め、`coordinates_level` が町字の区切り (`larger_section_town`・`chome`・`small_administrative_unit`) になる。どれも代表点で、建物の位置ではない
-- 当たらなければ `results` は空。`limit` (1〜10、既定 1) まで強い順に返す
+- `/v1/forward` と `/v1/forward/batch` では、`local_government_code` に 5 桁の市区町村コード（例 `13101`）か 6 桁の全国地方公共団体コード（例 `131016`）を文字列で指定すると、その市区町村に絞れます。6 桁目の検査数字が合わない場合は 400 `invalid_request` を返します。
+- GET のクエリと POST の JSON で同じ指定ができます。一括変換ではすべての住所に適用し、`prefecture_code` より優先します。応答の `codes.city_code` は 5 桁です。
+- 照合できなければ `results` は空です。一致の度合いが最も高い候補だけを返すため、住所ごとの `limit`（1〜10）の既定値を 1 件にしています。市区町村名のない住所では、町名から推定して照合する市区町村を最大 10 件に絞るため、`limit` の上限も 10 件です。
+- `/v1/forward/batch`（GET・POST）では、住所が複数の市区町村に分かれると市区町村ごとに町字の表を読み込むため、1 回に指定できる住所は 25 件までです。
 - `include` (カンマ区切り): `match` (score)・`structured_address` (住所の区切り)・`ids` (アドレス・ベース・レジストリの ID と、`/v1/codes` に渡せる 13 桁の `street_address_code`)・
   `codes` (都道府県・市区町村コード、郵便番号、地域メッシュ)・`small_area` (国勢調査の小地域コード。境界タイルを 1 枚読む)・
   `evidence` (照合の根拠。座標を取った点の出典と行の鍵、照合した区域と番号、照合で使った段)
+- `language`: `ja` (既定) か `en`。`en` では `full_address` をローマ字で返す (`1-3 Kioicho, Chiyoda-ku, Tokyo`)。ローマ字の無い住所は日本語のまま。ほかの項目は変わらない。`/v1/reverse?include=address` でも使える
 - `format`: `json` (既定)・`geojson` (abr-geocoder の /geocode と同じ FeatureCollection、abr-geocoder の項目は全部入る)・
   `csv` (1 件 1 行、BOM 付き UTF-8。入れ子は `structured_address.prefecture` のような列にほどく。出典は `X-Attribution` ヘッダに URL エンコードで入れる)
 - `source.dataset` は結果に使った Queria のデータセット (所有者/名前)、`source.version` はそのバージョン、`source.attribution` は出典表示 (複数は「 / 」でつないだ 1 つの文字列)。答えを載せるときは出典も一緒に載せる
@@ -71,7 +74,7 @@ GET /v1/reverse?latitude=35.6812&longitude=139.7671
 - `match_level` は点が実際に入った区画の階層 (`small_area`・`city`・`prefecture`)。どこにも入らなければ `null`
 - `include=codes` で都道府県・市区町村コードと地域メッシュを足す
 - `include=address` で近くの住所を足す。市区町村の町字の代表点から近い 3 つを選び、その町字の街区・住居の点まで寄せる
-  (150m より遠ければ町字の代表点)。町字の形は持っていないので、境目の近くでは隣の町字を返すことがある
+  (150m より遠ければ町字の代表点)。`address.distance` は指定した座標からその点までの距離をメートルで返します。町字の形は持っていないので、境目の近くでは隣の町字を返すことがある
 - `include=parcel` で点を含む筆の地番を足す (`parcel`)。任意座標系の登記所備付地図の筆に 1 対 1 で対応した市区町村の地番図の区画
   (`address.reverse_parcels`) から引く。点を含む区画がちょうど 1 つで、辺の上 (1cm 以内) でなく、同じ場所に公共座標の登記所備付地図の筆や
   地番図のほかの区画が重ならず、区画が境界タイルで決めた市区町村 (政令市は区) のものであるときだけ返し、ほかは null。
