@@ -24,7 +24,6 @@ GET /v1/forward?address=東京都千代田区紀尾井町1-3
 {
   "results": [{
     "full_address": "東京都千代田区紀尾井町1-3",
-    "full_address_en": "1-3 Kioicho, Chiyoda-ku, Tokyo",
     "unmatched_address": null,
     "latitude": 35.679107, "longitude": 139.736395,
     "match_level": "residence_number",
@@ -44,6 +43,7 @@ GET /v1/forward?address=東京都千代田区紀尾井町1-3
 - `include` (カンマ区切り): `match` (score)・`structured_address` (住所の区切り)・`ids` (アドレス・ベース・レジストリの ID と、`/v1/codes` に渡せる 13 桁の `street_address_code`)・
   `codes` (都道府県・市区町村コード、郵便番号、地域メッシュ)・`small_area` (国勢調査の小地域コード。境界タイルを 1 枚読む)・
   `evidence` (照合の根拠。座標を取った点の出典と行の鍵、照合した区域と番号、照合で使った段)
+- `language`: `ja` (既定) か `en`。`en` では `full_address` をローマ字で返す (`1-3 Kioicho, Chiyoda-ku, Tokyo`)。ローマ字の無い住所は日本語のまま。ほかの項目は変わらない。`/v1/reverse?include=address` でも使える
 - `format`: `json` (既定)・`geojson` (abr-geocoder の /geocode と同じ FeatureCollection、abr-geocoder の項目は全部入る)・
   `csv` (1 件 1 行、BOM 付き UTF-8。入れ子は `structured_address.prefecture` のような列にほどく。出典は `X-Attribution` ヘッダに URL エンコードで入れる)
 - `source.dataset` は結果に使った Queria のデータセット (所有者/名前)、`source.version` はそのバージョン、`source.attribution` は出典表示 (複数は「 / 」でつないだ 1 つの文字列)。答えを載せるときは出典も一緒に載せる

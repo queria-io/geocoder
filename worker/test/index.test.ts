@@ -86,6 +86,11 @@ describe("/v1/reverse", () => {
     expect(status).toBe(500);
   });
 
+  it("知らない language は 400", async () => {
+    const { status } = await reverse(`${at(0.25, 0.75)}&language=fr`);
+    expect(status).toBe(400);
+  });
+
   it("知らない include は 400", async () => {
     const { status } = await reverse(`${at(0.25, 0.75)}&include=parts`);
     expect(status).toBe(400);
@@ -277,6 +282,7 @@ describe("/openapi.json", () => {
     expect(types).toEqual([
       ["latitude", "number"],
       ["longitude", "number"],
+      ["language", "string"],
     ]);
   });
 });

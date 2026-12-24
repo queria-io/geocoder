@@ -5,6 +5,7 @@ import type { CoordinateLevel, IDs, MatchLevel, StructuredAddress } from "./addr
 import { isBaseMachiazaId } from "./address";
 import type { CodeAnswer, Related, System } from "./codes";
 import type { CityHistoryAnswer } from "./city_history";
+import { addressIn, type Language } from "./english";
 import type { EvidencePoint } from "./evidence";
 import type { Nearby } from "./nearby";
 import type { Level as SuggestionLevel, MaxLevel, Suggestion } from "./autocomplete";
@@ -181,9 +182,8 @@ const PUBLIC_OF = {
 export const toPublicSystem = <S extends System>(s: S): (typeof PUBLIC_OF)[S] => PUBLIC_OF[s];
 
 /** 逆引きの近くの住所 */
-export const publicNearby = (n: Nearby) => ({
-  full_address: n.matched_address,
-  full_address_en: n.matched_address_en,
+export const publicNearby = (n: Nearby, language: Language = "ja") => ({
+  full_address: addressIn(language, n.matched_address, n.matched_address_en),
   match_level: publicLevel(n.match_level, n.structured_address, n.machiaza_id),
   latitude: n.lat,
   longitude: n.lng,

@@ -63,6 +63,7 @@ import {
   type ForwardEnv,
 } from "./forward";
 import { autocomplete } from "./autocomplete";
+import { LANGUAGES, type Language } from "./english";
 import { LINKED, lookupCode, normalizeCode } from "./codes";
 import { MAX_KEYS, regroup } from "./city_history";
 import { STEPS, type Step } from "./evidence";
@@ -208,6 +209,13 @@ const includeParam = (names: Readonly<Record<string, string>>) =>
       example: Object.keys(names)[0],
     });
 
+const language = z.enum(LANGUAGES).optional();
+const languageDescription =
+  "full_address の言語。ja (既定) か en。ローマ字の無い住所は en でも日本語で返す。ほかの項目は変わらない";
+const languageParam = language.openapi({
+  param: { name: "language", in: "query", description: languageDescription },
+});
+
 const ReverseCodes = z
   .object({
     prefecture_code: z.string().nullable().openapi({ description: "都道府県コード (2 桁)" }),
@@ -261,9 +269,8 @@ const ReverseParcel = z
 
 const ReverseAddress = z
   .object({
-    full_address: z.string().openapi({ description: "近くの点の住所" }),
-    full_address_en: z.string().nullable().openapi({
-      description: "full_address のローマ字表記。作り方は正引きの full_address_en と同じ",
+    full_address: z.string().openapi({
+      description: "近くの点の住所。language=en の書き方は /v1/forward と同じ",
     }),
     match_level: z.enum(PUBLIC_LEVELS).nullable().openapi({
       description:
@@ -319,6 +326,7 @@ const reverseRoute = createRoute({
         codes: "都道府県コード・市区町村コード・地域メッシュ (codes)",
         parcel: "点を含む筆の地番 (parcel)。地番図のある市区町村だけ",
       }),
+      language: languageParam,
     }),
   },
   responses: {
@@ -340,7 +348,13 @@ const readTileOf =
   async ({ z, x, y }: TilePoint) =>
     (await archive(env).getZxy(z, x, y))?.data ?? null;
 
-const reverse = async (lat: number, lng: number, groups: ReadonlySet<string>, env: Env) => {
+const reverse = async (
+  lat: number,
+  lng: number,
+  groups: ReadonlySet<string>,
+  language: Language,
+  env: Env,
+) => {
   const { level, prefecture_code, city_code, estat_small_area_code } = await resolveAreas(
     lng,
     lat,
@@ -367,7 +381,7 @@ const reverse = async (lat: number, lng: number, groups: ReadonlySet<string>, en
     local_government_code: lg_code,
     small_area_code: estat_small_area_code,
     match_level: level,
-    ...(withAddress ? { address: address === null ? null : publicNearby(address) } : {}),
+    ...(withAddress ? { address: address === null ? null : publicNearby(address, language) } : {}),
     ...(groups.has("codes")
       ? { codes: { prefecture_code, city_code, ...meshCodes(lat, lng) } }
       : {}),
@@ -399,6 +413,7 @@ const invalidMessage = (issues: readonly Issue[], path: string): string => {
   if (at("limit")) {
     return `limit must be an integer from 1 to ${path === "/v1/autocomplete" ? AUTOCOMPLETE_MAX : 10}`;
   }
+  if (at("language")) return `language must be ${LANGUAGES.join(" or ")}`;
   if (at("max_level")) return `max_level must be one of ${PUBLIC_MAX_LEVELS.join(", ")}`;
   if (at("format")) return "format must be json, geojson or csv";
   if (at("prefecture_code")) return "prefecture_code must be 2 digits";
@@ -630,10 +645,9 @@ const Evidence = z
 
 const GeocodeResult = z
   .object({
-    full_address: z.string().openapi({ description: "照合できた住所の表記 (連結表記)" }),
-    full_address_en: z.string().nullable().openapi({
+    full_address: z.string().openapi({
       description:
-        "full_address のローマ字表記 (「1-3 Kioicho, Chiyoda-ku, Tokyo」)。小さい単位から書き、カンマで区切る。ABR のローマ字を使い、ABR にローマ字の無い町字は ABR の読み (カナ) からヘボン式で変換する (長音は書かない)。読みも無い名前や京都の通り名を含む住所は null",
+        "照合できた住所の表記 (連結表記)。language=en ではローマ字で返す (「1-3 Kioicho, Chiyoda-ku, Tokyo」)。小さい単位から書き、カンマで区切る。ABR のローマ字を使い、ABR にローマ字の無い町字は ABR の読み (カナ) からヘボン式で変換する (長音は書かない)。読みも無い名前や京都の通り名を含む住所は日本語のまま返す",
     }),
     unmatched_address: z
       .array(z.string())
@@ -813,6 +827,7 @@ const forwardRoute = createRoute({
       prefecture_code: prefectureCodeParam,
       local_government_code: localGovernmentCodeParam,
       include: includeParam(INCLUDE_DOCS),
+      language: languageParam,
       format: z
         .enum(["json", "geojson", "csv"])
         .optional()
@@ -930,6 +945,7 @@ const attributionFor = (
 type ForwardOptions = {
   limit?: number;
   include?: string;
+  language?: Language;
   prefecture_code?: string;
   local_government_code?: string;
 };
@@ -977,7 +993,7 @@ const forwardItems = async (env: Env, addresses: readonly string[], options: For
     pairs,
     items: addresses.map((address, i) => ({
       address,
-      results: (pairs[i] ?? []).map(([r, x]) => forwardAnswer(r, groups, x)),
+      results: (pairs[i] ?? []).map(([r, x]) => forwardAnswer(r, groups, x, options.language)),
     })),
     source: {
       dataset: DATASET,
@@ -1121,6 +1137,7 @@ const batchRoute = createRoute({
                 .optional()
                 .openapi({ description: forwardLimitDescription }),
               include: z.string().optional().openapi({ description: "/v1/forward と同じ" }),
+              language: language.openapi({ description: languageDescription }),
               prefecture_code: z
                 .string()
                 .regex(/^\d{2}$/)
@@ -1158,6 +1175,7 @@ const batchGetRoute = createRoute({
         } as never),
       limit: limitParam,
       include: includeParam(INCLUDE_DOCS),
+      language: languageParam,
       prefecture_code: prefectureCodeParam,
       local_government_code: localGovernmentCodeParam,
     }),
@@ -1206,7 +1224,7 @@ const DOCS_HTML = `<!doctype html>
 </html>`;
 
 app.openapi(reverseRoute, async (c) => {
-  const { latitude: lat, longitude: lng, include } = c.req.valid("query");
+  const { latitude: lat, longitude: lng, include, language = "ja" } = c.req.valid("query");
   const groups = parseNames(include, REVERSE_INCLUDES);
   if (groups === null) return reject("invalid_request", "include takes address, codes and parcel");
   // 鍵は丸めた座標と境界タイルのファイル名から作る。元の URL のままだと書き方の違う同じ座標や
@@ -1217,6 +1235,7 @@ app.openapi(reverseRoute, async (c) => {
   cacheUrl.searchParams.set("longitude", String(lng));
   cacheUrl.searchParams.set("tiles", c.env.BOUNDARY_TILES_FILE);
   cacheUrl.searchParams.set("include", [...groups].sort().join(","));
+  cacheUrl.searchParams.set("language", language);
   if (groups.has("address") || groups.has("parcel")) {
     const version = await tryCatchAsync(() => dataVersion(c.env));
     if (!version.ok) {
@@ -1229,7 +1248,7 @@ app.openapi(reverseRoute, async (c) => {
   const cached = await caches.default.match(cacheKey);
   // 置いてあるのは下で 200 として返したものそのまま
   if (cached) return cached as never;
-  const result = await tryCatchAsync(() => reverse(lat, lng, groups, c.env));
+  const result = await tryCatchAsync(() => reverse(lat, lng, groups, language, c.env));
   if (!result.ok) {
     console.error("geocoder: reverse", result.error);
     return reject("internal", "Cannot read the boundary tiles or the address tables");
