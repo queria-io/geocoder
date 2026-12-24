@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { mapLimit } from "../src/limit";
+import { limiter, mapLimit } from "../src/limit";
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -32,5 +32,24 @@ describe("mapLimit", () => {
     await expect(run).rejects.toThrow("failed");
     await wait(20);
     expect(started).toEqual([1, 2]);
+  });
+});
+
+describe("limiter", () => {
+  it("同時に limit 件まで動かし、失敗しても次を動かす", async () => {
+    const one = limiter(1);
+    let running = 0;
+    let most = 0;
+    const run = (n: number) =>
+      one(async () => {
+        most = Math.max(most, ++running);
+        await wait(1);
+        running--;
+        if (n === 1) throw new Error("failed");
+        return n;
+      });
+    const out = await Promise.allSettled([1, 2, 3].map(run));
+    expect(out.map((r) => r.status)).toEqual(["rejected", "fulfilled", "fulfilled"]);
+    expect(most).toBe(1);
   });
 });

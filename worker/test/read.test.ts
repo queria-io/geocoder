@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Located } from "../src/locate/locate";
-import { heads, read, treeOf, type ReadDeps } from "../src/read";
+import { citiesUndecided, heads, read, treeOf, type ReadDeps } from "../src/read";
 import type { CityResult } from "../src/repository/types";
 
 const city = (lgCode: string, pref: string, name: string, over: Partial<CityResult> = {}) => ({
@@ -189,5 +189,13 @@ describe("read", () => {
   it("does not skip text before a former name that is wholly kept for the town name", async () => {
     // 「西村」は小豆島町の旧村名で町名の頭にも残る。「馬瀬」を読み飛ばして読まない
     expect(await first("下呂市馬瀬西村1450")).toBe("岐阜県下呂市馬瀬西村");
+  });
+});
+
+describe("citiesUndecided", () => {
+  it("市区町村名が無いか、都道府県までしか書かれていない住所だけ true", () => {
+    expect(citiesUndecided(tree, "本町1-1")).toBe(true);
+    expect(citiesUndecided(tree, "兵庫県本町1-1")).toBe(true);
+    expect(citiesUndecided(tree, "姫路市本町1-1")).toBe(false);
   });
 });
