@@ -8,6 +8,7 @@
     "deploy:stg": "pnpm build && cf deploy --mode stg",
     "dev": "pnpm build:web && cf dev",
     "self-host": "pnpm build:web && cf deploy --mode self-host",
+    "deploy:index": "sdb deploy && sdb versions prune --keep 3",
     "mirror": "uvx --from 'fdl-cli[s3]>=0.45.1' fdl mirror https://data.queria.io/datasets/queria/geocoder/ s3://${R2_BUCKET:-geocoder-data}/datasets/queria/geocoder/",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
@@ -23,12 +24,14 @@
     "hono": "^4.13.28",
     "pbf": "^5.1.2",
     "pmtiles": "^4.5.0",
+    "static-db-builder": "0.6.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "^2.0.3",
     "@cloudflare/vitest-plugin": "^1.0.0",
     "@cloudflare/workers-types": "^5.20261014.1",
+    "@duckdb/node-api": "2.0.0-r.1",
     "cf": "1.1.0",
     "oxfmt": "^0.73.0",
     "oxlint": "^1.76.0",
