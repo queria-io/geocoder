@@ -478,18 +478,24 @@ export const dataVersion = async (env: ForwardEnv): Promise<string> =>
 /** 表を読む先。読んだ範囲は拠点の Cache API に置く (env.CACHE があるとき) */
 type Source = { resolved: Resolved; opener: Opener; revision: string | null };
 
+/** 索引を読む口。データセットの表と同じく、読んだ範囲を拠点の Cache API に置く */
+const indexStore = (bucket: R2Bucket, cache: ForwardEnv["CACHE"]) => {
+  const store = r2Store(bucket);
+  return cache ? cachedStore(store, cache, "https://fdl.invalid/index/") : store;
+};
+
 const sourceOf = async (env: ForwardEnv): Promise<Source> => {
   const { INDEX } = env;
   const manifest = INDEX ? await indexManifest(INDEX) : null;
   // 固定したバージョンの索引でなければ、Parquet から読む
   const index =
-    INDEX && manifest && (!env.DATA_PIN || env.DATA_PIN === manifest.version)
+    INDEX && manifest && (!env.DATA_PIN || env.DATA_PIN === manifest.sourceVersion)
       ? { bucket: INDEX, manifest }
       : null;
   const resolved = await resolveTables(
     env.DATA,
     env.DATA_SOURCE,
-    index?.manifest.version ?? env.DATA_PIN,
+    index?.manifest.sourceVersion ?? env.DATA_PIN,
     env.waitUntil,
     env.CACHE,
   );
@@ -499,7 +505,7 @@ const sourceOf = async (env: ForwardEnv): Promise<Source> => {
     opener: opener(
       env.CACHE ? cachedStore(store, env.CACHE) : store,
       resolved.sizes,
-      index && (() => openIndex(index.bucket, index.manifest)),
+      index && (() => openIndex(index.bucket, index.manifest, indexStore(index.bucket, env.CACHE))),
     ),
     revision: index?.manifest.revision ?? null,
   };

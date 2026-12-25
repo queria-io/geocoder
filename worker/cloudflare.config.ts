@@ -155,6 +155,8 @@ export default defineConfig(({ mode }) => {
             DATA_SOURCE,
             DATA_PIN: DATA_UNPINNED,
             BUCKET,
+            // 住所の照合で行を絞って読む表は、pnpm deploy:index が R2 に置いた索引 (sdb.config.ts) から引く
+            INDEX: bindings.r2({ name: "geocoder-index" }),
             GATEWAY,
             // API キーの照合と上限。queria.io の queria-api-keys
             KEYS: bindings.worker({ worker: "queria-api-keys" }),

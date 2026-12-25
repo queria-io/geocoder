@@ -1,6 +1,7 @@
 // 住所の照合で行を絞って読む表 (町字・照合の区域・町名の索引と、番号を引く地番・住居表示・照合の索引の番号) を、
 // SDB の索引 (../../sdb.config.ts) から引く。データセットの Parquet から引くと、1 つのキーのために行グループ
 // (数千〜3 万行) を丸ごと展開する。索引はキーの順に並べた行を小さいブロックに分けてあり、引くキーのブロックだけを読んで展開する
+import { retryOnce, type Store } from "@queria-io/fdl";
 import { createClient, loadManifest, type Manifest } from "static-db-builder/client";
 
 import { search } from "../sdb.generated";
@@ -36,17 +37,36 @@ export type Indexed = (name: IndexedTable, key: string | number) => Promise<Row[
 const MAX_AGE = 60_000;
 
 const filesOf = (bucket: R2Bucket) => async (path: string) =>
-  (await bucket.get(path))?.arrayBuffer() ?? null;
+  (await retryOnce(() => bucket.get(path)))?.arrayBuffer() ?? null;
 
-const rangeOf = (bucket: R2Bucket) => async (path: string, offset: number, length: number) => {
-  const object = await bucket.get(path, { range: { offset, length } });
-  if (!object) throw new Error(`not found: ${path}`);
-  return object.arrayBuffer();
+/** isolate に残す範囲の合計。近いキーは同じブロックにあり、続けて引くことが多い */
+const RECENT_LIMIT = 8_000_000;
+
+/** 読んだ範囲を、新しい順に RECENT_LIMIT まで isolate に残す。索引のファイルは書いたあとは変わらない */
+const recentRanges = (range: Store["range"]): Store["range"] => {
+  const kept = new Map<string, ArrayBuffer>();
+  let total = 0;
+  return async (path, offset, length) => {
+    const key = `${path}:${offset}:${length}`;
+    const hit = kept.get(key);
+    // 読み終えた値だけを残す (読んでいる途中の Promise を別のリクエストに渡さない)
+    const bytes = hit ?? (await range(path, offset, length));
+    total -= kept.get(key)?.byteLength ?? 0;
+    kept.delete(key);
+    kept.set(key, bytes);
+    total += bytes.byteLength;
+    for (const [oldest, { byteLength }] of kept) {
+      if (total <= RECENT_LIMIT) break;
+      kept.delete(oldest);
+      total -= byteLength;
+    }
+    return bytes;
+  };
 };
 
 let cached: { bucket: R2Bucket; manifest: Manifest; at: number } | undefined;
 
-/** 使用中の索引の目録。version は、索引を作ったデータセットのバージョンの ID */
+/** 使用中の索引の目録。sourceVersion は、索引を作ったデータセットのバージョンの ID */
 export const indexManifest = async (bucket: R2Bucket): Promise<Manifest> => {
   if (cached?.bucket === bucket && Date.now() - cached.at < MAX_AGE) return cached.manifest;
   const at = Date.now();
@@ -85,12 +105,17 @@ const withTown = (rows: readonly Row[], code: string): Row[] => {
 
 /**
  * 索引を開く。どのブロックにどのキーがあるかの一覧 (表ごとに 1 ファイル) を先に読み終える。
- * 開いたものは isolate の中で使い回すので、読んでいる途中の Promise を別のリクエストに渡さないため
+ * 開いたものは isolate の中で使い回すので、読んでいる途中の Promise を別のリクエストに渡さないため。
+ * store は bucket を読む口 (拠点のキャッシュを通せる)
  */
-export const openIndex = async (bucket: R2Bucket, manifest: Manifest): Promise<Indexed> => {
+export const openIndex = async (
+  bucket: R2Bucket,
+  manifest: Manifest,
+  store: Pick<Store, "range">,
+): Promise<Indexed> => {
   const db = await createClient(search, {
     files: filesOf(bucket),
-    range: rangeOf(bucket),
+    range: recentRanges(store.range),
     manifest,
   });
   const parcels = [db.parcels_0, db.parcels_1, db.parcels_2, db.parcels_3] as const;

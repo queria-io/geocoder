@@ -135,10 +135,12 @@ const fromManifestOnce = (bucket: R2Bucket, source: string): Promise<Resolved> =
 
 /**
  * 書いたあとは変わらないオブジェクトか。データファイル (Parquet) とバージョンのファイルは、バージョンごとに別のキーに
- * 置かれる。refs・HEAD・fdl.json・expired.json は変わる
+ * 置かれる。SDB の索引 (indexed.ts) のファイル (.sst) も同じ。refs・HEAD・fdl.json・expired.json は変わる
  */
 export const immutable = (key: string): boolean =>
-  key.endsWith(".parquet") || (key.includes("versions/") && !key.endsWith("/expired.json"));
+  key.endsWith(".parquet") ||
+  key.endsWith(".sst") ||
+  (key.includes("versions/") && !key.endsWith("/expired.json"));
 
 /** 変わらないオブジェクトを拠点に置く期間。data.queria.io と同じ 1 日 (凍結・非公開化が届くまでの上限) */
 const IMMUTABLE_TTL = 86_400;

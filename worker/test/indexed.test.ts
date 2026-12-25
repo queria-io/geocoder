@@ -1,4 +1,5 @@
 import { env } from "cloudflare:workers";
+import { r2Store } from "@queria-io/fdl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import files from "virtual:index-fixture";
 
@@ -12,8 +13,12 @@ const deploy = async (revision: string) => {
   const root = `builds/${revision}/`;
   await Promise.all(Object.entries(files).map(([path, data]) => env.DATA.put(root + path, data)));
   await env.DATA.put(`${root}data/manifest.json`, JSON.stringify({ ...manifest, revision }));
-  const selected = { version: manifest.version, revision, preload: {}, percent: 100 };
-  await env.DATA.put(`current/${current}.json`, JSON.stringify({ versions: [selected] }));
+  const { sourceVersion } = manifest;
+  const selected = { revision, sourceVersion, preload: {}, percent: 100 };
+  await env.DATA.put(
+    `current/${current}.json`,
+    JSON.stringify({ format: 1, versions: [selected] }),
+  );
 };
 const [first, second] = ["1".repeat(64), "2".repeat(64)];
 
@@ -24,7 +29,19 @@ const load = async () => {
 };
 const open = async () => {
   const { indexManifest, openIndex } = await load();
-  return openIndex(env.DATA, await indexManifest(env.DATA));
+  return openIndex(env.DATA, await indexManifest(env.DATA), r2Store(env.DATA));
+};
+
+/** 読むたびに 1 回目が失敗するバケット */
+const flaky = () => {
+  const failed = new Set<string>();
+  const get = (path: string, options?: R2GetOptions) => {
+    const key = path + JSON.stringify(options);
+    if (failed.has(key)) return env.DATA.get(path, options);
+    failed.add(key);
+    return Promise.reject(new Error("get: We encountered an internal error. (10001)"));
+  };
+  return { get } as R2Bucket;
 };
 
 describe("SDB の索引", () => {
@@ -49,6 +66,23 @@ describe("SDB の索引", () => {
       }),
       expect.objectContaining({ land_number: "1-1", longitude: 139.75 }),
     ]);
+  });
+
+  it("R2 の読み込みが 1 回失敗しても、読み直して返す", async () => {
+    const { indexManifest, openIndex } = await load();
+    const bucket = flaky();
+    const read = await openIndex(bucket, await indexManifest(bucket), r2Store(bucket));
+    expect(await read("town", "131016")).toHaveLength(2);
+  });
+
+  it("読んだ範囲は isolate に残し、同じブロックを読み直さない", async () => {
+    const { indexManifest, openIndex } = await load();
+    const store = r2Store(env.DATA);
+    const range = vi.fn(store.range);
+    const read = await openIndex(env.DATA, await indexManifest(env.DATA), { range });
+    const once = await read("town", "131016");
+    expect(await read("town", "131016")).toEqual(once);
+    expect(range).toHaveBeenCalledTimes(1);
   });
 
   it("無い町字と、行の無い組の町字は空を返す", async () => {
@@ -103,7 +137,7 @@ describe("SDB の索引", () => {
     const root = "78d98fba-a18d-44e1-b572-6346196f97fb/";
     const pinned = "01a196c3-445e-72dd-a258-000000000000";
     await env.DATA.put(`${root}fdl.json`, JSON.stringify({ fdl: "0.1" }));
-    for (const id of [manifest.version, pinned]) {
+    for (const id of [manifest.sourceVersion, pinned]) {
       const record = { id, fdl: "0.1", created_at: "2026-11-01T11:04:40Z" };
       await env.DATA.put(`${root}versions/${id}/version.json`, JSON.stringify(record));
       await env.DATA.put(`${root}versions/${id}/tables.json`, JSON.stringify({ tables: {} }));
@@ -113,7 +147,7 @@ describe("SDB の索引", () => {
     const { dataVersion } = await import("../src/forward");
     const on = { DATA: env.DATA, DATA_SOURCE: root };
     expect(await dataVersion({ ...on, INDEX: env.DATA })).toBe(
-      `geocoder-20261101-${manifest.version.slice(0, 8)}`,
+      `geocoder-20261101-${manifest.sourceVersion.slice(0, 8)}`,
     );
     expect(await dataVersion({ ...on, INDEX: env.DATA, DATA_PIN: pinned })).toBe(
       `geocoder-20261101-${pinned.slice(0, 8)}`,
