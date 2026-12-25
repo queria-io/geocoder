@@ -153,7 +153,7 @@ export default defineConfig(({ mode }) => {
             BOUNDARY_TILES_FILE,
             DATA_URL,
             DATA_SOURCE,
-            DATA_PIN: bindings.text("01a26c94-6e39-7c1f-8237-c8847ec25059"),
+            DATA_PIN: DATA_UNPINNED,
             BUCKET,
             GATEWAY,
             // API キーの照合と上限。queria.io の queria-api-keys
