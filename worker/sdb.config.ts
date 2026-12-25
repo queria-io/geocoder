@@ -1,17 +1,17 @@
 import { defineConfig } from "static-db-builder/config";
 import { exact } from "static-db-builder/engine/sstable";
 import { r2 } from "static-db-builder/host/r2";
+import { fdl } from "static-db-builder/source/fdl";
 
-import { geocoderDataset, indexSource } from "./scripts/index-source.ts";
+import { indexSource } from "./scripts/index-source.ts";
 
 // 住所の照合で行を絞って読む表の索引。同じキーの行を続けて並べた 1 つのファイルから、Range で引く。
 // 1 つのキーの行は数行から数万行まで差が大きいので、キーのハッシュでファイルを分けない
 export default defineConfig({
   source: indexSource(
-    geocoderDataset(
-      process.env.SDB_FDL_URL ?? "https://data.queria.io/datasets/queria/geocoder/",
-      process.env.SDB_FDL_VERSION,
-    ),
+    fdl(process.env.SDB_FDL_URL ?? "https://data.queria.io/datasets/queria/geocoder/", {
+      version: process.env.SDB_FDL_VERSION,
+    }),
   ),
   schema: "address",
   indexes: {

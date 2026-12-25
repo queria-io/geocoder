@@ -184,7 +184,7 @@ Squash でマージすると production に main に無いコミットができ�
 - `pnpm deploy:index` が索引を作り、R2 に置いて検査し、使用中のバージョンを切り替え、古いバージョンを 3 つ残して消す。環境変数は `CLOUDFLARE_ACCOUNT_ID`・`R2_ACCESS_KEY_ID`・`R2_SECRET_ACCESS_KEY`。バケットは `R2_INDEX_BUCKET` (既定 `geocoder-index-stg`)、データセットのバージョンは `SDB_FDL_VERSION` (既定は今のバージョン) で変える。Worker は 1 分ごとに使用中のバージョンを確かめるので、データの更新ではデプロイし直さない
 - 全国分の作成は約 20 分で、約 3 GB・21 ファイルになる。並べ替えの一時ファイルに 25 GB ほどのディスクを使う
 - 作成中は数千ファイルを何度も読み、data.queria.io の上限 (IP アドレスごとに 1 分 300 回) を超える。先に `fdl mirror` でフォルダに写し、`pnpm tsx bench/local/serve.ts <フォルダ> 8788` で返して、その URL を `SDB_FDL_URL` に渡す
-- `.github/workflows/index.yml` (手動で起動) が、写しと `pnpm deploy:index` を行う
+- `.github/workflows/index.yml` が、Apply (データの作り直し) のあとに写しと `pnpm deploy:index` を行い、stg (`geocoder-index-stg`)、本番 (`geocoder-index`) の順にバケットへ置く
 - 別の環境の `INDEX` を `cloudflare.config.ts` に足す前に、バケットを `pnpm exec cf r2 buckets create --name <バケット> --location-hint apac` で作り、索引を置く。バケットが無いままデプロイすると、デプロイがバケットを自動で作り、場所を選べない (同じ名前で作り直しても場所は変わらない)。索引が無いと Worker は住所を照合できない
 - 列や索引の設定を変えたら、`pnpm deploy:index` で書き換わる [src/sdb.generated.ts](src/sdb.generated.ts) をコミットして Worker をデプロイし、`node --import tsx scripts/make-index-fixture.mts` でテストの索引も作り直す
 

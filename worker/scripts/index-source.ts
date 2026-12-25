@@ -1,5 +1,3 @@
-import { DATA_DIR, httpStore, readRecord, resolve } from "@queria-io/fdl";
-import { attachSql } from "@queria-io/fdl/duckdb";
 import { describeSource, type SourcePlugin, type SourceTable } from "static-db-builder/build";
 
 import { PARCEL_GROUPS } from "../src/data/parcel-groups.ts";
@@ -59,33 +57,6 @@ const VIEWS: Record<string, View> = {
 };
 
 /**
- * ジオコーダーのデータセットの 1 つのバージョンを開く。
- *
- * SDB の fdl() は使わない。上流のデータセットもすべて開くので、上流どうしが同じデータセットの別のバージョンを
- * 指していると失敗する。索引に入れる表は上流を読むビューではないので、このデータセットだけを開けば足りる
- */
-export const geocoderDataset = (url: string, version = "HEAD"): SourcePlugin => ({
-  async snapshot({ db }) {
-    const store = httpStore(url);
-    const id = await resolve(store, version);
-    const { record } = await readRecord(store, id);
-    await db.run("INSTALL ducklake; LOAD ducklake; INSTALL httpfs; LOAD httpfs");
-    const metadata = `${url}versions/${id}/metadata.db`;
-    await db.run(
-      attachSql({ name: "geocoder", url, version: id, metadata, dataPath: url + DATA_DIR }),
-    );
-    const relation = "geocoder.address.parcels";
-    const parcels = { relation, schema: await describeSource(db, relation), stored: true };
-    return {
-      version: id,
-      createdAt: record.created_at,
-      primary: "parcels",
-      tables: { parcels },
-    };
-  },
-});
-
-/**
  * データセットの表から、索引に入れる列だけを読む。SDB は表を一時領域に写してから索引を作るので、使わない列を先に
  * 落としてディスクを節約する。地番の表 (約 2 億行) の並べ替えは SDB の既定のメモリ (2 GB) に収まらないので、上限も上げる
  */
@@ -93,7 +64,7 @@ export const indexSource = (source: SourcePlugin): SourcePlugin => ({
   async snapshot(context) {
     const { db } = context;
     await db.run("set memory_limit = '8GB'");
-    const found = await source.snapshot(context);
+    const found = await source.snapshot({ ...context, table: "parcels", requested: ["parcels"] });
     const { parcels } = found.tables;
     // 開いたカタログの名前を受け取り、2 つのスキーマの表を直接読む
     const [catalog] = parcels.relation.split(".");
