@@ -1,0 +1,47 @@
+name: Index
+
+# 住所の照合で行を絞って読む表の SDB の索引 (worker/sdb.config.ts) を、公開中のバージョンから作って stg の R2 に置く。
+# バケットの作成と secrets は worker/README.md の「SDB の索引」。
+# Worker は索引と同じバージョンの表を読むので、この後に読む先が切り替わる
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: index
+  cancel-in-progress: false
+
+jobs:
+  index:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: worker
+    env:
+      MIRROR: ${{ github.workspace }}/mirror/
+    steps:
+      - uses: actions/checkout@v4
+      # データのコピーと並べ替えの一時ファイルに、合わせて 40 GB ほど使う
+      - run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: worker/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: worker/pnpm-lock.yaml
+      - uses: astral-sh/setup-uv@v7
+      - run: pnpm install --frozen-lockfile
+      # 索引の作成は数千ファイルを何度も読み、data.queria.io の上限 (1 分 300 回) を超えるので、手元に写してから読む
+      - run: uvx --from 'fdl-cli[s3]>=0.45.1' fdl mirror https://data.queria.io/datasets/queria/geocoder/ "$MIRROR"
+      - run: |
+          pnpm tsx bench/local/serve.ts "$MIRROR" 8788 &
+          pnpm deploy:index
+        env:
+          SDB_FDL_URL: http://127.0.0.1:8788/
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}

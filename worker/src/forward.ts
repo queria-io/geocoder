@@ -29,6 +29,7 @@ import {
   type Resolved,
   type TableName,
 } from "./data/source";
+import { type Indexed, indexManifest, isIndexed, openIndex } from "./data/indexed";
 import { machiazaKey, RSDTDSP_COLUMNS, type RsdtdspRow } from "./repository/rsdtdsp";
 import type { BasicResult, CityResult } from "./repository/types";
 import type { CityRow, PrefRow } from "./repository/types";
@@ -51,7 +52,7 @@ import {
   type MatchNumberRow,
 } from "./locate/index";
 import { atPref, type LocateDeps, locateIn, resultOf } from "./locate/result";
-import { read, treeOf, type Tree } from "./read";
+import { citiesUndecided, read, treeOf, type Tree } from "./read";
 import { norm } from "./locate/norm";
 import { emptyIDs, emptyMachiaza, emptySA, formatAddress, type MatchedResult } from "./address";
 import type { CodeDeps, LinkRow, SmallAreaRow } from "./codes";
@@ -62,6 +63,7 @@ import {
   type CityHistoryRow,
 } from "./city_history";
 import type { AutocompleteDeps } from "./autocomplete";
+import { limiter, type Limiter } from "./limit";
 
 export type ForwardEnv = {
   DATA: R2Bucket;
@@ -75,6 +77,11 @@ export type ForwardEnv = {
   /** 応答のあとも裏の処理を続ける (ctx.waitUntil) */
   waitUntil?: (p: Promise<unknown>) => void;
   /**
+   * 行を絞って読む表 (src/data/indexed.ts) の索引を置いた R2。データセットのほかの表も、索引を作ったバージョンで読む。
+   * 無ければ、すべてデータセットの Parquet から読む
+   */
+  INDEX?: R2Bucket;
+  /**
    * 拠点の Cache API (caches.default)。置けば、data.queria.io から読んだものを拠点に置き、冷えた isolate でも
    * 取りに行かずに済ませる (src/data/source.ts の cachedStore)。テストは置かない
    */
@@ -87,10 +94,12 @@ export type ForwardEnv = {
  */
 export type ForwardStats = {
   reads: number;
+  /** 索引 (INDEX) から読んだ分は入らない */
   bytes: number;
   /** 読み込みを待った時間の合計 (読みが並ぶと重なる) */
   r2_ms: number;
   cities: string[];
+  /** 展開した行数。索引 (INDEX) から引いた分は、返った行だけを数える */
   rows: number;
   /** 読む先 (refs・バージョン) と isolate で使い回すもの (市区町村・都道府県・旧市区町村の表) を用意した時間 */
   setup_ms: number;
@@ -160,11 +169,17 @@ const prefOf = (lgCode: string) => lgCode.slice(0, 2);
  * 読み込みが 1 回増える)。フッターは解釈したメタデータの 1/9 ほどの大きさで、合計は FOOTER_LIMIT までに抑える。
  * 表のファイルが変われば Built ごと作り直して手放す (前のバージョンのフッターを残さない)
  */
-type Opener = { files: (stats: ForwardStats) => Files; sizes: Resolved["sizes"] };
+type Opener = {
+  files: (stats: ForwardStats) => Files;
+  sizes: Resolved["sizes"];
+  /** 行を絞って読む表の索引を開く。無ければ Parquet から読む */
+  indexed: (() => Promise<Indexed>) | null;
+};
 
-const opener = (store: Store, sizes: Resolved["sizes"]): Opener => ({
+const opener = (store: Store, sizes: Resolved["sizes"], indexed: Opener["indexed"]): Opener => ({
   files: (stats) => ({ store, opened: new Map(), stats }),
   sizes,
+  indexed,
 });
 
 /** isolate の中で使い回すもの。表のファイルが変われば作り直す */
@@ -175,6 +190,8 @@ type Built = {
   pref: (lgCode: string) => PrefRow | undefined;
   /** 問い合わせごとの files を作る */
   files: (stats: ForwardStats) => Files;
+  /** 行を絞って読む表の索引。無ければ Parquet から読む */
+  indexed: Indexed | null;
   /** 表 name の、want の行が入るファイルを開く (問い合わせの中では 1 回だけ開く) */
   open: (name: TableName, want: Partition, files: Files) => Promise<ParquetFile[]>;
   /** 町字を読むときに、町字から先で読む表のファイルも開いておくか。開くのはフッターだけなので読みを並べられる */
@@ -230,10 +247,11 @@ const build = async (opener: Opener, { tables }: Resolved, stats: ForwardStats):
     open(name, {}, first)
       .then((files) => Promise.all(files.map((t) => readTable<T>(t, columns))))
       .then((rows) => rows.flat());
-  const [cityRows, prefRows, formerRows] = await Promise.all([
+  const [cityRows, prefRows, formerRows, indexed] = await Promise.all([
     whole<CityTableRow>("city", CITY_COLUMNS),
     whole<PrefTableRow>("pref", PREF_COLUMNS),
     whole<FormerCityRow>("former_city", FORMER_CITY_COLUMNS),
+    opener.indexed?.() ?? null,
   ]);
   const cities = cityRows.map(toCity);
   const prefs = prefRows.map(toPref);
@@ -245,6 +263,7 @@ const build = async (opener: Opener, { tables }: Resolved, stats: ForwardStats):
     city: (lgCode) => cityByCode.get(lgCode),
     pref: (lgCode) => prefByCode.get(lgCode),
     files: opener.files,
+    indexed,
     open,
     prefetch: true,
     hasCodes: tables.code_link.length > 0 && tables.small_area.length > 0,
@@ -294,38 +313,65 @@ const once = <K, V>(load: (k: K) => Promise<V>): ((k: K) => Promise<V>) => {
   };
 };
 
+/** 表 name の、並べた列が values のどれかである行を読む。want の行が入るファイルだけを読む */
+const readBy =
+  <T extends Record<string, unknown>, V extends string | number>(
+    built: Built,
+    name: KeyedTable,
+    files: Files,
+  ) =>
+  async (want: Partition, values: readonly V[]): Promise<T[]> => {
+    const { sortKey, columns } = KEEP[name];
+    const { indexed } = built;
+    if (indexed && isIndexed(name)) {
+      const { stats } = files;
+      const rows = await Promise.all(
+        values.map(async (v) => {
+          const t0 = Date.now();
+          const found = await indexed(name, v);
+          stats.reads += 1;
+          stats.r2_ms += Date.now() - t0;
+          stats.rows += found.length;
+          return found;
+        }),
+      );
+      return rows.flat().map((r) => toInternal<T>([...columns, sortKey], r));
+    }
+    const opened = await built.open(name, want, files);
+    const parts = await Promise.all(
+      opened.map(async (t) => {
+        const rows = await readWhere<Record<string, unknown>>(
+          t,
+          dataColumn(sortKey),
+          values,
+          dataColumns(columns),
+          (n) => (files.stats.rows += n),
+        );
+        return rows.map((r) => toInternal<T>([...columns, sortKey], r));
+      }),
+    );
+    return parts.flat();
+  };
+
 /**
- * 表 name の、並べた列が values のどれかである行を読む口。want の行が入るファイルだけを読む。
- * 同じ値は問い合わせの中で 1 回だけ読み、まとめて渡された値は行グループを 1 回だけ読む
+ * readBy で読んだ行を覚える口。同じ値は問い合わせの中で 1 回だけ読み、まとめて渡された値は行グループを 1 回だけ読む
  */
 const rowsOf = <T extends Record<string, unknown>, V extends string | number>(
   built: Built,
   name: KeyedTable,
   files: Files,
 ) => {
-  const { sortKey, columns } = KEEP[name];
+  const load = readBy<T, V>(built, name, files);
+  const { sortKey } = KEEP[name];
   const kept = new Map<V, Promise<T[]>>();
   return async (want: Partition, values: readonly V[]): Promise<T[]> => {
     const unique = [...new Set(values)];
     const missing = unique.filter((v) => !kept.has(v));
     if (missing.length > 0) {
       // 読んだ行は値ごとに 1 回で分ける (値ごとに全部の行を見直さない)
-      const read = built
-        .open(name, want, files)
-        .then((ts) =>
-          Promise.all(
-            ts.map((t) =>
-              readWhere<Record<string, unknown>>(
-                t,
-                dataColumn(sortKey),
-                missing,
-                dataColumns(columns),
-                (n) => (files.stats.rows += n),
-              ).then((rows) => rows.map((r) => toInternal<T>([...columns, sortKey], r))),
-            ),
-          ),
-        )
-        .then((parts) => Map.groupBy(parts.flat(), (r) => valueOf(r[sortKey])));
+      const read = load(want, missing).then((rows) =>
+        Map.groupBy(rows, (r) => valueOf(r[sortKey])),
+      );
       for (const v of missing)
         kept.set(
           v,
@@ -338,6 +384,8 @@ const rowsOf = <T extends Record<string, unknown>, V extends string | number>(
 
 /** 1 件の問い合わせの間に使う、町字・番号を読む口と当て方 */
 type Session = {
+  /** 町字を読んだ市区町村の数。持っている行とファイルのメタデータの量の目安 */
+  cities: () => number;
   town: (lgCode: string, machiazaId: string) => Promise<BasicResult | null>;
   towns: (lgCode: string) => Promise<BasicResult[]>;
   townsOf: (lgCodes: readonly string[]) => Promise<BasicResult[]>;
@@ -350,7 +398,8 @@ type Session = {
 
 const session = (built: Built, stats: ForwardStats): Session => {
   const files = built.files(stats);
-  const townRows = rowsOf<TownRow, string>(built, "town", files);
+  // 町字と照合の区域は、変換した後の形だけを持つ (読んだ行も持つと、同じ内容でメモリを 2 倍使う)
+  const townRows = readBy<TownRow, string>(built, "town", files);
   /** 市区町村ごとの町字。まだ読んでいない市区町村は、都道府県ごとに 1 回の読みでまとめて読む */
   const kept = new Map<string, Promise<BasicResult[]>>();
   const townsOf = async (lgCodes: readonly string[]): Promise<BasicResult[]> => {
@@ -360,7 +409,9 @@ const session = (built: Built, stats: ForwardStats): Session => {
     // 開けなくても、使うときに開き直す
     if (built.prefetch)
       for (const c of missing)
-        for (const name of AFTER_TOWN) built.open(name, cityPart(c), files).catch(() => []);
+        for (const name of AFTER_TOWN)
+          if (!(built.indexed && isIndexed(name)))
+            built.open(name, cityPart(c), files).catch(() => []);
     for (const [prefCode, codes] of Map.groupBy(missing, prefOf)) {
       const read = townRows({ prefecture_code: prefCode }, codes);
       for (const c of codes)
@@ -386,7 +437,7 @@ const session = (built: Built, stats: ForwardStats): Session => {
   const parcels = byMachiaza<ParcelRow>("parcel");
   const numbers = rowsOf<MatchNumberRow, number>(built, "match_number", files);
   const residences = rowsOf<MatchExactResidenceRow, number>(built, "match_residence_exact", files);
-  const areaRows = rowsOf<MatchAreaRow, string>(built, "match_area", files);
+  const areaRows = readBy<MatchAreaRow, string>(built, "match_area", files);
   const areas = once(async (lgCode: string) =>
     cityIndex(await areaRows(cityPart(lgCode), [lgCode])),
   );
@@ -399,6 +450,7 @@ const session = (built: Built, stats: ForwardStats): Session => {
     (lgCode: string, machiazaId: string) =>
       read(lgCode, [machiazaId]);
   return {
+    cities: () => kept.size,
     town,
     towns,
     townsOf,
@@ -424,27 +476,39 @@ export const dataVersion = async (env: ForwardEnv): Promise<string> =>
   (await sourceOf(env)).resolved.version;
 
 /** 表を読む先。読んだ範囲は拠点の Cache API に置く (env.CACHE があるとき) */
-type Source = { resolved: Resolved; opener: Opener };
+type Source = { resolved: Resolved; opener: Opener; revision: string | null };
 
 const sourceOf = async (env: ForwardEnv): Promise<Source> => {
+  const { INDEX } = env;
+  const manifest = INDEX ? await indexManifest(INDEX) : null;
+  // 固定したバージョンの索引でなければ、Parquet から読む
+  const index =
+    INDEX && manifest && (!env.DATA_PIN || env.DATA_PIN === manifest.version)
+      ? { bucket: INDEX, manifest }
+      : null;
   const resolved = await resolveTables(
     env.DATA,
     env.DATA_SOURCE,
-    env.DATA_PIN,
+    index?.manifest.version ?? env.DATA_PIN,
     env.waitUntil,
     env.CACHE,
   );
   const store = r2Store(env.DATA);
   return {
     resolved,
-    opener: opener(env.CACHE ? cachedStore(store, env.CACHE) : store, resolved.sizes),
+    opener: opener(
+      env.CACHE ? cachedStore(store, env.CACHE) : store,
+      resolved.sizes,
+      index && (() => openIndex(index.bucket, index.manifest)),
+    ),
+    revision: index?.manifest.revision ?? null,
   };
 };
 
 const builtFor = async (env: ForwardEnv, stats: ForwardStats): Promise<Built> => {
   const t0 = Date.now();
-  const { resolved, opener } = await sourceOf(env);
-  const key = JSON.stringify(resolved.tables);
+  const { resolved, opener, revision } = await sourceOf(env);
+  const key = JSON.stringify([revision, resolved.tables]);
   // 読み終えた値だけを覚える (読んでいる途中の Promise を別のリクエストに渡すと、渡したリクエストが先に終わったときに決着しない)
   if (cached?.key !== key) cached = { key, built: await build(opener, resolved, stats) };
   stats.setup_ms = Date.now() - t0;
@@ -480,24 +544,55 @@ export const areaFilter = (
  * 照合の読み口。一括変換の住所はこれを 1 つ共有し、同じ市区町村の町字・番号の行を一括の中で 1 回だけ読む。
  * 読んだ行は一括が終われば手放す (isolate には残さない)
  */
-export type Batch = { built: Built; session: Session; stats: ForwardStats; cold: boolean };
+export type Batch = {
+  built: Built;
+  /** 次の住所が使う Session。読んだ市区町村が SESSION_CITIES 以上になったら新しくする */
+  session: () => Session;
+  /** 市区町村が 1 つに決まらない住所を 1 件ずつ処理する口 */
+  oneByOne: Limiter;
+  stats: ForwardStats;
+  cold: boolean;
+};
+
+/**
+ * 1 つの Session で読む市区町村の数の目安。市区町村名の無い住所は 1 件で最大 10 の市区町村を読むので、一括の間
+ * 持ち続けると isolate のメモリ (128 MB) を超える。前の Session は、使っている住所の照合が終われば手放される。
+ * 読み直すのは、前の Session で読んだ市区町村の住所が離れて並ぶときだけ
+ */
+const SESSION_CITIES = 10;
 
 export const openBatch = async (env: ForwardEnv): Promise<Batch> => {
   const stats = emptyStats();
   const cold = cached === null;
   const built = await builtFor(env, stats);
-  return { built, session: session(built, stats), stats, cold };
+  let current = session(built, stats);
+  return {
+    built,
+    session: () => {
+      if (current.cities() >= SESSION_CITIES) current = session(built, stats);
+      return current;
+    },
+    oneByOne: limiter(1),
+    stats,
+    cold,
+  };
 };
 
-/** 一括の中の 1 件で増えた分。ログに 1 件ごとの読みを出す */
-const since = (before: ForwardStats, now: ForwardStats): ForwardStats => ({
-  reads: now.reads - before.reads,
-  bytes: now.bytes - before.bytes,
-  r2_ms: now.r2_ms - before.r2_ms,
-  cities: now.cities.slice(before.cities.length),
-  rows: now.rows - before.rows,
-  setup_ms: now.setup_ms - before.setup_ms,
-});
+/** 1 つのリクエストで読んだ量と時間をログに出す。一括では住所を並べて照合するので、住所ごとには分けない */
+export const logForward = ({ stats, cold }: Batch, addresses: number, wall_ms: number) =>
+  console.log(JSON.stringify({ geocode: true, addresses, cold, wall_ms, ...stats }));
+
+/**
+ * 住所ごとの処理の種類。どの深さまで引く住所が多いかを数えるために書く。
+ * 入力した住所と、返した結果の場所 (市区町村を含む) は書かない
+ */
+const logKind = (results: readonly MatchedResult[]) =>
+  console.log(
+    JSON.stringify({
+      geocode_kind: true,
+      match_level: results[0]?.match_level ?? null,
+    }),
+  );
 
 export const geocode = async (
   /** 一括で共有する読み口。空や長すぎる住所では開かない */
@@ -514,9 +609,7 @@ export const geocode = async (
   // 空の住所と長すぎる住所は照合しない (一括の住所は API で長さを検証しない。照合の計算量は住所の長さの 3 乗で増える)
   checkAddress(address);
   const batch = await open();
-  const { built, session: s, stats } = batch;
-  const before = { ...stats, cities: [...stats.cities] };
-  const t0 = Date.now();
+  const { built } = batch;
   const inArea = areaFilter(built.cities, area);
   const a = norm(address);
   // 住所のいちばん前に書かれた都道府県名。住所全体と一致したら、市区町村以下は推定しない
@@ -527,29 +620,26 @@ export const geocode = async (
     })
     .filter((x) => x.at >= 0)
     .sort((x, y) => x.at - y.at)[0];
-  const found = pref?.exact
-    ? []
-    : (
-        await read(
-          {
-            tree: await built.tree(),
-            allow: inArea,
-            names: s.names,
-            locate: (code, rest) => locateIn(code, rest, s.locate),
-            result: (r, f, code, rest) => resultOf(r, f, code, rest, s.locate),
-          },
-          address,
-        )
-      ).filter((x) => inArea(x.ids.lg_code));
-  // ログには読んだ量と時間だけを書く
-  console.log(
-    JSON.stringify({
-      geocode: true,
-      cold: batch.cold && before.reads === 0,
-      wall_ms: Date.now() - t0,
-      ...since(before, stats),
-    }),
-  );
+  const tree = await built.tree();
+  const match = async () => {
+    const s = batch.session();
+    const found = await read(
+      {
+        tree,
+        allow: inArea,
+        names: s.names,
+        locate: (code, rest) => locateIn(code, rest, s.locate),
+        result: (r, f, code, rest) => resultOf(r, f, code, rest, s.locate),
+      },
+      address,
+    );
+    return { town: s.town, found: found.filter((x) => inArea(x.ids.lg_code)) };
+  };
+  // 市区町村が決まらない住所は 1 件で最大 10 の市区町村を読むので、並べない (市区町村コードで絞ったときは 1 つだけ読む)
+  const many = area?.length !== 5 && citiesUndecided(tree, address);
+  const { town, found } = pref?.exact
+    ? { town: batch.session().town, found: [] }
+    : await (many ? batch.oneByOne(match) : match());
   // 市区町村まで読めなければ、住所に書かれた都道府県の代表点を返す
   const results =
     found.length > 0
@@ -557,16 +647,17 @@ export const geocode = async (
       : pref && inArea(pref.p.lgCode)
         ? [atPref(prefOnly(pref.p.lgCode, pref.p.prefName), pref.p)]
         : [];
+  logKind(results);
   const postalCode = async (r: MatchedResult) =>
     r.ids.lg_code && r.ids.machiaza_id
-      ? ((await s.town(r.ids.lg_code, r.ids.machiaza_id))?.postCode ?? null)
+      ? ((await town(r.ids.lg_code, r.ids.machiaza_id))?.postCode ?? null)
       : null;
   // Romaji of the most detailed part matched: the town row, else the city or prefecture row
   const romaOf = async (r: MatchedResult): Promise<Roma> => {
     const lg = r.ids.lg_code;
     if (lg === null) return {};
-    const town = r.ids.machiaza_id ? await s.town(lg, r.ids.machiaza_id) : null;
-    return town?.roma ?? built.city(lg)?.roma ?? built.pref(lg)?.roma ?? {};
+    const row = r.ids.machiaza_id ? await town(lg, r.ids.machiaza_id) : null;
+    return row?.roma ?? built.city(lg)?.roma ?? built.pref(lg)?.roma ?? {};
   };
   const english = async (r: MatchedResult) => englishAddress(r.structured_address, await romaOf(r));
   return { results, postalCode, english };

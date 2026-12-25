@@ -6,7 +6,7 @@ body:
     attributes:
       value: |
         この Issue は公開されます。自宅や取引先など、個人に結び付く住所は書かないでください。同じ誤りが起きる別の住所 (公共施設などの住所) に置き換えるか、番号を伏せて書いてください。
-        個人の住所でしか起きない誤りは、[queria.io/geocoder](https://queria.io/geocoder) のフォームから送ってください (公開されません)。
+        個人の住所でしか起きない誤りは、[queria.io/contact](https://queria.io/contact) のお問い合わせフォームから送ってください (公開されません)。
   - type: input
     id: address
     attributes:

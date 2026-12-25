@@ -19,6 +19,7 @@ import {
   ErrorSchema,
   type Issue,
   reject,
+  rows,
   SessionSchema,
 } from "./api/app";
 import type { Context } from "hono";
@@ -56,6 +57,7 @@ import {
   ErrEmptyAddress,
   ErrNoCodeTables,
   geocode,
+  logForward,
   openBatch,
   type Batch,
   nearby,
@@ -87,6 +89,7 @@ import { parcelMesh } from "./reverse_parcel";
 import { emptyIDs, emptyMachiaza, emptySA, type MatchedResult } from "./address";
 import { tryCatchAsync } from "./result";
 import { httpBucket } from "./data/http";
+import { mapLimit } from "./limit";
 
 export interface Env extends ForwardEnv, ApiBindings {
   BUCKET: R2Bucket;
@@ -426,6 +429,10 @@ const invalidMessage = (issues: readonly Issue[], path: string): string => {
 // エラーの形・CORS・API キーの照合 (/v1/*) は共通 (src/api/app.ts)
 export const app = apiApp<{ Bindings: Env }>("geocoder", invalidMessage, {
   sessionPaths: ["/v1/autocomplete"],
+  units: {
+    "/v1/forward/batch": (body, query) =>
+      rows(body.addresses ?? query.getAll("address"), BATCH_MAX),
+  },
 });
 
 const nullableStrings = (keys: readonly string[]) =>
@@ -970,19 +977,28 @@ const forwardOne = async (
   throw r.error;
 };
 
+/**
+ * 一括で同時に照合する住所の数。照合の時間の大半は読み込みの待ちなので、市区町村の異なる住所は並べるほど早く終わる。
+ * Workers が 1 リクエストで同時に開ける接続は 6 本なので、これより増やしても待ちはあまり減らない
+ */
+const FORWARD_CONCURRENCY = 4;
+
 /** 照合した住所たちを応答の形にする。単発は 1 件、一括は住所の数だけ */
 const forwardItems = async (env: Env, addresses: readonly string[], options: ForwardOptions) => {
   const groups = parseInclude(options.include);
   if (groups === null) return { error: `include takes ${INCLUDES.join(", ")}` } as const;
   const area = options.local_government_code?.slice(0, 5) ?? options.prefecture_code;
   const limit = options.limit ?? 1;
-  // 1 件ずつ照合する。読み口は一括で 1 つにし、同じ市区町村の行は一括の中で 1 回だけ読む
+  // 並べて照合する。読み口は一括で 1 つにし、同じ市区町村の行は一括の中で 1 回だけ読む
   const answered = await tryCatchAsync(async () => {
     let opened: Promise<Batch> | undefined;
     const batch = () => (opened ??= openBatch(env));
-    const out: (Answered | null)[] = [];
-    for (const a of addresses) out.push(await forwardOne(env, batch, a, limit, groups, area));
-    return { pairs: out, version: await dataVersion(env) };
+    const t0 = Date.now();
+    const pairs = await mapLimit(addresses, FORWARD_CONCURRENCY, (a) =>
+      forwardOne(env, batch, a, limit, groups, area),
+    );
+    if (opened) logForward(await opened, addresses.length, Date.now() - t0);
+    return { pairs, version: await dataVersion(env) };
   });
   if (!answered.ok) return { failed: answered.error } as const;
   const { pairs, version } = answered.value;
@@ -1085,7 +1101,7 @@ app.doc31("/openapi.json", {
       "結果に含める項目は `include` で選ぶ（例: `include=ids,codes,small_area`）。既定は座標と照合の結果だけ。",
       "API キーを `Authorization: Bearer` で渡す (`key` のクエリは Origin を登録したブラウザ用のキーだけ)。キーは [queria.io](https://queria.io/settings/developer-keys) でログインして発行する。呼び出しの回数の上限は、無料のキーが 1 分に 300 回・1 日 5 万回、Pro のキーが 1 分に 3,000 回（一括は 1 回の呼び出しで 1 回と数える）。無料のキーで結果を公開するときは `source.attribution` の出典も表示する。",
       "`info.version` はセマンティックバージョニングで付ける。1.0.0 より前は互換性を約束しない。1.0.0 からは、応答の項目と列挙の値を消さず、意味を変えない (足すことはある。知らない項目と値は無視する)。1.0.0 より前に変えるときも変更履歴に書く。照合の結果は、データの更新と照合の改善で変わる。互換性の約束と変更履歴は [GitHub](https://github.com/queria-io/geocoder#api-の互換性) にある。",
-      "概要と精度は [queria.io/geocoder](https://queria.io/geocoder)、ソースコードとセルフホストの手順は [GitHub](https://github.com/queria-io/geocoder) を参照。",
+      "概要と精度は [queria.io/developers/geocoder](https://queria.io/developers/geocoder)、ソースコードとセルフホストの手順は [GitHub](https://github.com/queria-io/geocoder) を参照。",
     ].join("\n\n"),
   },
 });
@@ -1121,7 +1137,7 @@ const batchRoute = createRoute({
   method: "post",
   path: "/v1/forward/batch",
   summary: "住所をまとめて変換する",
-  description: `住所は JSON の addresses で渡す。${batchSizeDescription}結果は渡した住所と同じ順・同じ数で返す。回数の上限は 1 回の呼び出しで 1 回と数える`,
+  description: `住所は JSON の addresses で渡す。${batchSizeDescription}結果は渡した住所と同じ順・同じ数で返す。月の利用量は住所 1 件を 1 回と数える。1 分あたりの回数の上限は 1 回の呼び出しで 1 回と数える`,
   request: {
     body: {
       content: {
@@ -1160,7 +1176,7 @@ const batchGetRoute = createRoute({
   method: "get",
   path: "/v1/forward/batch",
   summary: "住所をまとめて変換する (GET)",
-  description: `POST と同じ一括変換を、住所をクエリに入れて呼ぶ。DuckDB の read_json のように URL しか読めないツール向けで、それ以外は POST を使う。住所は address=…&address=… と繰り返して渡す。${batchSizeDescription}URL が長くなりすぎないよう、1 回に 10 件ほどにする。レスポンスは POST と同じ`,
+  description: `POST と同じ一括変換を、住所をクエリに入れて呼ぶ。DuckDB の read_json のように URL しか読めないツール向けで、それ以外は POST を使う。住所は address=…&address=… と繰り返して渡す。${batchSizeDescription}URL が長くなりすぎないよう、1 回に 10 件ほどにする。レスポンスと数え方は POST と同じ`,
   request: {
     query: z.object({
       address: z
