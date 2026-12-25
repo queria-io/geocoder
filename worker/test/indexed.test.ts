@@ -13,8 +13,12 @@ const deploy = async (revision: string) => {
   const root = `builds/${revision}/`;
   await Promise.all(Object.entries(files).map(([path, data]) => env.DATA.put(root + path, data)));
   await env.DATA.put(`${root}data/manifest.json`, JSON.stringify({ ...manifest, revision }));
-  const selected = { version: manifest.version, revision, preload: {}, percent: 100 };
-  await env.DATA.put(`current/${current}.json`, JSON.stringify({ versions: [selected] }));
+  const { sourceVersion } = manifest;
+  const selected = { revision, sourceVersion, preload: {}, percent: 100 };
+  await env.DATA.put(
+    `current/${current}.json`,
+    JSON.stringify({ format: 1, versions: [selected] }),
+  );
 };
 const [first, second] = ["1".repeat(64), "2".repeat(64)];
 
@@ -133,7 +137,7 @@ describe("SDB の索引", () => {
     const root = "78d98fba-a18d-44e1-b572-6346196f97fb/";
     const pinned = "01a196c3-445e-72dd-a258-000000000000";
     await env.DATA.put(`${root}fdl.json`, JSON.stringify({ fdl: "0.1" }));
-    for (const id of [manifest.version, pinned]) {
+    for (const id of [manifest.sourceVersion, pinned]) {
       const record = { id, fdl: "0.1", created_at: "2026-11-01T11:04:40Z" };
       await env.DATA.put(`${root}versions/${id}/version.json`, JSON.stringify(record));
       await env.DATA.put(`${root}versions/${id}/tables.json`, JSON.stringify({ tables: {} }));
@@ -143,7 +147,7 @@ describe("SDB の索引", () => {
     const { dataVersion } = await import("../src/forward");
     const on = { DATA: env.DATA, DATA_SOURCE: root };
     expect(await dataVersion({ ...on, INDEX: env.DATA })).toBe(
-      `geocoder-20261101-${manifest.version.slice(0, 8)}`,
+      `geocoder-20261101-${manifest.sourceVersion.slice(0, 8)}`,
     );
     expect(await dataVersion({ ...on, INDEX: env.DATA, DATA_PIN: pinned })).toBe(
       `geocoder-20261101-${pinned.slice(0, 8)}`,

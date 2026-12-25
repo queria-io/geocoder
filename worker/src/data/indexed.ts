@@ -66,7 +66,7 @@ const recentRanges = (range: Store["range"]): Store["range"] => {
 
 let cached: { bucket: R2Bucket; manifest: Manifest; at: number } | undefined;
 
-/** 使用中の索引の目録。version は、索引を作ったデータセットのバージョンの ID */
+/** 使用中の索引の目録。sourceVersion は、索引を作ったデータセットのバージョンの ID */
 export const indexManifest = async (bucket: R2Bucket): Promise<Manifest> => {
   if (cached?.bucket === bucket && Date.now() - cached.at < MAX_AGE) return cached.manifest;
   const at = Date.now();
