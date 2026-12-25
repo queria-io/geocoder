@@ -178,6 +178,7 @@ Squash でマージすると production に main に無いコミットができ�
 無ければデータセットの Parquet から読む (照合の結果は同じ)。
 
 - 索引は [sdb.config.ts](sdb.config.ts) で宣言する。引くキー (市区町村コード・町字・区域など) の順に行を並べ、約 128 KiB (圧縮前) のブロックに分けて 1 ファイルにする。Worker は引くキーのブロックだけを Range で読む。どのブロックにどのキーがあるかの一覧は、isolate の起動時に読んで保持する
+- 読んだブロックは拠点の Cache API に置き、直近の 8 MB は isolate にも残す。R2 の読み込みが失敗したら 1 回だけ読み直す (Parquet と同じ)
 - 地番は、都道府県コードを 4 で割った余りごとの 4 ファイルに分ける (SDB が R2 に置けるファイルは 1 GiB まで)
 - `area_id` はデータセットのバージョンごとに振り直すので、Worker はほかの表も索引を作ったバージョンで読む。`DATA_PIN` が索引のバージョンと違えば、索引を使わず、固定したバージョンの Parquet を読む
 - `pnpm deploy:index` が索引を作り、R2 に置いて検査し、使用中のバージョンを切り替え、古いバージョンを 3 つ残して消す。環境変数は `CLOUDFLARE_ACCOUNT_ID`・`R2_ACCESS_KEY_ID`・`R2_SECRET_ACCESS_KEY`。バケットは `R2_INDEX_BUCKET` (既定 `geocoder-index-stg`)、データセットのバージョンは `SDB_FDL_VERSION` (既定は今のバージョン) で変える。Worker は 1 分ごとに使用中のバージョンを確かめるので、データの更新ではデプロイし直さない
