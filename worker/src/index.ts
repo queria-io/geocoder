@@ -19,6 +19,7 @@ import {
   ErrorSchema,
   type Issue,
   reject,
+  rows,
   SessionSchema,
 } from "./api/app";
 import type { Context } from "hono";
@@ -428,6 +429,10 @@ const invalidMessage = (issues: readonly Issue[], path: string): string => {
 // エラーの形・CORS・API キーの照合 (/v1/*) は共通 (src/api/app.ts)
 export const app = apiApp<{ Bindings: Env }>("geocoder", invalidMessage, {
   sessionPaths: ["/v1/autocomplete"],
+  units: {
+    "/v1/forward/batch": (body, query) =>
+      rows(body.addresses ?? query.getAll("address"), BATCH_MAX),
+  },
 });
 
 const nullableStrings = (keys: readonly string[]) =>
@@ -1132,7 +1137,7 @@ const batchRoute = createRoute({
   method: "post",
   path: "/v1/forward/batch",
   summary: "住所をまとめて変換する",
-  description: `住所は JSON の addresses で渡す。${batchSizeDescription}結果は渡した住所と同じ順・同じ数で返す。回数の上限は 1 回の呼び出しで 1 回と数える`,
+  description: `住所は JSON の addresses で渡す。${batchSizeDescription}結果は渡した住所と同じ順・同じ数で返す。月の利用量は住所 1 件を 1 回と数える。1 分あたりの回数の上限は 1 回の呼び出しで 1 回と数える`,
   request: {
     body: {
       content: {
@@ -1171,7 +1176,7 @@ const batchGetRoute = createRoute({
   method: "get",
   path: "/v1/forward/batch",
   summary: "住所をまとめて変換する (GET)",
-  description: `POST と同じ一括変換を、住所をクエリに入れて呼ぶ。DuckDB の read_json のように URL しか読めないツール向けで、それ以外は POST を使う。住所は address=…&address=… と繰り返して渡す。${batchSizeDescription}URL が長くなりすぎないよう、1 回に 10 件ほどにする。レスポンスは POST と同じ`,
+  description: `POST と同じ一括変換を、住所をクエリに入れて呼ぶ。DuckDB の read_json のように URL しか読めないツール向けで、それ以外は POST を使う。住所は address=…&address=… と繰り返して渡す。${batchSizeDescription}URL が長くなりすぎないよう、1 回に 10 件ほどにする。レスポンスと数え方は POST と同じ`,
   request: {
     query: z.object({
       address: z
