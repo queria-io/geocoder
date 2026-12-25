@@ -161,7 +161,7 @@ export const search = {
       byKey: columns.index_town_name.name_key,
     }),
   },
-  destination: {"host":{"delivery":"versioned","maxFiles":null,"maxFile":1073741824,"range":true,"latencyMs":30},"path":"data","manifest":"manifest.json","pin":{"current":"aef7ac5d5f6959ed"}},
+  destination: {"host":{"delivery":"versioned","maxFiles":null,"maxFile":1073741824,"range":true},"path":"data","manifest":"manifest.json","pin":{"current":"aef7ac5d5f6959ed"}},
 } as const;
 
 /** Client passed to check.expect and check.answer. */
