@@ -15,11 +15,11 @@ const entrypoint = "src/index.ts";
 const BOUNDARY_TILES_FILE = bindings.text("boundaries-20261027.pmtiles");
 const DATA_URL = bindings.text("https://data.queria.io/");
 const DATA_SOURCE = bindings.text("datasets/queria/geocoder/");
-// バージョンを固定するときだけ ID を書く。空なら refs/heads/main に従う
+// バージョンを固定するときだけ番号か commit の ID を書く。空なら最新に従う
 const DATA_UNPINNED = bindings.text("");
 // geocoder の表 (town・city・pref) は data.queria.io のデータセット queria/geocoder を、data-gateway への
 // サービスバインディングで読む。entrypoint の Internal は Queria の API の Worker 用の入口で、トークンなしで公開データを読める。
-// refs/heads/main が指すバージョンを読む (src/data/source.ts)
+// 最新のバージョンを読む (src/data/source.ts)
 const GATEWAY = bindings.worker({ worker: "queria-data-gateway", exportName: "Internal" });
 const BUCKET = bindings.r2({ name: "queria-assets" });
 
@@ -106,7 +106,7 @@ export default defineConfig(({ mode }) => {
           entrypoint,
           env: {
             BOUNDARY_TILES_FILE,
-            // geocoder の表の置き場 (FDL のリポジトリ)。refs/heads/main が指すバージョンを読む (src/data/source.ts)
+            // geocoder の表の置き場 (FDL のデータセット)。最新のバージョンを読む (src/data/source.ts)
             DATA_SOURCE: bindings.text("78d98fba-a18d-44e1-b572-6346196f97fb/"),
             DATA_PIN: DATA_UNPINNED,
             BUCKET,

@@ -1,5 +1,7 @@
-import { DATA_DIR, httpStore, readRecord, resolve } from "@queria-io/fdl";
-import { attachSql } from "@queria-io/fdl/duckdb";
+import { join } from "node:path";
+
+import { open, tableFiles } from "@queria-io/fdl";
+import { fileStore } from "@queria-io/fdl/node";
 import { describeSource, type SourcePlugin, type SourceTable } from "static-db-builder/build";
 
 import { PARCEL_GROUPS } from "../src/data/parcel-groups.ts";
@@ -58,27 +60,33 @@ const VIEWS: Record<string, View> = {
   },
 };
 
+const quote = (text: string) => `'${text.replaceAll("'", "''")}'`;
+
 /**
- * ジオコーダーのデータセットの 1 つのバージョンを開く。
+ * fdl mirror で folder に写したデータセットの、1 つのバージョンを開く。
  *
- * SDB の fdl() は使わない。上流のデータセットもすべて開くので、上流どうしが同じデータセットの別のバージョンを
- * 指していると失敗する。索引に入れる表は上流を読むビューではないので、このデータセットだけを開けば足りる
+ * SDB の fdl() は使わない。索引の作成は数千ファイルを何度も読み、data.queria.io の上限 (1 分 300 回) を超えるので、
+ * 写したファイルを直接読む
  */
-export const geocoderDataset = (url: string, version = "HEAD"): SourcePlugin => ({
+export const geocoderDataset = (folder: string, version?: string): SourcePlugin => ({
   async snapshot({ db }) {
-    const store = httpStore(url);
-    const id = await resolve(store, version);
-    const { record } = await readRecord(store, id);
-    await db.run("INSTALL ducklake; LOAD ducklake; INSTALL httpfs; LOAD httpfs");
-    const metadata = `${url}versions/${id}/metadata.db`;
-    await db.run(
-      attachSql({ name: "geocoder", url, version: id, metadata, dataPath: url + DATA_DIR }),
-    );
+    const found = await open(fileStore(folder), version);
+    await db.run("attach ':memory:' as geocoder");
+    for (const table of new Set(Object.values(VIEWS).map(({ from }) => from))) {
+      const files = tableFiles(found, table);
+      if (!files?.length) throw new Error(`${table} がありません`);
+      if (files.some((f) => f.deletes)) throw new Error(`${table} に削除ファイルがあります`);
+      const paths = files.map((f) => quote(join(folder, f.key))).join(", ");
+      await db.run(`create schema if not exists geocoder.${table.split(".")[0]}`);
+      await db.run(
+        `create view geocoder.${table} as select * from read_parquet([${paths}], hive_partitioning = false)`,
+      );
+    }
     const relation = "geocoder.address.parcels";
     const parcels = { relation, schema: await describeSource(db, relation), stored: true };
     return {
-      version: id,
-      createdAt: record.created_at,
+      version: found.commit,
+      createdAt: found.created,
       primary: "parcels",
       tables: { parcels },
     };

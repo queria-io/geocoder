@@ -15,59 +15,56 @@ describe("fromManifest", () => {
 });
 
 describe("fromVersion", () => {
-  const record = { id: "01a196c3-445e-72dd-a258-2c4a98588ebd", created_at: "2026-11-01T11:04:40Z" };
-  const version = (tables: object) =>
+  const version = (tables: Record<string, object[]>) =>
     ({
-      config: { fdl: "0.1" },
-      record,
-      files: { tables },
+      commit: "01a196c3-445e-72dd-a258-2c4a98588ebd",
+      created: "2026-11-01T11:04:40Z",
+      manifest: {
+        resources: Object.entries(tables).map(([name, files]) => ({
+          name,
+          schema: { fields: [{ name: "land_id", "fdl:id": 3, "fdl:type": "string" }] },
+          "fdl:files": files,
+        })),
+      },
     }) as unknown as Version;
-  const parcel = (files: object[], extra = {}) => ({ "address.parcels": { files, ...extra } });
+  const parcel = (files: object[]) => version({ "address.parcels": files });
 
-  it("FDL の tables.json から表ごとのキーを作る", () => {
-    const v = version(parcel([{ path: "main/p1.parquet" }, { path: "main/p2.parquet" }]));
+  it("FDL の目録から表ごとのキーを作る", () => {
+    const v = parcel([{ path: "tables/p1.parquet" }, { path: "tables/p2.parquet" }]);
     const r = fromVersion("root/", v);
     expect(r.version).toBe("geocoder-20261101-01a196c3");
-    expect(r.tables.parcel).toEqual(["root/tables/main/p1.parquet", "root/tables/main/p2.parquet"]);
+    expect(r.tables.parcel).toEqual(["root/tables/p1.parquet", "root/tables/p2.parquet"]);
     expect(r.tables.town).toEqual([]);
   });
 
   it("住居番号の補完用ファイルは通常の番号索引と別に、市区町村ごとに選ぶ", () => {
-    const path = "main/index_residence_exact/local_government_code=131148/0.parquet";
-    const r = fromVersion(
-      "root/",
-      version({
-        "address.index_residence_exact": { files: [{ path }] },
-      }),
-    );
+    const path = "tables/index_residence_exact/local_government_code=131148/0.parquet";
+    const r = fromVersion("root/", version({ "address.index_residence_exact": [{ path }] }));
     expect(r.tables.match_number).toEqual([]);
     expect(filesFor(r.tables.match_residence_exact, { local_government_code: "131148" })).toEqual([
-      "root/tables/" + path,
+      "root/" + path,
     ]);
     expect(filesFor(r.tables.match_residence_exact, { local_government_code: "131016" })).toEqual(
       [],
     );
   });
 
-  it("tables.json にファイルの大きさとフッターの長さがあれば、キーごとに持つ", () => {
-    const v = version(
-      parcel([
-        { path: "main/p1.parquet", bytes: 1000, footer_bytes: 100 },
-        { path: "main/p2.parquet" },
-      ]),
-    );
-    expect(fromVersion("root/", v).sizes).toEqual({
-      "root/tables/main/p1.parquet": { bytes: 1000, footer: 100 },
+  it("ファイルの大きさ・削除ファイル・列を、キーごとに持つ", () => {
+    const deletes = { path: "tables/d.parquet", rows: 1, bytes: 5 };
+    const v = parcel([{ path: "tables/p1.parquet", rows: 9, bytes: 1000, deletes }]);
+    expect(fromVersion("root/", v).files).toEqual({
+      "root/tables/p1.parquet": {
+        key: "root/tables/p1.parquet",
+        rows: 9,
+        bytes: 1000,
+        deletes: { key: "root/tables/d.parquet", rows: 1, bytes: 5 },
+        columns: [{ id: 3, name: "land_id", type: "string" }],
+      },
     });
   });
 
-  it("削除ファイルや列の改名がある表、置き場の外のファイルは読まない", () => {
-    const deletes = { path: "d", rows: 1, bytes: 1 };
-    expect(() => fromVersion("root/", version(parcel([{ path: "p", deletes }])))).toThrow();
-    const renamed = parcel([], { renamed_columns: true, columns: [] });
-    expect(() => fromVersion("root/", version(renamed))).toThrow();
-    const outside = parcel([{ path: "../p.parquet" }]);
-    expect(() => fromVersion("root/", version(outside))).toThrow();
+  it("置き場の外のファイルは読まない", () => {
+    expect(() => fromVersion("root/", parcel([{ path: "../p.parquet" }]))).toThrow();
   });
 });
 
@@ -141,29 +138,25 @@ describe("cachedStore", () => {
     return { reads, kept, s: cachedStore(store, cache) };
   };
 
-  it("refs とバージョンのファイルは 2 回目から拠点のキャッシュで読む", async () => {
-    const { reads, kept, s } = setup({ "refs/heads/main": "v1", "versions/v1/tables.json": "{}" });
+  it("バージョンの一覧と目録は 2 回目から拠点のキャッシュで読む", async () => {
+    const { reads, kept, s } = setup({ "datapackage.json": "v1", "commits/v1.json": "{}" });
     for (let i = 0; i < 2; i++) {
-      expect(await s.text("refs/heads/main")).toBe("v1");
-      expect(await s.text("versions/v1/tables.json")).toBe("{}");
+      expect(await s.text("datapackage.json")).toBe("v1");
+      expect(await s.text("commits/v1.json")).toBe("{}");
     }
-    expect(reads).toEqual(["refs/heads/main", "versions/v1/tables.json"]);
+    expect(reads).toEqual(["datapackage.json", "commits/v1.json"]);
     const ttl = (key: string) => kept.get(`https://fdl.invalid/object/text/${key}`)?.headers;
-    expect(ttl("refs/heads/main")?.get("cache-control")).toBe("public, max-age=60");
-    expect(ttl("versions/v1/tables.json")?.get("cache-control")).toBe("public, max-age=86400");
+    expect(ttl("datapackage.json")?.get("cache-control")).toBe("public, max-age=60");
+    expect(ttl("commits/v1.json")?.get("cache-control")).toBe("public, max-age=60");
   });
 
-  it("無い expired.json は無いまま置き、無いバージョンのファイルは置かない", async () => {
+  it("無い一覧と目録は無いまま置く", async () => {
     const { reads, s } = setup({});
     for (let i = 0; i < 2; i++) {
-      expect(await s.text("versions/v1/expired.json")).toBeNull();
-      expect(await s.text("versions/v1/version.json")).toBeNull();
+      expect(await s.text("datapackage.json")).toBeNull();
+      expect(await s.text("commits/v1.json")).toBeNull();
     }
-    expect(reads).toEqual([
-      "versions/v1/expired.json",
-      "versions/v1/version.json",
-      "versions/v1/version.json",
-    ]);
+    expect(reads).toEqual(["datapackage.json", "commits/v1.json"]);
   });
 
   it("Parquet の範囲は範囲ごとに置く", async () => {

@@ -8,10 +8,7 @@ import { geocoderDataset, indexSource } from "./scripts/index-source.ts";
 // 1 つのキーの行は数行から数万行まで差が大きいので、キーのハッシュでファイルを分けない
 export default defineConfig({
   source: indexSource(
-    geocoderDataset(
-      process.env.SDB_FDL_URL ?? "https://data.queria.io/datasets/queria/geocoder/",
-      process.env.SDB_FDL_VERSION,
-    ),
+    geocoderDataset(process.env.SDB_FDL_FOLDER ?? "mirror", process.env.SDB_FDL_VERSION),
   ),
   schema: "address",
   indexes: {

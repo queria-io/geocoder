@@ -68,11 +68,11 @@ import { limiter, type Limiter } from "./limit";
 export type ForwardEnv = {
   DATA: R2Bucket;
   /**
-   * 表の置き場 (DATA の中のキー)。「…/」なら FDL のリポジトリで、refs/heads/main が指すバージョンを読む。
+   * 表の置き場 (DATA の中のキー)。「…/」なら FDL のデータセットで、最新のバージョンを読む。
    * 「….json」なら表ごとのファイルを並べた目録 (src/data/source.ts)
    */
   DATA_SOURCE: string;
-  /** FDL のバージョンを固定するときの ID。空なら refs/heads/main に従う */
+  /** FDL のバージョンを固定するときの番号か commit の ID。空なら最新に従う */
   DATA_PIN?: string;
   /** 応答のあとも裏の処理を続ける (ctx.waitUntil) */
   waitUntil?: (p: Promise<unknown>) => void;
@@ -171,14 +171,14 @@ const prefOf = (lgCode: string) => lgCode.slice(0, 2);
  */
 type Opener = {
   files: (stats: ForwardStats) => Files;
-  sizes: Resolved["sizes"];
+  known: Resolved["files"];
   /** 行を絞って読む表の索引を開く。無ければ Parquet から読む */
   indexed: (() => Promise<Indexed>) | null;
 };
 
-const opener = (store: Store, sizes: Resolved["sizes"], indexed: Opener["indexed"]): Opener => ({
+const opener = (store: Store, known: Resolved["files"], indexed: Opener["indexed"]): Opener => ({
   files: (stats) => ({ store, opened: new Map(), stats }),
-  sizes,
+  known,
   indexed,
 });
 
@@ -217,8 +217,8 @@ const build = async (opener: Opener, { tables }: Resolved, stats: ForwardStats):
   // 目録のファイルは大きさが分からない。問い合わせごとに大きさを問い合わせないよう、フッターと一緒に持つ
   // 読み終えた値だけを覚える (読んでいる途中の Promise を別のリクエストに渡すと、渡したリクエストが先に終わったときに決着しない)
   const bytes = new Map<string, number>();
-  const sizeOf = async (store: Store, key: string) => {
-    const known = opener.sizes[key];
+  const knownOf = async (store: Store, key: string) => {
+    const known = opener.known[key];
     if (known) return known;
     const kept = bytes.get(key);
     if (kept !== undefined) return { bytes: kept };
@@ -231,9 +231,7 @@ const build = async (opener: Opener, { tables }: Resolved, stats: ForwardStats):
     const hit = opened.get(key);
     if (hit) return hit;
     const onRead = counter(stats);
-    const p = Promise.resolve(sizeOf(store, key)).then((size) =>
-      openFile(store, key, size, { onRead, cache }),
-    );
+    const p = knownOf(store, key).then((known) => openFile(store, key, known, { onRead, cache }));
     opened.set(key, p);
     // 開けなかったファイルは覚えずに、使うときに開き直す (先に開いておくのに失敗しても、問い合わせを落とさない)
     p.catch(() => opened.delete(key));
@@ -504,7 +502,7 @@ const sourceOf = async (env: ForwardEnv): Promise<Source> => {
     resolved,
     opener: opener(
       env.CACHE ? cachedStore(store, env.CACHE) : store,
-      resolved.sizes,
+      resolved.files,
       index && (() => openIndex(index.bucket, index.manifest, indexStore(index.bucket, env.CACHE))),
     ),
     revision: index?.manifest.revision ?? null,

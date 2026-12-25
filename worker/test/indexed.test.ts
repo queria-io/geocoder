@@ -132,13 +132,16 @@ describe("SDB の索引", () => {
   it("索引を作ったバージョンの表を読む。固定したバージョンが違えば、固定したほうを読む", async () => {
     const root = "78d98fba-a18d-44e1-b572-6346196f97fb/";
     const pinned = "01a196c3-445e-72dd-a258-000000000000";
-    await env.DATA.put(`${root}fdl.json`, JSON.stringify({ fdl: "0.1" }));
-    for (const id of [manifest.version, pinned]) {
-      const record = { id, fdl: "0.1", created_at: "2026-11-01T11:04:40Z" };
-      await env.DATA.put(`${root}versions/${id}/version.json`, JSON.stringify(record));
-      await env.DATA.put(`${root}versions/${id}/tables.json`, JSON.stringify({ tables: {} }));
-    }
-    await env.DATA.put(`${root}refs/heads/main`, pinned);
+    for (const commit of [manifest.version, pinned])
+      await env.DATA.put(
+        `${root}commits/${commit}.json`,
+        JSON.stringify({
+          $schema: "https://fdl.queria.io/profiles/2/datapackage.json",
+          "fdl:commit": commit,
+          created: "2026-11-01T11:04:40Z",
+          resources: [],
+        }),
+      );
     await load();
     const { dataVersion } = await import("../src/forward");
     const on = { DATA: env.DATA, DATA_SOURCE: root };
