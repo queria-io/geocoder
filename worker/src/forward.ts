@@ -582,6 +582,18 @@ export const openBatch = async (env: ForwardEnv): Promise<Batch> => {
 export const logForward = ({ stats, cold }: Batch, addresses: number, wall_ms: number) =>
   console.log(JSON.stringify({ geocode: true, addresses, cold, wall_ms, ...stats }));
 
+/**
+ * 住所ごとの処理の種類。どの深さまで引く住所が多いかを数えるために書く。
+ * 入力した住所と、返した結果の場所 (市区町村を含む) は書かない
+ */
+const logKind = (results: readonly MatchedResult[]) =>
+  console.log(
+    JSON.stringify({
+      geocode_kind: true,
+      match_level: results[0]?.match_level ?? null,
+    }),
+  );
+
 export const geocode = async (
   /** 一括で共有する読み口。空や長すぎる住所では開かない */
   open: () => Promise<Batch>,
@@ -635,6 +647,7 @@ export const geocode = async (
       : pref && inArea(pref.p.lgCode)
         ? [atPref(prefOnly(pref.p.lgCode, pref.p.prefName), pref.p)]
         : [];
+  logKind(results);
   const postalCode = async (r: MatchedResult) =>
     r.ids.lg_code && r.ids.machiaza_id
       ? ((await town(r.ids.lg_code, r.ids.machiaza_id))?.postCode ?? null)
