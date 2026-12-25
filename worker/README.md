@@ -174,7 +174,7 @@ Squash でマージすると production に main に無いコミットができ�
 
 住所の照合で行を絞って読む表 (`town.towns`・`town.index_area`・`town.index_town_name`・`address.parcels`・`address.residential_addresses`・
 `address.index_number`・`address.index_residence_exact`) は、バインディング `INDEX` (R2) があれば
-[static-db-builder](https://github.com/queria-io/static-db-builder) (SDB) の索引から引く。今はどの環境も `INDEX` を持たない。
+[static-db-builder](https://github.com/queria-io/static-db-builder) (SDB) の索引から引く。今は stg だけが `INDEX` を持つ。
 無ければデータセットの Parquet から読む (照合の結果は同じ)。
 
 - 索引は [sdb.config.ts](sdb.config.ts) で宣言する。引くキー (市区町村コード・町字・区域など) の順に行を並べ、約 128 KiB (圧縮前) のブロックに分けて 1 ファイルにする。Worker は引くキーのブロックだけを Range で読む。どのブロックにどのキーがあるかの一覧は、isolate の起動時に読んで保持する
@@ -184,7 +184,7 @@ Squash でマージすると production に main に無いコミットができ�
 - 全国分の作成は約 20 分で、約 3 GB・21 ファイルになる。並べ替えの一時ファイルに 25 GB ほどのディスクを使う
 - 作成中は数千ファイルを何度も読み、data.queria.io の上限 (IP アドレスごとに 1 分 300 回) を超える。先に `fdl mirror` でフォルダに写し、`pnpm tsx bench/local/serve.ts <フォルダ> 8788` で返して、その URL を `SDB_FDL_URL` に渡す
 - `.github/workflows/index.yml` (手動で起動) が、写しと `pnpm deploy:index` を行う
-- `INDEX` を `cloudflare.config.ts` に足す前に、バケットを `pnpm exec cf r2 buckets create --name geocoder-index-stg --location-hint apac` で作り、索引を置く。バケットが無いままデプロイすると、デプロイがバケットを自動で作り、場所を選べない (同じ名前で作り直しても場所は変わらない)。索引が無いと Worker は住所を照合できない
+- 別の環境の `INDEX` を `cloudflare.config.ts` に足す前に、バケットを `pnpm exec cf r2 buckets create --name <バケット> --location-hint apac` で作り、索引を置く。バケットが無いままデプロイすると、デプロイがバケットを自動で作り、場所を選べない (同じ名前で作り直しても場所は変わらない)。索引が無いと Worker は住所を照合できない
 - 列や索引の設定を変えたら、`pnpm deploy:index` で書き換わる [src/sdb.generated.ts](src/sdb.generated.ts) をコミットして Worker をデプロイし、`node --import tsx scripts/make-index-fixture.mts` でテストの索引も作り直す
 
 ## 精度
