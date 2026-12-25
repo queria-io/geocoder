@@ -8,9 +8,11 @@
 WITH town AS (
     SELECT local_government_code, street_address_id, local_government_code || street_address_id AS machiaza FROM {{ ref('towns') }}
 ),
+-- 当たる小地域が無い町字も 1 行あるので、対応のある行だけを使う
 town_small_area AS (
     SELECT local_government_code || street_address_id AS machiaza, small_area_code, town_share, small_area_share
     FROM {{ ref('stg_japan_address_code_town_small_area') }}
+    WHERE small_area_code IS NOT NULL
 ),
 -- 郵便番号は、町域名が一致したもの (name)、町域が細分されていて全部同じ番号のもの (sub)、ABR の番号 (abr) だけを使う。
 -- 町域名の前方一致 (prefix) と市区町村全体の番号 (city) は使わない (town の postal_code と同じ)
