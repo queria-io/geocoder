@@ -9,7 +9,7 @@ Queria のジオコーダー。住所と座標・地域コードを相互に引�
   `.github/workflows/coverage.yml` が作り直す。直下の公開中の `address.points`・`town.towns` を読み、町字と地番の名前は直下の `macros/` (リンク) でそろえる
 - `worker/`: Cloudflare Workers の API。DuckDB もデータベースも使わない。逆引き (`/v1/reverse`) は R2 の境界 PMTiles (`include=parcel` の地番は直下のデータセットの `address.reverse_parcels`)、
   正引きは直下のデータセットの Parquet を Range で読む。住所の照合で行を絞って読む表 (町字・照合の区域・町名の索引・地番・住居表示・番号の索引) は、`INDEX` (R2) があれば
-  SDB (static-db-builder) の索引から引く (`worker/sdb.config.ts`、引く側は `worker/src/data/indexed.ts`)。索引は `.github/workflows/index.yml` が作り直し、Worker はほかの表も索引を作ったバージョンで読む
+  SDB (static-db-builder) の索引から引く (`worker/sdb.config.ts`、引く側は `worker/src/data/indexed.ts`)。索引は `.github/workflows/index.yml` で作り直し、Worker はほかの表も索引を作ったバージョンで読む
 
 改修では [DESIGN.md](DESIGN.md) の 5 つの観点（精度・処理速度・メモリ使用量・データモデル・説明可能性）で影響を確認し、PR に記載する。
 

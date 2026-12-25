@@ -1,11 +1,9 @@
 name: Index
 
 # 住所の照合で行を絞って読む表の SDB の索引 (worker/sdb.config.ts) を、公開中のバージョンから作って stg の R2 に置く。
+# バケットの作成と secrets は worker/README.md の「SDB の索引」。
 # Worker は索引と同じバージョンの表を読むので、この後に読む先が切り替わる
 on:
-  workflow_run:
-    workflows: [Apply]
-    types: [completed]
   workflow_dispatch:
 
 concurrency:
@@ -14,7 +12,6 @@ concurrency:
 
 jobs:
   index:
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 180
     permissions:
