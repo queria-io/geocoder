@@ -211,6 +211,36 @@ describe("read", () => {
   });
 });
 
+describe("旧市区町村名と同じ名前で始まる町字", () => {
+  // 新宮町は今の町の名前で、たつの市の旧町名でもある
+  const cities = [city("282294", "兵庫県", "たつの市"), city("403482", "福岡県", "新宮町")];
+  const formers = [
+    {
+      name: "新宮町",
+      town_prefix: "新宮町",
+      lg_code: "282294",
+      name_key: "",
+      pref_code: "",
+      share: 1,
+    },
+  ];
+  const areas = ["新宮町市野保", "市野保"];
+  it("一致した長さが同じなら、旧市区町村名の読み替えをしない読み方を採る", async () => {
+    const [got] = await read(
+      {
+        ...deps,
+        tree: treeOf(cities, formers),
+        locate: async (_, rest) => {
+          const hit = areas.find((x) => rest.startsWith(x));
+          return hit === undefined ? null : at(hit, "", null);
+        },
+      },
+      "兵庫県たつの市新宮町市野保",
+    );
+    expect([got?.matched_address, got?.steps]).toEqual(["兵庫県たつの市新宮町市野保", []]);
+  });
+});
+
 describe("citiesUndecided", () => {
   it("市区町村名が無いか、都道府県までしか書かれていない住所だけ true", () => {
     expect(citiesUndecided(tree, "本町1-1")).toBe(true);

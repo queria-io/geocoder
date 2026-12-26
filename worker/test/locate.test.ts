@@ -663,6 +663,79 @@ describe("丁目を省いた大字・町", () => {
   });
 });
 
+describe("自前の点の無い町字", () => {
+  const derived = (r: MatchAreaRow): MatchAreaRow => ({ ...r, own_point: false });
+  const index = cityIndex([
+    area(1, "中", "0001000", [140, 36]),
+    derived(area(2, "中貫町", "0002000", [140.1, 36.1])),
+    area(3, "中貫町南原", "0002101", null),
+    area(4, "青葉台", "0003000", null),
+    area(5, "中貫町北山", null, null),
+  ]);
+  const at = (rest: string) => locate(norm(rest, true), index.areas, () => EMPTY_NUMBERS);
+
+  it("ほかの点から求めた点があれば、名前の頭が同じ別の町字の自前の点より先に使う", () =>
+    expect(at("中貫町")).toMatchObject({
+      area: "中貫町",
+      point: [140.1, 36.1],
+      via: { own: false },
+    }));
+  it("点が無ければ、町字はそのままにして、名前の頭が一致する最も長い区域の点を使う", () =>
+    expect(at("中貫町字南原")).toMatchObject({
+      machiazaId: "0002101",
+      point: [140.1, 36.1],
+      rest: "-",
+      via: { own: false },
+    }));
+  it("どこにも点が無くても、町字まで照合する", () =>
+    expect(at("青葉台")).toMatchObject({ machiazaId: "0003000", point: null }));
+  it("町字に結び付かない区域は、点を取った区域までの照合にし、残りの名前を照合できなかった部分に残す", () =>
+    expect(at("中貫町字北山")).toMatchObject({ area: "中貫町", rest: "北山-" }));
+
+  it("答えの座標の段は、点を取った段にする", async () => {
+    const town = (machiazaId: string, oazaCho: string, koaza: string | null) =>
+      ({ machiazaId, oazaCho, koaza, chome: null }) as BasicResult;
+    const deps: LocateDeps = {
+      index: async () => index,
+      numbers: async () => [],
+      rsdt: async () => [],
+      parcels: async () => [],
+      town: async (_, id) =>
+        id === "0003000" ? town(id, "青葉台", null) : town(id, "中貫町", "字南原"),
+      city: () => ({
+        lgCode: "011011",
+        pref: "茨城県",
+        county: null,
+        city: "つくば市",
+        ward: null,
+        lon: 141,
+        lat: 37,
+      }),
+    };
+    const r: MatchedResult = {
+      matched_address: "茨城県つくば市",
+      unmatched_address: null,
+      match_level: "city",
+      score: 1,
+      ids: { ...emptyIDs(), lg_code: "011011" },
+      structured_address: { ...emptySA(), pref: "茨城県", city: "つくば市" },
+      coordinates: null,
+      machiaza: emptyMachiaza(),
+    };
+    const answer = async (address: string) => {
+      const [x] = await withLocated(r, address, deps);
+      return [x.match_level, x.coordinate_level, x.coordinates, x.evidence_point?.point_type];
+    };
+    expect(await answer("つくば市中貫町字南原")).toEqual([
+      "machiaza_detail",
+      "machiaza",
+      [140.1, 36.1],
+      "machiaza_derived",
+    ]);
+    expect(await answer("つくば市青葉台")).toEqual(["machiaza", "city", [141, 37], "city"]);
+  });
+});
+
 describe("推定位置 (estimated_parcels) の地番の点", () => {
   // 住居表示を実施していない町字。ABR の地番の表に「45-11」の行はあるが点が無く、推定位置の点だけがある
   const parcel = {
