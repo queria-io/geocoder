@@ -158,8 +158,18 @@ export const CHOME = "=";
 const CHOME_AFTER_DIGIT = /(?<=[0-9])(丁目|町目)/g;
 const AROUND_CHOME = /-*=-*/g;
 
+/**
+ * norm で変わりうる字。漢字・かな・「/」のうち、下の置き換えのどれにも掛からない字だけの名前は、調べずにそのまま返す
+ * (地名の多くがこれに当たる)。置き換えの規則を足すときは、掛かる字をここにも足す
+ */
+const MAY_CHANGE = new RegExp(
+  `[^/一-鿿ぁ-んァ-ン]|[〇一二三四五六七八九十百千甲乙丙丁字のノケガがツッ之${[...FOLDS.keys()].join("")}]`,
+  "u",
+);
+
 export const norm = (s: string | null | undefined, markChome = false): string => {
   if (!s) return "";
+  if (!MAY_CHANGE.test(s)) return s;
   const t = foldVariants(s.normalize("NFKC").replace(/\s+/g, ""))
     .replace(/[ヶヵ]/g, "ケ")
     // 数字の間のカタカナの長音は「-」と読む (「1ー2」)
