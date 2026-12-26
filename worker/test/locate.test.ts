@@ -30,6 +30,13 @@ describe("norm", () => {
     expect(norm("下鶯野")).toBe(norm("下鴬野"));
     expect(norm("弥富通")).toBe(norm("彌富通"));
   });
+  it("形の似た誤字は正しい字と同じにそろえる", () => {
+    expect(norm("鍛治町")).toBe(norm("鍛冶町"));
+    expect(norm("祗園町")).toBe(norm("祇園町"));
+    expect(norm("高輸")).toBe(norm("高輪"));
+    expect(norm("挾間町")).toBe(norm("狭間町"));
+    expect(norm("荻町")).not.toBe(norm("萩町"));
+  });
   it("漢数字の間の「の」は区切り", () => expect(norm("本町三の五")).toBe("本町3-5"));
   it("住所では丁目に印を付けられる", () =>
     expect(norm("松戸字三丁目１７９１番１", true)).toBe("松戸3=1791-1"));
