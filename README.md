@@ -163,7 +163,7 @@ API のバージョンは、仕様書の `info.version` と GeoJSON の `result_
 
 ## セルフホスト
 
-自分の Cloudflare アカウントの Worker として、同じ API を動かせる。API は、自分の R2 バケットにコピーしたデータを読む。data.queria.io から取るのはコピーするときだけで、API を呼ぶたびには取らない。Node.js・pnpm・[uv](https://docs.astral.sh/uv/) が要る。
+自分の Cloudflare アカウントの Worker として、同じ API を動かせる。API は、自分の R2 バケットにコピーしたデータを読む。data.queria.io から取るのはコピーするときだけで、API を呼ぶたびには取らない。Node.js・pnpm・[`fdl` コマンド](https://github.com/queria-io/fdl/releases/tag/cli-v2.0.0-alpha.5)（2.0.0-alpha.5 以降、Linux x86_64 と Apple シリコンの Mac。展開して PATH の通ったフォルダに置く）が要る。
 
 Workers の[有料プラン](https://developers.cloudflare.com/workers/platform/pricing/)（月 5 ドル）が要る。住所の照合は 1 回に数百 ms〜2 秒ほどの CPU 時間を使うので、無料プランの上限（1 回 10 ms）を超え、多くのリクエストがエラー（1102）になる。R2 には約 7 GB を置くので、保管料もかかる。
 
@@ -183,6 +183,7 @@ pnpm exec cf r2 buckets create --name geocoder-data --location-hint apac
 export AWS_ENDPOINT_URL=https://<アカウント ID>.r2.cloudflarestorage.com
 export AWS_ACCESS_KEY_ID=…
 export AWS_SECRET_ACCESS_KEY=…
+export AWS_REGION=auto
 ```
 
 住所のテーブルと境界タイルをバケットにコピーして、デプロイする。
@@ -198,7 +199,7 @@ pnpm self-host
 `https://geocoder.<アカウントのサブドメイン>.workers.dev` で API が動く。設定は [`worker/cloudflare.config.ts`](https://github.com/queria-io/geocoder/blob/main/worker/cloudflare.config.ts) の `self-host` にある。
 
 - `pnpm mirror` は [`fdl mirror`](https://fdl.queria.io/reference/cli#fdl-mirror) で、`https://data.queria.io/datasets/queria/geocoder/` の今のバージョンを `s3://geocoder-data/datasets/queria/geocoder/` にコピーする。コピーしたバージョンのテーブルは、データセットのバージョンが変わるまで同じ。バケット名を変えるときは `R2_BUCKET` に入れ、`cloudflare.config.ts` の `self-host` のバケット名も合わせる
-- データの更新は月に 1 回ほど（Queria の更新に合わせる）。最新のデータにするときは `pnpm mirror` をもう一度実行する。コピー済みのファイルは飛ばすので、新しいファイルだけをコピーする。自分でデータを更新するので、API を呼ぶときに Queria のサーバーは使わず、Queria への料金もかからない。`pnpm mirror --prune` で、今のバージョンが使わない古いファイルをバケットから消せる
+- データの更新は月に 1 回ほど（Queria の更新に合わせる）。最新のデータにするときは `pnpm mirror` をもう一度実行する。コピー済みのファイルは飛ばすので、新しいファイルだけをコピーする。自分でデータを更新するので、API を呼ぶときに Queria のサーバーは使わず、Queria への料金もかからない。コピー先に FDL v1 のデータセットが残っているとコピーは止まるので、`datasets/queria/geocoder/` を空にしてから実行する
 - `pnpm mirror` は data.queria.io への要求を 1 分に 200 回までに間引くので、トークンなしの上限（IP アドレスごとに 1 分 300 回）の中でコピーできる。最初のコピーは約 4,900 ファイル・約 7 GB で、1 時間ほどかかる。読み込みが途中で止まったファイルは何度か取り直す。それでも止まったら、もう一度実行すれば続きからコピーする
 - 境界タイルは設定の `BOUNDARY_TILES_FILE` が指すファイルに固定される。新しい境界を使うときは、`worker/cloudflare.config.ts` の値を書き換え、そのファイルを同じ手順でバケットに置いてデプロイし直す
 - API キーの照合と回数の上限は付けていない。外に公開するときは、Cloudflare の WAF のレート制限などで上限をかける

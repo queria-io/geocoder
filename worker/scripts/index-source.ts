@@ -1,3 +1,7 @@
+import { join } from "node:path";
+
+import { open, tableFiles } from "@queria-io/fdl";
+import { fileStore } from "@queria-io/fdl/node";
 import { describeSource, type SourcePlugin, type SourceTable } from "static-db-builder/build";
 
 import { PARCEL_GROUPS } from "../src/data/parcel-groups.ts";
@@ -55,6 +59,39 @@ const VIEWS: Record<string, View> = {
     columns: "name_key, name, local_government_code, chome, small_administrative_unit, numbers",
   },
 };
+
+const quote = (text: string) => `'${text.replaceAll("'", "''")}'`;
+
+/**
+ * fdl mirror で folder に写したデータセットの、1 つのバージョンを開く。
+ *
+ * SDB の fdl() は使わない。索引の作成は数千ファイルを何度も読み、data.queria.io の上限 (1 分 300 回) を超えるので、
+ * 写したファイルを直接読む
+ */
+export const geocoderDataset = (folder: string, version?: string): SourcePlugin => ({
+  async snapshot({ db }) {
+    const found = await open(fileStore(folder), version);
+    await db.run("attach ':memory:' as geocoder");
+    for (const table of new Set(Object.values(VIEWS).map(({ from }) => from))) {
+      const files = tableFiles(found, table);
+      if (!files?.length) throw new Error(`${table} がありません`);
+      if (files.some((f) => f.deletes)) throw new Error(`${table} に削除ファイルがあります`);
+      const paths = files.map((f) => quote(join(folder, f.key))).join(", ");
+      await db.run(`create schema if not exists geocoder.${table.split(".")[0]}`);
+      await db.run(
+        `create view geocoder.${table} as select * from read_parquet([${paths}], hive_partitioning = false)`,
+      );
+    }
+    const relation = "geocoder.address.parcels";
+    const parcels = { relation, schema: await describeSource(db, relation), stored: true };
+    return {
+      version: found.commit,
+      createdAt: found.created,
+      primary: "parcels",
+      tables: { parcels },
+    };
+  },
+});
 
 /**
  * データセットの表から、索引に入れる列だけを読む。SDB は表を一時領域に写してから索引を作るので、使わない列を先に
