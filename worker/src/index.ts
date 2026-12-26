@@ -84,7 +84,7 @@ import {
   PUBLIC_LEVELS,
   PUBLIC_POINT_TYPES,
 } from "./public";
-import { type Level, resolveAreas, type TilePoint } from "./lookup";
+import { areaAt, type Level, resolveAreas, type TilePoint } from "./lookup";
 import { parcelMesh } from "./reverse_parcel";
 import { emptyIDs, emptyMachiaza, emptySA, type MatchedResult } from "./address";
 import { tryCatchAsync } from "./result";
@@ -295,11 +295,11 @@ const ReverseResult = z
     local_government_code: z
       .string()
       .nullable()
-      .openapi({ description: "全国地方公共団体コード (6 桁、検査数字つき)" }),
-    small_area_code: z
-      .string()
-      .nullable()
-      .openapi({ description: "国勢調査の小地域コード。ABR の町字ではない" }),
+      .openapi({ description: "今の市区町村の全国地方公共団体コード (6 桁、検査数字つき)" }),
+    small_area_code: z.string().nullable().openapi({
+      description:
+        "国勢調査 (令和 2 年) の小地域コード。ABR の町字ではない。頭 5 桁は調査の年の市区町村で、そのあとに再編された市区町村 (2024 年の浜松市の区) では local_government_code と違う",
+    }),
     match_level: Level.openapi({
       description: "点が実際に入った区画の階層。どこにも入らなければ null",
     }),
@@ -394,6 +394,10 @@ const reverse = async (
       version: versionOf(env.BOUNDARY_TILES_FILE),
       attribution: [
         ...(level === null ? [] : [ATTRIBUTION[level]]),
+        // 小地域のコードと違う市区町村は、市区町村の境界から取っている
+        ...(level === "small_area" && !estat_small_area_code?.startsWith(city_code ?? "")
+          ? [ATTRIBUTION.city]
+          : []),
         ...(address ? [ABR_ATTRIBUTION] : []),
         ...(parcel ? [PARCEL_MATCH_ATTRIBUTION] : []),
       ].join(" / "),
@@ -896,8 +900,7 @@ const NO_EXTRAS: Extras = {
 const smallAreaOf = async (env: Env, r: MatchedResult) =>
   r.coordinates === null
     ? null
-    : (await resolveAreas(r.coordinates[0], r.coordinates[1], readTileOf(env)))
-        .estat_small_area_code;
+    : areaAt("small_area", r.coordinates[0], r.coordinates[1], readTileOf(env));
 
 /** 1 つの住所を当てて、頼まれた項目のための値も引く */
 const answer = async (

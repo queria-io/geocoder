@@ -72,6 +72,8 @@ GET /v1/reverse?latitude=35.6812&longitude=139.7671
 
 - `small_area_code` は国勢調査の小地域 (KEY_CODE) で、住所の町字 (`street_address_id`) とは別のもの。
   町字との対応は japan_address_code の town_small_areas
+- `local_government_code` は今の市区町村。小地域は令和 2 年の区域なので、そのあとに再編された市区町村 (2024 年の浜松市の区) では
+  `small_area_code` の頭 5 桁と違う。小地域の市区町村が今の境界に無いときは、点が入る今の市区町村を返す
 - `match_level` は点が実際に入った区画の階層 (`small_area`・`city`・`prefecture`)。どこにも入らなければ `null`
 - `include=codes` で都道府県・市区町村コードと地域メッシュを足す
 - `include=address` で近くの住所を足す。市区町村の町字の代表点から近い 3 つを選び、その町字の街区・住居の点まで寄せる
