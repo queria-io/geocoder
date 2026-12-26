@@ -27,6 +27,8 @@ export type NumberPoint = {
   pointType: string;
   source: string;
   parts: readonly string[];
+  /** 街区符号の無い住居番号か (道路の名前に号だけを振った町字)。parts は住居番号から始まる */
+  noBlock?: true;
   /** 番号に自前の点が無く、親の番号 (「45-11」の「45」) の点を使ったときの、その親の番号の点 */
   parent?: NumberPoint;
 };
@@ -80,7 +82,7 @@ export type Via = {
 
 // 枝番は数字のほか、「イ」「ロ」で始まるもの (「5117-ロ1」「4366-イ」) も読む。後ろに数字か片仮名が続くものは別の枝番か建物名なので読まない (「ロ12マンション」を「ロ1」と読まない)
 const NUM =
-  /^-?([甲乙丙丁]?[0-9]+[甲乙丙丁]?)(?:-([甲乙丙丁]?[0-9]+|[イロ][0-9]*(?![0-9ァ-ヺ])))?(?:-([0-9]+))?/;
+  /^[- ]?([甲乙丙丁]?[0-9]+[甲乙丙丁]?)(?:-([甲乙丙丁]?[0-9]+|[イロ][0-9]*(?![0-9ァ-ヺ])))?(?:-([0-9]+))?/;
 
 /**
  * 建物名とみる文字。英字か、2 字以上続く片仮名で後ろに漢字が続かないもの (「グランドハイツ」「コーポ」)。
@@ -141,7 +143,7 @@ const options = (
     // 2 つ目より後ろに丁目と書かれた数字があれば、その手前までを番号にする (「10-3丁目5」は 10)
     const read = marked.slice(e + skipped, e + skipped + m[0].length + 1);
     const chomeAt = read.indexOf(CHOME);
-    const head = chomeAt < 0 ? null : read.slice(0, chomeAt).replace(/^-/, "");
+    const head = chomeAt < 0 ? null : read.slice(0, chomeAt).replace(/^[- ]/, "");
     const parts = m
       .slice(1)
       .filter((x): x is string => x !== undefined)
@@ -197,7 +199,7 @@ const options = (
             area: kk,
             machiazaId: hit.machiazaId ?? areas.get(kk)?.machiazaId ?? null,
             number: hit,
-            rest: dropped + t.slice(skipped + (m[0].startsWith("-") ? 1 : 0) + found.key.length),
+            rest: dropped + t.slice(skipped + (/^[- ]/.test(m[0]) ? 1 : 0) + found.key.length),
             via: {
               start: s,
               skipped: t.slice(0, skipped),

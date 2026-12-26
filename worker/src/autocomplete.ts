@@ -6,8 +6,8 @@ import type { CityRow, PrefRow } from "./repository/types";
 import type { ParcelRow } from "./repository/parcel";
 import type { RsdtdspRow } from "./repository/rsdtdsp";
 import type { BasicResult } from "./repository/types";
-import { foldVariants, kanjiNumerals } from "./locate/norm";
-import { keysOf, numeralsOf, townNameOf, type TownNameRow } from "./names";
+import { dropSpaces, foldVariants, kanjiNumerals } from "./locate/norm";
+import { keysOf, townNameOf, type TownNameRow } from "./names";
 
 export const LEVELS = ["pref", "city", "machiaza", "block", "parcel"] as const;
 export type Level = (typeof LEVELS)[number];
@@ -51,9 +51,9 @@ const nameKey = (s: string): string => s.replace(/[ヶヵ]/g, "ケ");
 const dashes = (s: string): string =>
   s.replace(/[‐‑‒–—―−─━➖﹣－⁻₋⁃〜〰]/g, "-").replace(/(?<=\d)[ーｰ](?=\d)/g, "-");
 
-/** 入力を正規化する。全角の英数字は半角、ダッシュの異体は -、小さい「ヶ」は「ケ」、空白と頭の郵便番号は外す */
+/** 入力を正規化する。全角の英数字は半角、ダッシュの異体は -、小さい「ヶ」は「ケ」、頭の郵便番号と、数字の間でない空白は外す */
 export const normalizeInput = (s: string): string =>
-  nameKey(dashes(s.normalize("NFKC").replace(/\s+/g, "")).replace(/^〒?\d{3}-?\d{4}/, ""));
+  nameKey(dashes(dropSpaces(s.normalize("NFKC"))).replace(/^〒?\d{3}[- ]?\d{4} ?/, ""));
 
 const toKatakana = (s: string): string =>
   s.replace(/\p{Script=Hiragana}/gu, (c) => String.fromCodePoint((c.codePointAt(0) ?? 0) + 0x60));
@@ -213,7 +213,7 @@ const numberSuggestions = async (
  * 番地の後にも書いてあれば、番地の「1」を exact で返す。番号でなければ null
  */
 const typedNumber = (after: string): { typed: string; exact: boolean } | null => {
-  const m = /^-?(\d*)(?:番地?|-)?/.exec(after);
+  const m = /^[- ]?(\d*)(?:番地?|-)?/.exec(after);
   if (m === null) return null;
   if (m[0].length === after.length) return { typed: m[1], exact: false };
   return m[1] !== "" ? { typed: m[1], exact: true } : null;
@@ -297,14 +297,16 @@ const withoutCity = async (
   limit: number,
   maxLevel?: MaxLevel,
 ): Promise<Suggestion[]> => {
-  const name = numeralsOf(townNameOf(rest));
+  const name = townNameOf(rest);
   if (name === "") return [];
   const rows = (await Promise.all(keysOf(name).map(deps.townNames))).flat();
+  const key = prefixKey(name);
   const lgCodes = new Set(
     rows
       .filter((row) => {
-        const n = numeralsOf(row.name);
-        return name.startsWith(n) || n.startsWith(name);
+        const n = prefixKey(row.name);
+        // 書きかけの漢数字は変換すると頭が変わるので、変換前の名前とも照合する
+        return key.startsWith(n) || n.startsWith(key) || row.name.startsWith(name);
       })
       .map((row) => row.lg_code),
   );

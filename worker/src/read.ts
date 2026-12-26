@@ -265,7 +265,7 @@ const townHits = async (
       !(deps.allow?.(r.lg_code) ?? true)
     )
       return [];
-    const n = /^-?([0-9]+)/.exec(plain.slice(name.length))?.[1];
+    const n = /^[- ]?([0-9]+)/.exec(plain.slice(name.length))?.[1];
     return [
       {
         code: r.lg_code,
@@ -423,7 +423,7 @@ export const read = async (deps: ReadDeps, address: string): Promise<MatchedResu
   if (!tried.some((t) => t.found !== null && t.head.codes?.size === 1) && !toNumber() && last) {
     const rest = a.slice(last.end);
     // 正規化で漢数字も数字になるので、名前の中の数字 (「四条通」の 4) ではなく、区切りか末尾が続く数字を番号とみる
-    const digit = rest.search(/[0-9]+(?=[-=]|$)/);
+    const digit = rest.search(/[0-9]+(?=[-= ]|$)/);
     const before = digit < 0 ? rest : rest.slice(0, digit);
     const at = [...before.matchAll(KYOTO_STREET_END)].map((m) => m.index + m[0].length);
     const found = await Promise.all(

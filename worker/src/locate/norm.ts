@@ -128,6 +128,14 @@ const FOLD_CHARS = new RegExp(`[${[...FOLDS.keys()].join("")}]`, "gu");
 /** Folds variant, old-form, simplified, radical and commonly mistaken kanji into the common form */
 export const foldVariants = (s: string): string => s.replace(FOLD_CHARS, (c) => FOLDS.get(c) ?? c);
 
+/** The characters foldVariants turns into the same character as c, and c itself */
+export const variantsOf = (c: string): string[] => {
+  const common = foldVariants(c);
+  return [
+    ...new Set([c, common, ...[...FOLDS].flatMap(([from, to]) => (to === common ? [from] : []))]),
+  ];
+};
+
 /** 漢数字の並びを算用数字に。位取り (「二〇」) と単位 (「二十」) の両方を読む */
 const kanjiNumber = (s: string): string => {
   const { total, cur } = [...s].reduce(
@@ -142,13 +150,30 @@ const kanjiNumber = (s: string): string => {
 
 const KANJI_RUN = /[〇一二三四五六七八九十百千]+/g;
 
+const NUMERAL = /[0-9〇一二三四五六七八九十百千]/;
+
+/**
+ * Removes spaces, but keeps one between two numbers: "1-3 5階" is the number 1-3 and the floor 5, not 1-35.
+ * Reading a number stops at the space
+ */
+export const dropSpaces = (s: string): string =>
+  s
+    .trim()
+    .replace(/\s+/g, (space: string, at: number, all: string) =>
+      NUMERAL.test(all[at - 1]) && NUMERAL.test(all[at + space.length]) ? " " : "",
+    );
+
 /** Turns every run of kanji numerals into Arabic digits */
 export const kanjiNumerals = (s: string): string => s.replace(KANJI_RUN, kanjiNumber);
+// 番号の間の「ノ」「之」は「の」と同じ区切り (「12番地ノ3」)
+const NO_BETWEEN_NUMBERS = /(?<=[0-9](?:番地?)?)[ノ之](?=[0-9])/g;
 // 「=」も区切りとして読む。「=」は丁目の印 (CHOME) に使うので、住所に書かれた「=」「＝」を印として読まない
-const DASH = /[-‐‑–—―−ー－ｰ﹣=]/g;
+const DASH = /[-‐‑‒–—―−─━ー－ｰ﹣=]/g;
 const SEP_AFTER_DIGIT =
   /(?<=[0-9甲乙丙丁])(丁目|丁|番地の|番地|番の|番|号|の|地割|街区|区|字|町目)/g;
-const OPTIONAL = /(?<=[一-鿿々〆])[ノのケヶヵガがツッ之](?=[一-鿿々〆])/g;
+/** 漢字の間にあれば照合で省く字。町名の索引は「ヶ」「ヵ」を「ケ」にして持つ (names.ts) */
+export const OPTIONAL_LETTERS = "ノのケヶヵガがツッ之";
+const OPTIONAL = new RegExp(`(?<=[一-鿿々〆])[${OPTIONAL_LETTERS}](?=[一-鿿々〆])`, "g");
 
 /**
  * 住所の「丁目」の印。照合の前に住所の残りだけ norm(…, true) で「丁目」「町目」をこの字にし、区域の名前は「-」として引く。
@@ -163,14 +188,14 @@ const AROUND_CHOME = /-*=-*/g;
  * (地名の多くがこれに当たる)。置き換えの規則を足すときは、掛かる字をここにも足す
  */
 const MAY_CHANGE = new RegExp(
-  `[^/一-鿿ぁ-んァ-ン]|[〇一二三四五六七八九十百千甲乙丙丁字のノケガがツッ之${[...FOLDS.keys()].join("")}]`,
+  `[^/一-鿿ぁ-んァ-ン]|[〇一二三四五六七八九十百千甲乙丙丁字${OPTIONAL_LETTERS}${[...FOLDS.keys()].join("")}]`,
   "u",
 );
 
 export const norm = (s: string | null | undefined, markChome = false): string => {
   if (!s) return "";
   if (!MAY_CHANGE.test(s)) return s;
-  const t = foldVariants(s.normalize("NFKC").replace(/\s+/g, ""))
+  const t = foldVariants(dropSpaces(s.normalize("NFKC")))
     .replace(/[ヶヵ]/g, "ケ")
     // 数字の間のカタカナの長音は「-」と読む (「1ー2」)
     .replace(/(?<=[0-9〇一二三四五六七八九十])[ーｰ](?=[0-9〇一二三四五六七八九十])/g, "-")
@@ -181,6 +206,7 @@ export const norm = (s: string | null | undefined, markChome = false): string =>
     .replace(/大字|小字/g, "")
     .replace(/(?<![0-9甲乙丙丁])字/g, "")
     .replace(/第(?=[0-9])/g, "")
+    .replace(NO_BETWEEN_NUMBERS, "の")
     .replace(DASH, "-");
   return (markChome ? t.replace(CHOME_AFTER_DIGIT, CHOME) : t)
     .replace(SEP_AFTER_DIGIT, "-")

@@ -139,6 +139,7 @@ const toResult = async (
     prc_id: n?.ids?.prc_id ?? null,
   };
   const parts = n?.parts ?? [];
+  const [block, residence, branch] = n?.noBlock ? [null, ...parts] : parts;
   const sa = {
     ...r.structured_address,
     kyoto_st: town?.kyotoSt ?? null,
@@ -146,16 +147,16 @@ const toResult = async (
     chome: town?.chome ?? null,
     koaza: town?.koaza ?? null,
     machiaza_dist: town?.machiazaDist ?? null,
-    blk_num: residential ? (parts[0] ?? null) : null,
-    rsdt_num: residential ? (parts[1] ?? null) : null,
-    rsdt_num2: residential ? (parts[2] ?? null) : null,
+    blk_num: residential ? (block ?? null) : null,
+    rsdt_num: residential ? (residence ?? null) : null,
+    rsdt_num2: residential ? (branch ?? null) : null,
     prc_num1: residential ? null : (parts[0] ?? null),
     prc_num2: residential ? null : (parts[1] ?? null),
     prc_num3: residential ? null : (parts[2] ?? null),
   };
   // 番号索引からの住居番号も住所の照合段は号まで。ABR に無い ID は null のまま。
   const level = n?.pointType === "rsdt" ? "rsdtdsp_rsdt" : matchLevelOf(ids);
-  const rest = (town === null ? whole : found.rest).replace(/^-+|-+$/g, "");
+  const rest = (town === null ? whole : found.rest).replace(/^[- ]+|[- ]+$/g, "");
   const point = found.number;
   return {
     ...r,
@@ -274,7 +275,7 @@ export const resultOf = async (
   deps: LocateDeps,
 ): Promise<MatchedResult[]> => {
   const plain = rest.replaceAll(CHOME, "-");
-  if (found === null) return [atCity(r, deps.city(lgCode), plain.replace(/^-+|-+$/g, ""))];
+  if (found === null) return [atCity(r, deps.city(lgCode), plain.replace(/^[- ]+|[- ]+$/g, ""))];
   const index = await deps.index(lgCode);
   const all = [found, ...(found.others ?? [])].map((f) => withTown(f, index));
   const results = await Promise.all(
@@ -325,7 +326,7 @@ export const withLocated = async (
   const found = await kept;
   // 照合できなかった部分には丁目の印を残さない
   const plain = rest.replaceAll(CHOME, "-");
-  if (found === null) return [atCity(r, city, plain.replace(/^-+|-+$/g, ""))];
+  if (found === null) return [atCity(r, city, plain.replace(/^[- ]+|[- ]+$/g, ""))];
   const all = [found, ...(found.others ?? [])].map((f) => withTown(f, index));
   const results = await Promise.all(
     all.map((f) => toResult(r, f, deps, lgCode, plain, index.areas.get(f.area)?.name ?? null)),
