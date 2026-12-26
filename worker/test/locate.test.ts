@@ -58,6 +58,15 @@ describe("norm", () => {
     expect(norm("松戸字三丁目１７９１番１", true)).toBe("松戸3=1791-1"));
   it("住所に書かれた「=」は丁目の印にしない", () =>
     expect(norm("本町１＝２", true)).toBe("本町1-2"));
+  it("数字の間の「ノ」「之」と罫線は、「の」やハイフンと同じ区切り", () => {
+    expect(norm("本町１２番地ノ３")).toBe("本町12-3");
+    expect(norm("本町12番ノ3")).toBe("本町12-3");
+    expect(norm("本町12ノ3")).toBe("本町12-3");
+    expect(norm("本町12番地之3")).toBe("本町12-3");
+    expect(norm("本町12─3")).toBe("本町12-3");
+    expect(norm("本町12━3")).toBe("本町12-3");
+    expect(norm("本町12‒3")).toBe("本町12-3");
+  });
   it("番号の部分をつなぐ", () => expect(numberKey(["12", null, "３"])).toBe("12-3"));
 });
 

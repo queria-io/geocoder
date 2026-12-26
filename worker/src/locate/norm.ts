@@ -157,8 +157,10 @@ export const dropSpaces = (s: string): string =>
 
 /** Turns every run of kanji numerals into Arabic digits */
 export const kanjiNumerals = (s: string): string => s.replace(KANJI_RUN, kanjiNumber);
+// 番号の間の「ノ」「之」は「の」と同じ区切り (「12番地ノ3」)
+const NO_BETWEEN_NUMBERS = /(?<=[0-9](?:番地?)?)[ノ之](?=[0-9])/g;
 // 「=」も区切りとして読む。「=」は丁目の印 (CHOME) に使うので、住所に書かれた「=」「＝」を印として読まない
-const DASH = /[-‐‑–—―−ー－ｰ﹣=]/g;
+const DASH = /[-‐‑‒–—―−─━ー－ｰ﹣=]/g;
 const SEP_AFTER_DIGIT =
   /(?<=[0-9甲乙丙丁])(丁目|丁|番地の|番地|番の|番|号|の|地割|街区|区|字|町目)/g;
 const OPTIONAL = /(?<=[一-鿿々〆])[ノのケヶヵガがツッ之](?=[一-鿿々〆])/g;
@@ -194,6 +196,7 @@ export const norm = (s: string | null | undefined, markChome = false): string =>
     .replace(/大字|小字/g, "")
     .replace(/(?<![0-9甲乙丙丁])字/g, "")
     .replace(/第(?=[0-9])/g, "")
+    .replace(NO_BETWEEN_NUMBERS, "の")
     .replace(DASH, "-");
   return (markChome ? t.replace(CHOME_AFTER_DIGIT, CHOME) : t)
     .replace(SEP_AFTER_DIGIT, "-")
