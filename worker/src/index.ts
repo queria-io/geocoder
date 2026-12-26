@@ -409,7 +409,10 @@ const invalidMessage = (issues: readonly Issue[], path: string): string => {
     return `Pass rows as an array of 1 to ${REGROUP_MAX} pairs of code (a string) and values (numbers or null)`;
   }
   if (path.startsWith("/v1/codes/")) return CODES_PARAM_ERROR;
-  if (path.endsWith("/batch") && (at("address") || at("addresses"))) {
+  if (at("include")) return "Pass include once, as names separated by commas";
+  // JSON の本文がオブジェクトでなければ、誤りの場所は空になる
+  const notObject = issues.some((i) => i.path.length === 0);
+  if (path.endsWith("/batch") && (notObject || at("address") || at("addresses"))) {
     return `Pass 1 to ${BATCH_MAX} addresses (POST: an addresses array, GET: address repeated)`;
   }
   if (at("address")) return "Pass address of 1 to 100 characters";
