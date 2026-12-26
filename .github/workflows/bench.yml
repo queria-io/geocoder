@@ -2,15 +2,16 @@ name: Bench
 
 # 正引きのベンチマーク: 地価公示・指定避難所・介護サービス事業所の住所を本番の API に送り、
 # 照合レベルと座標の誤差を表にする。表はジョブの Summary に、1 件ごとの結果は Artifact に残す。
-# 本番の結果が変わるのは Worker のデプロイとデータの Sync のときだけなので、そのときだけ実行する。
+# 本番の結果が変わるのは、Worker を本番に出したとき (production への push) と、データの更新のあとに索引を
+# 置いたとき (Index) だけなので、そのときだけ実行する。Worker は索引と同じバージョンのデータを読む。
 # PR の精度チェック (accuracy.yml) はこの結果を使わない
 on:
   push:
-    branches: [main]
+    branches: [production]
     paths:
       - "worker/**"
   workflow_run:
-    workflows: [Apply]
+    workflows: [Index]
     types: [completed]
   workflow_dispatch:
 
@@ -62,9 +63,9 @@ jobs:
           done
           echo "::error::Workers Builds が 20 分で終わらなかった"
           exit 1
-      - name: Sync の後は Worker が新しいバージョンを読むまで待つ
+      - name: Index の後は Worker が新しいバージョンを読むまで待つ
         if: github.event_name == 'workflow_run'
-        run: sleep 360 # Worker は refs と tables.json を 5 分キャッシュする
+        run: sleep 120 # Worker は使用中の索引を 1 分ごとに確かめる
       - name: 本番に住所を送って評価する
         env:
           # 25 件まとめは 1 回の CPU が上限に当たりやすい。5 件ずつ 4 本並べる
