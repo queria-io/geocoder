@@ -2,7 +2,8 @@
 //   1. 住所と木の名前の両方に同じ正規化 (locate/norm.ts) を当て、文字列の一致で引く
 //   2. 住所を頭から読み、木を上から下へたどる。どの階層も省いてよい (省いた上の階層は下の名前から決まる)。
 //      旧市区町村名・旧区名は今の市区町村の別名として木に載せる
-//   3. 木に無い文字は読み飛ばしてよい。今の都道府県・郡・市区町村の名前を含む文字は読み飛ばさない
+//   3. 木に無い文字は読み飛ばしてよい。今の都道府県・郡・市区町村の名前を含む文字は読み飛ばさない。
+//      市区町村が決まらないときに町名から探す市区町村では、これらの名前の途中までを町名と読まない (「青森県」の「青森」)
 //   4. 読み方が複数あれば、一致した文字数の多いもの、読み飛ばしの少ないもの、細かい階層まで読めたもの、点の優先順の高いもの、
 //      人口の多い市区町村の順に採る。一致した文字数・読み飛ばし・階層が同じで市区町村だけが違う読み方は、全部を候補として
 //      人口の多い順に返す (点の優先順は出典の違いで、住所がどの市区町村を指すかは決めない)
@@ -129,6 +130,15 @@ type Head = {
 const stepOf = (tree: Tree, name: string): Step[] =>
   tree.current.has(name) ? [] : tree.renamed.has(name) ? ["renamed_ward"] : ["former_city"];
 
+/**
+ * 住所の残り s の頭の len 文字の町名が、そこに書かれた今の都道府県・郡・市区町村の名前の途中で終わるか
+ * (「青森県…」を、大分県宇佐市の「大字青森」と読む)
+ */
+const cutsName = (tree: Tree, s: string, len: number) =>
+  Array.from({ length: Math.max(0, Math.min(s.length, tree.longest) - len) }, (_, i) =>
+    s.slice(0, len + i + 1),
+  ).some((x) => tree.current.has(x));
+
 const intersect = (a: ReadonlySet<string> | null, b: ReadonlySet<string>) =>
   a === null ? b : new Set([...b].filter((x) => a.has(x)));
 
@@ -226,6 +236,7 @@ const townHits = async (
     const name = norm(r.name);
     if (
       !plain.startsWith(name) ||
+      cutsName(deps.tree, plain, name.length) ||
       (codes !== null && !codes.has(r.lg_code)) ||
       !(deps.allow?.(r.lg_code) ?? true)
     )
