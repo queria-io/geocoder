@@ -36,14 +36,23 @@ const add = (m: Map<string, Node>, name: string | null, codes: readonly string[]
   const k = norm(name);
   if (k === "" || codes.length === 0) return;
   const prev = m.get(k);
-  m.set(k, {
-    codes: new Set([...(prev?.codes ?? []), ...codes]),
-    alt: [...new Set([...(prev?.alt ?? []), ...(alt > 0 ? [alt] : [])])],
-  });
+  const alts = alt > 0 ? [alt] : [];
+  m.set(
+    k,
+    prev
+      ? {
+          codes: new Set([...prev.codes, ...codes]),
+          alt: [...new Set([...prev.alt, ...alts])],
+        }
+      : { codes: new Set(codes), alt: alts },
+  );
 };
 
 /** 市区町村の表と旧市区町村名の表から木の名前を作る。区のある市の行 (区の無い行) は区に置き換える */
-export const treeOf = (cities: readonly CityResult[], formers: readonly FormerCityRow[]): Tree => {
+export const treeOf = (
+  cities: readonly CityResult[],
+  formers: readonly Pick<FormerCityRow, "name" | "town_prefix" | "lg_code">[],
+): Tree => {
   const withWards = new Set(cities.filter((c) => c.ward).map((c) => c.pref + c.city));
   const leaves = cities.filter((c) => c.ward || !withWards.has(c.pref + c.city));
   const parents = new Map(
@@ -83,8 +92,15 @@ export const treeOf = (cities: readonly CityResult[], formers: readonly FormerCi
     );
   const current = new Map([...m].map(([k, node]) => [k, node.codes]));
   const byCode = new Map(leaves.map((c) => [c.lgCode, c]));
+  // 旧市区町村名は 3 万行。同じ名前が続くので、長さは名前ごとに 1 回だけ数える
+  const lengths = new Map<string, number>();
+  const lengthOf = (name: string) => {
+    const length = lengths.get(name) ?? norm(name).length;
+    lengths.set(name, length);
+    return length;
+  };
   for (const f of formers)
-    add(m, f.name, byCode.has(f.lg_code) ? [f.lg_code] : [], norm(f.town_prefix).length);
+    add(m, f.name, byCode.has(f.lg_code) ? [f.lg_code] : [], lengthOf(f.town_prefix));
   for (const [old, now] of RENAMED_WARDS)
     add(
       m,
