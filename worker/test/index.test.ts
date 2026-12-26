@@ -208,6 +208,16 @@ describe("/v1/forward/batch", () => {
     expect(JSON.stringify(GeocodeResponse)).toContain("#/components/schemas/ForwardItem");
   });
 
+  it("本文が 1 MiB を超えると 413 で、仕様書にも載せる", async () => {
+    const response = await post({ addresses: ["東".repeat(1024 * 1024)] });
+    expect(response.status).toBe(413);
+    expect(await response.json()).toMatchObject({ error: { code: "payload_too_large" } });
+    const doc = (await (
+      await exports.default.fetch("https://geocoder.test/openapi.json")
+    ).json()) as { paths: Record<string, { post: { responses: Record<string, unknown> } }> };
+    expect(doc.paths["/v1/forward/batch"].post.responses).toHaveProperty("413");
+  });
+
   it("PUT は 405", async () => {
     const response = await exports.default.fetch("https://geocoder.test/v1/forward/batch", {
       method: "PUT",

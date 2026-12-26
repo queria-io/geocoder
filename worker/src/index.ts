@@ -1136,6 +1136,13 @@ const BATCH_RESPONSES = {
   },
 };
 
+const PAYLOAD_TOO_LARGE = {
+  413: {
+    content: { "application/json": { schema: ErrorSchema } },
+    description: "本文が 1 MiB を超えた (payload_too_large)",
+  },
+};
+
 const batchRoute = createRoute({
   method: "post",
   path: "/v1/forward/batch",
@@ -1172,7 +1179,7 @@ const batchRoute = createRoute({
       },
     },
   },
-  responses: BATCH_RESPONSES,
+  responses: { ...BATCH_RESPONSES, ...PAYLOAD_TOO_LARGE },
 });
 
 /** GET の一括。住所を address で繰り返して渡す (DuckDB の read_json や表計算から呼べる) */

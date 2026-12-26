@@ -154,6 +154,7 @@ API のバージョンは、仕様書の `info.version` と GeoJSON の `result_
 | 405 | `method_not_allowed` | 使えない HTTP メソッド（`Allow` ヘッダーに使えるものを書く） |
 | 401 | `invalid_key` | キーが無いか、正しくない |
 | 403 | `key_suspended`・`origin_not_allowed` | 止めたキーか、キーに登録していない Origin |
+| 413 | `payload_too_large` | `POST /v1/forward/batch` の本文が 1 MiB を超えた |
 | 429 | `rate_limited` | 呼び出しの回数が上限を超えた |
 | 500 | `internal` | 住所や境界のデータを読めない |
 
