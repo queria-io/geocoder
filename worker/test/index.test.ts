@@ -164,6 +164,18 @@ describe("/v1/forward/batch", () => {
     );
   });
 
+  it("本文が無いか、Content-Type が JSON でなければ 400", async () => {
+    const url = "https://geocoder.test/v1/forward/batch";
+    const body = JSON.stringify({ addresses: ["東京都"] });
+    for (const init of [{ body }, {}]) {
+      const response = await exports.default.fetch(url, { method: "POST", ...init });
+      expect(response.status).toBe(400);
+      expect(await response.json()).toMatchObject({
+        error: { code: "invalid_request" },
+      });
+    }
+  });
+
   it("GET は address を繰り返して渡し、26 件以上は 400", async () => {
     const q = Array.from({ length: 26 }, () => "address=%E6%9D%B1%E4%BA%AC").join("&");
     const response = await exports.default.fetch(`https://geocoder.test/v1/forward/batch?${q}`);

@@ -1140,6 +1140,7 @@ const batchRoute = createRoute({
   description: `住所は JSON の addresses で渡す。${batchSizeDescription}結果は渡した住所と同じ順・同じ数で返す。月の利用量は住所 1 件を 1 回と数える。1 分あたりの回数の上限は 1 回の呼び出しで 1 回と数える`,
   request: {
     body: {
+      required: true,
       content: {
         "application/json": {
           schema: z
