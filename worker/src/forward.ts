@@ -487,13 +487,13 @@ const sourceOf = async (env: ForwardEnv): Promise<Source> => {
   const manifest = INDEX ? await indexManifest(INDEX) : null;
   // 固定したバージョンの索引でなければ、Parquet から読む
   const index =
-    INDEX && manifest && (!env.DATA_PIN || env.DATA_PIN === manifest.version)
+    INDEX && manifest && (!env.DATA_PIN || env.DATA_PIN === manifest.sourceVersion)
       ? { bucket: INDEX, manifest }
       : null;
   const resolved = await resolveTables(
     env.DATA,
     env.DATA_SOURCE,
-    index?.manifest.version ?? env.DATA_PIN,
+    index?.manifest.sourceVersion ?? env.DATA_PIN,
     env.waitUntil,
     env.CACHE,
   );

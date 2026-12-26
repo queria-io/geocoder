@@ -35,7 +35,8 @@ GET /v1/forward?address=東京都千代田区紀尾井町1-3
 ```
 
 - `match_level` は住所がどこまで当たったか、`coordinates_level` は座標を取った点の段。番号まで当たってもその点に
-  座標が無ければ町字の代表点で埋め、`coordinates_level` が町字の区切り (`larger_section_town`・`chome`・`small_administrative_unit`) になる。どれも代表点で、建物の位置ではない
+  座標が無ければ町字の代表点で埋め、`coordinates_level` が町字の区切り (`larger_section_town`・`chome`・`small_administrative_unit`) になる。
+  町字にも代表点が無ければ、上の町字の代表点 (`larger_section_town`) か市区町村の代表点 (`city`) になる。どれも代表点で、建物の位置ではない
 - `/v1/forward` と `/v1/forward/batch` では、`local_government_code` に 5 桁の市区町村コード（例 `13101`）か 6 桁の全国地方公共団体コード（例 `131016`）を文字列で指定すると、その市区町村に絞れます。6 桁目の検査数字が合わない場合は 400 `invalid_request` を返します。
 - GET のクエリと POST の JSON で同じ指定ができます。一括変換ではすべての住所に適用し、`prefecture_code` より優先します。応答の `codes.city_code` は 5 桁です。
 - 照合できなければ `results` は空です。一致の度合いが最も高い候補だけを返すため、住所ごとの `limit`（1〜10）の既定値を 1 件にしています。市区町村名のない住所では、町名から推定して照合する市区町村を最大 10 件に絞るため、`limit` の上限も 10 件です。
@@ -174,7 +175,7 @@ Squash でマージすると production に main に無いコミットができ�
 
 住所の照合で行を絞って読む表 (`town.towns`・`town.index_area`・`town.index_town_name`・`address.parcels`・`address.residential_addresses`・
 `address.index_number`・`address.index_residence_exact`) は、バインディング `INDEX` (R2) があれば
-[static-db-builder](https://github.com/queria-io/static-db-builder) (SDB) の索引から引く。今は stg だけが `INDEX` を持つ。
+[static-db-builder](https://github.com/queria-io/static-db-builder) (SDB) の索引から引く。本番と stg が `INDEX` を持つ。
 無ければデータセットの Parquet から読む (照合の結果は同じ)。
 
 - 索引は [sdb.config.ts](sdb.config.ts) で宣言する。引くキー (市区町村コード・町字・区域など) の順に行を並べ、約 128 KiB (圧縮前) のブロックに分けて 1 ファイルにする。Worker は引くキーのブロックだけを Range で読む。どのブロックにどのキーがあるかの一覧は、isolate の起動時に読んで保持する
@@ -184,9 +185,9 @@ Squash でマージすると production に main に無いコミットができ�
 - `pnpm deploy:index` が索引を作り、R2 に置いて検査し、使用中のバージョンを切り替え、古いバージョンを 3 つ残して消す。環境変数は `CLOUDFLARE_ACCOUNT_ID`・`R2_ACCESS_KEY_ID`・`R2_SECRET_ACCESS_KEY`。バケットは `R2_INDEX_BUCKET` (既定 `geocoder-index-stg`)、データセットのバージョンは `SDB_FDL_VERSION` (番号か commit の ID。既定は最新) で変える。Worker は 1 分ごとに使用中のバージョンを確かめるので、データの更新ではデプロイし直さない
 - 全国分の作成は約 20 分で、約 3 GB・21 ファイルになる。並べ替えの一時ファイルに 25 GB ほどのディスクを使う
 - 作成中は数千ファイルを何度も読み、data.queria.io の上限 (IP アドレスごとに 1 分 300 回) を超える。先に `fdl mirror` でフォルダにコピーし、そのパスを `SDB_FDL_FOLDER` に渡す (既定は `mirror`)
-- `.github/workflows/index.yml` (手動で起動) が、写しと `pnpm deploy:index` を行う
+- `.github/workflows/index.yml` が、Apply (データの作り直し) のあとに写しと `pnpm deploy:index` を行い、stg (`geocoder-index-stg`)、本番 (`geocoder-index`) の順にバケットへ置く
 - 別の環境の `INDEX` を `cloudflare.config.ts` に足す前に、バケットを `pnpm exec cf r2 buckets create --name <バケット> --location-hint apac` で作り、索引を置く。バケットが無いままデプロイすると、デプロイがバケットを自動で作り、場所を選べない (同じ名前で作り直しても場所は変わらない)。索引が無いと Worker は住所を照合できない
-- 列や索引の設定を変えたら、`pnpm deploy:index` で書き換わる [src/sdb.generated.ts](src/sdb.generated.ts) をコミットして Worker をデプロイし、`node --import tsx scripts/make-index-fixture.mts` でテストの索引も作り直す
+- 列・索引の設定・static-db-builder のバージョンを変えたら、`pnpm exec sdb build` で [src/sdb.generated.ts](src/sdb.generated.ts) を書き換え、`node --import tsx scripts/make-index-fixture.mts` でテストの索引も作り直す。`pin` の `current` が変わったときは、今ある索引を新しい Worker が読めない。ブランチで Index のワークフローを起動して新しい索引を置いてから、マージして Worker をデプロイする。デプロイ済みの Worker は、前の索引を読み続ける
 
 ## 精度
 

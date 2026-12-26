@@ -101,7 +101,7 @@ export const indexSource = (source: SourcePlugin): SourcePlugin => ({
   async snapshot(context) {
     const { db } = context;
     await db.run("set memory_limit = '8GB'");
-    const found = await source.snapshot(context);
+    const found = await source.snapshot({ ...context, table: "parcels", requested: ["parcels"] });
     const { parcels } = found.tables;
     // 開いたカタログの名前を受け取り、2 つのスキーマの表を直接読む
     const [catalog] = parcels.relation.split(".");

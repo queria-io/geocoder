@@ -172,11 +172,20 @@ const toResult = async (
     match_level: level,
     ids,
     structured_address: sa,
-    coordinates: [found.point[0], found.point[1]],
+    coordinates: found.point === null ? cityCoordinates(deps.city(lgCode)) : [...found.point],
+    // 町字に自前の点が無ければ、上の町字の点などを使ったので町字の段にする。どこにも点が無ければ市区町村の段
     // ABR の町字の表の行の点 (ID を持ち、出典が abr) は、照合の段と座標の段が同じなので段と出典を書かない
     ...(point === null ||
     (point.parent === undefined && point.source === "abr" && (fromRsdt || fromParcel))
-      ? { coordinate_level: undefined, coordinate_source: undefined }
+      ? {
+          coordinate_level:
+            point !== null || found.via.own !== false
+              ? undefined
+              : found.point === null
+                ? "city"
+                : "machiaza",
+          coordinate_source: undefined,
+        }
       : {
           coordinate_level:
             point.parent === undefined
@@ -186,6 +195,9 @@ const toResult = async (
         }),
   };
 };
+
+const cityCoordinates = (city: CityResult | undefined): [number, number] | null =>
+  city?.lon != null && city.lat != null ? [city.lon, city.lat] : null;
 
 /** 市区町村の点だけを返す (町字に当たらなかったとき) */
 const atCity = (r: MatchedResult, city: CityResult | undefined, rest: string): MatchedResult => {
@@ -212,7 +224,7 @@ const atCity = (r: MatchedResult, city: CityResult | undefined, rest: string): M
     match_level: matchLevelOf(ids),
     ids,
     structured_address: sa,
-    coordinates: city?.lon != null && city.lat != null ? [city.lon, city.lat] : null,
+    coordinates: cityCoordinates(city),
     coordinate_level: "city",
     coordinate_source: undefined,
     steps: r.steps ?? [],

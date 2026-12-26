@@ -79,6 +79,25 @@ describe("heads", () => {
 });
 
 describe("read", () => {
+  it("does not read part of a prefecture name as a town in another prefecture", async () => {
+    const two = treeOf(
+      [
+        city("022012", "青森県", "青森市"),
+        city("023213", "青森県", "鰺ヶ沢町"),
+        city("442119", "大分県", "宇佐市"),
+      ],
+      [],
+    );
+    const names = async () => [{ name_key: "青森", name: "青森", lg_code: "442119" }];
+    const locate: ReadDeps["locate"] = async (code, rest) =>
+      code === "442119" && rest.startsWith("青森") ? at("青森", rest.slice(2), null) : null;
+    const run = async (a: string) =>
+      (await read({ ...deps, tree: two, names, locate }, a)).map((r) => r.ids.lg_code);
+    expect(await run("青森県謎市本町1")).toEqual([]);
+    expect(await run("青森県鯵ヶ沢町")).toEqual(["023213"]);
+    expect(await run("大字青森")).toEqual(["442119"]);
+  });
+
   it("returns every city when only the point's source differs, most populous first", async () => {
     // 市区町村名の無い住所で、同じ町名と番号が 2 つの市にある。片方は優先順の高い点、片方は低い点を持つ
     const two = treeOf(
@@ -189,6 +208,36 @@ describe("read", () => {
   it("does not skip text before a former name that is wholly kept for the town name", async () => {
     // 「西村」は小豆島町の旧村名で町名の頭にも残る。「馬瀬」を読み飛ばして読まない
     expect(await first("下呂市馬瀬西村1450")).toBe("岐阜県下呂市馬瀬西村");
+  });
+});
+
+describe("旧市区町村名と同じ名前で始まる町字", () => {
+  // 新宮町は今の町の名前で、たつの市の旧町名でもある
+  const cities = [city("282294", "兵庫県", "たつの市"), city("403482", "福岡県", "新宮町")];
+  const formers = [
+    {
+      name: "新宮町",
+      town_prefix: "新宮町",
+      lg_code: "282294",
+      name_key: "",
+      pref_code: "",
+      share: 1,
+    },
+  ];
+  const areas = ["新宮町市野保", "市野保"];
+  it("一致した長さが同じなら、旧市区町村名の読み替えをしない読み方を採る", async () => {
+    const [got] = await read(
+      {
+        ...deps,
+        tree: treeOf(cities, formers),
+        locate: async (_, rest) => {
+          const hit = areas.find((x) => rest.startsWith(x));
+          return hit === undefined ? null : at(hit, "", null);
+        },
+      },
+      "兵庫県たつの市新宮町市野保",
+    );
+    expect([got?.matched_address, got?.steps]).toEqual(["兵庫県たつの市新宮町市野保", []]);
   });
 });
 

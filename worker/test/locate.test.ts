@@ -19,10 +19,23 @@ describe("norm", () => {
     expect(norm("辰⺒")).toBe(norm("辰巳"));
     expect(norm("大廐")).toBe(norm("大厩"));
     expect(norm("薭田野町")).toBe(norm("稗田野町"));
+    expect(norm("鯵ヶ沢町")).toBe(norm("鰺ヶ沢町"));
+    expect(norm("諌早市")).toBe(norm("諫早市"));
+    expect(norm("塩釜市")).toBe(norm("塩竈市"));
+    expect(norm("塩竃市")).toBe(norm("塩竈市"));
+    expect(norm("四𥧄")).toBe(norm("四竈"));
+    expect(norm("傳燈寺町")).toBe(norm("伝灯寺町"));
     expect(norm("萓田")).toBe(norm("萱田"));
     expect(norm("皷岡")).toBe(norm("鼓岡"));
     expect(norm("下鶯野")).toBe(norm("下鴬野"));
     expect(norm("弥富通")).toBe(norm("彌富通"));
+  });
+  it("形の似た誤字は正しい字と同じにそろえる", () => {
+    expect(norm("鍛治町")).toBe(norm("鍛冶町"));
+    expect(norm("祗園町")).toBe(norm("祇園町"));
+    expect(norm("高輸")).toBe(norm("高輪"));
+    expect(norm("挾間町")).toBe(norm("狭間町"));
+    expect(norm("荻町")).not.toBe(norm("萩町"));
   });
   it("漢数字の間の「の」は区切り", () => expect(norm("本町三の五")).toBe("本町3-5"));
   it("住所では丁目に印を付けられる", () =>
@@ -654,6 +667,79 @@ describe("丁目を省いた大字・町", () => {
   it("町字の表に行の無い丁目の町字は、大字・町の名前にしない", async () => {
     const [got] = await withLocated(r, "つくば市学園南3丁目", deps);
     expect([got.match_level, got.structured_address.oaza_cho]).toEqual(["city", null]);
+  });
+});
+
+describe("自前の点の無い町字", () => {
+  const derived = (r: MatchAreaRow): MatchAreaRow => ({ ...r, own_point: false });
+  const index = cityIndex([
+    area(1, "中", "0001000", [140, 36]),
+    derived(area(2, "中貫町", "0002000", [140.1, 36.1])),
+    area(3, "中貫町南原", "0002101", null),
+    area(4, "青葉台", "0003000", null),
+    area(5, "中貫町北山", null, null),
+  ]);
+  const at = (rest: string) => locate(norm(rest, true), index.areas, () => EMPTY_NUMBERS);
+
+  it("ほかの点から求めた点があれば、名前の頭が同じ別の町字の自前の点より先に使う", () =>
+    expect(at("中貫町")).toMatchObject({
+      area: "中貫町",
+      point: [140.1, 36.1],
+      via: { own: false },
+    }));
+  it("点が無ければ、町字はそのままにして、名前の頭が一致する最も長い区域の点を使う", () =>
+    expect(at("中貫町字南原")).toMatchObject({
+      machiazaId: "0002101",
+      point: [140.1, 36.1],
+      rest: "-",
+      via: { own: false },
+    }));
+  it("どこにも点が無くても、町字まで照合する", () =>
+    expect(at("青葉台")).toMatchObject({ machiazaId: "0003000", point: null }));
+  it("町字に結び付かない区域は、点を取った区域までの照合にし、残りの名前を照合できなかった部分に残す", () =>
+    expect(at("中貫町字北山")).toMatchObject({ area: "中貫町", rest: "北山-" }));
+
+  it("答えの座標の段は、点を取った段にする", async () => {
+    const town = (machiazaId: string, oazaCho: string, koaza: string | null) =>
+      ({ machiazaId, oazaCho, koaza, chome: null }) as BasicResult;
+    const deps: LocateDeps = {
+      index: async () => index,
+      numbers: async () => [],
+      rsdt: async () => [],
+      parcels: async () => [],
+      town: async (_, id) =>
+        id === "0003000" ? town(id, "青葉台", null) : town(id, "中貫町", "字南原"),
+      city: () => ({
+        lgCode: "011011",
+        pref: "茨城県",
+        county: null,
+        city: "つくば市",
+        ward: null,
+        lon: 141,
+        lat: 37,
+      }),
+    };
+    const r: MatchedResult = {
+      matched_address: "茨城県つくば市",
+      unmatched_address: null,
+      match_level: "city",
+      score: 1,
+      ids: { ...emptyIDs(), lg_code: "011011" },
+      structured_address: { ...emptySA(), pref: "茨城県", city: "つくば市" },
+      coordinates: null,
+      machiaza: emptyMachiaza(),
+    };
+    const answer = async (address: string) => {
+      const [x] = await withLocated(r, address, deps);
+      return [x.match_level, x.coordinate_level, x.coordinates, x.evidence_point?.point_type];
+    };
+    expect(await answer("つくば市中貫町字南原")).toEqual([
+      "machiaza_detail",
+      "machiaza",
+      [140.1, 36.1],
+      "machiaza_derived",
+    ]);
+    expect(await answer("つくば市青葉台")).toEqual(["machiaza", "city", [141, 37], "city"]);
   });
 });
 
