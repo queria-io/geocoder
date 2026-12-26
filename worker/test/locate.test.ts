@@ -19,6 +19,12 @@ describe("norm", () => {
     expect(norm("辰⺒")).toBe(norm("辰巳"));
     expect(norm("大廐")).toBe(norm("大厩"));
     expect(norm("薭田野町")).toBe(norm("稗田野町"));
+    expect(norm("鯵ヶ沢町")).toBe(norm("鰺ヶ沢町"));
+    expect(norm("諌早市")).toBe(norm("諫早市"));
+    expect(norm("塩釜市")).toBe(norm("塩竈市"));
+    expect(norm("塩竃市")).toBe(norm("塩竈市"));
+    expect(norm("四𥧄")).toBe(norm("四竈"));
+    expect(norm("傳燈寺町")).toBe(norm("伝灯寺町"));
     expect(norm("萓田")).toBe(norm("萱田"));
     expect(norm("皷岡")).toBe(norm("鼓岡"));
     expect(norm("下鶯野")).toBe(norm("下鴬野"));
