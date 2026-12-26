@@ -29,7 +29,7 @@ const load = async () => {
 };
 const open = async () => {
   const { indexManifest, openIndex } = await load();
-  return openIndex(env.DATA, await indexManifest(env.DATA), r2Store(env.DATA));
+  return openIndex(env.DATA, await indexManifest(env.DATA), r2Store(env.DATA))().rows;
 };
 
 /** 読むたびに 1 回目が失敗するバケット */
@@ -71,7 +71,7 @@ describe("SDB の索引", () => {
   it("R2 の読み込みが 1 回失敗しても、読み直して返す", async () => {
     const { indexManifest, openIndex } = await load();
     const bucket = flaky();
-    const read = await openIndex(bucket, await indexManifest(bucket), r2Store(bucket));
+    const read = openIndex(bucket, await indexManifest(bucket), r2Store(bucket))().rows;
     expect(await read("town", "131016")).toHaveLength(2);
   });
 
@@ -79,10 +79,25 @@ describe("SDB の索引", () => {
     const { indexManifest, openIndex } = await load();
     const store = r2Store(env.DATA);
     const range = vi.fn(store.range);
-    const read = await openIndex(env.DATA, await indexManifest(env.DATA), { range });
+    const read = openIndex(env.DATA, await indexManifest(env.DATA), { range })().rows;
     const once = await read("town", "131016");
     expect(await read("town", "131016")).toEqual(once);
     expect(range).toHaveBeenCalledTimes(1);
+  });
+
+  it("引く表のブロックの一覧だけを読み、読み終えた一覧は次の問い合わせでも使う", async () => {
+    const { indexManifest, openIndex } = await load();
+    const get = vi.fn((path: string) => env.DATA.get(path));
+    const manifest = await indexManifest(env.DATA);
+    const index = openIndex({ get } as unknown as R2Bucket, manifest, r2Store(env.DATA));
+    const lists = () => get.mock.calls.map(([path]) => path.split("/").at(-3));
+    await index().rows("town", "131016");
+    expect(lists()).toEqual(["towns"]);
+    const next = index();
+    await next.rows("town", "131016");
+    await next.prepare("parcel", "131016");
+    await next.rows("parcel", "1310160023000");
+    expect(lists()).toEqual(["towns", "parcels_1"]);
   });
 
   it("無い町字と、行の無い組の町字は空を返す", async () => {

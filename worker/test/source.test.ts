@@ -174,6 +174,21 @@ describe("cachedStore", () => {
     expect(writes).toHaveLength(2);
   });
 
+  it("途中で切れて置かれた中身は使わず、読み直して置き直す", async () => {
+    const { reads, kept, s } = setup({ "data/a.parquet": "abcdef", "refs/heads/main": "v1" });
+    const read = async () => [
+      new TextDecoder().decode(await s.range("data/a.parquet", 0, 2)),
+      await s.text("refs/heads/main"),
+    ];
+    await read();
+    for (const [url, res] of kept) kept.set(url, new Response("", { headers: res.headers }));
+    expect([await read(), await read()]).toEqual([
+      ["ab", "v1"],
+      ["ab", "v1"],
+    ]);
+    expect(reads).toHaveLength(4);
+  });
+
   it("Parquet の範囲は範囲ごとに置く", async () => {
     const { reads, s } = setup({ "data/a.parquet": "abcdef" });
     const text = async (offset: number) =>

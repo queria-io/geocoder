@@ -7,6 +7,16 @@ import { emptyIDs, emptyMachiaza, emptySA, type MatchedResult } from "../src/add
 import type { BasicResult } from "../src/repository/types";
 
 describe("norm", () => {
+  it("置き換えを調べずに返す名前も、調べたときと同じになる", () => {
+    // 空白を足すと、必ず置き換えを調べる
+    const chars = Array.from({ length: 0x9fff - 0x2e80 + 1 }, (_, i) =>
+      String.fromCodePoint(0x2e80 + i),
+    );
+    const around = (c: string) => [c, `山${c}川`, `1${c}2`, `甲${c}`, `三${c}五`];
+    const changed = chars.flatMap(around).filter((s) => norm(s) !== norm(`${s} `));
+    expect(changed).toEqual([]);
+  });
+
   it("漢数字・区切り・省略できる字をそろえる", () => {
     expect(norm("大字三ケ島字二十三番地の四")).toBe("3島23-4");
     expect(norm("霞が関一丁目２番３号")).toBe("霞関1-2-3-");
