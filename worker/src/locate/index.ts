@@ -133,6 +133,7 @@ export const numbersOf = ({ rsdt, parcel, numbers, exactResidences = [] }: Loade
       pointType: r.rsdt_id !== null ? "rsdt" : "block",
       source: "abr",
       parts,
+      ...(r.blk_num === null ? { noBlock: true } : {}),
     });
   }
   for (const r of parcel) {

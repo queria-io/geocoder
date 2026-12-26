@@ -27,6 +27,8 @@ export type NumberPoint = {
   pointType: string;
   source: string;
   parts: readonly string[];
+  /** 街区符号の無い住居番号か (道路の名前に号だけを振った町字)。parts は住居番号から始まる */
+  noBlock?: true;
   /** 番号に自前の点が無く、親の番号 (「45-11」の「45」) の点を使ったときの、その親の番号の点 */
   parent?: NumberPoint;
 };

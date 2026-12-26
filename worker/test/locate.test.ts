@@ -727,6 +727,59 @@ describe("丁目を省いた大字・町", () => {
   });
 });
 
+describe("街区符号の無い住居番号", () => {
+  const row = {
+    lg_code: "011011",
+    machiaza_id: "0001000",
+    blk_id: "000",
+    rsdt_id: "012",
+    rsdt2_id: null,
+    blk_num: null,
+    rsdt_num: "12",
+    rsdt_num2: null,
+    lng: 140.1,
+    lat: 40.1,
+  };
+  const deps: LocateDeps = {
+    index: async () => cityIndex([area(1, "駅前通", "0001000", [140, 40])]),
+    numbers: async () => [],
+    rsdt: async () => [row, { ...row, rsdt2_id: "003", rsdt_num2: "3", lng: 140.2 }],
+    parcels: async () => [],
+    town: async (_, machiazaId) => ({ machiazaId, oazaCho: "駅前通" }) as BasicResult,
+    city: () => ({
+      lgCode: "011011",
+      pref: "北海道",
+      county: null,
+      city: "札幌市",
+      ward: null,
+      lon: 141,
+      lat: 43,
+    }),
+  };
+  const r: MatchedResult = {
+    matched_address: "北海道札幌市",
+    unmatched_address: null,
+    match_level: "city",
+    score: 1,
+    ids: { ...emptyIDs(), lg_code: "011011" },
+    structured_address: { ...emptySA(), pref: "北海道", city: "札幌市" },
+    coordinates: null,
+    machiaza: emptyMachiaza(),
+  };
+
+  it.each([
+    ["駅前通12", "北海道札幌市駅前通12", [null, "12", null], 140.1],
+    ["駅前通12-3", "北海道札幌市駅前通12-3", [null, "12", "3"], 140.2],
+  ])("%s の番号を街区符号ではなく住居番号に入れる", async (rest, address, numbers, lng) => {
+    const [got] = await withLocated(r, `札幌市${rest}`, deps);
+    const sa = got.structured_address;
+    expect(got.matched_address).toBe(address);
+    expect(got.match_level).toBe("rsdtdsp_rsdt");
+    expect([sa.blk_num, sa.rsdt_num, sa.rsdt_num2]).toEqual(numbers);
+    expect(got.coordinates?.[0]).toBe(lng);
+  });
+});
+
 describe("自前の点の無い町字", () => {
   const derived = (r: MatchAreaRow): MatchAreaRow => ({ ...r, own_point: false });
   const index = cityIndex([

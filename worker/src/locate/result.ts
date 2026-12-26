@@ -139,6 +139,7 @@ const toResult = async (
     prc_id: n?.ids?.prc_id ?? null,
   };
   const parts = n?.parts ?? [];
+  const [block, residence, branch] = n?.noBlock ? [null, ...parts] : parts;
   const sa = {
     ...r.structured_address,
     kyoto_st: town?.kyotoSt ?? null,
@@ -146,9 +147,9 @@ const toResult = async (
     chome: town?.chome ?? null,
     koaza: town?.koaza ?? null,
     machiaza_dist: town?.machiazaDist ?? null,
-    blk_num: residential ? (parts[0] ?? null) : null,
-    rsdt_num: residential ? (parts[1] ?? null) : null,
-    rsdt_num2: residential ? (parts[2] ?? null) : null,
+    blk_num: residential ? (block ?? null) : null,
+    rsdt_num: residential ? (residence ?? null) : null,
+    rsdt_num2: residential ? (branch ?? null) : null,
     prc_num1: residential ? null : (parts[0] ?? null),
     prc_num2: residential ? null : (parts[1] ?? null),
     prc_num3: residential ? null : (parts[2] ?? null),
