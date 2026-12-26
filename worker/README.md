@@ -35,7 +35,8 @@ GET /v1/forward?address=東京都千代田区紀尾井町1-3
 ```
 
 - `match_level` は住所がどこまで当たったか、`coordinates_level` は座標を取った点の段。番号まで当たってもその点に
-  座標が無ければ町字の代表点で埋め、`coordinates_level` が町字の区切り (`larger_section_town`・`chome`・`small_administrative_unit`) になる。どれも代表点で、建物の位置ではない
+  座標が無ければ町字の代表点で埋め、`coordinates_level` が町字の区切り (`larger_section_town`・`chome`・`small_administrative_unit`) になる。
+  町字にも代表点が無ければ、上の町字の代表点 (`larger_section_town`) か市区町村の代表点 (`city`) になる。どれも代表点で、建物の位置ではない
 - `/v1/forward` と `/v1/forward/batch` では、`local_government_code` に 5 桁の市区町村コード（例 `13101`）か 6 桁の全国地方公共団体コード（例 `131016`）を文字列で指定すると、その市区町村に絞れます。6 桁目の検査数字が合わない場合は 400 `invalid_request` を返します。
 - GET のクエリと POST の JSON で同じ指定ができます。一括変換ではすべての住所に適用し、`prefecture_code` より優先します。応答の `codes.city_code` は 5 桁です。
 - 照合できなければ `results` は空です。一致の度合いが最も高い候補だけを返すため、住所ごとの `limit`（1〜10）の既定値を 1 件にしています。市区町村名のない住所では、町名から推定して照合する市区町村を最大 10 件に絞るため、`limit` の上限も 10 件です。

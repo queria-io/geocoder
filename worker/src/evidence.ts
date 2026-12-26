@@ -102,12 +102,21 @@ const DATASETS: Partial<Record<string, NonNullable<EvidencePoint["dataset"]>>> =
   municipal_residential_address: "municipal_residential_address",
 };
 
+/** 市区町村の代表点 */
+export const cityPoint = (lgCode: string): EvidencePoint => ({
+  dataset: "address_br",
+  point_type: "city",
+  rank: null,
+  keys: { ...NO_KEYS, lg_code: lgCode },
+});
+
 /** 区域の照合で取った点の出典 */
 export const pointOf = (
   found: Located,
   lgCode: string,
   machiazaId: string | null,
 ): EvidencePoint | null => {
+  if (found.point === null) return cityPoint(lgCode);
   // 点の無い地番は親の番号の点を使ったので、点の出典は親の番号の点にする
   const n = found.number?.parent ?? found.number;
   const keys = {
@@ -139,14 +148,6 @@ export const pointOf = (
   if (pointType === undefined || dataset === undefined) return null;
   return { dataset, point_type: pointType, rank: n.rank, keys };
 };
-
-/** 市区町村の代表点 */
-export const cityPoint = (lgCode: string): EvidencePoint => ({
-  dataset: "address_br",
-  point_type: "city",
-  rank: null,
-  keys: { ...NO_KEYS, lg_code: lgCode },
-});
 
 /** 都道府県の代表点 */
 export const prefPoint = (lgCode: string): EvidencePoint => ({

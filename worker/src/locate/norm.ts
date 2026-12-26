@@ -104,9 +104,18 @@ const VARIANT_FORMS = `
   頸頚 屛屏 冝宜 𦚰脇 廹迫 蘆芦 蔣蒋 邇迩 瘦痩 莊庄 荘庄 冲沖 濵浜 隂陰 嶌島 棲栖 栢柏 鴈雁 盃杯 狹狭
 `;
 
+/**
+ * 形が似ていて書き間違えやすい字。「間違えやすい字と、そろえる先の字」の 2 文字ずつを空白で区切る。
+ * 「鍛治町」（鍛冶町）、「祗園町」（祇園町）、「高輸」（高輪）など、公的データの住所に実際にある誤字だけを入れる。
+ * 「荻」と「萩」、「磐」と「盤」のように、そろえると別の市区町村と同じ名前になる字は入れない
+ */
+const MISTAKEN_FORMS = `
+  冶治 祗祇 曰日 釆采 輸輪 掘堀 壇檀 網綱 管菅 礒磯 孑子 埆埇 環還 挟狭 挾狭 己巳 已巳
+`;
+
 const FOLDS: ReadonlyMap<string, string> = new Map([
   ...Object.entries(ITAI),
-  ...`${OLD_FORMS} ${VARIANT_FORMS}`
+  ...`${OLD_FORMS} ${VARIANT_FORMS} ${MISTAKEN_FORMS}`
     .trim()
     .split(/\s+/)
     .map((pair): [string, string] => {
@@ -116,7 +125,7 @@ const FOLDS: ReadonlyMap<string, string> = new Map([
 ]);
 const FOLD_CHARS = new RegExp(`[${[...FOLDS.keys()].join("")}]`, "gu");
 
-/** Folds variant, old-form, simplified and radical kanji into the common form */
+/** Folds variant, old-form, simplified, radical and commonly mistaken kanji into the common form */
 export const foldVariants = (s: string): string => s.replace(FOLD_CHARS, (c) => FOLDS.get(c) ?? c);
 
 /** 漢数字の並びを算用数字に。位取り (「二〇」) と単位 (「二十」) の両方を読む */

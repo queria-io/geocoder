@@ -62,6 +62,9 @@ export type CityIndex = {
 const point = (lng: number | null, lat: number | null) =>
   lng !== null && lat !== null ? ([lng, lat] as const) : null;
 
+/** 区域の点の確かさ。自前の点、ほかの点から求めた点、点なしの順 */
+const pointRank = (own: boolean, p: Area["point"]) => (p === null ? 0 : own ? 2 : 1);
+
 /**
  * 市区町村 1 つ分の区域の行を、正規化した名前ごとにまとめる。同じ名前に複数の行があれば、
  * ABR の町字の行 (区域そのものの点を持つものを先)、下の町字の点の平均の行、位置参照情報だけの行の順に採る
@@ -78,7 +81,10 @@ export const cityIndex = (rows: readonly MatchAreaRow[]): CityIndex => {
     const kind = order(r);
     const nb = r.numbering_name === null ? null : norm(r.numbering_name);
     const numbering = nb !== null && nb !== k ? nb : null;
-    if (prev === undefined || (kind === 0 && r.own_point && !prev.own))
+    if (
+      prev === undefined ||
+      (kind === 0 && pointRank(r.own_point, point(r.lng, r.lat)) > pointRank(prev.own, prev.point))
+    )
       areas.set(k, {
         name: r.name,
         point: point(r.lng, r.lat),

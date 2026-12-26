@@ -667,7 +667,7 @@ const GeocodeResult = z
     }),
     coordinates_level: CoordinatesLevel.nullable().openapi({
       description:
-        "座標を取った代表点の階層。値の意味は match_level と同じ。番号まで照合できてもその代表点に座標が無ければ、地番は親番の点 (parent_land_number)、それも無ければ町字の代表点で埋め、町字の区切り (larger_section_town・chome・small_administrative_unit) になる。parent_land_number は地番の親番 (「28番地10」の「28」) の点で、ABR の親番の筆の点、国交省の街区レベル位置参照情報の点、ABR・市区町村の地番図 (municipal_chiban・municipal_chibanzu)・登記所備付地図の筆の推定位置 (estimated_parcels) の枝番の筆の点の平均の順に取る (ABR にその地番の点が無いとき)。これらの地番の点は代表点。市区町村が公開した住居表示台帳にある住居番号を完全一致で補完した場合は、建物に対応する住居番号点を返す",
+        "座標を取った代表点の階層。値の意味は match_level と同じ。番号まで照合できてもその代表点に座標が無ければ、地番は親番の点 (parent_land_number)、それも無ければ町字の代表点で埋め、町字の区切り (larger_section_town・chome・small_administrative_unit) になる。町字に自前の代表点が無ければ、上の町字の点などから取って larger_section_town、それも無ければ市区町村の代表点で city になる。parent_land_number は地番の親番 (「28番地10」の「28」) の点で、ABR の親番の筆の点、国交省の街区レベル位置参照情報の点、ABR・市区町村の地番図 (municipal_chiban・municipal_chibanzu)・登記所備付地図の筆の推定位置 (estimated_parcels) の枝番の筆の点の平均の順に取る (ABR にその地番の点が無いとき)。これらの地番の点は代表点。市区町村が公開した住居表示台帳にある住居番号を完全一致で補完した場合は、建物に対応する住居番号点を返す",
     }),
     coordinates_estimated: z.boolean().openapi({
       description:
