@@ -37,9 +37,6 @@ export type Indexed = {
   prepare: (name: IndexedTable, city: string) => Promise<unknown>;
 };
 
-/** 使用中のバージョンを R2 で確かめ直す間隔 */
-const MAX_AGE = 60_000;
-
 const filesOf = (bucket: R2Bucket) => async (path: string) =>
   (await retryOnce(() => bucket.get(path)))?.arrayBuffer() ?? null;
 
@@ -68,20 +65,14 @@ const recentRanges = (range: Store["range"]): Store["range"] => {
   };
 };
 
-let cached: { bucket: R2Bucket; manifest: Manifest; at: number } | undefined;
+/** 使用中のバージョンを覚える。バケットごとに 1 つ */
+const memories = new WeakMap<R2Bucket, Map<string, unknown>>();
 
-/** 使用中の索引の目録。sourceVersion は、索引を作ったデータセットのバージョンの ID */
-export const indexManifest = async (bucket: R2Bucket): Promise<Manifest> => {
-  if (cached?.bucket === bucket && Date.now() - cached.at < MAX_AGE) return cached.manifest;
-  const at = Date.now();
-  // 読み終えた値だけを覚える (読んでいる途中の Promise を別のリクエストに渡さない)。
-  // 確かめ直しに失敗したら、前のバージョンを使い続ける
-  const manifest = await loadManifest(search.destination, filesOf(bucket)).catch((e: unknown) => {
-    if (cached?.bucket === bucket) return cached.manifest;
-    throw e;
-  });
-  cached = { bucket, manifest, at };
-  return manifest;
+/** 使用中の索引の目録。sourceVersion は、索引を作ったデータセットのバージョンの ID。1 分ごとに確かめ直す */
+export const indexManifest = (bucket: R2Bucket): Promise<Manifest> => {
+  const memory = memories.get(bucket) ?? new Map<string, unknown>();
+  memories.set(bucket, memory);
+  return loadManifest(search, { files: filesOf(bucket), memory });
 };
 
 /** 値の無い行は後にする。rsdtdsp だけは、街区だけの行 (住居の ID が無い) を先にする */

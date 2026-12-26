@@ -11,9 +11,9 @@ export default defineConfig({
   source: indexSource(
     fdl(process.env.SDB_FDL_URL ?? "https://data.queria.io/datasets/queria/geocoder/", {
       version: process.env.SDB_FDL_VERSION,
+      schema: "address",
     }),
   ),
-  schema: "address",
   indexes: {
     parcels_0: { byTown: exact("street_address_code") },
     parcels_1: { byTown: exact("street_address_code") },
@@ -29,6 +29,5 @@ export default defineConfig({
   host: r2({
     accountId: process.env.CLOUDFLARE_ACCOUNT_ID ?? "",
     bucket: process.env.R2_INDEX_BUCKET ?? "geocoder-index-stg",
-    latencyMs: 30,
   }),
 });
