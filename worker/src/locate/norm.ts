@@ -142,6 +142,19 @@ const kanjiNumber = (s: string): string => {
 
 const KANJI_RUN = /[〇一二三四五六七八九十百千]+/g;
 
+const NUMERAL = /[0-9〇一二三四五六七八九十百千]/;
+
+/**
+ * Removes spaces, but keeps one between two numbers: "1-3 5階" is the number 1-3 and the floor 5, not 1-35.
+ * Reading a number stops at the space
+ */
+export const dropSpaces = (s: string): string =>
+  s
+    .trim()
+    .replace(/\s+/g, (space: string, at: number, all: string) =>
+      NUMERAL.test(all[at - 1]) && NUMERAL.test(all[at + space.length]) ? " " : "",
+    );
+
 /** Turns every run of kanji numerals into Arabic digits */
 export const kanjiNumerals = (s: string): string => s.replace(KANJI_RUN, kanjiNumber);
 // 「=」も区切りとして読む。「=」は丁目の印 (CHOME) に使うので、住所に書かれた「=」「＝」を印として読まない
@@ -170,7 +183,7 @@ const MAY_CHANGE = new RegExp(
 export const norm = (s: string | null | undefined, markChome = false): string => {
   if (!s) return "";
   if (!MAY_CHANGE.test(s)) return s;
-  const t = foldVariants(s.normalize("NFKC").replace(/\s+/g, ""))
+  const t = foldVariants(dropSpaces(s.normalize("NFKC")))
     .replace(/[ヶヵ]/g, "ケ")
     // 数字の間のカタカナの長音は「-」と読む (「1ー2」)
     .replace(/(?<=[0-9〇一二三四五六七八九十])[ーｰ](?=[0-9〇一二三四五六七八九十])/g, "-")

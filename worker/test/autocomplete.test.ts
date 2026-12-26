@@ -269,6 +269,10 @@ describe("autocomplete", () => {
       "machiaza:東京都千代田区紀尾井町",
       "block:東京都千代田区紀尾井町1番",
     ]);
+    expect(await run("千代田区紀尾井町1 2階")).toEqual([
+      "machiaza:東京都千代田区紀尾井町",
+      "block:東京都千代田区紀尾井町1番",
+    ]);
     expect(await run("千代田区紀尾井町ビル")).toEqual([]);
   });
 

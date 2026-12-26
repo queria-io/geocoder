@@ -155,7 +155,7 @@ const toResult = async (
   };
   // 番号索引からの住居番号も住所の照合段は号まで。ABR に無い ID は null のまま。
   const level = n?.pointType === "rsdt" ? "rsdtdsp_rsdt" : matchLevelOf(ids);
-  const rest = (town === null ? whole : found.rest).replace(/^-+|-+$/g, "");
+  const rest = (town === null ? whole : found.rest).replace(/^[- ]+|[- ]+$/g, "");
   const point = found.number;
   return {
     ...r,
@@ -274,7 +274,7 @@ export const resultOf = async (
   deps: LocateDeps,
 ): Promise<MatchedResult[]> => {
   const plain = rest.replaceAll(CHOME, "-");
-  if (found === null) return [atCity(r, deps.city(lgCode), plain.replace(/^-+|-+$/g, ""))];
+  if (found === null) return [atCity(r, deps.city(lgCode), plain.replace(/^[- ]+|[- ]+$/g, ""))];
   const index = await deps.index(lgCode);
   const all = [found, ...(found.others ?? [])].map((f) => withTown(f, index));
   const results = await Promise.all(
@@ -325,7 +325,7 @@ export const withLocated = async (
   const found = await kept;
   // 照合できなかった部分には丁目の印を残さない
   const plain = rest.replaceAll(CHOME, "-");
-  if (found === null) return [atCity(r, city, plain.replace(/^-+|-+$/g, ""))];
+  if (found === null) return [atCity(r, city, plain.replace(/^[- ]+|[- ]+$/g, ""))];
   const all = [found, ...(found.others ?? [])].map((f) => withTown(f, index));
   const results = await Promise.all(
     all.map((f) => toResult(r, f, deps, lgCode, plain, index.areas.get(f.area)?.name ?? null)),
