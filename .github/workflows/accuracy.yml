@@ -143,7 +143,7 @@ jobs:
         run: pnpm exec tsx bench/gate.ts bench/base.jsonl bench/head.jsonl | tee -a "$GITHUB_STEP_SUMMARY"; exit "${PIPESTATUS[0]}"
       # main の結果は、次からの PR の基準になる
       - if: github.event_name != 'pull_request'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: accuracy-main
           path: |
@@ -151,7 +151,7 @@ jobs:
             worker/bench/head.jsonl
           retention-days: 90
       - if: always() && github.event_name == 'pull_request'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: accuracy-${{ github.event.pull_request.number }}-${{ github.run_id }}
           path: |

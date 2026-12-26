@@ -3,6 +3,7 @@
 //     パスは目録からの相対。精度チェック (bench/local) が手元で作った Parquet を読むときに使う
 //   - 「…/」: FDL のデータセット。最新のバージョンの目録 (表ごとのファイル一覧) を fdl-js で引く。
 //     新しいバージョンが公開されれば、デプロイなしで読む先が切り替わる
+import { waitUntil as waitUntilNow } from "cloudflare:workers";
 import {
   type DataFile,
   type Followed,
@@ -142,22 +143,26 @@ export const cachedStore = (
   store: Store,
   cache: Pick<Cache, "match" | "put">,
   base = "https://fdl.invalid/object/",
+  /** キャッシュに書く処理を渡す (waitUntil)。返した Promise は読み取りが待つので、応答を待たせないときは何も返さない */
+  later: (p: Promise<unknown>) => unknown = (p) => p,
 ): Store => {
   const url = (kind: string, key: string, suffix = "") =>
     `${base}${kind}/${encodeURI(key)}${suffix}`;
   const match = (at: string) => cache.match(at).catch(() => undefined);
   const put = (at: string, ttl: number, body: string | ArrayBuffer | null) =>
-    cache
-      .put(
-        at,
-        new Response(body ?? "", {
-          headers: {
-            "cache-control": `public, max-age=${ttl}`,
-            ...(body === null ? { [MISSING]: "1" } : {}),
-          },
-        }),
-      )
-      .catch(() => {});
+    later(
+      cache
+        .put(
+          at,
+          new Response(body ?? "", {
+            headers: {
+              "cache-control": `public, max-age=${ttl}`,
+              ...(body === null ? { [MISSING]: "1" } : {}),
+            },
+          }),
+        )
+        .catch(() => {}),
+    );
   return {
     text: async (key) => {
       const at = url("text", key);
@@ -201,7 +206,15 @@ export const resolveTables = async (
   if (!followed) {
     const store = r2Store(bucket, source);
     followed = follow(
-      cache ? cachedStore(store, cache, `https://fdl.invalid/object/${encodeURI(source)}`) : store,
+      cache
+        ? cachedStore(
+            store,
+            cache,
+            `https://fdl.invalid/object/${encodeURI(source)}`,
+            // 続けて使う store なので、読んでいるリクエストの waitUntil に渡す
+            waitUntilNow,
+          )
+        : store,
       (v) => fromVersion(source, v),
       pin || "latest",
     );

@@ -159,6 +159,21 @@ describe("cachedStore", () => {
     expect(reads).toEqual(["datapackage.json", "commits/v1.json"]);
   });
 
+  it("later を渡すと、キャッシュへの書き込みを待たずに返す", async () => {
+    const bytes = new Uint8Array([1]).buffer;
+    const store: Store = {
+      text: async () => "v1",
+      size: async () => null,
+      range: async () => bytes,
+    };
+    const cache = { match: async () => undefined, put: () => new Promise<void>(() => {}) };
+    const writes: Promise<unknown>[] = [];
+    const s = cachedStore(store, cache, undefined, (p) => void writes.push(p));
+    expect(await s.range("data/a.parquet", 0, 1)).toBe(bytes);
+    expect(await s.text("refs/heads/main")).toBe("v1");
+    expect(writes).toHaveLength(2);
+  });
+
   it("Parquet の範囲は範囲ごとに置く", async () => {
     const { reads, s } = setup({ "data/a.parquet": "abcdef" });
     const text = async (offset: number) =>
