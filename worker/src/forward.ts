@@ -3,6 +3,7 @@
 // 町字と照合の区域は都道府県ごと、住居表示・地番・番号は市区町村ごと、町名の索引は頭の文字ごとのファイルに
 // 分かれていて、要るファイルだけを開く。開いたファイル (フッター)、読んだ行、静的アセットから取ったファイルの
 // 中身は問い合わせが終われば手放す (isolate には残さない)
+import { waitUntil } from "cloudflare:workers";
 import { type FooterCache, type ParquetFile, r2Store, readRows, type Store } from "@queria-io/fdl";
 import { englishAddress, type Roma } from "./english";
 
@@ -481,7 +482,7 @@ type Source = { resolved: Resolved; opener: Opener; revision: string | null };
 /** 索引を読む口。データセットの表と同じく、読んだ範囲を拠点の Cache API に置く */
 const indexStore = (bucket: R2Bucket, cache: ForwardEnv["CACHE"]) => {
   const store = r2Store(bucket);
-  return cache ? cachedStore(store, cache, "https://fdl.invalid/index/") : store;
+  return cache ? cachedStore(store, cache, "https://fdl.invalid/index/", waitUntil) : store;
 };
 
 const sourceOf = async (env: ForwardEnv): Promise<Source> => {
@@ -503,7 +504,7 @@ const sourceOf = async (env: ForwardEnv): Promise<Source> => {
   return {
     resolved,
     opener: opener(
-      env.CACHE ? cachedStore(store, env.CACHE) : store,
+      env.CACHE ? cachedStore(store, env.CACHE, undefined, waitUntil) : store,
       resolved.sizes,
       index && (() => openIndex(index.bucket, index.manifest, indexStore(index.bucket, env.CACHE))),
     ),
