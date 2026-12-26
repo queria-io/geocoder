@@ -107,6 +107,7 @@ export const publicLevel = (
   }
 };
 
+/** 座標の段を外の値に。町字に自前の点が無く、上の町字の点などを使ったとき (machiaza) は、小字まで当たっていても大字・町 */
 export const publicCoordinateLevel = (
   level: CoordinateLevel | null,
   sa: StructuredAddress,
@@ -116,7 +117,9 @@ export const publicCoordinateLevel = (
     ? null
     : level === "parcel_parent"
       ? "parent_land_number"
-      : publicLevel(level, sa, machiazaId);
+      : level === "machiaza"
+        ? "larger_section_town"
+        : publicLevel(level, sa, machiazaId);
 
 const POINT_TYPES = {
   rsdt: "residence_number",

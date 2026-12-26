@@ -27,14 +27,15 @@ oaza_has_chome AS (
 ),
 -- 町字 ID の頭 4 桁が大字・町、末尾 3 桁が丁目・小字。代表点の無い小字 (大半がそう) は、
 -- 同じ大字・町 (末尾 000) の代表点を使う
--- 大字・町の行に代表点が無い (または行が無い) ときは、同じ大字・町の小字などの代表点の平均を使う
+-- 大字・町の行に代表点が無い (または行が無い) ときは、同じ大字・町の小字などの代表点の平均を使う。
+-- 頭 4 桁が 0000 の町字は大字・町を持たない小字で、互いに離れた場所にあるので平均しない
 oaza_mean AS (
     SELECT
         local_government_code,
         left(street_address_id, 4) AS oaza_id,
         ST_Point(avg(ST_X(geometry)), avg(ST_Y(geometry))) AS geometry
     FROM town
-    WHERE geometry IS NOT NULL
+    WHERE geometry IS NOT NULL AND left(street_address_id, 4) <> '0000'
     GROUP BY local_government_code, left(street_address_id, 4)
 ),
 -- 大字・町にも小字にも代表点が無いときは、位置参照情報の大字・町丁目の点を名前で当てる。
@@ -64,6 +65,7 @@ address_mean AS (
 oaza_address_mean AS (
     SELECT local_government_code, left(street_address_id, 4) AS oaza_id, ST_Point(avg(longitude), avg(latitude)) AS geometry
     FROM address_points
+    WHERE left(street_address_id, 4) <> '0000'
     GROUP BY local_government_code, left(street_address_id, 4)
 ),
 located AS (
