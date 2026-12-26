@@ -26,6 +26,5 @@ export default defineConfig({
   host: r2({
     accountId: process.env.CLOUDFLARE_ACCOUNT_ID ?? "",
     bucket: process.env.R2_INDEX_BUCKET ?? "geocoder-index-stg",
-    latencyMs: 30,
   }),
 });
