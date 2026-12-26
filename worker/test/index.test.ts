@@ -1,8 +1,10 @@
 import { env, exports } from "cloudflare:workers";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
+import { PbfWriter } from "pbf";
+
 import { app } from "../src/index";
-import { contains, tilePoint } from "../src/lookup";
+import { contains, resolveAreas, type TilePoint, tilePoint } from "../src/lookup";
 // 東京駅の入るタイルにだけ形を置いた PMTiles (test/make-fixture.py)
 import fixture from "./fixture.pmtiles";
 
@@ -14,6 +16,42 @@ const at = (fx: number, fy: number) => {
   const lng = ((7276 + fx) / n) * 360 - 180;
   const lat = (Math.atan(Math.sinh(Math.PI * (1 - (2 * (3225 + fy)) / n))) * 180) / Math.PI;
   return `latitude=${lat}&longitude=${lng}`;
+};
+
+/** 正方形の区画だけを載せたベクトルタイル (MVT)。from と to はタイルの中の位置 (0〜4096) */
+const tileOf = (layer: string, areas: readonly { code: string; from: number; to: number }[]) => {
+  const pbf = new PbfWriter();
+  const zigzag = (n: number) => (n << 1) ^ (n >> 31);
+  pbf.writeMessage(
+    3,
+    (_, p) => {
+      p.writeVarintField(15, 2);
+      p.writeStringField(1, layer);
+      areas.forEach(({ from, to }, i) => {
+        const d = to - from;
+        p.writeMessage(
+          2,
+          (_f, f) => {
+            f.writePackedVarint(2, [0, i]);
+            f.writeVarintField(3, 3);
+            // MoveTo 1 点、LineTo 3 点、ClosePath
+            f.writePackedVarint(
+              4,
+              [9, from, from, 26, d, 0, 0, d, -d, 0]
+                .map((n, k) => (k === 0 || k === 3 ? n : zigzag(n)))
+                .concat(15),
+            );
+          },
+          null,
+        );
+      });
+      p.writeStringField(3, "code");
+      for (const { code } of areas) p.writeMessage(4, (c, v) => v.writeStringField(1, c), code);
+      p.writeVarintField(5, 4096);
+    },
+    null,
+  );
+  return pbf.finish().slice().buffer;
 };
 
 const reverse = async (query: string) => {
@@ -55,6 +93,40 @@ describe("contains", () => {
     expect(contains([square, hole], { x: 2, y: 2 })).toBe(true);
     expect(contains([square, hole], { x: 5, y: 5 })).toBe(false);
     expect(contains([square], { x: 11, y: 5 })).toBe(false);
+  });
+});
+
+describe("resolveAreas", () => {
+  // 浜松市中央区。小地域は旧中区 (22131)、市区町村の境界は今の区 (22138)
+  const [lng, lat] = [137.7262, 34.7038];
+  const square = (code: string) => ({ code, from: 0, to: 4096 });
+  const read =
+    (small: string | null, cities: readonly { code: string; from: number; to: number }[]) =>
+    async ({ z }: TilePoint) =>
+      z === 13 && small
+        ? tileOf("small_area", [square(small)])
+        : z === 12
+          ? tileOf("city", cities)
+          : null;
+
+  it("小地域の市区町村が再編されていれば、境界の今の市区町村を返す", async () => {
+    expect(await resolveAreas(lng, lat, read("221310180", [square("22138")]))).toEqual({
+      prefecture_code: "22",
+      city_code: "22138",
+      estat_small_area_code: "221310180",
+      level: "small_area",
+    });
+  });
+
+  it("小地域の市区町村が今もあれば、境目で境界とずれても小地域に合わせる", async () => {
+    const cities = [square("22139"), { code: "22138", from: 0, to: 1 }];
+    const areas = await resolveAreas(lng, lat, read("221380180", cities));
+    expect(areas.city_code).toBe("22138");
+  });
+
+  it("市区町村の境界の外でも、小地域に入れば小地域の市区町村を返す", async () => {
+    const areas = await resolveAreas(lng, lat, read("221380180", []));
+    expect(areas).toMatchObject({ city_code: "22138", level: "small_area" });
   });
 });
 
