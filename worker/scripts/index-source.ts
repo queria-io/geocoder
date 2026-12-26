@@ -8,7 +8,7 @@ const PARCEL_COLUMNS = "street_address_code, land_id, land_number, longitude, la
 
 /**
  * 索引の表と、元のデータセットの表・列。Worker が読む列だけを入れる。
- * 地番と住居表示の市区町村コードと町字 ID は street_address_code から分かるので入れない (src/data/indexed.ts が戻す)。
+ * 町字・地番・住居表示の町字 ID は street_address_code から分かるので入れない (src/data/indexed.ts が戻す)。
  * 地番は、都道府県コードを PARCEL_GROUPS で割った余りごとの表 (parcels_0 など) に分ける
  */
 const VIEWS: Record<string, View> = {
@@ -38,7 +38,8 @@ const VIEWS: Record<string, View> = {
   },
   towns: {
     from: "town.towns",
-    columns: `local_government_code, street_address_id, prefecture, county, city, ward,
+    columns: `local_government_code,
+      local_government_code || street_address_id as street_address_code, prefecture, county, city, ward,
       larger_section_town, chome, small_administrative_unit, is_kyoto_street,
       street_address_qualifier, has_chome, residence_count, parcel_count, displayed_address_flag,
       has_land_numbers, postal_code, land_numbering_street_address_id, is_parcel_unique, longitude,
