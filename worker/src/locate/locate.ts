@@ -1,7 +1,8 @@
 // 住所の残り (市区町村名より後) から点を引く。規則は次の 4 つだけ:
 //   1. 区域の名前 (match_area) は出典の名前のまま、住所と同じ正規化 (norm) で引く
-//   2. 住所の頭から最も長く一致した、点のある節点 (区域、区域＋番号) を採る。点の無い地番は親の番号の点を使う。同じ長さなら読み飛ばした文字の
-//      少ないもの、次に点の優先順 (point_priority の rank) の小さいもの
+//   2. 住所の頭から最も長く一致した節点 (区域、点のある区域＋番号) を採る。点の無い地番は親の番号の点を、点の無い区域は
+//      名前の頭が一致する最も長い区域の点を使う。同じ長さなら読み飛ばした文字の少ないもの、次に点の優先順
+//      (point_priority の rank) の小さいもの
 //   3. 区域の名前のあとに索引に無い文字があれば、読み飛ばして番号を引く。番号は区域そのものと、
 //      地番を振る区域 (起番でない小字なら大字・丁目) で引く。書かれたとおりの番号に点が無ければ、
 //      頭の甲乙丙丁を外した番号でも引く (出典によって甲乙丙丁を番号に書くものと書かないものがある)。
@@ -50,7 +51,8 @@ export type Area = {
 };
 
 export type Located = {
-  point: Point;
+  /** 区域と番号のどちらにも点が無ければ null (市区町村の点を返す) */
+  point: Point | null;
   /** 一致した区域の名前 (正規化したもの) */
   area: string;
   machiazaId: string | null;
@@ -217,22 +219,29 @@ const options = (
   }
   // 名前の無い区域の点 (小字の点の平均) は、番号が無ければ返さない (市区町村の点を返す)
   if ((s === 0 && k !== "") || hits.length > 0) {
-    const chain = [k, ...parentAreas(k, areas)];
-    const own = chain.find((kk) => areas.get(kk)?.point && areas.get(kk)?.own);
-    const any = own ?? chain.find((kk) => areas.get(kk)?.point);
-    if (any !== undefined) {
-      const a = areas.get(any) as Area;
+    // 区域の点。点が無ければ、名前の頭が一致する最も長い区域の点を使う。それも無ければ null (市区町村の点を返す)
+    const from = [k, ...parentAreas(k, areas)].find((kk) => areas.get(kk)?.point);
+    // 町字に結び付かない区域 (位置参照情報にだけある小字) は、点を取った区域までの照合にする
+    const at = area.machiazaId === null ? from : k;
+    if (at !== undefined) {
+      const source = from === undefined ? undefined : areas.get(from);
       hits.push({
-        cover: any.length,
+        cover: at.length,
         guessed: 0,
         rank: 9,
         located: {
-          point: a.point as Point,
-          area: any,
-          machiazaId: a.machiazaId,
+          point: source?.point ?? null,
+          area: at,
+          machiazaId: areas.get(at)?.machiazaId ?? null,
           number: null,
-          rest: t,
-          via: { start: s, skipped: "", dropped: false, added: false, own: a.own },
+          rest: k.slice(at.length) + t,
+          via: {
+            start: s,
+            skipped: "",
+            dropped: false,
+            added: false,
+            own: at === from && source?.own === true,
+          },
         },
       });
     }
