@@ -31,7 +31,11 @@ export const isIndexed = (name: TableName): name is IndexedTable => name in ORDE
  * 表 name の、キーが key の行。キーは town・match_area が市区町村コード、town_name が name_key、
  * parcel・rsdtdsp が street_address_code、ほかは area_id。列はデータセットの名前
  */
-export type Indexed = (name: IndexedTable, key: string | number) => Promise<Row[]>;
+export type Indexed = {
+  rows: (name: IndexedTable, key: string | number) => Promise<Row[]>;
+  /** 市区町村 city の行を表 name から引く前に、ブロックの一覧だけを読んでおく (ほかの読みと並べる) */
+  prepare: (name: IndexedTable, city: string) => Promise<unknown>;
+};
 
 /** 使用中のバージョンを R2 で確かめ直す間隔 */
 const MAX_AGE = 60_000;
@@ -104,22 +108,40 @@ const withTown = (rows: readonly Row[], code: string): Row[] => {
 };
 
 /**
- * 索引を開く。どのブロックにどのキーがあるかの一覧 (表ごとに 1 ファイル) を先に読み終える。
- * 開いたものは isolate の中で使い回すので、読んでいる途中の Promise を別のリクエストに渡さないため。
- * store は bucket を読む口 (拠点のキャッシュを通せる)
+ * 索引を開く口。どのブロックにどのキーがあるかの一覧 (表ごとに 1 ファイル、地番は 1 つで 3 万ブロック) は、その表を
+ * 初めて引くときに読む。読み終えた一覧と範囲だけを isolate に残し、読んでいる途中の Promise を別のリクエストに
+ * 渡さないよう、返す関数を問い合わせごとに 1 回呼んで使う。store は bucket を読む口 (拠点のキャッシュを通せる)
  */
-export const openIndex = async (
+export const openIndex = (
   bucket: R2Bucket,
   manifest: Manifest,
   store: Pick<Store, "range">,
-): Promise<Indexed> => {
-  const db = await createClient(search, {
+): (() => Indexed) => {
+  const io = {
     files: filesOf(bucket),
     range: recentRanges(store.range),
     manifest,
-  });
+    memory: new Map<string, unknown>(),
+  };
+  return () => {
+    let opened: Promise<Reader> | undefined;
+    const reader = () => (opened ??= readerOf(io));
+    return {
+      rows: async (name, key) => sorted(name, await (await reader()).rows[name](key)),
+      prepare: async (name, city) => (await reader()).prepare(name, city),
+    };
+  };
+};
+
+type Reader = {
+  rows: Record<IndexedTable, (key: string | number) => Promise<Row[]>>;
+  prepare: Indexed["prepare"];
+};
+
+const readerOf = async (io: Parameters<typeof createClient>[1]): Promise<Reader> => {
+  const db = await createClient(search, io);
   const parcels = [db.parcels_0, db.parcels_1, db.parcels_2, db.parcels_3] as const;
-  const read: Record<IndexedTable, (key: string | number) => Promise<Row[]>> = {
+  const rows: Reader["rows"] = {
     town: (key) => db.towns.byCity(String(key)),
     match_area: (key) => db.index_area.byCity(String(key)),
     town_name: (key) => db.index_town_name.byKey(String(key)),
@@ -130,13 +152,12 @@ export const openIndex = async (
     match_number: (key) => db.index_number.byArea(BigInt(key)),
     match_residence_exact: (key) => db.index_residence_exact.byArea(BigInt(key)),
   };
-  // どのキーよりも前の値を引くと、一覧だけを読む
-  await Promise.all([
-    db.towns.byCity(""),
-    db.index_area.byCity(""),
-    db.index_town_name.byKey(""),
-    ...[...parcels, db.residential_addresses].map((table) => table.byTown("")),
-    ...[db.index_number, db.index_residence_exact].map((table) => table.byArea(0n)),
-  ]);
-  return async (name, key) => sorted(name, await read[name](key));
+  return {
+    rows,
+    // どのキーよりも前の値を引くと、一覧だけを読む
+    prepare: (name, city) => {
+      if (name === "parcel") return parcels[parcelGroup(city)].byTown("");
+      return rows[name](name === "match_number" || name === "match_residence_exact" ? 0 : "");
+    },
+  };
 };

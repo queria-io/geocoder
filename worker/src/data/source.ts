@@ -3,6 +3,7 @@
 //     パスは目録からの相対。精度チェック (bench/local) が手元で作った Parquet を読むときに使う
 //   - 「…/」: FDL のデータセット。refs/heads/main が指すバージョンの tables.json (表ごとのファイル一覧) を fdl-js で引く。
 //     Sync で main が進めば、デプロイなしで読む先が切り替わる
+import { waitUntil as waitUntilNow } from "cloudflare:workers";
 import {
   type Followed,
   follow,
@@ -151,6 +152,8 @@ const IMMUTABLE_TTL = 86_400;
 const MUTABLE_TTL = 60;
 /** 無いオブジェクトも置く (expired.json はふつう無い)。置いた印のヘッダー */
 const MISSING = "x-fdl-missing";
+/** 置いた中身のバイト数。書き込みの途中で切れたものを、読むときに見分ける */
+const SIZE = "x-size";
 
 /**
  * data.queria.io から読んだものを拠点の Cache API に置いて読む。isolate をまたいで残るので、冷えた isolate でも
@@ -162,32 +165,43 @@ export const cachedStore = (
   store: Store,
   cache: Pick<Cache, "match" | "put">,
   base = "https://fdl.invalid/object/",
+  /** キャッシュに書く処理を渡す (waitUntil)。返した Promise は読み取りが待つので、応答を待たせないときは何も返さない */
+  later: (p: Promise<unknown>) => unknown = (p) => p,
 ): Store => {
   const url = (kind: string, key: string, suffix = "") =>
     `${base}${kind}/${encodeURI(key)}${suffix}`;
-  const match = (at: string) => cache.match(at).catch(() => undefined);
-  const put = (at: string, ttl: number, body: string | ArrayBuffer | null) =>
-    cache
-      .put(
-        at,
-        new Response(body ?? "", {
-          headers: {
-            "cache-control": `public, max-age=${ttl}`,
-            ...(body === null ? { [MISSING]: "1" } : {}),
-          },
-        }),
-      )
-      .catch(() => {});
+  /** 置いてある中身。無いオブジェクトの印があれば null、置いていないか途中で切れていれば undefined */
+  const match = async (at: string): Promise<ArrayBuffer | null | undefined> => {
+    const hit = await cache.match(at).catch(() => undefined);
+    if (hit?.headers.has(MISSING)) return null;
+    const bytes = await hit?.arrayBuffer().catch(() => undefined);
+    return bytes && hit?.headers.get(SIZE) === String(bytes.byteLength) ? bytes : undefined;
+  };
+  const put = (at: string, ttl: number, body: Uint8Array | ArrayBuffer | null) =>
+    later(
+      cache
+        .put(
+          at,
+          new Response(body ?? "", {
+            headers: {
+              "cache-control": `public, max-age=${ttl}`,
+              ...(body === null ? { [MISSING]: "1" } : { [SIZE]: String(body.byteLength) }),
+            },
+          }),
+        )
+        .catch(() => {}),
+    );
   return {
     text: async (key) => {
       const at = url("text", key);
       const hit = await match(at);
-      if (hit) return hit.headers.has(MISSING) ? null : hit.text();
+      if (hit !== undefined) return hit && new TextDecoder().decode(hit);
       const text = await store.text(key);
+      const body = text === null ? null : new TextEncoder().encode(text);
       // 変わらないオブジェクトが無いのは、まだ書かれていないか読み違い。置かずに次も読みに行く
       if (immutable(key)) {
-        if (text !== null) await put(at, IMMUTABLE_TTL, text);
-      } else await put(at, MUTABLE_TTL, text);
+        if (body !== null) await put(at, IMMUTABLE_TTL, body);
+      } else await put(at, MUTABLE_TTL, body);
       return text;
     },
     size: (key) => store.size(key),
@@ -195,7 +209,7 @@ export const cachedStore = (
       if (!immutable(key)) return store.range(key, offset, length);
       const at = url("range", key, `?offset=${offset}&length=${length}`);
       const hit = await match(at);
-      if (hit) return hit.arrayBuffer();
+      if (hit) return hit;
       const bytes = await store.range(key, offset, length);
       await put(at, IMMUTABLE_TTL, bytes);
       return bytes;
@@ -224,7 +238,15 @@ export const resolveTables = async (
   if (!followed) {
     const store = r2Store(bucket, source);
     followed = follow(
-      cache ? cachedStore(store, cache, `https://fdl.invalid/object/${encodeURI(source)}`) : store,
+      cache
+        ? cachedStore(
+            store,
+            cache,
+            `https://fdl.invalid/object/${encodeURI(source)}`,
+            // 続けて使う store なので、読んでいるリクエストの waitUntil に渡す
+            waitUntilNow,
+          )
+        : store,
       (v) => fromVersion(source, v),
       pin || "refs/heads/main",
     );

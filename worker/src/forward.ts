@@ -3,6 +3,7 @@
 // 町字と照合の区域は都道府県ごと、住居表示・地番・番号は市区町村ごと、町名の索引は頭の文字ごとのファイルに
 // 分かれていて、要るファイルだけを開く。開いたファイル (フッター)、読んだ行、静的アセットから取ったファイルの
 // 中身は問い合わせが終われば手放す (isolate には残さない)
+import { waitUntil } from "cloudflare:workers";
 import { type FooterCache, type ParquetFile, r2Store, readRows, type Store } from "@queria-io/fdl";
 import { englishAddress, type Roma } from "./english";
 
@@ -122,7 +123,13 @@ const counter = (stats: ForwardStats) => (bytes: number, ms: number) => {
  * 1 件の問い合わせ (Session) で開いたファイルと、読む先 (store)。静的アセットの store は取ったファイルの中身を
  * 持つので、問い合わせごとに作り、終われば手放す
  */
-type Files = { store: Store; opened: Map<string, Promise<ParquetFile>>; stats: ForwardStats };
+type Files = {
+  store: Store;
+  opened: Map<string, Promise<ParquetFile>>;
+  /** 行を絞って読む表の索引。無ければ Parquet から読む */
+  indexed: Indexed | null;
+  stats: ForwardStats;
+};
 
 /** 行を絞って読む表 (市区町村と都道府県の表と、逆引きの地番の区画のメッシュのファイルは丸ごと読む) */
 type KeyedTable = Exclude<TableName, "city" | "pref" | "city_history" | "reverse_parcel">;
@@ -172,14 +179,15 @@ const prefOf = (lgCode: string) => lgCode.slice(0, 2);
 type Opener = {
   files: (stats: ForwardStats) => Files;
   sizes: Resolved["sizes"];
-  /** 行を絞って読む表の索引を開く。無ければ Parquet から読む */
-  indexed: (() => Promise<Indexed>) | null;
 };
 
-const opener = (store: Store, sizes: Resolved["sizes"], indexed: Opener["indexed"]): Opener => ({
-  files: (stats) => ({ store, opened: new Map(), stats }),
+const opener = (
+  store: Store,
+  sizes: Resolved["sizes"],
+  indexed: (() => Indexed) | null,
+): Opener => ({
+  files: (stats) => ({ store, opened: new Map(), indexed: indexed && indexed(), stats }),
   sizes,
-  indexed,
 });
 
 /** isolate の中で使い回すもの。表のファイルが変われば作り直す */
@@ -190,21 +198,19 @@ type Built = {
   pref: (lgCode: string) => PrefRow | undefined;
   /** 問い合わせごとの files を作る */
   files: (stats: ForwardStats) => Files;
-  /** 行を絞って読む表の索引。無ければ Parquet から読む */
-  indexed: Indexed | null;
   /** 表 name の、want の行が入るファイルを開く (問い合わせの中では 1 回だけ開く) */
   open: (name: TableName, want: Partition, files: Files) => Promise<ParquetFile[]>;
   /** 町字を読むときに、町字から先で読む表のファイルも開いておくか。開くのはフッターだけなので読みを並べられる */
   prefetch: boolean;
   /** 地域コードの対応 (code_link・small_area) があるか。無いバージョンでは /v1/codes が答えない */
   hasCodes: boolean;
-  /** 名前の木 (市区町村と旧市区町村名)。旧市区町村名は build で市区町村と並べて読み、木は初めて使うときに 1 回だけ作る */
+  /** 名前の木 (市区町村と旧市区町村名)。初めて使うときに 1 回だけ作る (3 万行を読むので、使わない API では作らない) */
   tree: () => Promise<Tree>;
   /** 市区町村コードの履歴 (4,000 行ほど) を丸ごと読む。isolate の中で 1 回だけ読む。表が無いバージョンでは null */
   cityHistory: () => Promise<CityHistory | null>;
 };
 
-let cached: { key: string; built: Built } | null = null;
+let cached: { version: string; revision: string | null; built: Built } | null = null;
 
 /**
  * isolate に持つフッターの上限。全部のファイルのフッターは行グループ 30,720 行で約 11 MB、8,192 行で約 28 MB。
@@ -212,7 +218,17 @@ let cached: { key: string; built: Built } | null = null;
  */
 const FOOTER_LIMIT = 32 * 1024 * 1024;
 
-const build = async (opener: Opener, { tables }: Resolved, stats: ForwardStats): Promise<Built> => {
+/** 名前の木が使う旧市区町村名の列。使わない列を読まないぶん、展開が半分の時間で済む */
+const TREE_COLUMNS = ["name", "town_prefix", "lg_code"] as const;
+type TreeRow = Pick<FormerCityRow, (typeof TREE_COLUMNS)[number]>;
+
+/** withTree は、名前の木に使う旧市区町村名をほかの表と並べて読むか (後で読むと、読みの往復が 1 回増える) */
+const build = async (
+  opener: Opener,
+  { tables }: Resolved,
+  stats: ForwardStats,
+  withTree: boolean,
+): Promise<Built> => {
   const cache: FooterCache = boundedFooterCache(FOOTER_LIMIT);
   // 目録のファイルは大きさが分からない。問い合わせごとに大きさを問い合わせないよう、フッターと一緒に持つ
   // 読み終えた値だけを覚える (読んでいる途中の Promise を別のリクエストに渡すと、渡したリクエストが先に終わったときに決着しない)
@@ -241,17 +257,17 @@ const build = async (opener: Opener, { tables }: Resolved, stats: ForwardStats):
   };
   const open = (name: TableName, want: Partition, files: Files) =>
     Promise.all(filesFor(tables[name] ?? [], want).map((k) => openOnce(files, k)));
-  // 市区町村・都道府県・旧市区町村名の表は並べて読む (冷えた isolate で、読みの往復を順に待たない)
-  const first = opener.files(stats);
-  const whole = <T>(name: TableName, columns: readonly string[]) =>
-    open(name, {}, first)
+  const whole = <T>(name: TableName, columns: readonly string[], files: Files) =>
+    open(name, {}, files)
       .then((files) => Promise.all(files.map((t) => readTable<T>(t, columns))))
       .then((rows) => rows.flat());
-  const [cityRows, prefRows, formerRows, indexed] = await Promise.all([
-    whole<CityTableRow>("city", CITY_COLUMNS),
-    whole<PrefTableRow>("pref", PREF_COLUMNS),
-    whole<FormerCityRow>("former_city", FORMER_CITY_COLUMNS),
-    opener.indexed?.() ?? null,
+  const formers = (files: Files) => whole<TreeRow>("former_city", TREE_COLUMNS, files);
+  // 市区町村・都道府県・旧市区町村名の表は並べて読む (冷えた isolate で、読みの往復を順に待たない)
+  const first = opener.files(stats);
+  const [cityRows, prefRows, formerRows] = await Promise.all([
+    whole<CityTableRow>("city", CITY_COLUMNS, first),
+    whole<PrefTableRow>("pref", PREF_COLUMNS, first),
+    withTree ? formers(first) : null,
   ]);
   const cities = cityRows.map(toCity);
   const prefs = prefRows.map(toPref);
@@ -263,11 +279,12 @@ const build = async (opener: Opener, { tables }: Resolved, stats: ForwardStats):
     city: (lgCode) => cityByCode.get(lgCode),
     pref: (lgCode) => prefByCode.get(lgCode),
     files: opener.files,
-    indexed,
     open,
     prefetch: true,
     hasCodes: tables.code_link.length > 0 && tables.small_area.length > 0,
-    tree: onceOnly(async () => treeOf(cities, formerRows)),
+    tree: onceOnly(async () =>
+      treeOf(cities, formerRows ?? (await formers(opener.files(emptyStats())))),
+    ),
     cityHistory: onceOnly(async () => {
       if (tables.city_history.length === 0) return null;
       const files = await open("city_history", {}, opener.files(emptyStats()));
@@ -290,14 +307,11 @@ const readTable = async <T>(file: ParquetFile, columns: readonly string[]): Prom
  * 失敗したら次に呼ばれたときに読み直す
  */
 const onceOnly = <V>(load: () => Promise<V>): (() => Promise<V>) => {
-  // 読んでいる間に来た問い合わせも同じ読みを待つ。読めなければ次の問い合わせで読み直す
-  let kept: Promise<V> | null = null;
-  return () => {
-    kept ??= load().catch((e: unknown) => {
-      kept = null;
-      throw e;
-    });
-    return kept;
+  let kept: { value: V } | null = null;
+  return async () => {
+    const { value } = kept ?? { value: await load() };
+    kept ??= { value };
+    return value;
   };
 };
 
@@ -322,13 +336,12 @@ const readBy =
   ) =>
   async (want: Partition, values: readonly V[]): Promise<T[]> => {
     const { sortKey, columns } = KEEP[name];
-    const { indexed } = built;
+    const { indexed, stats } = files;
     if (indexed && isIndexed(name)) {
-      const { stats } = files;
       const rows = await Promise.all(
         values.map(async (v) => {
           const t0 = Date.now();
-          const found = await indexed(name, v);
+          const found = await indexed.rows(name, v);
           stats.reads += 1;
           stats.r2_ms += Date.now() - t0;
           stats.rows += found.length;
@@ -410,8 +423,10 @@ const session = (built: Built, stats: ForwardStats): Session => {
     if (built.prefetch)
       for (const c of missing)
         for (const name of AFTER_TOWN)
-          if (!(built.indexed && isIndexed(name)))
-            built.open(name, cityPart(c), files).catch(() => []);
+          (files.indexed && isIndexed(name)
+            ? files.indexed.prepare(name, c)
+            : built.open(name, cityPart(c), files)
+          ).catch(() => []);
     for (const [prefCode, codes] of Map.groupBy(missing, prefOf)) {
       const read = townRows({ prefecture_code: prefCode }, codes);
       for (const c of codes)
@@ -481,7 +496,7 @@ type Source = { resolved: Resolved; opener: Opener; revision: string | null };
 /** 索引を読む口。データセットの表と同じく、読んだ範囲を拠点の Cache API に置く */
 const indexStore = (bucket: R2Bucket, cache: ForwardEnv["CACHE"]) => {
   const store = r2Store(bucket);
-  return cache ? cachedStore(store, cache, "https://fdl.invalid/index/") : store;
+  return cache ? cachedStore(store, cache, "https://fdl.invalid/index/", waitUntil) : store;
 };
 
 const sourceOf = async (env: ForwardEnv): Promise<Source> => {
@@ -503,22 +518,26 @@ const sourceOf = async (env: ForwardEnv): Promise<Source> => {
   return {
     resolved,
     opener: opener(
-      env.CACHE ? cachedStore(store, env.CACHE) : store,
+      env.CACHE ? cachedStore(store, env.CACHE, undefined, waitUntil) : store,
       resolved.sizes,
-      index && (() => openIndex(index.bucket, index.manifest, indexStore(index.bucket, env.CACHE))),
+      index && openIndex(index.bucket, index.manifest, indexStore(index.bucket, env.CACHE)),
     ),
     revision: index?.manifest.revision ?? null,
   };
 };
 
-const builtFor = async (env: ForwardEnv, stats: ForwardStats): Promise<Built> => {
+const builtFor = async (env: ForwardEnv, stats: ForwardStats, withTree = false): Promise<Built> => {
   const t0 = Date.now();
   const { resolved, opener, revision } = await sourceOf(env);
-  const key = JSON.stringify([revision, resolved.tables]);
   // 読み終えた値だけを覚える (読んでいる途中の Promise を別のリクエストに渡すと、渡したリクエストが先に終わったときに決着しない)
-  if (cached?.key !== key) cached = { key, built: await build(opener, resolved, stats) };
+  const kept = () =>
+    cached?.version === resolved.version && cached.revision === revision ? cached.built : null;
+  const read = kept() ?? (await build(opener, resolved, stats, withTree));
+  // 冷えた isolate に同時に来た問い合わせはそれぞれ読む。先に読み終えたものを使い、名前の木を何度も作らない
+  const built = kept() ?? read;
+  cached = { version: resolved.version, revision, built };
   stats.setup_ms = Date.now() - t0;
-  return cached.built;
+  return built;
 };
 
 /**
@@ -570,7 +589,7 @@ const SESSION_CITIES = 10;
 export const openBatch = async (env: ForwardEnv): Promise<Batch> => {
   const stats = emptyStats();
   const cold = cached === null;
-  const built = await builtFor(env, stats);
+  const built = await builtFor(env, stats, true);
   let current = session(built, stats);
   return {
     built,
