@@ -10,7 +10,6 @@ export default defineConfig({
   source: indexSource(
     geocoderDataset(process.env.SDB_FDL_FOLDER ?? "mirror", process.env.SDB_FDL_VERSION),
   ),
-  schema: "address",
   indexes: {
     parcels_0: { byTown: exact("street_address_code") },
     parcels_1: { byTown: exact("street_address_code") },

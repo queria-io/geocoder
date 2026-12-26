@@ -1,5 +1,7 @@
 // 名前の木 (read.ts) が読む索引の行と、名前をそろえる関数。町名の索引 (town_name)、旧市区町村名の索引 (former_city)、
 // 浜松市の旧区名
+import { kanjiNumerals, OPTIONAL_LETTERS, variantsOf } from "./locate/norm";
+
 /**
  * 町名の索引の 1 行 (町字ごとに 1 行)。name は頭の「大字」を外した大字・町の名前、name_key はその頭 2 文字
  * (1 文字の町名はその 1 文字)。chome は丁目の番号、koaza は小字の名前 (頭の「字」を外す)、numbers はその町字にある
@@ -30,28 +32,31 @@ export const townNameOf = (s: string): string =>
 
 const KANJI = "〇一二三四五六七八九";
 
-/** 「十七」→ 17 (1〜99)。それ以外は undefined */
-const kanjiNumber = (k: string): number | undefined => {
-  const m = /^([一二三四五六七八九]?)(十?)([一二三四五六七八九]?)$/.exec(k);
-  if (m === null || k === "") return undefined;
-  const [, tens, ten, ones] = m;
-  if (ten === "") return k.length === 1 ? KANJI.indexOf(k) : undefined;
-  const t = ten === "" ? 0 : tens === "" ? 1 : KANJI.indexOf(tens);
-  return t * 10 + (ones === "" ? 0 : KANJI.indexOf(ones));
-};
+/** 1〜99 の算用数字を漢数字にする (「北10条」→「北十条」) */
+const inKanji = (s: string): string =>
+  s.replace(/[0-9]+/g, (d) => {
+    const n = Number(d);
+    if (n < 1 || n > 99) return d;
+    const [tens, ones] = [Math.floor(n / 10), n % 10];
+    return (tens > 1 ? KANJI[tens] : "") + (tens > 0 ? "十" : "") + (ones > 0 ? KANJI[ones] : "");
+  });
 
-/** 町名の中の「八条」「十七丁目」の数字を算用数字にする。住所は「8条」と書くことが多い */
-export const numeralsOf = (s: string): string =>
-  s.replace(/[一二三四五六七八九十]{1,3}(?=条|丁|線|地割)/g, (k) => String(kanjiNumber(k) ?? k));
+/** 省ける字を、索引と同じ形にそろえたもの */
+const OPTIONAL = [...new Set(townNameOf(OPTIONAL_LETTERS))];
+const HAN = /\p{Script=Han}/u;
 
 /**
- * 頭 2 文字の索引の鍵。住所が「北1条」なら、表の「北一条」の鍵「北一」も引く。
+ * 町名の索引を引く、頭 2 文字の鍵。索引の鍵は出典の名前のままなので、照合の正規化 (locate/norm.ts) で同じになる
+ * 書き方を並べる: 漢数字と算用数字 (「北10条」と「北十条」)、異体字、省ける字 (「丸ノ内」と「丸の内」)。
  * 1 文字の町名 (「栄3-20-29」の「栄」) の鍵として、頭の 1 文字も引く
  */
 export const keysOf = (rest: string): string[] => {
-  const key = rest.slice(0, 2);
-  const kanji = key.replace(/[0-9]/g, (d) => KANJI[Number(d)]);
-  return [...new Set([key, kanji, rest.slice(0, 1)])];
+  const keys = [rest, kanjiNumerals(rest), inKanji(rest)].flatMap((form) => {
+    const [first = "", second = ""] = form;
+    const seconds = HAN.test(first) && OPTIONAL.includes(second) ? OPTIONAL : variantsOf(second);
+    return variantsOf(first).flatMap((a) => [a, ...seconds.map((b) => a + b)]);
+  });
+  return [...new Set(keys)];
 };
 
 /** 索引の 1 行。name は旧市区町村名 (郡を付けた形と付けない形)、town_prefix は郡を除いた形 */
