@@ -58,47 +58,59 @@ export type Areas = {
   prefecture_code: string | null;
   city_code: string | null;
   estat_small_area_code: string | null;
-  /** 点が実際に入った多角形の階層。上の階層のコードはそのコードの頭から取る。どこにも入らなければ null */
+  /** 点が実際に入った多角形の階層。どこにも入らなければ null */
   level: Level | null;
 };
 
+type ReadTile = (t: TilePoint) => Promise<ArrayBuffer | null>;
+
+/** 点を含む level の区画の code。どの区画にも入らなければ null */
+export const areaAt = async (
+  level: Level,
+  lng: number,
+  lat: number,
+  readTile: ReadTile,
+): Promise<string | null> => {
+  const t = tilePoint(lng, lat, LEVEL_ZOOM[level]);
+  const tile = await readTile(t);
+  return tile ? codeAt(tile, level, t.fx, t.fy) : null;
+};
+
+/** 市区町村のタイルに載っている code の全部 */
+const codesIn = (tile: ArrayBuffer, layer: Level): ReadonlySet<string> => {
+  const found = new VectorTile(new PbfReader(tile)).layers[layer];
+  return new Set(
+    Array.from({ length: found?.length ?? 0 }, (_, i) => String(found.feature(i).properties.code)),
+  );
+};
+
 /**
- * 町丁目のコードは頭 5 桁が市区町村、頭 2 桁が都道府県なので、町丁目が当たればそれだけで
- * 3 つ埋まる。海沿いなど町丁目に入らない点だけ、市区町村・都道府県のタイルを読みに行く
+ * 小地域のコードの頭 5 桁は、国勢調査の年の市区町村。そのあとに再編された市区町村 (2024 年の浜松市の区) では
+ * 今のコードと合わないので、市区町村の境界に載っているときだけ使い、載っていなければ点が入る市区町村を使う
  */
+const currentCity = (small: string | null, tile: ArrayBuffer | null, t: TilePoint) => {
+  const surveyed = small?.slice(0, 5) ?? null;
+  if (tile === null) return surveyed;
+  if (surveyed !== null && codesIn(tile, "city").has(surveyed)) return surveyed;
+  return codeAt(tile, "city", t.fx, t.fy) ?? surveyed;
+};
+
 export const resolveAreas = async (
   lng: number,
   lat: number,
-  readTile: (t: TilePoint) => Promise<ArrayBuffer | null>,
+  readTile: ReadTile,
 ): Promise<Areas> => {
-  const at = async (level: Level) => {
-    const t = tilePoint(lng, lat, LEVEL_ZOOM[level]);
-    const tile = await readTile(t);
-    return tile ? codeAt(tile, level, t.fx, t.fy) : null;
-  };
-  const small = await at("small_area");
-  if (small) {
-    return {
-      prefecture_code: small.slice(0, 2),
-      city_code: small.slice(0, 5),
-      estat_small_area_code: small,
-      level: "small_area",
-    };
-  }
-  const city = await at("city");
-  if (city) {
-    return {
-      prefecture_code: city.slice(0, 2),
-      city_code: city,
-      estat_small_area_code: null,
-      level: "city",
-    };
-  }
-  const pref = await at("prefecture");
+  const t = tilePoint(lng, lat, LEVEL_ZOOM.city);
+  const [small, cityTile] = await Promise.all([
+    areaAt("small_area", lng, lat, readTile),
+    readTile(t),
+  ]);
+  const city = currentCity(small, cityTile, t);
+  const prefecture = city?.slice(0, 2) ?? (await areaAt("prefecture", lng, lat, readTile));
   return {
-    prefecture_code: pref,
-    city_code: null,
-    estat_small_area_code: null,
-    level: pref ? "prefecture" : null,
+    prefecture_code: prefecture,
+    city_code: city,
+    estat_small_area_code: small,
+    level: small ? "small_area" : city ? "city" : prefecture ? "prefecture" : null,
   };
 };

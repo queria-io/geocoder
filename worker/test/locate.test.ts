@@ -47,11 +47,26 @@ describe("norm", () => {
     expect(norm("挾間町")).toBe(norm("狭間町"));
     expect(norm("荻町")).not.toBe(norm("萩町"));
   });
+  it("数字の間の空白は残し、番号と階数や部屋番号をつなげない", () => {
+    expect(norm("紀尾井町１-３　５階")).toBe("紀尾井町1-3 5階");
+    expect(norm("紀尾井町一-三 五階")).toBe("紀尾井町1-3 5階");
+    expect(norm(" 紀尾井町 １ - ３ ")).toBe("紀尾井町1-3");
+    expect(norm("本町 1丁目 2番 3号", true)).toBe("本町1=2-3-");
+  });
   it("漢数字の間の「の」は区切り", () => expect(norm("本町三の五")).toBe("本町3-5"));
   it("住所では丁目に印を付けられる", () =>
     expect(norm("松戸字三丁目１７９１番１", true)).toBe("松戸3=1791-1"));
   it("住所に書かれた「=」は丁目の印にしない", () =>
     expect(norm("本町１＝２", true)).toBe("本町1-2"));
+  it("数字の間の「ノ」「之」と罫線は、「の」やハイフンと同じ区切り", () => {
+    expect(norm("本町１２番地ノ３")).toBe("本町12-3");
+    expect(norm("本町12番ノ3")).toBe("本町12-3");
+    expect(norm("本町12ノ3")).toBe("本町12-3");
+    expect(norm("本町12番地之3")).toBe("本町12-3");
+    expect(norm("本町12─3")).toBe("本町12-3");
+    expect(norm("本町12━3")).toBe("本町12-3");
+    expect(norm("本町12‒3")).toBe("本町12-3");
+  });
   it("番号の部分をつなぐ", () => expect(numberKey(["12", null, "３"])).toBe("12-3"));
 });
 
@@ -165,6 +180,19 @@ describe("locate", () => {
   });
   it("住所の末尾の丁目も地番として読まない", () => {
     expect(marked("本町字十丁目")?.number).toBeNull();
+  });
+  it("番号の後ろに空白をはさんで書いた数字は、番号として読まない", () => {
+    const r = marked("本町10 5階");
+    expect(r?.number?.parts).toEqual(["10"]);
+    expect(r?.rest).toBe(" 5階-");
+    expect(marked("本町一丁目2番3 5階")?.point).toEqual([140.1, 40.1]);
+  });
+  it("数字で終わる区域の名前と番号の間の空白は、区切りとして読む", () => {
+    const three = cityIndex([area(4, "東三", "0002000", [143, 43])]);
+    const r = locate(norm("東三 10-1", true), three.areas, () => nums.get("本町") as Numbers);
+    expect(r?.number?.parts).toEqual(["10"]);
+    expect(r?.rest).toBe("-1-");
+    expect(r?.via.skipped).toBe("");
   });
   it("区域に無い丁目は地番として読まず、読み飛ばして後ろの番号を引く", () => {
     const r = marked("本町字三丁目10番");
@@ -658,6 +686,25 @@ describe("丁目を省いた大字・町", () => {
     ]).toEqual(["machiaza", "茨城県つくば市学園南", "0051000", "学園南", null, "machiaza_derived"]);
   });
 
+  it("番号の後ろの空白は、照合できなかった部分に残さない", async () => {
+    const numbers = async (_: string, ids: readonly number[]) =>
+      ids.map((area_id) => ({
+        area_id,
+        num: "3",
+        point_type: "parcel",
+        source: "isj",
+        rank: 1,
+        machiaza_id: "0051001",
+        lng: 140.1,
+        lat: 36.1,
+      }));
+    const town = async (_: string, machiazaId: string) =>
+      ({ machiazaId, oazaCho: "学園南" }) as BasicResult;
+    const [got] = await withLocated(r, "つくば市学園南3 5階", { ...deps, numbers, town });
+    expect(got.structured_address.prc_num1).toBe("3");
+    expect(got.unmatched_address).toEqual(["5階"]);
+  });
+
   it("同じ市区町村と住所の残りは、問い合わせの中で 1 回だけ照合する", async () => {
     let reads = 0;
     const counted: LocateDeps = {
@@ -677,6 +724,59 @@ describe("丁目を省いた大字・町", () => {
   it("町字の表に行の無い丁目の町字は、大字・町の名前にしない", async () => {
     const [got] = await withLocated(r, "つくば市学園南3丁目", deps);
     expect([got.match_level, got.structured_address.oaza_cho]).toEqual(["city", null]);
+  });
+});
+
+describe("街区符号の無い住居番号", () => {
+  const row = {
+    lg_code: "011011",
+    machiaza_id: "0001000",
+    blk_id: "000",
+    rsdt_id: "012",
+    rsdt2_id: null,
+    blk_num: null,
+    rsdt_num: "12",
+    rsdt_num2: null,
+    lng: 140.1,
+    lat: 40.1,
+  };
+  const deps: LocateDeps = {
+    index: async () => cityIndex([area(1, "駅前通", "0001000", [140, 40])]),
+    numbers: async () => [],
+    rsdt: async () => [row, { ...row, rsdt2_id: "003", rsdt_num2: "3", lng: 140.2 }],
+    parcels: async () => [],
+    town: async (_, machiazaId) => ({ machiazaId, oazaCho: "駅前通" }) as BasicResult,
+    city: () => ({
+      lgCode: "011011",
+      pref: "北海道",
+      county: null,
+      city: "札幌市",
+      ward: null,
+      lon: 141,
+      lat: 43,
+    }),
+  };
+  const r: MatchedResult = {
+    matched_address: "北海道札幌市",
+    unmatched_address: null,
+    match_level: "city",
+    score: 1,
+    ids: { ...emptyIDs(), lg_code: "011011" },
+    structured_address: { ...emptySA(), pref: "北海道", city: "札幌市" },
+    coordinates: null,
+    machiaza: emptyMachiaza(),
+  };
+
+  it.each([
+    ["駅前通12", "北海道札幌市駅前通12", [null, "12", null], 140.1],
+    ["駅前通12-3", "北海道札幌市駅前通12-3", [null, "12", "3"], 140.2],
+  ])("%s の番号を街区符号ではなく住居番号に入れる", async (rest, address, numbers, lng) => {
+    const [got] = await withLocated(r, `札幌市${rest}`, deps);
+    const sa = got.structured_address;
+    expect(got.matched_address).toBe(address);
+    expect(got.match_level).toBe("rsdtdsp_rsdt");
+    expect([sa.blk_num, sa.rsdt_num, sa.rsdt_num2]).toEqual(numbers);
+    expect(got.coordinates?.[0]).toBe(lng);
   });
 });
 

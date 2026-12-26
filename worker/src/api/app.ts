@@ -138,9 +138,12 @@ export const apiApp = <E extends Env & { Bindings: ApiBindings }>(
     register(checkParameters(route, options?.sessionPaths ?? []), handler, hook);
   app.onError((err) => {
     if (err instanceof ApiError) return errorResponse(err);
-    // Hono throws 400 when the body is not JSON, before validation
-    if (err instanceof HTTPException && err.status === 400)
-      return fail("invalid_request", "Cannot read the request body as JSON");
+    // Hono throws 400 when the body is not JSON and 415 when Content-Type is not, before validation
+    if (err instanceof HTTPException && (err.status === 400 || err.status === 415))
+      return fail(
+        "invalid_request",
+        "Cannot read the request body as JSON. Send JSON with Content-Type: application/json",
+      );
     console.error(err);
     return fail("internal", err instanceof Unavailable ? "Cannot read the data" : "Server error");
   });

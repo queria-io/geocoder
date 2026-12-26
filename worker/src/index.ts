@@ -84,7 +84,7 @@ import {
   PUBLIC_LEVELS,
   PUBLIC_POINT_TYPES,
 } from "./public";
-import { type Level, resolveAreas, type TilePoint } from "./lookup";
+import { areaAt, type Level, resolveAreas, type TilePoint } from "./lookup";
 import { parcelMesh } from "./reverse_parcel";
 import { emptyIDs, emptyMachiaza, emptySA, type MatchedResult } from "./address";
 import { tryCatchAsync } from "./result";
@@ -295,11 +295,11 @@ const ReverseResult = z
     local_government_code: z
       .string()
       .nullable()
-      .openapi({ description: "全国地方公共団体コード (6 桁、検査数字つき)" }),
-    small_area_code: z
-      .string()
-      .nullable()
-      .openapi({ description: "国勢調査の小地域コード。ABR の町字ではない" }),
+      .openapi({ description: "今の市区町村の全国地方公共団体コード (6 桁、検査数字つき)" }),
+    small_area_code: z.string().nullable().openapi({
+      description:
+        "国勢調査 (令和 2 年) の小地域コード。ABR の町字ではない。頭 5 桁は調査の年の市区町村で、そのあとに再編された市区町村 (2024 年の浜松市の区) では local_government_code と違う",
+    }),
     match_level: Level.openapi({
       description: "点が実際に入った区画の階層。どこにも入らなければ null",
     }),
@@ -394,6 +394,10 @@ const reverse = async (
       version: versionOf(env.BOUNDARY_TILES_FILE),
       attribution: [
         ...(level === null ? [] : [ATTRIBUTION[level]]),
+        // 小地域のコードと違う市区町村は、市区町村の境界から取っている
+        ...(level === "small_area" && !estat_small_area_code?.startsWith(city_code ?? "")
+          ? [ATTRIBUTION.city]
+          : []),
         ...(address ? [ABR_ATTRIBUTION] : []),
         ...(parcel ? [PARCEL_MATCH_ATTRIBUTION] : []),
       ].join(" / "),
@@ -409,7 +413,10 @@ const invalidMessage = (issues: readonly Issue[], path: string): string => {
     return `Pass rows as an array of 1 to ${REGROUP_MAX} pairs of code (a string) and values (numbers or null)`;
   }
   if (path.startsWith("/v1/codes/")) return CODES_PARAM_ERROR;
-  if (path.endsWith("/batch") && (at("address") || at("addresses"))) {
+  if (at("include")) return "Pass include once, as names separated by commas";
+  // JSON の本文がオブジェクトでなければ、誤りの場所は空になる
+  const notObject = issues.some((i) => i.path.length === 0);
+  if (path.endsWith("/batch") && (notObject || at("address") || at("addresses"))) {
     return `Pass 1 to ${BATCH_MAX} addresses (POST: an addresses array, GET: address repeated)`;
   }
   if (at("address")) return "Pass address of 1 to 100 characters";
@@ -893,8 +900,7 @@ const NO_EXTRAS: Extras = {
 const smallAreaOf = async (env: Env, r: MatchedResult) =>
   r.coordinates === null
     ? null
-    : (await resolveAreas(r.coordinates[0], r.coordinates[1], readTileOf(env)))
-        .estat_small_area_code;
+    : areaAt("small_area", r.coordinates[0], r.coordinates[1], readTileOf(env));
 
 /** 1 つの住所を当てて、頼まれた項目のための値も引く */
 const answer = async (
@@ -1133,6 +1139,13 @@ const BATCH_RESPONSES = {
   },
 };
 
+const PAYLOAD_TOO_LARGE = {
+  413: {
+    content: { "application/json": { schema: ErrorSchema } },
+    description: "本文が 1 MiB を超えた (payload_too_large)",
+  },
+};
+
 const batchRoute = createRoute({
   method: "post",
   path: "/v1/forward/batch",
@@ -1140,6 +1153,7 @@ const batchRoute = createRoute({
   description: `住所は JSON の addresses で渡す。${batchSizeDescription}結果は渡した住所と同じ順・同じ数で返す。月の利用量は住所 1 件を 1 回と数える。1 分あたりの回数の上限は 1 回の呼び出しで 1 回と数える`,
   request: {
     body: {
+      required: true,
       content: {
         "application/json": {
           schema: z
@@ -1168,7 +1182,7 @@ const batchRoute = createRoute({
       },
     },
   },
-  responses: BATCH_RESPONSES,
+  responses: { ...BATCH_RESPONSES, ...PAYLOAD_TOO_LARGE },
 });
 
 /** GET の一括。住所を address で繰り返して渡す (DuckDB の read_json や表計算から呼べる) */
