@@ -287,6 +287,28 @@ describe("autocomplete", () => {
     expect(await run("神奈川県紀尾井")).toEqual([]);
   });
 
+  it("市区町村名の無い住所は、数字の町名を漢数字でも算用数字でも補う", async () => {
+    const towns = [
+      town("131016", "0061000", "十条台", null),
+      town("131016", "0062000", "北10条西", null),
+    ];
+    const numbered: AutocompleteDeps = {
+      ...deps,
+      towns: async (lgCode) => towns.filter((t) => t.lgCode === lgCode),
+      townNames: async (key) =>
+        towns
+          .map((t) => ({ name: t.oazaCho ?? "", lg_code: t.lgCode }))
+          .map((r) => ({ ...r, name_key: r.name.slice(0, 2) }))
+          .filter((r) => r.name_key === key),
+    };
+    const addresses = async (input: string) =>
+      (await autocomplete(numbered, input, 10)).map((s) => s.address);
+    for (const input of ["十条台", "10条台", "十条"])
+      expect(await addresses(input)).toEqual(["東京都千代田区十条台"]);
+    for (const input of ["北十条", "北10条"])
+      expect(await addresses(input)).toEqual(["東京都千代田区北10条西"]);
+  });
+
   it("市区町村名の無い住所は、市区町村から 1 つずつ順に取り、町字を番地より先に並べる", async () => {
     expect(await run("番町", 3)).toEqual([
       "machiaza:東京都八王子市番町",

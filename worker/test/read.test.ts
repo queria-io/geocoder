@@ -127,6 +127,18 @@ describe("read", () => {
     expect(hit.map((r) => r.ids.lg_code)).toEqual(["292010", "182010"]);
     expect(hit.map((r) => r.candidates)).toEqual([2, 2]);
   });
+  it("finds a town written differently from the town name index", async () => {
+    const tokyo = treeOf([city("131016", "東京都", "千代田区")], []);
+    const names = async (key: string) =>
+      key === "丸の" ? [{ name_key: "丸の", name: "丸の内", lg_code: "131016" }] : [];
+    const locate: ReadDeps["locate"] = async (_, rest) =>
+      rest.startsWith("丸内") ? at("丸内", rest.slice(2), null) : null;
+    for (const address of ["丸の内1-9-1", "丸ノ内1-9-1", "東京都丸ノ内1"]) {
+      const found = await read({ ...deps, tree: tokyo, names, locate }, address);
+      expect(found.map((r) => r.ids.lg_code)).toEqual(["131016"]);
+    }
+  });
+
   it("reads the area and number under the city", async () => {
     expect(await first("兵庫県神戸市東灘区住吉宮町1")).toBe("兵庫県神戸市東灘区住吉宮町");
   });

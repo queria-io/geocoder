@@ -7,7 +7,7 @@ import type { ParcelRow } from "./repository/parcel";
 import type { RsdtdspRow } from "./repository/rsdtdsp";
 import type { BasicResult } from "./repository/types";
 import { dropSpaces, foldVariants, kanjiNumerals } from "./locate/norm";
-import { keysOf, numeralsOf, townNameOf, type TownNameRow } from "./names";
+import { keysOf, townNameOf, type TownNameRow } from "./names";
 
 export const LEVELS = ["pref", "city", "machiaza", "block", "parcel"] as const;
 export type Level = (typeof LEVELS)[number];
@@ -297,14 +297,16 @@ const withoutCity = async (
   limit: number,
   maxLevel?: MaxLevel,
 ): Promise<Suggestion[]> => {
-  const name = numeralsOf(townNameOf(rest));
+  const name = townNameOf(rest);
   if (name === "") return [];
   const rows = (await Promise.all(keysOf(name).map(deps.townNames))).flat();
+  const key = prefixKey(name);
   const lgCodes = new Set(
     rows
       .filter((row) => {
-        const n = numeralsOf(row.name);
-        return name.startsWith(n) || n.startsWith(name);
+        const n = prefixKey(row.name);
+        // 書きかけの漢数字は変換すると頭が変わるので、変換前の名前とも照合する
+        return key.startsWith(n) || n.startsWith(key) || row.name.startsWith(name);
       })
       .map((row) => row.lg_code),
   );

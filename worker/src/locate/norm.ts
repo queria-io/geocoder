@@ -128,6 +128,14 @@ const FOLD_CHARS = new RegExp(`[${[...FOLDS.keys()].join("")}]`, "gu");
 /** Folds variant, old-form, simplified, radical and commonly mistaken kanji into the common form */
 export const foldVariants = (s: string): string => s.replace(FOLD_CHARS, (c) => FOLDS.get(c) ?? c);
 
+/** The characters foldVariants turns into the same character as c, and c itself */
+export const variantsOf = (c: string): string[] => {
+  const common = foldVariants(c);
+  return [
+    ...new Set([c, common, ...[...FOLDS].flatMap(([from, to]) => (to === common ? [from] : []))]),
+  ];
+};
+
 /** 漢数字の並びを算用数字に。位取り (「二〇」) と単位 (「二十」) の両方を読む */
 const kanjiNumber = (s: string): string => {
   const { total, cur } = [...s].reduce(
@@ -163,7 +171,9 @@ const NO_BETWEEN_NUMBERS = /(?<=[0-9](?:番地?)?)[ノ之](?=[0-9])/g;
 const DASH = /[-‐‑‒–—―−─━ー－ｰ﹣=]/g;
 const SEP_AFTER_DIGIT =
   /(?<=[0-9甲乙丙丁])(丁目|丁|番地の|番地|番の|番|号|の|地割|街区|区|字|町目)/g;
-const OPTIONAL = /(?<=[一-鿿々〆])[ノのケヶヵガがツッ之](?=[一-鿿々〆])/g;
+/** 漢字の間にあれば照合で省く字。町名の索引は「ヶ」「ヵ」を「ケ」にして持つ (names.ts) */
+export const OPTIONAL_LETTERS = "ノのケヶヵガがツッ之";
+const OPTIONAL = new RegExp(`(?<=[一-鿿々〆])[${OPTIONAL_LETTERS}](?=[一-鿿々〆])`, "g");
 
 /**
  * 住所の「丁目」の印。照合の前に住所の残りだけ norm(…, true) で「丁目」「町目」をこの字にし、区域の名前は「-」として引く。
@@ -178,7 +188,7 @@ const AROUND_CHOME = /-*=-*/g;
  * (地名の多くがこれに当たる)。置き換えの規則を足すときは、掛かる字をここにも足す
  */
 const MAY_CHANGE = new RegExp(
-  `[^/一-鿿ぁ-んァ-ン]|[〇一二三四五六七八九十百千甲乙丙丁字のノケガがツッ之${[...FOLDS.keys()].join("")}]`,
+  `[^/一-鿿ぁ-んァ-ン]|[〇一二三四五六七八九十百千甲乙丙丁字${OPTIONAL_LETTERS}${[...FOLDS.keys()].join("")}]`,
   "u",
 );
 
