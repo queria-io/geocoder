@@ -409,7 +409,10 @@ const invalidMessage = (issues: readonly Issue[], path: string): string => {
     return `Pass rows as an array of 1 to ${REGROUP_MAX} pairs of code (a string) and values (numbers or null)`;
   }
   if (path.startsWith("/v1/codes/")) return CODES_PARAM_ERROR;
-  if (path.endsWith("/batch") && (at("address") || at("addresses"))) {
+  if (at("include")) return "Pass include once, as names separated by commas";
+  // JSON の本文がオブジェクトでなければ、誤りの場所は空になる
+  const notObject = issues.some((i) => i.path.length === 0);
+  if (path.endsWith("/batch") && (notObject || at("address") || at("addresses"))) {
     return `Pass 1 to ${BATCH_MAX} addresses (POST: an addresses array, GET: address repeated)`;
   }
   if (at("address")) return "Pass address of 1 to 100 characters";
@@ -1133,6 +1136,13 @@ const BATCH_RESPONSES = {
   },
 };
 
+const PAYLOAD_TOO_LARGE = {
+  413: {
+    content: { "application/json": { schema: ErrorSchema } },
+    description: "本文が 1 MiB を超えた (payload_too_large)",
+  },
+};
+
 const batchRoute = createRoute({
   method: "post",
   path: "/v1/forward/batch",
@@ -1140,6 +1150,7 @@ const batchRoute = createRoute({
   description: `住所は JSON の addresses で渡す。${batchSizeDescription}結果は渡した住所と同じ順・同じ数で返す。月の利用量は住所 1 件を 1 回と数える。1 分あたりの回数の上限は 1 回の呼び出しで 1 回と数える`,
   request: {
     body: {
+      required: true,
       content: {
         "application/json": {
           schema: z
@@ -1168,7 +1179,7 @@ const batchRoute = createRoute({
       },
     },
   },
-  responses: BATCH_RESPONSES,
+  responses: { ...BATCH_RESPONSES, ...PAYLOAD_TOO_LARGE },
 });
 
 /** GET の一括。住所を address で繰り返して渡す (DuckDB の read_json や表計算から呼べる) */
