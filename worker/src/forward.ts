@@ -641,7 +641,8 @@ export const geocode = async (
   const pref = built.prefs
     .map((p) => {
       const name = norm(p.prefName);
-      return { p, at: a.indexOf(name), exact: a === name };
+      const at = a.indexOf(name);
+      return { p, at, exact: a === name, rest: a.slice(at + name.length) };
     })
     .filter((x) => x.at >= 0)
     .sort((x, y) => x.at - y.at)[0];
@@ -670,7 +671,7 @@ export const geocode = async (
     found.length > 0
       ? found.slice(0, limit)
       : pref && inArea(pref.p.lgCode)
-        ? [atPref(prefOnly(pref.p.lgCode, pref.p.prefName), pref.p)]
+        ? [atPref(prefOnly(pref.p.lgCode, pref.p.prefName, pref.rest), pref.p)]
         : [];
   logKind(results);
   const postalCode = async (r: MatchedResult) =>
@@ -688,11 +689,13 @@ export const geocode = async (
   return { results, postalCode, english };
 };
 
-const prefOnly = (lgCode: string, prefName: string): MatchedResult => {
+/** rest は住所の都道府県名より後ろ (照合できなかった部分) */
+const prefOnly = (lgCode: string, prefName: string, rest: string): MatchedResult => {
   const sa = { ...emptySA(), pref: prefName };
+  const unmatched = rest.replace(/^-+|-+$/g, "");
   return {
     matched_address: formatAddress(sa),
-    unmatched_address: null,
+    unmatched_address: unmatched === "" ? null : [unmatched],
     match_level: "pref",
     score: 0,
     ids: { ...emptyIDs(), lg_code: lgCode },
