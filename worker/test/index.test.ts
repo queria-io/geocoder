@@ -164,9 +164,29 @@ describe("/v1/forward/batch", () => {
     );
   });
 
+  it("本文が無いか、Content-Type が JSON でなければ 400", async () => {
+    const url = "https://geocoder.test/v1/forward/batch";
+    const body = JSON.stringify({ addresses: ["東京都"] });
+    for (const init of [{ body }, {}]) {
+      const response = await exports.default.fetch(url, { method: "POST", ...init });
+      expect(response.status).toBe(400);
+      expect(await response.json()).toMatchObject({
+        error: { code: "invalid_request" },
+      });
+    }
+  });
+
   it("GET は address を繰り返して渡し、26 件以上は 400", async () => {
     const q = Array.from({ length: 26 }, () => "address=%E6%9D%B1%E4%BA%AC").join("&");
     const response = await exports.default.fetch(`https://geocoder.test/v1/forward/batch?${q}`);
+    expect(response.status).toBe(400);
+    expect(((await response.json()) as { error: { message: string } }).error.message).toContain(
+      "1 to 25 addresses",
+    );
+  });
+
+  it("本文が JSON のオブジェクトでなければ、addresses の渡し方を返す", async () => {
+    const response = await post(["東京都"]);
     expect(response.status).toBe(400);
     expect(((await response.json()) as { error: { message: string } }).error.message).toContain(
       "1 to 25 addresses",
@@ -186,6 +206,16 @@ describe("/v1/forward/batch", () => {
       items: { $ref: "#/components/schemas/ForwardItem" },
     });
     expect(JSON.stringify(GeocodeResponse)).toContain("#/components/schemas/ForwardItem");
+  });
+
+  it("本文が 1 MiB を超えると 413 で、仕様書にも載せる", async () => {
+    const response = await post({ addresses: ["東".repeat(1024 * 1024)] });
+    expect(response.status).toBe(413);
+    expect(await response.json()).toMatchObject({ error: { code: "payload_too_large" } });
+    const doc = (await (
+      await exports.default.fetch("https://geocoder.test/openapi.json")
+    ).json()) as { paths: Record<string, { post: { responses: Record<string, unknown> } }> };
+    expect(doc.paths["/v1/forward/batch"].post.responses).toHaveProperty("413");
   });
 
   it("PUT は 405", async () => {
@@ -339,6 +369,19 @@ describe("/v1/forward", () => {
     const base = "https://geocoder.test/v1/forward?address=%E6%9D%B1%E4%BA%AC";
     expect((await exports.default.fetch(`${base}&include=foo`)).status).toBe(400);
     expect((await exports.default.fetch(`${base}&format=xml`)).status).toBe(400);
+  });
+
+  it("include を繰り返すと 400 で、include の渡し方を返す", async () => {
+    const response = await exports.default.fetch(
+      "https://geocoder.test/v1/forward?address=%E6%9D%B1%E4%BA%AC&include=ids&include=codes",
+    );
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({
+      error: {
+        code: "invalid_request",
+        message: "Pass include once, as names separated by commas",
+      },
+    });
   });
 
   it("未定義のクエリパラメータは 400", async () => {
