@@ -22,6 +22,8 @@ const DATA_UNPINNED = bindings.text("");
 // 最新のバージョンを読む (src/data/source.ts)
 const GATEWAY = bindings.worker({ worker: "queria-data-gateway", exportName: "Internal" });
 const BUCKET = bindings.r2({ name: "queria-assets" });
+// 市区町村名の無い住所だけの 25 件の一括変換は、CPU 時間が既定の上限 (30 秒) に近づくことがあるので、60 秒に上げる
+const limits = { cpuMs: 60_000 };
 
 export default defineConfig(({ mode }) => {
   switch (mode) {
@@ -35,6 +37,7 @@ export default defineConfig(({ mode }) => {
           name: "queria-geocoder-stg",
           compatibilityDate,
           entrypoint,
+          limits,
           workersDev: false,
           previewUrls: false,
           observability: {
@@ -139,6 +142,7 @@ export default defineConfig(({ mode }) => {
           name: "queria-geocoder",
           compatibilityDate,
           entrypoint,
+          limits,
           // 無料で geocoder.queria.io で出す。workers.dev は計測用に残す
           workersDev: true,
           previewUrls: true,
