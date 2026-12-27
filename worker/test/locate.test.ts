@@ -1010,6 +1010,21 @@ describe("推定位置 (estimated_parcels) の地番の点", () => {
       unmatched_address: null,
     });
   });
+
+  it("ABR の地番に親番の座標を借りる場合は親番の座標段を返す", async () => {
+    const municipalParent = { ...estimated, num: "45", source: "chiban_map" };
+    const [got] = await withLocated(r, "北海道札幌市中央区本町45-11", {
+      ...deps,
+      numbers: async () => [municipalParent],
+    });
+    expect(got).toMatchObject({
+      match_level: "parcel",
+      ids: { prc_id: parcel.prc_id },
+      coordinates: [139.5, 35.6],
+      coordinate_level: "parcel_parent",
+      unmatched_address: null,
+    });
+  });
 });
 
 describe("照合の索引から補完する住居番号", () => {
