@@ -37,17 +37,25 @@ jobs:
           node-version: 22
           cache: pnpm
           cache-dependency-path: worker/pnpm-lock.yaml
-      - uses: astral-sh/setup-uv@v7
+      - name: Install the fdl command
+        run: |
+          curl -fsSL --retry 5 "$FDL_URL" -o "$RUNNER_TEMP/fdl.tar.gz"
+          echo "$FDL_SHA256  $RUNNER_TEMP/fdl.tar.gz" | sha256sum --check
+          mkdir "$RUNNER_TEMP/fdl"
+          tar -xzf "$RUNNER_TEMP/fdl.tar.gz" -C "$RUNNER_TEMP/fdl" fdl
+          echo "$RUNNER_TEMP/fdl" >> "$GITHUB_PATH"
+        env:
+          FDL_URL: https://github.com/queria-io/fdl/releases/download/cli-v2.0.0-alpha.5/fdl-x86_64-unknown-linux-gnu.tar.gz
+          FDL_SHA256: 8cd0b6cd7cf1a07379c190588a16e588e03af7b46bf59bed2c86c77b478f1153
       - run: pnpm install --frozen-lockfile
       # 索引の作成は数千ファイルを何度も読み、data.queria.io の上限 (1 分 300 回) を超えるので、手元に写してから読む
-      - run: uvx --from 'fdl-cli[s3]>=0.45.1' fdl mirror https://data.queria.io/datasets/queria/geocoder/ "$MIRROR"
+      - run: fdl mirror https://data.queria.io/datasets/queria/geocoder/ "$MIRROR"
       - run: |
-          pnpm tsx bench/local/serve.ts "$MIRROR" 8788 &
           # 本番に置くのは、stg で作成と検査に成功してから
           R2_INDEX_BUCKET=geocoder-index-stg pnpm deploy:index
           R2_INDEX_BUCKET=geocoder-index pnpm deploy:index
         env:
-          SDB_FDL_URL: http://127.0.0.1:8788/
+          SDB_FDL_FOLDER: ${{ env.MIRROR }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}

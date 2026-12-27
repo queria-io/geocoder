@@ -2,6 +2,7 @@
 // 市区町村ごとのファイルに分かれ、ファイルの中は lg_code などの列の順に並べてある。フッターの行グループごとの
 // その列の最小・最大で、値が入る行グループだけを読む。DuckDB もカタログも使わない
 import {
+  type DataFile,
   type FooterCache,
   type OnRead,
   openParquet,
@@ -12,25 +13,19 @@ import {
 } from "@queria-io/fdl";
 
 /**
- * ファイルを開く (フッターを読む)。大きさが分からなければ store に問い合わせる。フッターの長さ (footer) も
- * 分かれば、フッターを 1 回の読みで取れる
+ * ファイルを開く (フッターを読む)。大きさが分からなければ store に問い合わせる。FDL の目録にあるファイル (DataFile) なら、
+ * 削除した行を除き、改名した列も今の名前で読む
  */
 export const openFile = async (
   store: Store,
   key: string,
-  size?: { bytes: number; footer?: number },
+  known?: Partial<DataFile>,
   options: { onRead?: OnRead; cache?: FooterCache } = {},
 ): Promise<ParquetFile> => {
-  const bytes = size?.bytes ?? (await store.size(key));
+  const bytes = known?.bytes ?? (await store.size(key));
   if (bytes === null) throw new Error(`not found: ${key}`);
-  // openParquet は行数を使わない (目録のファイルは行数が分からない)
-  const file = {
-    key,
-    rows: 0,
-    bytes,
-    ...(size?.footer !== undefined ? { footerBytes: size.footer } : {}),
-  };
-  return openParquet(store, file, options);
+  // openParquet は行数を使わない (手元の目録のファイルは行数が分からない)
+  return openParquet(store, { rows: 0, ...known, key, bytes }, options);
 };
 
 /**
