@@ -154,9 +154,19 @@ const toResult = async (
     prc_num2: residential ? null : (parts[1] ?? null),
     prc_num3: residential ? null : (parts[2] ?? null),
   };
-  // 番号索引からの住居番号も住所の照合段は号まで。ABR に無い ID は null のまま。
-  const level = n?.pointType === "rsdt" ? "rsdtdsp_rsdt" : matchLevelOf(ids);
   const rest = (town === null ? whole : found.rest).replace(/^[- ]+|[- ]+$/g, "");
+  const exactMunicipalParcel =
+    n?.pointType === "parcel" &&
+    n.source === "chiban_map" &&
+    n.parent === undefined &&
+    found.via.start === 0 &&
+    found.via.skipped === "" &&
+    !found.via.added &&
+    rest === "";
+  // 番号索引で確定した照合段を返す。ABR に無い ID は null のまま。
+  let level = matchLevelOf(ids);
+  if (n?.pointType === "rsdt") level = "rsdtdsp_rsdt";
+  if (exactMunicipalParcel) level = "parcel";
   const point = found.number;
   return {
     ...r,

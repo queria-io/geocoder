@@ -970,6 +970,46 @@ describe("推定位置 (estimated_parcels) の地番の点", () => {
       "estimated_parcels",
     ]);
   });
+
+  it("自治体の地番に完全一致したら、筆 ID がなくても地番の段で答える", async () => {
+    const municipal = { ...estimated, source: "chiban_map" };
+    const [got] = await withLocated(r, "北海道札幌市中央区本町45-11", {
+      ...deps,
+      numbers: async () => [municipal, parent],
+      parcels: async () => [],
+    });
+    expect(got).toMatchObject({
+      match_level: "parcel",
+      ids: { prc_id: null },
+      coordinates: [139.5, 35.6],
+      coordinate_level: "parcel",
+      coordinate_source: "chiban_map",
+      evidence_point: { dataset: "municipal_chiban" },
+      unmatched_address: null,
+    });
+  });
+
+  it("自治体の地番が入力の一部だけに一致した場合と町字だけの入力は町字の段で答える", async () => {
+    const municipal = { ...estimated, num: "45", source: "chiban_map" };
+    const withoutParcels = {
+      ...deps,
+      numbers: async () => [municipal],
+      parcels: async () => [],
+    };
+    const [partial] = await withLocated(r, "北海道札幌市中央区本町45-11", withoutParcels);
+    const [townOnly] = await withLocated(r, "北海道札幌市中央区本町", withoutParcels);
+    expect(partial).toMatchObject({
+      match_level: "machiaza_detail",
+      ids: { prc_id: null },
+      unmatched_address: ["11"],
+    });
+    expect(townOnly).toMatchObject({
+      match_level: "machiaza_detail",
+      ids: { prc_id: null },
+      coordinates: [139.4, 35.5],
+      unmatched_address: null,
+    });
+  });
 });
 
 describe("照合の索引から補完する住居番号", () => {
