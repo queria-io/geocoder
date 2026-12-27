@@ -13,10 +13,16 @@ description:
 
     Source: "Registry Office Map Data" (Ministry of Justice), "Address Base Registry" (Digital Agency), "Census Town and Block Boundary Data" (Statistics Bureau of Japan, Ministry of Internal Affairs and Communications), "Block-Level Location Reference Information" (Ministry of Land, Infrastructure, Transport and Tourism), and "Parcel Reference Maps" (each municipality). Processed by Queria.
 topics:
-  - 住所
-  - ジオコーディング
-  - 地番
-  - 筆
+  ja:
+    - 住所
+    - ジオコーディング
+    - 地番
+    - 筆
+  en:
+    - addresses
+    - geocoding
+    - lot numbers
+    - land parcels
 language: ja
 licenses:
   - JP-MOJ-CHIZU

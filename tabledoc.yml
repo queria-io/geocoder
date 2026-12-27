@@ -14,11 +14,18 @@ description:
     Source: "Address Base Registry" (Digital Agency), "Census Town and Block Boundary Data" (Statistics Bureau of Japan, Ministry of Internal Affairs and Communications), "Block-Level Location Reference Information" (Ministry of Land, Infrastructure, Transport and Tourism), "Registry Office Map Data" (Ministry of Justice), "Parcel Reference Maps" (each municipality), residential address registers published by municipalities, and "Postal Code Data" (Japan Post). Processed by Queria.
 image: cover.png
 topics:
-  - 住所
-  - ジオコーディング
-  - 町字
-  - 住居表示
-  - 小地域
+  ja:
+    - 住所
+    - ジオコーディング
+    - 町字
+    - 住居表示
+    - 小地域
+  en:
+    - addresses
+    - geocoding
+    - towns
+    - residential addresses
+    - small areas
 language: ja
 licenses:
   - JP-DIGITAL-ADDRESS-BR

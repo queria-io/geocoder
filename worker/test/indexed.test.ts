@@ -3,6 +3,7 @@ import { r2Store } from "@queria-io/fdl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import files from "virtual:index-fixture";
 
+import { INDEX_PREFIX } from "../src/data/index-prefix";
 import { search } from "../src/sdb.generated";
 
 const { current } = search.destination.pin;
@@ -10,13 +11,13 @@ const manifest = JSON.parse(new TextDecoder().decode(files["data/manifest.json"]
 
 /** テストの索引を、sdb deploy と同じ配置で R2 に置いて切り替える */
 const deploy = async (revision: string) => {
-  const root = `builds/${revision}/`;
+  const root = `${INDEX_PREFIX}builds/${revision}/`;
   await Promise.all(Object.entries(files).map(([path, data]) => env.DATA.put(root + path, data)));
   await env.DATA.put(`${root}data/manifest.json`, JSON.stringify({ ...manifest, revision }));
   const { sourceVersion } = manifest;
   const selected = { revision, sourceVersion, preload: {}, percent: 100 };
   await env.DATA.put(
-    `current/${current}.json`,
+    `${INDEX_PREFIX}current/${current}.json`,
     JSON.stringify({ format: 1, versions: [selected] }),
   );
 };
@@ -29,7 +30,7 @@ const load = async () => {
 };
 const open = async () => {
   const { indexManifest, openIndex } = await load();
-  return openIndex(env.DATA, await indexManifest(env.DATA), r2Store(env.DATA))().rows;
+  return openIndex(env.DATA, await indexManifest(env.DATA), r2Store(env.DATA, INDEX_PREFIX))().rows;
 };
 
 /** 読むたびに 1 回目が失敗するバケット */
@@ -70,7 +71,11 @@ describe("SDB の索引", () => {
 
   it("町字 1 つの行を返し、無い町字は null を返す", async () => {
     const { indexManifest, openIndex } = await load();
-    const { town } = openIndex(env.DATA, await indexManifest(env.DATA), r2Store(env.DATA))();
+    const { town } = openIndex(
+      env.DATA,
+      await indexManifest(env.DATA),
+      r2Store(env.DATA, INDEX_PREFIX),
+    )();
     expect(await town("1310160023002")).toMatchObject({
       local_government_code: "131016",
       street_address_id: "0023002",
@@ -81,7 +86,7 @@ describe("SDB の索引", () => {
 
   it("続くブロックにある複数のキーは、1 回の読み込みで引く", async () => {
     const { indexManifest, openIndex } = await load();
-    const store = r2Store(env.DATA);
+    const store = r2Store(env.DATA, INDEX_PREFIX);
     const range = vi.fn(store.range);
     const read = openIndex(env.DATA, await indexManifest(env.DATA), { range })().rows;
     const rows = await read("parcel", ["1310160023000", "1310160024000"]);
@@ -92,13 +97,14 @@ describe("SDB の索引", () => {
   it("R2 の読み込みが 1 回失敗しても、読み直して返す", async () => {
     const { indexManifest, openIndex } = await load();
     const bucket = flaky();
-    const read = openIndex(bucket, await indexManifest(bucket), r2Store(bucket))().rows;
+    const read = openIndex(bucket, await indexManifest(bucket), r2Store(bucket, INDEX_PREFIX))()
+      .rows;
     expect(await read("town", ["131016"])).toHaveLength(2);
   });
 
   it("読んだ範囲は isolate に残し、同じブロックを読み直さない", async () => {
     const { indexManifest, openIndex } = await load();
-    const store = r2Store(env.DATA);
+    const store = r2Store(env.DATA, INDEX_PREFIX);
     const range = vi.fn(store.range);
     const read = openIndex(env.DATA, await indexManifest(env.DATA), { range })().rows;
     const once = await read("town", ["131016"]);
@@ -110,7 +116,11 @@ describe("SDB の索引", () => {
     const { indexManifest, openIndex } = await load();
     const get = vi.fn((path: string) => env.DATA.get(path));
     const manifest = await indexManifest(env.DATA);
-    const index = openIndex({ get } as unknown as R2Bucket, manifest, r2Store(env.DATA));
+    const index = openIndex(
+      { get } as unknown as R2Bucket,
+      manifest,
+      r2Store(env.DATA, INDEX_PREFIX),
+    );
     const lists = () => get.mock.calls.map(([path]) => path.split("/").at(-3));
     await index().rows("town", ["131016"]);
     expect(lists()).toEqual(["towns"]);
@@ -172,13 +182,16 @@ describe("SDB の索引", () => {
   it("索引を作ったバージョンの表を読む。固定したバージョンが違えば、固定したほうを読む", async () => {
     const root = "78d98fba-a18d-44e1-b572-6346196f97fb/";
     const pinned = "01a196c3-445e-72dd-a258-000000000000";
-    await env.DATA.put(`${root}fdl.json`, JSON.stringify({ fdl: "0.1" }));
-    for (const id of [manifest.sourceVersion, pinned]) {
-      const record = { id, fdl: "0.1", created_at: "2026-11-01T11:04:40Z" };
-      await env.DATA.put(`${root}versions/${id}/version.json`, JSON.stringify(record));
-      await env.DATA.put(`${root}versions/${id}/tables.json`, JSON.stringify({ tables: {} }));
-    }
-    await env.DATA.put(`${root}refs/heads/main`, pinned);
+    for (const commit of [manifest.sourceVersion, pinned])
+      await env.DATA.put(
+        `${root}commits/${commit}.json`,
+        JSON.stringify({
+          $schema: "https://fdl.queria.io/profiles/2/datapackage.json",
+          "fdl:commit": commit,
+          created: "2026-11-01T11:04:40Z",
+          resources: [],
+        }),
+      );
     await load();
     const { dataVersion } = await import("../src/forward");
     const on = { DATA: env.DATA, DATA_SOURCE: root };

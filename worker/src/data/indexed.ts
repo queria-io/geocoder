@@ -5,6 +5,7 @@ import { retryOnce, type Store } from "@queria-io/fdl";
 import { createClient, loadManifest, type Manifest } from "static-db-builder/client";
 
 import { search } from "../sdb.generated";
+import { INDEX_PREFIX } from "./index-prefix";
 import { parcelGroup } from "./parcel-groups";
 import type { TableName } from "./source";
 
@@ -41,7 +42,7 @@ export type Indexed = {
 };
 
 const filesOf = (bucket: R2Bucket) => async (path: string) =>
-  (await retryOnce(() => bucket.get(path)))?.arrayBuffer() ?? null;
+  (await retryOnce(() => bucket.get(INDEX_PREFIX + path)))?.arrayBuffer() ?? null;
 
 /** isolate に残す範囲の合計。近いキーは同じブロックにあり、続けて引くことが多い */
 const RECENT_LIMIT = 8_000_000;
