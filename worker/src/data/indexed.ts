@@ -28,11 +28,14 @@ export type IndexedTable = keyof typeof ORDER;
 export const isIndexed = (name: TableName): name is IndexedTable => name in ORDER;
 
 /**
- * 表 name の、キーが key の行。キーは town・match_area が市区町村コード、town_name が name_key、
+ * 表 name の、キーが keys のどれかの行。同じブロックにあるキーは、ブロックを 1 回だけ読んで展開する。
+ * 同じキーの行の並びは ORDER のとおりで、キーどうしの並びは決めない。キーは town・match_area が市区町村コード、town_name が name_key、
  * parcel・rsdtdsp が street_address_code、ほかは area_id。列はデータセットの名前
  */
 export type Indexed = {
-  rows: (name: IndexedTable, key: string | number) => Promise<Row[]>;
+  rows: (name: IndexedTable, keys: readonly (string | number)[]) => Promise<Row[]>;
+  /** 町字 1 つの行 (キーは street_address_code)。市区町村の町字を丸ごと読まずに済む */
+  town: (code: string) => Promise<Row | null>;
   /** 市区町村 city の行を表 name から引く前に、ブロックの一覧だけを読んでおく (ほかの読みと並べる) */
   prepare: (name: IndexedTable, city: string) => Promise<unknown>;
 };
@@ -92,11 +95,13 @@ const sorted = (name: IndexedTable, rows: readonly Row[]): Row[] =>
     return 0;
   });
 
-/** 地番と住居表示の索引は町字の列を street_address_code だけ持つ。市区町村コード (6 桁) と町字 ID の列に戻す */
-const withTown = (rows: readonly Row[], code: string): Row[] => {
-  const town = { local_government_code: code.slice(0, 6), street_address_id: code.slice(6) };
-  return rows.map((r) => ({ ...r, ...town }));
-};
+/** 町字・地番・住居表示の索引は町字の列を street_address_code だけ持つ。市区町村コード (6 桁) と町字 ID の列に戻す */
+const withTown = <T extends { street_address_code: string }>(rows: readonly T[]): Row[] =>
+  rows.map((r) => ({
+    ...r,
+    local_government_code: r.street_address_code.slice(0, 6),
+    street_address_id: r.street_address_code.slice(6),
+  }));
 
 /**
  * 索引を開く口。どのブロックにどのキーがあるかの一覧 (表ごとに 1 ファイル、地番は 1 つで 3 万ブロック) は、その表を
@@ -118,14 +123,16 @@ export const openIndex = (
     let opened: Promise<Reader> | undefined;
     const reader = () => (opened ??= readerOf(io));
     return {
-      rows: async (name, key) => sorted(name, await (await reader()).rows[name](key)),
+      rows: async (name, keys) => sorted(name, await (await reader()).rows[name](keys)),
+      town: async (code) => (await reader()).town(code),
       prepare: async (name, city) => (await reader()).prepare(name, city),
     };
   };
 };
 
 type Reader = {
-  rows: Record<IndexedTable, (key: string | number) => Promise<Row[]>>;
+  rows: Record<IndexedTable, (keys: readonly (string | number)[]) => Promise<Row[]>>;
+  town: Indexed["town"];
   prepare: Indexed["prepare"];
 };
 
@@ -133,22 +140,27 @@ const readerOf = async (io: Parameters<typeof createClient>[1]): Promise<Reader>
   const db = await createClient(search, io);
   const parcels = [db.parcels_0, db.parcels_1, db.parcels_2, db.parcels_3] as const;
   const rows: Reader["rows"] = {
-    town: (key) => db.towns.byCity(String(key)),
-    match_area: (key) => db.index_area.byCity(String(key)),
-    town_name: (key) => db.index_town_name.byKey(String(key)),
-    parcel: async (key) =>
-      withTown(await parcels[parcelGroup(String(key))].byTown(String(key)), String(key)),
-    rsdtdsp: async (key) =>
-      withTown(await db.residential_addresses.byTown(String(key)), String(key)),
-    match_number: (key) => db.index_number.byArea(BigInt(key)),
-    match_residence_exact: (key) => db.index_residence_exact.byArea(BigInt(key)),
+    town: async (keys) => withTown(await db.towns.byCity.many(keys.map(String))),
+    match_area: (keys) => db.index_area.byCity.many(keys.map(String)),
+    town_name: (keys) => db.index_town_name.byKey.many(keys.map(String)),
+    parcel: async (keys) => {
+      const groups = Map.groupBy(keys.map(String), parcelGroup);
+      const found = await Promise.all(
+        [...groups].map(([g, codes]) => parcels[g].byTown.many(codes)),
+      );
+      return withTown(found.flat());
+    },
+    rsdtdsp: async (keys) => withTown(await db.residential_addresses.byTown.many(keys.map(String))),
+    match_number: (keys) => db.index_number.byArea.many(keys.map(BigInt)),
+    match_residence_exact: (keys) => db.index_residence_exact.byArea.many(keys.map(BigInt)),
   };
   return {
     rows,
+    town: async (code) => withTown(await db.towns.byTown(code))[0] ?? null,
     // どのキーよりも前の値を引くと、一覧だけを読む
     prepare: (name, city) => {
       if (name === "parcel") return parcels[parcelGroup(city)].byTown("");
-      return rows[name](name === "match_number" || name === "match_residence_exact" ? 0 : "");
+      return rows[name]([name === "match_number" || name === "match_residence_exact" ? 0 : ""]);
     },
   };
 };

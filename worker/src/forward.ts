@@ -336,17 +336,12 @@ const readBy =
     const { sortKey, columns } = KEEP[name];
     const { indexed, stats } = files;
     if (indexed && isIndexed(name)) {
-      const rows = await Promise.all(
-        values.map(async (v) => {
-          const t0 = Date.now();
-          const found = await indexed.rows(name, v);
-          stats.reads += 1;
-          stats.r2_ms += Date.now() - t0;
-          stats.rows += found.length;
-          return found;
-        }),
-      );
-      return rows.flat().map((r) => toInternal<T>([...columns, sortKey], r));
+      const t0 = Date.now();
+      const rows = await indexed.rows(name, values);
+      stats.reads += 1;
+      stats.r2_ms += Date.now() - t0;
+      stats.rows += rows.length;
+      return rows.map((r) => toInternal<T>([...columns, sortKey], r));
     }
     const opened = await built.open(name, want, files);
     const parts = await Promise.all(
@@ -395,7 +390,7 @@ const rowsOf = <T extends Record<string, unknown>, V extends string | number>(
 
 /** 1 件の問い合わせの間に使う、町字・番号を読む口と当て方 */
 type Session = {
-  /** 町字を読んだ市区町村の数。持っている行とファイルのメタデータの量の目安 */
+  /** 読んだ市区町村の数。持っている行とファイルのメタデータの量の目安 */
   cities: () => number;
   town: (lgCode: string, machiazaId: string) => Promise<BasicResult | null>;
   towns: (lgCode: string) => Promise<BasicResult[]>;
@@ -411,20 +406,27 @@ const session = (built: Built, stats: ForwardStats): Session => {
   const files = built.files(stats);
   // 町字と照合の区域は、変換した後の形だけを持つ (読んだ行も持つと、同じ内容でメモリを 2 倍使う)
   const townRows = readBy<TownRow, string>(built, "town", files);
+  const visited = new Set<string>();
+  /**
+   * 市区町村を初めて読むときに呼ぶ。町字から先で読む表のファイルも、この市区町村のものを今のうちに開いておく
+   * (読みを並べる)。開けなくても、使うときに開き直す
+   */
+  const visit = (lgCode: string) => {
+    if (visited.has(lgCode)) return;
+    visited.add(lgCode);
+    stats.cities.push(lgCode);
+    if (!built.prefetch) return;
+    for (const name of AFTER_TOWN)
+      (files.indexed && isIndexed(name)
+        ? files.indexed.prepare(name, lgCode)
+        : built.open(name, cityPart(lgCode), files)
+      ).catch(() => []);
+  };
   /** 市区町村ごとの町字。まだ読んでいない市区町村は、都道府県ごとに 1 回の読みでまとめて読む */
   const kept = new Map<string, Promise<BasicResult[]>>();
   const townsOf = async (lgCodes: readonly string[]): Promise<BasicResult[]> => {
     const missing = [...new Set(lgCodes)].filter((c) => !kept.has(c));
-    files.stats.cities.push(...missing);
-    // 町字から先で読む表のファイルも、この市区町村のものを今のうちに開いておく (読みを並べる)。
-    // 開けなくても、使うときに開き直す
-    if (built.prefetch)
-      for (const c of missing)
-        for (const name of AFTER_TOWN)
-          (files.indexed && isIndexed(name)
-            ? files.indexed.prepare(name, c)
-            : built.open(name, cityPart(c), files)
-          ).catch(() => []);
+    missing.forEach(visit);
     for (const [prefCode, codes] of Map.groupBy(missing, prefOf)) {
       const read = townRows({ prefecture_code: prefCode }, codes);
       for (const c of codes)
@@ -436,8 +438,17 @@ const session = (built: Built, stats: ForwardStats): Session => {
     return (await Promise.all(lgCodes.map((c) => kept.get(c) ?? []))).flat();
   };
   const towns = (lgCode: string) => townsOf([lgCode]);
+  const townByCode = once(async (code: string): Promise<BasicResult | null> => {
+    const row = await files.indexed?.town(code);
+    stats.reads += 1;
+    stats.rows += row ? 1 : 0;
+    return row ? toBasic(toInternal<TownRow>(TOWN_COLUMNS, row)) : null;
+  });
+  // 索引があれば、その町字の行だけを読む
   const town = async (lgCode: string, machiazaId: string) =>
-    (await towns(lgCode)).find((b) => b.machiazaId === machiazaId) ?? null;
+    files.indexed
+      ? townByCode(machiazaKey(lgCode, machiazaId))
+      : ((await towns(lgCode)).find((b) => b.machiazaId === machiazaId) ?? null);
   const byMachiaza = <T extends Record<string, unknown>>(name: KeyedTable) => {
     const read = rowsOf<T, string>(built, name, files);
     return (lgCode: string, machiazaIds: readonly string[]) =>
@@ -451,9 +462,10 @@ const session = (built: Built, stats: ForwardStats): Session => {
   const numbers = rowsOf<MatchNumberRow, number>(built, "match_number", files);
   const residences = rowsOf<MatchExactResidenceRow, number>(built, "match_residence_exact", files);
   const areaRows = readBy<MatchAreaRow, string>(built, "match_area", files);
-  const areas = once(async (lgCode: string) =>
-    cityIndex(await areaRows(cityPart(lgCode), [lgCode])),
-  );
+  const areas = once(async (lgCode: string) => {
+    visit(lgCode);
+    return cityIndex(await areaRows(cityPart(lgCode), [lgCode]));
+  });
   const byName = <T extends Record<string, unknown>>(name: KeyedTable) => {
     const read = rowsOf<T, string>(built, name, files);
     return (key: string) => read({ name_bucket: nameBucket(key) }, [key]);
@@ -463,7 +475,7 @@ const session = (built: Built, stats: ForwardStats): Session => {
     (lgCode: string, machiazaId: string) =>
       read(lgCode, [machiazaId]);
   return {
-    cities: () => kept.size,
+    cities: () => visited.size,
     town,
     towns,
     townsOf,
@@ -582,7 +594,7 @@ export type Batch = {
  * 持ち続けると isolate のメモリ (128 MB) を超える。前の Session は、使っている住所の照合が終われば手放される。
  * 読み直すのは、前の Session で読んだ市区町村の住所が離れて並ぶときだけ
  */
-const SESSION_CITIES = 10;
+const SESSION_CITIES = 20;
 
 export const openBatch = async (env: ForwardEnv): Promise<Batch> => {
   const stats = emptyStats();

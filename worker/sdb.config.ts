@@ -18,7 +18,7 @@ export default defineConfig({
     residential_addresses: { byTown: exact("street_address_code") },
     index_number: { byArea: exact("area_id") },
     index_residence_exact: { byArea: exact("area_id") },
-    towns: { byCity: exact("local_government_code") },
+    towns: { byCity: exact("local_government_code"), byTown: exact("street_address_code") },
     index_area: { byCity: exact("local_government_code") },
     index_town_name: { byKey: exact("name_key") },
   },
