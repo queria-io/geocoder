@@ -181,11 +181,12 @@ Squash でマージすると production に main に無いコミットができ�
 無ければデータセットの Parquet から読む (照合の結果は同じ)。
 
 - 索引は [sdb.config.ts](sdb.config.ts) で宣言する。引くキー (市区町村コード・町字・区域など) の順に行を並べ、約 128 KiB (圧縮前) のブロックに分けて 1 ファイルにする。Worker は引くキーのブロックだけを Range で読む。どのブロックにどのキーがあるかの一覧は、isolate の起動時に読んで保持する
+- 町字の表には、市区町村コードで引く索引 (入力補助・逆引き) と、町字のコードで 1 件だけ引く索引 (照合した町字の住所と座標) の 2 つがある。同じ表の複数のキーはまとめて渡し、同じブロックを 1 回だけ読む
 - 読んだブロックは拠点の Cache API に置き、直近の 8 MB は isolate にも残す。R2 の読み込みが失敗したら 1 回だけ読み直す (Parquet と同じ)
 - 地番は、都道府県コードを 4 で割った余りごとの 4 ファイルに分ける (SDB が R2 に置けるファイルは 1 GiB まで)
 - `area_id` はデータセットのバージョンごとに振り直すので、Worker はほかの表も索引を作ったバージョンで読む。`DATA_PIN` が索引のバージョンと違えば、索引を使わず、固定したバージョンの Parquet を読む
 - `pnpm deploy:index` が索引を作り、R2 に置いて検査し、使用中のバージョンを切り替え、古いバージョンを 3 つ残して消す。環境変数は `CLOUDFLARE_ACCOUNT_ID`・`R2_ACCESS_KEY_ID`・`R2_SECRET_ACCESS_KEY`。バケットは `R2_INDEX_BUCKET` (既定 `geocoder-index-stg`)、データセットのバージョンは `SDB_FDL_VERSION` (既定は今のバージョン) で変える。Worker は 1 分ごとに使用中のバージョンを確かめるので、データの更新ではデプロイし直さない
-- 全国分の作成は約 20 分で、約 3 GB・21 ファイルになる。並べ替えの一時ファイルに 25 GB ほどのディスクを使う
+- 全国分の作成は約 20 分で、約 3 GB・23 ファイルになる。並べ替えの一時ファイルに 25 GB ほどのディスクを使う
 - 作成中は数千ファイルを何度も読み、data.queria.io の上限 (IP アドレスごとに 1 分 300 回) を超える。先に `fdl mirror` でフォルダに写し、`pnpm tsx bench/local/serve.ts <フォルダ> 8788` で返して、その URL を `SDB_FDL_URL` に渡す
 - `.github/workflows/index.yml` が、Apply (データの作り直し) のあとに写しと `pnpm deploy:index` を行い、stg (`geocoder-index-stg`)、本番 (`geocoder-index`) の順にバケットへ置く
 - 別の環境の `INDEX` を `cloudflare.config.ts` に足す前に、バケットを `pnpm exec cf r2 buckets create --name <バケット> --location-hint apac` で作り、索引を置く。バケットが無いままデプロイすると、デプロイがバケットを自動で作り、場所を選べない (同じ名前で作り直しても場所は変わらない)。索引が無いと Worker は住所を照合できない
