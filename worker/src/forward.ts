@@ -30,6 +30,7 @@ import {
   type Resolved,
   type TableName,
 } from "./data/source";
+import { INDEX_PREFIX } from "./data/index-prefix";
 import { type Indexed, indexManifest, isIndexed, openIndex } from "./data/indexed";
 import { machiazaKey, RSDTDSP_COLUMNS, type RsdtdspRow } from "./repository/rsdtdsp";
 import type { BasicResult, CityResult } from "./repository/types";
@@ -505,7 +506,7 @@ type Source = { resolved: Resolved; opener: Opener; revision: string | null };
 
 /** 索引を読む口。データセットの表と同じく、読んだ範囲を拠点の Cache API に置く */
 const indexStore = (bucket: R2Bucket, cache: ForwardEnv["CACHE"]) => {
-  const store = r2Store(bucket);
+  const store = r2Store(bucket, INDEX_PREFIX);
   return cache ? cachedStore(store, cache, "https://fdl.invalid/index/", waitUntil) : store;
 };
 
