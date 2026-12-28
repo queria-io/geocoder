@@ -38,6 +38,11 @@ export type LocateDeps = {
    * 再照合と座標を引く段で同じ住所を 2 回引くため
    */
   memo?: Map<string, Promise<Located | null>>;
+  /**
+   * 区域の番号を問い合わせの中で使い回す口 (市区町村と区域の名前の組ごと)。数万の番号を持つ町字の住所が
+   * 一括に並ぶとき、番号をまとめる計算を住所ごとに繰り返さない
+   */
+  areaNumbers?: Map<string, Promise<Numbers>>;
 };
 
 /**
@@ -53,37 +58,71 @@ const LEVEL: Partial<Record<string, CoordinateLevel>> = {
 };
 
 /**
- * 区域の名前 keys の番号を読む (区域の行の番号ごとの match_number と、町字ごとの rsdtdsp・parcel)。
+ * 区域の名前 keys の番号を読んでまとめる (区域の行の番号ごとの match_number と、町字ごとの rsdtdsp・parcel)。
  * 区域の名前が違っても町字の行は同じ行グループに入ることが多いので、全部の名前の分を 1 回で読んでから分ける
  */
-const loadNumbers = async (
+const readNumbers = async (
   deps: LocateDeps,
   index: CityIndex,
   lgCode: string,
   keys: readonly string[],
 ): Promise<Map<string, Numbers>> => {
-  const mids = keys.flatMap((k) => index.machiazaIds.get(k) ?? []);
-  const ids = keys.flatMap((k) => index.areaIds.get(k) ?? []);
+  const mids = [...new Set(keys.flatMap((k) => index.machiazaIds.get(k) ?? []))];
+  const ids = [...new Set(keys.flatMap((k) => index.areaIds.get(k) ?? []))];
   const [rsdt, parcel, numbers, exactResidences] = await Promise.all([
     deps.rsdt(lgCode, mids),
     deps.parcels(lgCode, mids),
     deps.numbers(lgCode, ids),
     deps.exactResidences?.(lgCode, ids) ?? [],
   ]);
+  // 順位が同じ点は先の行を採るので、行は区域の町字・番号の並びの順に渡す (読んだ順によらない)
+  const pick = <T, K>(rows: readonly T[], idOf: (r: T) => K) => {
+    const byId = Map.groupBy(rows, idOf);
+    return (wanted: readonly K[]) => [...new Set(wanted)].flatMap((id) => byId.get(id) ?? []);
+  };
+  const rsdtOf = pick(rsdt, (r) => r.machiaza_id);
+  const parcelOf = pick(parcel, (r) => r.machiaza_id);
+  const numbersIn = pick(numbers, (r) => Number(r.area_id));
+  const residencesIn = pick(exactResidences, (r) => Number(r.area_id));
   return new Map(
     keys.map((k) => {
-      const m = new Set(index.machiazaIds.get(k) ?? []);
-      const a = new Set(index.areaIds.get(k) ?? []);
+      const m = index.machiazaIds.get(k) ?? [];
+      const a = index.areaIds.get(k) ?? [];
       return [
         k,
         numbersOf({
-          rsdt: rsdt.filter((r) => m.has(r.machiaza_id)),
-          parcel: parcel.filter((r) => m.has(r.machiaza_id)),
-          numbers: numbers.filter((r) => a.has(Number(r.area_id))),
-          exactResidences: exactResidences.filter((r) => a.has(Number(r.area_id))),
+          rsdt: rsdtOf(m),
+          parcel: parcelOf(m),
+          numbers: numbersIn(a),
+          exactResidences: residencesIn(a),
         }),
       ];
     }),
+  );
+};
+
+/** 区域の名前 keys の番号。まだ読んでいない区域だけを読む */
+const loadNumbers = async (
+  deps: LocateDeps,
+  index: CityIndex,
+  lgCode: string,
+  keys: readonly string[],
+): Promise<Map<string, Numbers>> => {
+  const kept = deps.areaNumbers ?? new Map<string, Promise<Numbers>>();
+  const at = (k: string) => `${lgCode}\t${k}`;
+  const missing = keys.filter((k) => !kept.has(at(k)));
+  if (missing.length > 0) {
+    const read = readNumbers(deps, index, lgCode, missing);
+    for (const k of missing)
+      kept.set(
+        at(k),
+        read.then((m) => m.get(k) ?? EMPTY_NUMBERS),
+      );
+  }
+  return new Map(
+    await Promise.all(
+      keys.map(async (k) => [k, (await kept.get(at(k))) ?? EMPTY_NUMBERS] as const),
+    ),
   );
 };
 

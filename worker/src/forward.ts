@@ -450,18 +450,18 @@ const session = (built: Built, stats: ForwardStats): Session => {
     files.indexed
       ? townByCode(machiazaKey(lgCode, machiazaId))
       : ((await towns(lgCode)).find((b) => b.machiazaId === machiazaId) ?? null);
-  const byMachiaza = <T extends Record<string, unknown>>(name: KeyedTable) => {
-    const read = rowsOf<T, string>(built, name, files);
-    return (lgCode: string, machiazaIds: readonly string[]) =>
+  const byMachiaza =
+    <T extends Record<string, unknown>>(
+      read: (want: Partition, values: readonly string[]) => Promise<T[]>,
+    ) =>
+    (lgCode: string, machiazaIds: readonly string[]) =>
       read(
         cityPart(lgCode),
         machiazaIds.map((m) => machiazaKey(lgCode, m)),
       );
-  };
-  const rsdt = byMachiaza<RsdtdspRow>("rsdtdsp");
-  const parcels = byMachiaza<ParcelRow>("parcel");
-  const numbers = rowsOf<MatchNumberRow, number>(built, "match_number", files);
-  const residences = rowsOf<MatchExactResidenceRow, number>(built, "match_residence_exact", files);
+  // 照合に使う番号の行は、まとめた後の形 (areaNumbers) だけを持つ
+  const numbers = readBy<MatchNumberRow, number>(built, "match_number", files);
+  const residences = readBy<MatchExactResidenceRow, number>(built, "match_residence_exact", files);
   const areaRows = readBy<MatchAreaRow, string>(built, "match_area", files);
   const areas = once(async (lgCode: string) => {
     visit(lgCode);
@@ -480,19 +480,20 @@ const session = (built: Built, stats: ForwardStats): Session => {
     town,
     towns,
     townsOf,
-    parcels: one(parcels),
-    rows: one(rsdt),
+    parcels: one(byMachiaza(rowsOf<ParcelRow, string>(built, "parcel", files))),
+    rows: one(byMachiaza(rowsOf<RsdtdspRow, string>(built, "rsdtdsp", files))),
     names: byName<TownNameRow>("town_name"),
     formers: byName<FormerCityRow>("former_city"),
     locate: {
       index: areas,
       numbers: (lgCode, ids) => numbers(cityPart(lgCode), ids),
       exactResidences: (lgCode, ids) => residences(cityPart(lgCode), ids),
-      rsdt,
-      parcels,
+      rsdt: byMachiaza(readBy<RsdtdspRow, string>(built, "rsdtdsp", files)),
+      parcels: byMachiaza(readBy<ParcelRow, string>(built, "parcel", files)),
       town,
       city: built.city,
       memo: new Map(),
+      areaNumbers: new Map(),
     },
   };
 };

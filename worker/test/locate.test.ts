@@ -721,6 +721,23 @@ describe("丁目を省いた大字・町", () => {
     expect(second).toEqual(first);
   });
 
+  it("同じ区域の番号は、住所の残りが違っても問い合わせの中で 1 回だけ読む", async () => {
+    const read: string[] = [];
+    const counted: LocateDeps = {
+      ...deps,
+      rsdt: async (_, ids) => {
+        read.push(...ids);
+        return [];
+      },
+      areaNumbers: new Map(),
+    };
+    const addresses = ["つくば市学園南3-5", "つくば市学園南3-6", "つくば市学園南3-7"];
+    const got = await Promise.all(addresses.map((a) => withLocated(r, a, counted)));
+    expect(read.length).toBeGreaterThan(0);
+    expect(new Set(read).size).toBe(read.length);
+    expect(got).toEqual(await Promise.all(addresses.map((a) => withLocated(r, a, deps))));
+  });
+
   it("町字の表に行の無い丁目の町字は、大字・町の名前にしない", async () => {
     const [got] = await withLocated(r, "つくば市学園南3丁目", deps);
     expect([got.match_level, got.structured_address.oaza_cho]).toEqual(["city", null]);
