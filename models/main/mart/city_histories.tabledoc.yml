@@ -41,6 +41,7 @@ topics:
   - 市町村合併
   - 廃置分合
   - 旧市町村
+primary_key: [local_government_code, valid_from]
 sources:
   - id: cities
     url: https://www.e-stat.go.jp/municipalities/cities

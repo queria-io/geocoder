@@ -16,6 +16,7 @@ description:
 topics:
   - 住所
   - ジオコーディング
+primary_key: [local_government_code]
 sources:
   - dataset
   - id: e-stat
