@@ -15,6 +15,7 @@ topics:
   - 住所
   - ジオコーディング
   - 市町村合併
+primary_key: [name_key, local_government_code, name, town_prefix]
 sources:
   - id: city
     url: https://geoshape.ex.nii.ac.jp/city/

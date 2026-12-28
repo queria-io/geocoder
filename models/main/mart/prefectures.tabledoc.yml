@@ -10,6 +10,7 @@ description:
 topics:
   - 住所
   - ジオコーディング
+primary_key: [prefecture_code]
 sources: [dataset]
 columns:
   - name: local_government_code

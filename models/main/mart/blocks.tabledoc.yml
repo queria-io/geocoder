@@ -12,6 +12,7 @@ topics:
   - 住居表示
   - 街区
   - ジオコーディング
+primary_key: [street_address_id, block_id, local_government_code]
 sources: [dataset]
 columns:
   - name: local_government_code
