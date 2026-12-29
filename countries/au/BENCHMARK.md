@@ -54,3 +54,23 @@ The local 200-request workerd rerun measured p50/p95/p99 of 17.62/39.77/53.41 ms
 Two geometry-based diagnostics used no postcode. For 1,377 South Australian heritage building centroids, responses rose from 1,049 to 1,185 and hits within 100 m from 1,007 to 1,140. The same Data61 adapter indexed all eligible SA rows and returned 1,377 answers, 1,126 within 100 m and 27 over 1 km, versus zero over 1 km for the Worker. The disjoint 351-site SA confirmation split yielded 299 answers, 290 within 100 m and one over 1 km. Among 687 NSW heritage boundaries restricted to compact polygons, 512 were answered, 492 within 100 m and two over 1 km. These centroids represent properties, not entrances. Heritage selection, polygon size and potential shared upstream geometry limit independence. No confirmation input was used for tuning.
 
 For Melbourne, 6,043 addresses fell within 100 m in both systems, 18 only in the Worker, 10 only in Lucene and six in neither. For SA development, the corresponding counts were 1,064, 76, 62 and 175. Two-sided exact McNemar p-values were 0.185 and 0.268. Neither difference establishes superiority. Repeated development use and nearby properties further limit inference. Of the Worker answers, 6,060 Melbourne and 1,083 SA development cases reached a number or unit match.
+
+## Brisbane and linked identity, 2026-12-29 UTC
+
+The national build at 9d7be07 was scored on the 10,000 Brisbane development queries against the Data61 adapter above. Its postcode partitions used 824,694 eligible Queensland rows including aliases. Distances use the first candidate. Unanswered requests count against both distance thresholds.
+
+| System | Responses | Within 25 m | Within 100 m | Over 1 km | Median among responses |
+|---|---:|---:|---:|---:|---:|
+| Worker | 9,749 | 9,472 | 9,718 | 3 | 1.59 m |
+| Data61 component | 10,000 | 9,525 | 9,824 | 20 | 1.63 m |
+
+All 9,718 Worker hits within 100 m were also hits for the comparator. The additional 106 comparator hits included 47 of 3,523 unit inputs and 59 of 6,477 other inputs. All three Worker errors over 1 km were shared, with another 17 for the comparator. City property coordinates may share inputs with G-NAF. These are local diagnostics. Candidate coordinates alone cannot establish a unit match.
+
+For a separate identity audit, run the spelling panel with PAIR_LOG=.cache/spelling.after on a fresh file. Verify the same November 2026 Minus34 address_alias_lookup release, then run:
+
+```sh
+python bench/test_linked.py
+python bench/linked.py .cache/spelling.json .cache/spelling.after "$AU_STAGE/address_alias_lookup"
+```
+
+Of 8,945 spelling queries, 8,792 matched the exact PID. Of 97 first-ranked aliases, 96 mapped back to the intended principal and one mapped elsewhere. Eight other principal IDs and 48 misses account for the rest. Keep the combined 8,888 linked or exact identities separate from exact PID accuracy and from independent coordinates. Lookup rows are used only for scoring.
