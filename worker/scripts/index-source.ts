@@ -64,7 +64,7 @@ const VIEWS: Record<string, View> = {
 const quote = (text: string) => `'${text.replaceAll("'", "''")}'`;
 
 /**
- * fdl mirror で folder に写したデータセットの、1 つのバージョンを開く。
+ * scripts/mirror.mjs で folder に写したデータセットの、1 つのバージョンを開く。
  *
  * SDB の fdl() は使わない。索引の作成は数千ファイルを何度も読み、data.queria.io の上限 (1 分 300 回) を超えるので、
  * 写したファイルを直接読む
