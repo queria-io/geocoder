@@ -1,7 +1,7 @@
 import { expand } from "./relax";
 import { crossings } from "./intersection";
 import { distanceM } from "../../../worker/src/nearby";
-import { clean, parse, routeNames, street } from "./parse";
+import { clean, parse, civicVariants, routeNames, street } from "./parse";
 import type { store } from "./store";
 export type Read = ReturnType<typeof store>;
 export type Row = {
@@ -29,7 +29,7 @@ export type Row = {
   parity: string;
   line: [number, number][];
 };
-export function interpolate(row: Row, n: number) {
+export function interpolate(row: Row, n: number, setback = 0) {
   const { a, b, line } = row;
   const t = a === b ? 0.5 : (n - a) / (b - a);
   const parts = line.slice(1).map(([x, y], i) => distanceM(line[i][1], line[i][0], y, x));
@@ -38,7 +38,16 @@ export function interpolate(row: Row, n: number) {
     if (d <= length) {
       const [x, y] = line[i],
         r = length ? d / length : 0;
-      return { lng: x + (line[i + 1][0] - x) * r, lat: y + (line[i + 1][1] - y) * r };
+      const dx = line[i + 1][0] - x,
+        dy = line[i + 1][1] - y;
+      const lat = y + dy * r,
+        lng = x + dx * r;
+      // L and R refer to the direction of the polyline, even for descending numbers.
+      const side = row.id?.endsWith("L") ? 1 : row.id?.endsWith("R") ? -1 : 0;
+      if (!length || !side || !setback || !["E", "O"].includes(row.parity)) return { lng, lat };
+      const cos = Math.cos((lat * Math.PI) / 180);
+      const shift = (side * setback) / length;
+      return { lng: lng - (shift * dy) / cos, lat: lat + shift * dx * cos };
     }
     d -= length;
   }
@@ -110,6 +119,13 @@ export async function forward(
     { ...w, alternate: false },
     ...(q.zip ? routeNames(w.road).map((road) => ({ ...w, road, alternate: true })) : []),
   ]);
+  const literal = new Set(ways.map((w) => w.road));
+  for (const way of q.ways) {
+    if (!way.city && !q.zip) continue;
+    for (const variant of civicVariants(way.road)) {
+      if (!literal.has(variant)) ways.push({ ...way, road: variant, alternate: false });
+    }
+  }
   const keys = ways.flatMap((w) => ["P:" + q.house + " " + w.road, "R:" + w.road]);
   const grid = q.house.match(/^([A-Z0-9-]*[A-Z-])([0-9]+)$/);
   const fetchRegion = async (st: string, keys: string[]) => {
@@ -144,7 +160,7 @@ export async function forward(
   const streets: Row[] = [];
   const alternatives: Row[] = [];
   const scored: { r: Row; score: number }[] = [];
-  const verify: { r: Row; city: string }[] = [];
+  const verify: { r: Row; city: string; score: number }[] = [];
   const rank = (rows: Row[], penalty?: Map<string, number>, house = q.house) => {
     for (const r of rows) {
       const point = r.kind === "address";
@@ -153,6 +169,8 @@ export async function forward(
         ? { alternate: true, city: q.city, road: key }
         : ways.find((w) => r.key === (point ? "P:" + house + " " : "R:") + w.road);
       if (!way) continue;
+      const variant = !penalty && !literal.has(key);
+      if (variant) r.strategy = "civic_variant";
       const byZip = q.zip && q.zip === r.zip;
       if (way.alternate && !byZip) continue;
       const byCity = way.city && [r.city, r.postal].some((x) => x && clean(x) === way.city);
@@ -173,10 +191,11 @@ export async function forward(
         )
           continue;
         if (r.prefix) r.strategy = "grid_range";
-        Object.assign(r, interpolate(r, n), { house });
+        // Rounded median signed rooftop distance from bench/setback.py.
+        Object.assign(r, interpolate(r, n, 26), { house });
         if ((q.zip || way.city) && !byZip) {
           if (!areaAt || !way.city) continue;
-          verify.push({ r, city: way.city });
+          verify.push({ r, city: way.city, score: variant ? 7 : 8 });
           continue;
         }
       }
@@ -185,7 +204,8 @@ export async function forward(
         r,
         score:
           (penalty ? -8 * (1 + (penalty.get(key) ?? 0)) : way.alternate ? 0 : 8) +
-          (byZip ? 4 : 0) +
+          (byZip ? 4 : 0) -
+          Number(variant) +
           (byCity ? 2 : 0) +
           (point ? 1 : 0),
       });
@@ -195,11 +215,11 @@ export async function forward(
   // A city-only range can score at most eight. Avoid a spatial lookup
   // for every unrelated side if a stronger match already exists.
   if (areaAt && !scored.some((x) => x.score > 8)) {
-    for (const { r, city } of verify) {
+    for (const { r, city, score } of verify) {
       const area = await areaAt(r.lat, r.lng);
       if (area.place && clean(area.place) === city) {
         r.city = area.place;
-        scored.push({ r, score: 8 });
+        scored.push({ r, score });
       }
     }
   }

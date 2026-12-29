@@ -94,3 +94,46 @@ export function parse(raw: string) {
     line,
   };
 }
+
+// Only a standalone street number next to a street type can exchange
+// cardinal and ordinal spelling. Route numbers and grid axes stay literal.
+export function ordinalStreet(name: string) {
+  const parts = name.match(
+    /^((?:(?:N|S|W|E|NE|NW|SE|SW) )?)([1-9]\d*)(ST|ND|RD|TH)? (ST|AVE|CT|PL|TER|DR|LN|BLVD|WAY|RD|CIR)( (?:N|S|W|E|NE|NW|SE|SW))?$/,
+  );
+  if (!parts) return;
+  const [, prefix, num, ending, type, direction = ""] = parts;
+  const suffix = /1[123]$/.test(num)
+    ? "TH"
+    : (({ "1": "ST", "2": "ND", "3": "RD" } as Record<string, string>)[num.slice(-1)] ?? "TH");
+  if (ending && ending !== suffix) return;
+  return prefix + num + (ending ? "" : suffix) + " " + type + direction;
+}
+
+// Short fixed-width suffixes are only interpretations of the last token.
+// Keep the literal road as a higher-priority key.
+const shortSuffix: Record<string, string> = {
+  AV: "AVE",
+  WY: "WAY",
+  BL: "BLVD",
+  TE: "TER",
+  CR: "CIR",
+  HW: "HWY",
+  AL: "ALY",
+  BOUL: "BLVD",
+  TERR: "TER",
+  STR: "ST",
+  DRV: "DR",
+  PKY: "PKWY",
+};
+export function civicVariants(road: string) {
+  const expanded = road.replace(/ ([A-Z]+)$/, (original, token) =>
+    shortSuffix[token] ? " " + shortSuffix[token] : original,
+  );
+  const base = expanded.replace(/^((?:[NSEW]{1,2} )?)0+([1-9]\d*(?:ST|ND|RD|TH)? [A-Z]+)$/, "$1$2");
+  const forms = new Set([expanded, base]);
+  const other = ordinalStreet(base);
+  if (other) forms.add(other);
+  forms.delete(road);
+  return forms;
+}
