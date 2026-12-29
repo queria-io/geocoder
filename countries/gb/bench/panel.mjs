@@ -4,21 +4,24 @@ import { createReadStream } from "node:fs";
 import { match } from "postcode";
 import { createClient } from "static-db-builder/client";
 import { search } from "../src/sdb.generated.ts";
-import { postal } from "../src/postal.mjs";
+import { postal, parseUnit, agrees } from "../src/postal.mjs";
 import assert from "node:assert/strict";
 
 const totals = {};
-for await (const pc of createInterface({ input: createReadStream(".cache/units.csv") })) {
+for await (const line of createInterface({ input: createReadStream(".cache/units.csv") })) {
+  const [pc, country] = line.split(",");
   const spaced = pc.slice(0, -3) + " " + pc.slice(-3);
   for (const [kind, text] of Object.entries({
     lower: pc.toLowerCase(),
     suffix: spaced + ", UK",
-    country: spaced + ", Scotland",
+    country: spaced + ", " + country,
+    conflict: spaced + (country === "Scotland" ? ", Wales" : ", Scotland"),
     width: pc.replace(/[A-Z0-9]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 65248)),
   })) {
     const row = (totals[kind] ??= { n: 0, worker: 0, library: 0 });
     row.n++;
-    if (postal(text) === pc) row.worker++;
+    const parsed = parseUnit(text);
+    if (parsed?.code === pc && agrees(parsed, country)) row.worker++;
     if (match(text)?.[0]?.replace(/\s/g, "").toUpperCase() === pc) row.library++;
   }
 }

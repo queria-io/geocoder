@@ -6,3 +6,5 @@ src/sdb.generated.ts
 __pycache__/
 .sdb/
 src/snapshot.generated.ts
+.tmp/
+src/sdb.generated.ts.tmp

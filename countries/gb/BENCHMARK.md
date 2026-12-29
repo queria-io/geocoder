@@ -12,4 +12,29 @@ For paired local comparisons record binary revision, import vintage, country fil
 
 ## Snapshot integrity
 
-Run the panel commands in README after a full build. Every indexed unit is tested for text extraction. The country probe appends Scotland even outside Scotland to isolate syntax. A matched token does not imply a valid address. Separately retrieve 1,000 units per country ordered by a seeded SHA-256 hash and compare the record, country and coordinates with the input to SDB. Both checks use index data. Neither measures positional accuracy.
+Run the panel commands in README after a full build. Every indexed unit is tested for text extraction. The country probes append the recorded country or a different one. A matched token does not imply a valid address. Separately retrieve 1,000 units per country ordered by a seeded SHA-256 hash and compare the record, country and coordinates with the input to SDB. Both checks use index data. Neither measures positional accuracy.
+
+## Local observations on December 29, 2026
+
+The ZIP with SHA-256 db8cddd0a4cb26462969322fd856fc0160b6dff6e1881614ad714f859cacdb19 contained 2,655,278 in-scope units including expired codes. Of 1,749,386 live units, 1,744,035 met the quality rule. The build produced 7,220,552 rows across three key families and 89,017,422 bytes in three SDB files. The largest cell held 2,194 units.
+
+Each row below tests 1,744,035 units. Count a returned code equal to the original. For conflicting suffixes abstention is intended. The comparator extracts the first postcode token and has no country verification step.
+
+|Input|Parser with country check|postcode 5.1.0 match|
+|---|---:|---:|
+|Compact lowercase|1,744,035|1,744,035|
+|UK suffix|1,744,035|1,744,035|
+|Correct country suffix|1,744,035|1,744,035|
+|Conflicting country suffix|0|1,744,035|
+|Full-width characters|1,744,035|0|
+
+All 3,000 sampled exact reads reproduced their input. This tests transport and decoding only. No housing or positional accuracy can be inferred.
+
+The local Miniflare test uses a file service and three civic postcodes in rotation. Timings start after the runtime is ready. Counts include metadata and requested ranges. CPU and high-water memory are process counters from Linux, not isolate or billing measurements.
+
+|Delay per read|Calls|First / second ms|p50 / p95 / p99 ms|Mean reads / bytes|Mean CPU ms|
+|---|---:|---|---|---|---:|
+|0 ms|90|169.21 / 17.40|5.30 / 17.40 / 169.21|1.022 / 22,424|5.56|
+|100 ms, warm|12|107.04 / 109.86|109.86 / 121.57 / 121.57|1 / 22,043|6.67|
+
+All 102 requests succeeded. A 25-row batch with three distinct units took 25.74 ms. Ten more batches averaged 10 ms of process CPU. Process peak reached 150,752 KiB after dense reverse probes. The 128 MB isolate limit is unverified. Distinct addresses, cold storage and production throughput require separate tests.

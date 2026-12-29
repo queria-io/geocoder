@@ -5,7 +5,7 @@ import { distanceM } from "../../../worker/src/nearby";
 import { createClient } from "static-db-builder/client";
 import { search } from "./sdb.generated";
 import snapshot from "./snapshot.generated";
-import { postal } from "./postal.mjs";
+import { parseUnit, agrees } from "./postal.mjs";
 
 type Env = ApiBindings & { INDEX: R2Bucket };
 type Unit = {
@@ -18,9 +18,11 @@ type Unit = {
   record: bigint;
 };
 
+// One fixed snapshot per deployment. SDB only shares completed metadata reads.
+const memory = new Map<string, unknown>();
 function reader(bucket: R2Bucket) {
   const db = createClient(search, {
-    memory: new Map<string, unknown>(),
+    memory,
     files: async (path: string) => (await bucket.get("gb/" + path))?.arrayBuffer() ?? null,
     range: async (path: string, offset: number, length: number) => {
       const block = await bucket.get("gb/" + path, { range: { offset, length } });
@@ -70,9 +72,19 @@ function include(x: unknown) {
 }
 function forward(env: Env, codes: boolean) {
   let read: ReturnType<typeof reader> | undefined;
+  const pending = new Map<string, Promise<Unit[]>>();
   return async (address: string) => {
-    const code = postal(address);
-    const units = code ? await (read ??= reader(env.INDEX))(["P:" + code]) : [];
+    const parsed = parseUnit(address);
+    if (!parsed) return { address, results: [] };
+    let lookup = pending.get(parsed.code);
+    if (!lookup) {
+      lookup = (read ??= reader(env.INDEX))(["P:" + parsed.code]);
+      pending.set(parsed.code, lookup);
+    }
+    const hits = await lookup;
+    const units = hits.filter((u) =>
+      agrees(parsed, snapshot.dataset === "Open Postcode Geo" ? u.district : null),
+    );
     return { address, results: units.map((u) => result(u, codes)) };
   };
 }
@@ -124,10 +136,12 @@ app.get("/v1/reverse", async (c) => {
       keys.push("G:" + (Math.floor(lat * 100) + i) + ":" + (Math.floor(lon * 100) + j));
   const units = await reader(c.env.INDEX)(keys);
   const results = units
-    .map((u) => ({ ...result(u, codes), distance: distanceM(lat, lon, u.latitude, u.longitude) }))
+    .map((u) => ({ u, distance: distanceM(lat, lon, u.latitude, u.longitude) }))
     .filter((r) => r.distance <= 500)
-    .sort((a, b) => a.distance - b.distance || a.matched_address.localeCompare(b.matched_address));
-  return c.json({ results: results.slice(0, 5) });
+    .sort((a, b) => a.distance - b.distance || a.u.pc.localeCompare(b.u.pc));
+  return c.json({
+    results: results.slice(0, 5).map(({ u, distance }) => ({ ...result(u, codes), distance })),
+  });
 });
 app.get("/v1/autocomplete", async (c) => {
   rejectUnknown(new URL(c.req.url).searchParams, ["address", "include", "limit"]);

@@ -1,3 +1,5 @@
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import { build } from "esbuild";
 import { open } from "node:fs/promises";
@@ -86,9 +88,20 @@ async function request(path, body, status = 200) {
   return data.results;
 }
 try {
+  await mf.ready;
+  const child = execFileSync("ps", ["--ppid", String(process.pid), "-o", "pid=,comm="], {
+    encoding: "utf8",
+  }).match(/(\d+)\s+workerd\b/)?.[1];
+  const ticks = Number(execFileSync("getconf", ["CLK_TCK"]));
+  function cpu() {
+    if (!child) return null;
+    const fields = readFileSync("/proc/" + child + "/stat", "utf8").split(" ");
+    return ((Number(fields[13]) + Number(fields[14])) * 1000) / ticks;
+  }
   const samples = ["SW1A2AA", "CF991SN", "EH991SP"];
   for (delay of [0, 100]) {
-    const times = [];
+    const times = [],
+      before = cpu();
     const n = delay ? 12 : 90;
     calls = bytes = stages = 0;
     for (let i = 0; i < n; i++) {
@@ -104,6 +117,7 @@ try {
     const q = (p) => times[Math.ceil(n * p) - 1];
     console.log({
       delay,
+      cpuMs: child ? (cpu() - before) / n : null,
       n,
       first,
       second,
@@ -119,6 +133,13 @@ try {
   const [unit] = await request("forward?address=SW1A2AA");
   const near = await request("reverse?latitude=" + unit.latitude + "&longitude=" + unit.longitude);
   assert.equal(near[0].distance, 0);
+  for (const center of JSON.parse(readFileSync(".cache/dense.json", "utf8"))) {
+    const dense = await request(
+      "reverse?latitude=" + center.latitude + "&longitude=" + center.longitude,
+    );
+    assert.equal(dense.length, 5);
+    assert(dense.every((r, i) => r.distance <= 500 && (!i || dense[i - 1].distance <= r.distance)));
+  }
   assert.equal((await request("autocomplete?address=SW1&limit=3")).length, 3);
   const addresses = Array.from({ length: 25 }, (_, i) => samples[i % 3]);
   const start = performance.now();
@@ -129,6 +150,17 @@ try {
   );
   assert(batch.every((x) => x.results.length === 1));
   console.log({ batch25ms: performance.now() - start });
+  const before = cpu();
+  for (let i = 0; i < 10; i++) await request("forward/batch", { addresses });
+  if (child)
+    console.log({
+      batchCpuMs: (cpu() - before) / 10,
+      processPeakKiB: Number(
+        readFileSync("/proc/" + child + "/status", "utf8").match(/VmHWM:\s+(\d+)/)[1],
+      ),
+    });
+  assert.equal((await request("forward?address=CF991SN,Cymru")).length, 1);
+  assert.deepEqual(await request("forward?address=CF991SN,Scotland"), []);
   await request("forward/batch", { addresses: [] }, 400);
   await request("forward?address=X&extra=1", null, 400);
   assert.deepEqual(await request("forward?address=BT11AA"), []);
