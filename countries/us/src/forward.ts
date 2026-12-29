@@ -121,7 +121,9 @@ export async function forward(
     ? local
     : (await Promise.all(regions.map((s) => read(s, keys)))).flat();
   const streets: Row[] = [];
+  const alternatives: Row[] = [];
   const scored: { r: Row; score: number }[] = [];
+  const verify: { r: Row; city: string }[] = [];
   for (const r of candidates) {
     const point = r.kind === "address";
     const way = ways.find((w) => r.key === (point ? "P:" + q.house + " " : "R:") + w.road);
@@ -132,7 +134,7 @@ export async function forward(
     if (point && (q.zip || way.city) && !byZip && !byCity) continue;
     if (q.urb && r.urb && clean(r.urb) !== q.urb) continue;
     if (!point) {
-      if (byZip && !way.alternate) streets.push(r);
+      if (byZip) (way.alternate ? alternatives : streets).push(r);
       if (!q.house) continue;
       const n = Number(q.house);
       if (
@@ -146,9 +148,8 @@ export async function forward(
       Object.assign(r, interpolate(r, n), { house: q.house });
       if ((q.zip || way.city) && !byZip) {
         if (!areaAt || !way.city) continue;
-        const area = await areaAt(r.lat, r.lng);
-        if (!area.place || clean(area.place) !== way.city) continue;
-        r.city = area.place;
+        verify.push({ r, city: way.city });
+        continue;
       }
     }
     scored.push({
@@ -156,8 +157,22 @@ export async function forward(
       score: (way.alternate ? 0 : 8) + (byZip ? 4 : 0) + (byCity ? 2 : 0) + (point ? 1 : 0),
     });
   }
+  // A city-only range can score at most eight. Avoid a spatial lookup
+  // for every unrelated side if a stronger match already exists.
+  if (areaAt && !scored.some((x) => x.score > 8)) {
+    for (const { r, city } of verify) {
+      const area = await areaAt(r.lat, r.lng);
+      if (area.place && clean(area.place) === city) {
+        r.city = area.place;
+        scored.push({ r, score: 8 });
+      }
+    }
+  }
   scored.sort((a, b) => b.score - a.score || a.r.id.localeCompare(b.r.id));
   const best = scored.filter((x) => x.score === scored[0].score).map((x) => x.r);
+  // A single route type in the ZIP can identify a street even without a number.
+  if (!best.length && !streets.length && new Set(alternatives.map((r) => r.key)).size === 1)
+    streets.push(...alternatives);
   // Use a representative side within the ZIP, preserving its source identifier.
   if (!best.length && streets.length) {
     const mids = streets.map((r) => ({

@@ -34,6 +34,8 @@ export function routeNames(name: string) {
   const route = name.match(/^(?:(?:STATE|ST) )?(?:HWY|HIGHWAY|RT|ROUTE|RTE)[ -]+(\d+.*)$/);
   if (route)
     return /^(?:STATE|ST) /.test(name) ? ["SR " + route[1]] : ["SR " + route[1], "US " + route[1]];
+  const cr = name.match(/^CR (\d+.*)$/);
+  if (cr) return ["CO RD " + cr[1], "CO RTE " + cr[1], "CO HWY " + cr[1]];
   const county = name.match(/^(?:CO|COUNTY) (?:ROAD|RD|ROUTE|RT|RTE|HWY)[ -]+(\d+.*)$/);
   return county ? ["CR " + county[1]] : [];
 }

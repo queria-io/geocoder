@@ -55,3 +55,22 @@ node bench/local.mjs jp 100
 ```
 
 Each storage request incurs 100 ms in the local binding. Measure an initial lookup, twenty subsequent requests and a 25-row batch. Inspector samples measure used JS heap after responses. They exclude peak allocations and other memory. The Japan probe uses only the repository fixture and checks a town lookup. It cannot establish a comparable national baseline. No production latency, CPU, throughput or memory guarantee follows from these local probes.
+
+## National build coverage
+
+On 2026-12-29 JST, the upstream listing had 3,227 county-equivalent archives. The publisher returned a rejection page for Blaine County, Montana (30005). The build retained the national point layer there. The remaining 3,226 archives yielded 37,186,503 numeric road sides. The region audit covered the fifty states, DC, Puerto Rico, the US Virgin Islands, Guam and the Northern Mariana Islands. Seven numeric sides were available for the Northern Mariana Islands. Presence of a region does not imply complete street coverage.
+
+The incremental run used 49 supplemental regional road indexes. The total size from the 107 index receipts and local manifests was 6,788,939,658 bytes. A clean sequential rebuild combines roads with point rows and can have a different size and read profile. To verify the staged build run the following.
+
+```sh
+UNAVAILABLE_COUNTIES=30005 python scripts/audit.py
+```
+
+The same Vermont development inputs scored again after processing all 14 counties. The omitted-point run removes the supplemental region too. Its withheld manifest contains the entire road layer and no address points.
+
+|Panel|Points available|Answers / total|Numbers|Place|Median m|Within 100 m|Over 1 km|
+|---|---|---:|---:|---:|---:|---:|---:|
+|Balanced|Yes|500/500|500|153/153|0|500|0|
+|Balanced|No|434/500|307|122/153|110|206|106|
+|State|Yes|500/500|499|160/160|0|498|1|
+|State|No|425/500|292|131/160|119|202|114|

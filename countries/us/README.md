@@ -59,3 +59,21 @@ Display the response attribution when redistributing results. Respect state stat
 ## Recover a staged build
 
 With access to the private work bucket, use `python scripts/resume.py --data` to recover projected address and road inputs. Use `python scripts/resume.py` to restore compiled manifests and blocks into a fresh directory. Supply region names to select a subset. Run `python scripts/inputs.py --places` and `python scripts/prepare.py` to restore reference inputs after recovering projections. To audit a full staged build, restore the county listing using `python scripts/roads.py all` and run `python scripts/audit.py`. It checks the distribution listing against county inputs and index receipts and verifies local manifest revisions and sizes. Use the resulting .cache/regions.txt for REGIONS. A full distribution listing does not imply address ranges exist on every street.
+
+## Partial distributions
+
+The default build expects all listed county archives. If a file is unavailable, stop requests for that file and document the gap. To reproduce the December 29 snapshot in a clean directory, use the following command.
+
+```sh
+UNAVAILABLE_COUNTIES=30005 bash scripts/build.sh
+```
+
+This excludes one county archive and retains national address points. The same variable must be set for any explicit audit or county recovery. The audit requires the rest of the distribution to be present. A denial from a publisher pauses further access. Investigate it before refreshing. The source server can revise content at the same URL. Preserve the original projected inputs to reproduce an older snapshot.
+
+## Deployment checklist
+
+1. Finish the coverage audit, preserve the input hashes and manifest revisions and run endpoint smoke tests. Use a clean index directory when promoting revisions.
+2. Copy only the selected public/sdb tree to an empty, private delivery bucket. Keep its paths relative to public/sdb. Check lengths and content digests before switching bindings. Do not expose the working bucket or evaluation data.
+3. Bundle src/index.ts as a separate module Worker with the dependencies above. Bind the delivery bucket as INDEX and the authorization service as KEYS. Set REGIONS to the audited list. Without KEYS the development middleware allows unchecked requests.
+4. Check unauthenticated denial, authenticated GET and POST behavior, batch metering and Range support on the isolated deployment. Compare identical workloads from both coasts, including cold requests, 25-address batches and concurrent traffic. Check the actual CPU and memory limits before any release.
+5. Keep the previous Worker and complete index version together for rollback. Change traffic only after the deployment and release decisions have been approved.

@@ -92,3 +92,6 @@ test("Keep a numbered route distinct from a letter-prefixed house", () => {
   assert.equal(parse("Highway 1").house, "");
   assert.equal(parse("US 1 North").house, "");
 });
+test("County route variants retain the route number", () => {
+  assert.ok(routeNames(street("County Road 4")).includes("CO RD 4"));
+});
