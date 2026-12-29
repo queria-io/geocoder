@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { createInterface } from "node:readline";
 import { designation, compound, house } from "../src/house.mjs";
 
@@ -16,4 +17,10 @@ for await (const line of createInterface({ input: process.stdin })) {
   const id = JSON.stringify([k, locality]);
   register.set(id, register.has(id) ? null : { ...record, k, locality });
 }
-for (const row of register.values()) if (row) console.log(JSON.stringify(row));
+const uniqueNames = new Set(JSON.parse(readFileSync(".cache/designations/names.json", "utf8")));
+for (const row of register.values()) {
+  if (!row) continue;
+  const name = row.title.split(",")[0];
+  const alias = uniqueNames.has(row.ref) ? compound(name + ", " + row.place, null)?.k : null;
+  console.log(JSON.stringify({ ...row, alias }));
+}

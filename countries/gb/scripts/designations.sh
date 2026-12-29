@@ -7,7 +7,7 @@ python - <<'PY'
 import duckdb
 db=duckdb.connect(config={'memory_limit':'1500MB','threads':1})
 db.execute("""create table points as
-  select k, country, ref::varchar as reference, title, locality, latitude, longitude
+  select k, country, ref::varchar as reference, title, locality, latitude, longitude, alias
   from read_json_auto('.cache/designations/keys.jsonl',sample_size=-1)
 """)
 counts=db.execute("select country,count(*),count(distinct reference) from points group by 1 order by 1").fetchall()
@@ -18,5 +18,13 @@ if {c:n for c,n,_ in counts}!=expected or any(n!=distinct for _,n,distinct in co
 if db.execute("select count(distinct(k,locality)) from points where starts_with(reference,'LLPG/')").fetchone()[0]!=37920:
     raise ValueError('Copeland primary address count changed')
 print(db.execute("select count(distinct k),max(n) from (select k,count(*) n from points group by k)").fetchall())
-db.execute("copy (from points order by k,country,reference) to '.cache/premises.parquet' (format parquet, compression zstd)")
+db.execute("copy (select * exclude(alias) from points order by k,country,reference) to '.cache/premises.parquet' (format parquet, compression zstd)")
+db.execute("""create table labels as
+  select alias as k, country, reference, title, locality, latitude, longitude
+  from points where alias is not null""")
+n,distinct=db.execute("select count(*),count(distinct k) from labels").fetchone()
+if not n or distinct!=n: raise ValueError("Ambiguous building names")
+print("Additional unique names",n)
+db.execute("""copy (select * exclude(alias) from points union all from labels order by k,country,reference)
+              to '.cache/premises-index.parquet' (format parquet, compression zstd)""")
 PY

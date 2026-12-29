@@ -52,14 +52,14 @@ export function building(
       row.locality && country !== "Scotland" ? row.title + ", " + row.locality : row.title,
     latitude: row.latitude,
     longitude: row.longitude,
-    match_level: row.k.startsWith("Q:") ? "premise" : "house_number",
+    match_level: /^[QN]:/.test(row.k) ? "premise" : "house_number",
     coordinates_level: register ? "property" : "building",
     ambiguity: multiple
       ? "Multiple records match this number and street"
       : register
         ? "Council property point from 2023. Current occupancy and entrance are unknown."
         : "Listed feature point. A designation can include multiple premises.",
-    evidence: row.k.startsWith("Q:") ? "register_components_locality" : postal ? "number_street_near_postcode" : "number_street_locality",
+    evidence: row.k.startsWith("N:") ? "register_name_locality" : row.k.startsWith("Q:") ? "register_components_locality" : postal ? "number_street_near_postcode" : "number_street_locality",
     source: register
       ? {
           dataset: "Copeland Borough Council LLPG Addresses",

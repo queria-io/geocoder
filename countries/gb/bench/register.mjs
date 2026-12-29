@@ -6,13 +6,16 @@ import { writeFileSync, mkdtempSync, rmSync } from "node:fs";
 import assert from "node:assert/strict";
 import { join } from "node:path";
 const rows = new Map();
+const names = process.argv.includes("--names");
 for await (const line of createInterface({
   input: createReadStream(".cache/designations/keys.jsonl"),
 })) {
   const r = JSON.parse(line);
-  if (r.ref.startsWith("LLPG/")) rows.set(r.ref, r);
+  if (!r.ref.startsWith("LLPG/") || (names && !r.alias)) continue;
+  if (names) r.title = r.title.split(",")[0];
+  rows.set(r.ref, r);
 }
-assert.equal(rows.size, 37920);
+assert.equal(rows.size, names ? 3863 : 37920);
 const dir = mkdtempSync(".cache/test-");
 try {
   const path = join(dir, "queries.jsonl");

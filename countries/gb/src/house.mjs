@@ -55,6 +55,9 @@ export function house(address, parsed) {
 export function compound(address, parsed) {
   const parts = clean(parsed ? parsed.before : address).replace(/[, ]+$/, "").split(/\s*,\s*/);
   const place = parts.pop();
+  if (parts.length === 1 && /^[A-Z][A-Z -]* [A-Z][A-Z -]*$/.test(parts[0]) &&
+      /^[A-Z][A-Z -]*$/.test(place) && !/^(FLAT|UNIT|APT|APARTMENT|ROOM|PO BOX)\b/.test(parts[0]))
+    return { k: "N:" + parts[0] + "|" + place, place };
   if (!place || !/^[\p{L} -]+$/u.test(place) || parts.length < 2 || parts.length > 3)
     return null;
   if (parts.some((s) => !/^[\p{L}\d &/-]+$/u.test(s) || !/[\p{L}\d]/u.test(s)))

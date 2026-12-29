@@ -39,7 +39,8 @@ test("require the full register label and town for named premises and units", ()
   const postal = text + ", XX1 1AA";
   assert.deepEqual(compound(postal, parseUnit(postal)), expected);
   assert.notEqual(compound(text.replace("2", "3"), null).k, expected.k);
-  assert.equal(compound("Orchard House, Example Road", null), null);
+  assert.equal(compound("Orchard House, Sampleton", null).k, "N:ORCHARD HOUSE|SAMPLETON");
+  assert.equal(compound("Orchard, Sampleton", null), null);
   assert.equal(compound(text + ", BT1 1AA", null), null);
   assert.equal(compound("Flat 2,, Example Road, Sampleton", null), null);
 });

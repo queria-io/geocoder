@@ -4,7 +4,7 @@ import { local } from "static-db-builder/host/local";
 import { parquet } from "static-db-builder/source/parquet";
 
 export default defineConfig({
-  source: parquet({ entries: ".cache/entries.parquet", premises: ".cache/premises.parquet" }),
+  source: parquet({ entries: ".cache/entries.parquet", premises: ".cache/premises-index.parquet" }),
   indexes: { entries: { lookup: exact("k") }, premises: { lookup: exact("k") } },
   host: { ...local("./public/data"), range: true, maxFile: 1073741824 },
   limits: { buildMemoryBytes: 1800000000, maxReadBytes: 262144 },

@@ -150,6 +150,14 @@ def properties(transform):
     if len(rows)!=38259 or len({r['OBJECTID'] for r in rows})!=len(rows):
         raise ValueError("Incomplete register or overlapping pages")
     ids=Counter(r["UPRN"] for r in rows)
+    def name_pair(r):
+        return tuple(re.sub("[^A-Z0-9]", "", (r[key] or "").upper())
+                     for key in ("PAO_NAME","STREET_TOWN"))
+    names=Counter(name_pair(r) for r in rows)
+    with (ROOT/"names.json").open("w") as out:
+        json.dump(["LLPG/"+str(r["UPRN"]) for r in rows
+                   if not r["PAO_FROM"] and not (r["SAON"] or "").strip()
+                   and names[name_pair(r)]==1],out)
     for r in rows:
         if not r["UPRN"] or ids[r["UPRN"]]!=1: continue
         if r["PAO_TO"] or r["PAO_TO_SUFF"] or r["SAO_TO"] or r["SAO_TO_SUFF"]: continue
