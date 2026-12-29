@@ -56,3 +56,7 @@ Miniflare stores the three index files in a private local R2 simulation. No remo
 |25|120|57.09 / 68.13|90.37 / 178.70 / 258.16|102.42|
 
 All 3,300 responses at row level matched, including the 300 units repeated across runs. Process CPU includes storage emulation. Uploading the entire local index into that process makes its resident memory unsuitable for measuring isolate memory. No network delay was injected in this run.
+
+## Full exact-index audit
+
+Run `python bench/audit.py PATH_TO_PARTITIONS` followed by `node --import tsx bench/audit.mjs`. This reads the original area Parquet files independently of the index projection, then calls SDB in ordered groups of 512. All 1,744,035 eligible postcodes parsed and returned matching country, coordinates, quality, member and record on December 29, 2026. A separate clean download also reproduced the release receipt. This test checks index fidelity only.

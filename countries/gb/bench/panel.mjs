@@ -1,9 +1,8 @@
-import { readFileSync, openSync, readSync, closeSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { createInterface } from "node:readline";
 import { createReadStream } from "node:fs";
 import { match } from "postcode";
-import { createClient } from "static-db-builder/client";
-import { search } from "../src/sdb.generated.ts";
+import { db } from "./local.mjs";
 import { postal, parseUnit, agrees } from "../src/postal.mjs";
 import assert from "node:assert/strict";
 
@@ -26,19 +25,6 @@ for await (const line of createInterface({ input: createReadStream(".cache/units
   }
 }
 console.log(totals);
-const db = await createClient(search, {
-  files: async (path) => Uint8Array.from(readFileSync("public/" + path)).buffer,
-  range: async (path, offset, length) => {
-    const fd = openSync("public/" + path, "r"),
-      bytes = new Uint8Array(length);
-    try {
-      assert.equal(readSync(fd, bytes, 0, length, offset), length);
-    } finally {
-      closeSync(fd);
-    }
-    return bytes.buffer;
-  },
-});
 const panel = JSON.parse(readFileSync(".cache/panel.json", "utf8"));
 for (const r of panel) {
   const rows = await db.entries.lookup("P:" + postal(r.pc.toLowerCase() + ", UK"));
