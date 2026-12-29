@@ -117,6 +117,8 @@ export async function forward(
         results: nodes.slice(0, limit).map((r) => result(r, codes)),
       };
   }
+  // Area centroids remain useful for locality and mail-only requests.
+  const allowArea = coarse || q.postal || (!q.house && (!q.line || q.line === q.city));
   const areaKeys = [
     ...new Set([q.city, ...q.ways.map((w) => w.city)].filter(Boolean).map((x) => "C:" + x)),
   ];
@@ -155,7 +157,8 @@ export async function forward(
     ];
   };
   const [areas, local]: [Row[], Row[]] = await Promise.all([
-    read("US", areaKeys),
+    // Only state inference, ZIP-less verification and area fallback need the catalog.
+    !q.st || (!q.zip && areaAt) || allowArea ? read("US", areaKeys) : [],
     q.st ? fetchRegion(q.st, keys) : [],
   ]);
   const cities = areas.filter((r) => r.kind === "place" && (!q.st || r.st === q.st));
@@ -347,8 +350,6 @@ export async function forward(
       best.push(center);
   }
   const fallback = areas.filter((r) => r.kind === "zcta");
-  // Area centroids remain useful for locality and mail-only requests.
-  const allowArea = coarse || q.postal || (!q.house && (!q.line || q.line === q.city));
   const hits = best.length
     ? best
     : !allowArea

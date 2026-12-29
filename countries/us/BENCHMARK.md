@@ -226,3 +226,16 @@ Local Linux workerd with 100 ms per read, one cold call, 20 singles and one batc
 |State CDP list|371|225.5|6.0|187354|480|12863124|
 
 The last two versions returned identical local score files for all 3,975 no-ZIP checks including candidate IDs, coordinates and ordering. The new US catalog was 1,471,086 bytes. Run `python scripts/inputs.py`, `python scripts/prepare.py` and `python scripts/national.py US` on a complete snapshot before switching versions.
+
+### Skipping unused catalog reads
+
+On 2026-12-29 JST, ran `PROFILE=.cache/county-dev.json ONCE=1 node bench/local.mjs us 100` once per revision with the same local SDB files. For a numbered address with state and ZIP, the default query can use regional results directly. Area fallback, mail, state inference and verification without a ZIP still have access to the catalog.
+
+|Version|Cold ms|Single median ms|Mean reads|Mean bytes|Batch reads|Batch bytes|Batch process CPU ms|
+|---|---:|---:|---:|---:|---:|---:|---:|
+|6e6843c|509|134|5.3|111430|131|2712524|620|
+|Skip unused catalog|498|131.5|3.3|59884|81|1427619|480|
+
+All 44 local workerd requests returned HTTP 200. Each run includes one cold call, 20 singles and one batch of 25 addresses. The 100 ms delay applies to each read. Parallel reads explain why removing two reads does not save 200 ms. The timing sample is too small to establish a production speedup or a CPU budget.
+
+Ran `node_modules/.bin/tsx bench/direct.ts compact check county lakes rural program bay apt borough nozip` on the same date. Comparing each `.cache/<panel>-check-compact` with the saved `.cache/<panel>-check-final` using `cmp` found identical outputs across 24,739 inputs, including candidate order, IDs, coordinates, strategies and ambiguity. Some panels use different forms of the same address. This is a regression check on existing data.

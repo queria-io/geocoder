@@ -70,3 +70,27 @@ test("consecutive numbers on a shared end beat an arbitrary ID without suppressi
     ["b", "a"],
   );
 });
+
+test("state and ZIP bypass the catalog unless an area answer is allowed", async () => {
+  const catalog: string[][] = [];
+  const read: Read = async (region, keys) => {
+    if (region !== "US") return [];
+    catalog.push(keys);
+    return [{ kind: "zcta", id: "11201", key: "Z:11201", lat: 0, lng: 0, region }];
+  };
+  const input = "10 … ST, Brooklyn, NY 11201";
+  const locate = async () => ({ state: "NY" });
+  assert.deepEqual((await forward(read, input, true, 1, locate)).results, []);
+  assert.equal(catalog.length, 0);
+  for (const [address, coarse] of [
+    [input, true],
+    ["PO Box 1, Brooklyn, NY 11201", false],
+    ["Brooklyn, NY 11201", false],
+  ] as const) {
+    const response = await forward(read, address, true, 1, locate, coarse);
+    assert.equal(response.results[0].coordinates_level, "zcta");
+  }
+  await forward(read, "10 … ST, Brooklyn 11201", true, 1, locate);
+  assert.equal(catalog.length, 4);
+  assert.ok(catalog.every((keys) => keys.includes("Z:11201")));
+});
