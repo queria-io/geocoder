@@ -20,6 +20,7 @@ cities = {
     "Mainz": "RP",
     "Rostock": "MV",
     "Dresden": "SN",
+    "Erfurt": "TH",
     "Hamburg": "HH",
 }
 groups = {k: set() for k in [*cities.values(), "central"]}
@@ -44,7 +45,8 @@ with file.open(encoding="utf-8-sig", newline="") as f:
             groups["central"].add(line)
 for name, rows in groups.items():
     data = [
-        dict(street=s, number=n, plz=z, municipality=c) for s, n, z, c in sorted(rows)
+        {"street": s, "number": n, "plz": z, "municipality": c}
+        for s, n, z, c in sorted(rows)
     ]
     p = Path(".cache", f"charge-{name}.json")
     p.write_text(json.dumps(data, ensure_ascii=False))

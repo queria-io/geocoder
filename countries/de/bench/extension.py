@@ -1,8 +1,8 @@
 """Freeze a fresh balanced diagnostic panel from remaining Saarland check sites."""
 
 import hashlib
-import sys
 import json
+import sys
 from collections import defaultdict
 from pathlib import Path
 
@@ -45,3 +45,9 @@ data = [r for group in groups.values() for r in group]
 p = root / ("sl-confirm.json" if final else "sl-extension.json")
 p.write_text(json.dumps(data, ensure_ascii=False))
 print(len(groups), len(data), hashlib.sha256(p.read_bytes()).hexdigest())
+if final:
+    # Measure only inputs that actually change when Straße becomes Str.
+    changed = [r for r in data if r["street"].lower().endswith("straße")]
+    subset = root / "sl-short.json"
+    subset.write_text(json.dumps(changed, ensure_ascii=False))
+    print("sl-short", len(changed), hashlib.sha256(subset.read_bytes()).hexdigest())

@@ -30,14 +30,15 @@
     "rows": 867290
   },
   "NW": {
-    "url": "https://geoportal.wesel.de/opendata/Adressen/Adressen.csv",
-    "provider": "https://www.offenesdatenportal.de/dataset/05170048_0036",
-    "member": null,
+    "url": "https://ogc-api.nrw.de/gebref/v1/collections/gebref/items",
+    "format": "ogc",
+    "provider": "https://gdk.gdi-de.org/gdi-de/srv/ger/csw?service=CSW&request=GetRecordById&version=2.0.2&elementSetName=full&id=ac83ee77-eb85-4529-bef0-bfefc7aa8103&outputSchema=http://www.isotc211.org/2005/gmd",
+    "member": "gebref.csv",
     "epsg": 4326,
-    "sha256": "4f417e28f78280545c00a075a8ac9f5bab281a0bd2a2bac4695aa99d0378a97e",
-    "rows": 17147,
+    "sha256": "dcc1eeab3e62b7c15b3abc12f195d4ce69c05f00335514096b08dbba0dcaad15",
+    "rows": 4514112,
     "license": "DL-DE-ZERO-2.0",
-    "attribution": "Stadt Wesel, Adressverzeichnis, DL-DE Zero 2.0, Daten geändert https://www.govdata.de/dl-de/zero-2-0 https://www.offenesdatenportal.de/dataset/05170048_0036"
+    "attribution": "Geobasis NRW, Gebäudereferenzen NW, DL-DE Zero 2.0, Daten geändert. https://www.govdata.de/dl-de/zero-2-0"
   },
   "NI": {
     "url": "https://data.openaddresses.io/cache/uploads/jeffdefacto/2026-12-17-gpchb/ni_alkis_addresses_2026-12-11.csv.zip",
@@ -50,14 +51,14 @@
     "attribution": "Quelle: Auszug aus den Geodaten des Landesamtes für Geoinformation und Landesvermessung Niedersachsen, ©2026, CC BY 4.0, Daten geändert. OpenAddresses https://creativecommons.org/licenses/by/4.0/ https://ni-lgln-opengeodata.hub.arcgis.com/apps/lgln-opengeodata::alkis/about"
   },
   "HE": {
-    "url": "https://offenedaten.frankfurt.de/dcat/dataset/de-he-frankfurtam-hauskoordinaten/content.csv",
-    "provider": "https://offenedaten.frankfurt.de/dcat/dataset/de-he-frankfurtam-hauskoordinaten.html",
-    "member": null,
-    "epsg": 4647,
-    "sha256": "264f99031d0d1ad7c0cc3a6786f76595f9c13e4c43bce1c9998f43ed13d7dd0c",
-    "rows": 92336,
-    "license": "DL-DE-BY-2.0",
-    "attribution": "Stadtvermessungsamt Frankfurt am Main, dl-de/by-2-0, Daten geändert https://www.govdata.de/dl-de/by-2-0 https://offenedaten.frankfurt.de/dcat/dataset/de-he-frankfurtam-hauskoordinaten.html"
+    "url": "https://gds.hessen.de/downloadcenter/20261230/Liegenschaftskataster/Hauskoordinaten%20ohne%20Postalische%20Angaben%20(txt)/Hauskoordinaten%20ohne%20Postalische%20Angaben-2026-01.zip",
+    "provider": "https://gdk.gdi-de.org/gdi-de/srv/ger/csw?service=CSW&request=GetRecordById&version=2.0.2&elementSetName=full&id=d1d26664-c8c5-488d-991c-1f26ca61d2b1&outputSchema=http://www.isotc211.org/2005/gmd",
+    "member": "Hauskoordinaten ohne Postalische Angaben-2026-01.txt",
+    "epsg": 25832,
+    "sha256": "ddbefd1e4826bc26e7ab19dd0c7fb920674cbc93d3e7b4f671bda4832ed1a490",
+    "rows": 1630801,
+    "license": "DL-DE-ZERO-2.0",
+    "attribution": "Hessische Verwaltung für Bodenmanagement und Geoinformation, DL-DE Zero 2.0, Daten geändert. https://www.govdata.de/dl-de/zero-2-0"
   },
   "RP": {
     "url": "https://geobasis-rlp.de/data/hk/current/zip/HAUSKOORDINATEN_RP.zip",
@@ -98,5 +99,17 @@
     "rows": 285001,
     "license": "DL-DE-BY-2.0",
     "attribution": "Freie und Hansestadt Hamburg, Landesbetrieb Geoinformation und Vermessung (LGV), dl-de/by-2-0, Daten geändert. https://www.govdata.de/dl-de/by-2-0"
+  },
+  "TH": {
+    "url": "https://www.geoproxy.geoportal-th.de/download-service/inspire/annex1/ad/ad_25832.zip",
+    "provider": "https://gdk.gdi-de.org/gdi-de/srv/ger/csw?service=CSW&request=GetRecordById&version=2.0.2&elementSetName=full&id=5d023fec-02e0-4317-b415-4d3698e6d7fd&outputSchema=http://www.isotc211.org/2005/gmd",
+    "member": "hk_ad_2025_Q1_25832.gml",
+    "epsg": 25832,
+    "sha256": "045440900287084e7a881dc8f642558c83f932533463963bdc9c3569080f68ec",
+    "rows": 557442,
+    "license": "CC-BY-4.0",
+    "attribution": "© GDI-Th, CC BY 4.0, Daten geändert. https://creativecommons.org/licenses/by/4.0/",
+    "archive_rows": 623802,
+    "joined_sha256": "3af7aad967e814ff194a76634e502485c9fb8b9d580229f852102c40becbb9ff"
   }
 }

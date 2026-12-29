@@ -77,15 +77,15 @@ def item(x):
     assert x.find(".//{*}Point").get("srsName").endswith("4258")
     lat, lon = map(float, x.findtext(".//{*}pos").split())
     assert 49 < lat < 50 and 6 < lon < 8
-    return dict(
-        state="SL",
-        street=street,
-        number=number,
-        municipality=names[town],
-        plz=plz,
-        lat=lat,
-        lon=lon,
-    )
+    return {
+        "state": "SL",
+        "street": street,
+        "number": number,
+        "municipality": names[town],
+        "plz": plz,
+        "lat": lat,
+        "lon": lon,
+    }
 
 
 rows = {}
@@ -111,6 +111,6 @@ for panel in ("sl-dev", "sl-check"):
     print(
         panel,
         len(sample),
-        len(set(r["municipality"] for r in sample)),
+        len({r["municipality"] for r in sample}),
         hashlib.sha256(path.read_bytes()).hexdigest(),
     )

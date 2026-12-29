@@ -10,5 +10,5 @@ export default defineConfig({
     range: true,
     maxFile: 1073741824,
   },
-  limits: { buildMemoryBytes: 1800000000, maxReadBytes: 65536 },
+  limits: { buildMemoryBytes: 5000000000, maxReadBytes: 65536 },
 });

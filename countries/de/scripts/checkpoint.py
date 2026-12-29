@@ -29,7 +29,7 @@ def probe(client):
     client.put_object(**obj, Body=b"DE", IfNoneMatch="*")
     try:
         if client.get_object(**obj)["Body"].read() != b"DE":
-            raise IOError("Probe mismatch")
+            raise OSError("Probe mismatch")
     finally:
         client.delete_object(**obj)
     try:
@@ -38,7 +38,7 @@ def probe(client):
         if e.response["ResponseMetadata"]["HTTPStatusCode"] == 404:
             return
         raise
-    raise IOError("Probe still present")
+    raise OSError("Probe still present")
 
 
 def transfer(client, op, path, key, expected=None):
@@ -68,7 +68,7 @@ def transfer(client, op, path, key, expected=None):
             actual.update(chunk)
             out.write(chunk)
     if actual.hexdigest() != digest or remote["Metadata"]["sha256"] != digest:
-        raise IOError("Digest mismatch")
+        raise OSError("Digest mismatch")
     if op == "restore":
         tmp.replace(path)
 
@@ -99,5 +99,5 @@ if __name__ == "__main__":
                         Path(".cache", region + ".parquet"),
                         f"v1/{region}/{digest}.parquet",
                     )
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - suppress provider error details at the CLI boundary
         sys.exit("Checkpoint failed: " + type(exc).__name__)

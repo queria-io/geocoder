@@ -1,7 +1,8 @@
 """Draw new sites, excluding all municipalities in the first paired check."""
 
+import hashlib
+import json
 from pathlib import Path
-import json, hashlib
 
 root = Path(".cache")
 

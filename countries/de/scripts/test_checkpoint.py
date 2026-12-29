@@ -2,16 +2,18 @@ import io
 import tempfile
 import unittest
 from pathlib import Path
+from typing import ClassVar
 
 from checkpoint import probe, transfer
 
 
 class Missing(Exception):
-    response = {"ResponseMetadata": {"HTTPStatusCode": 404}}
+    response: ClassVar = {"ResponseMetadata": {"HTTPStatusCode": 404}}
 
 
 class Fixture:
-    objects = {}
+    def __init__(self):
+        self.objects = {}
 
     class exceptions:
         ClientError = Missing

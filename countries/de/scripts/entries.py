@@ -5,7 +5,7 @@ from project import Path, db, sources
 states = {
     "area": [],
     "pilot": ["BE"],
-    "cities": ["NW", "HE"],
+    "nw-he": ["NW", "HE"],
     "west": ["BE", "BB", "BW", "NW", "HE", "RP"],
     "full": [key for key in sources if key != "DE"],
 }[os.getenv("PANEL", "full")]

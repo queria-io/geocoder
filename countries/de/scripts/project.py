@@ -2,11 +2,11 @@
 
 import csv
 import hashlib
-import xml.etree.ElementTree as ET
 import json
 import shutil
 import subprocess
 import time
+import xml.etree.ElementTree as ET
 import zipfile
 from pathlib import Path
 
@@ -17,6 +17,11 @@ cache = Path(".cache")
 cache.mkdir(exist_ok=True)
 db = duckdb.connect(config={"threads": 3, "memory_limit": "4GB"})
 sources = json.loads(Path("sources.json").read_text())
+
+
+def digest_of(path):
+    with path.open("rb") as f:
+        return hashlib.file_digest(f, "sha256").hexdigest()
 
 
 def hamburg(source, target):
@@ -58,28 +63,40 @@ def regional_sql(region):
             "y",
         ),
         "NW": (
-            "row_number() over ()::varchar",
-            "'P'",
-            "'Wesel'",
-            "STADTTEIL",
-            "STRASSENNAME",
-            "HAUSNR",
-            "HAUSNR_ZU",
-            "PLZ",
-            "RW",
-            "HW",
+            "oid",
+            "quality",
+            "city",
+            "district",
+            "street",
+            "house",
+            "suffix",
+            "NULL",
+            "lon",
+            "lat",
         ),
         "HE": (
-            "column01",
-            "column02",
-            "'Frankfurt am Main'",
-            "column17",
-            "column13",
-            "column09",
-            "column10",
-            "column14",
-            "column11",
-            "column12",
+            "oid",
+            "qua",
+            "gmd",
+            "ott",
+            "str",
+            "hnr",
+            "adz",
+            "NULL",
+            "ostwert",
+            "nordwert",
+        ),
+        "TH": (
+            "oid",
+            "quality",
+            "city",
+            "NULL",
+            "street",
+            "house",
+            "NULL",
+            "NULL",
+            "x",
+            "y",
         ),
         "RP": (
             "OID",
@@ -119,8 +136,8 @@ def regional_sql(region):
         ),
     }
     oid, quality, city, district, street, house, suffix, plz, x, y = layouts[region]
-    sep = "," if region in ("MV", "NI") else ";"
-    postal = "column15" if region == "HE" else "NULL"
+    sep = "," if region in ("MV", "NI", "HE") else ";"
+    postal = "NULL"
     if region == "HH":
         postal = "locality"
     if region == "MV":
@@ -129,7 +146,7 @@ def regional_sql(region):
         postal = "city"
         city = """case when district like 'Landeshauptstadt %' or district like 'Hanse- und Universitätsstadt %'
                   then regexp_replace(district,'^(Landeshauptstadt|Hanse- und Universitätsstadt) ','') end"""
-    header = "header=false, skip=1" if region == "HE" else "header=true"
+    header = "header=true"
     return f"""select {oid} as oid,{quality} as quality,'{region}' as state,
       {city} as municipality, {district}::varchar as district,{street} as street,
       {house} as house,{suffix}::varchar as suffix,{plz}::varchar as plz,
@@ -145,13 +162,16 @@ def project(region):
     dest = cache / (region + ".parquet")
     if shutil.disk_usage(cache).free < 7_000_000_000:
         raise RuntimeError("Insufficient staging space")
+    if not path.exists() and region == "NW" and meta.get("format") == "ogc":
+        from nrw import collect
+
+        collect(path)
     if not path.exists():
         time.sleep(1.1)
         tmp = path.with_suffix(".part")
         subprocess.run(["curl", "-fsSL", meta["url"], "-o", tmp], check=True)
         tmp.replace(path)
-    with path.open("rb") as f:
-        digest = hashlib.file_digest(f, "sha256").hexdigest()
+    digest = digest_of(path)
     if digest != meta["sha256"]:
         raise ValueError(
             f"{region} release changed: {digest}. Check terms and update sources.json"
@@ -177,7 +197,16 @@ def project(region):
             zipfile.ZipFile(path) as z,
             z.open(meta["member"]) as src,
         ):
-            if region == "HH":
+            if region == "TH":
+                from thuringia import convert
+
+                joined = cache / "th-check.csv"
+                if not joined.exists() or digest_of(joined) != meta["joined_sha256"]:
+                    convert(src, joined)
+                    if digest_of(joined) != meta["joined_sha256"]:
+                        raise ValueError("TH join changed")
+                shutil.copyfile(joined, raw)
+            elif region == "HH":
                 hamburg(src, raw)
             else:
                 with raw.open("wb") as f:
@@ -209,7 +238,7 @@ def project(region):
         {region}1(column18::double,column19::double) as lat
         from read_csv('.cache/input.txt', delim=';', header=false, skip={int(region != "BE")},
         quote='', all_varchar=true)"""
-        if region in ("NW", "NI", "HE", "RP", "MV", "HH"):
+        if region in ("NW", "NI", "HE", "RP", "MV", "HH", "TH"):
             sql = regional_sql(region)
     tmp = dest.with_suffix(".tmp.parquet")
     db.execute(
@@ -221,6 +250,14 @@ def project(region):
     print(region, n, bad, flush=True)
     if bad or not n or n != meta.get("rows", n):
         raise ValueError("Check coordinates and release count")
+    if region != "DE":
+        unique, incomplete = db.execute(f"""select count(distinct oid),
+          countif(street is null or house is null or coalesce(municipality,locality) is null)
+          from '{tmp}'""").fetchall()[0]
+        if unique != n or incomplete:
+            raise ValueError(
+                f"{region} distinct IDs {unique}, incomplete addresses {incomplete}"
+            )
     tmp.replace(dest)
     raw.unlink()
 

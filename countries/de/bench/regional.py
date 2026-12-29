@@ -7,7 +7,7 @@ from pathlib import Path
 import duckdb
 
 db = duckdb.connect(config={"memory_limit": "2GB", "threads": 2})
-for state in ["NW", "NI", "HE", "RP", "MV", "HH", "SN"]:
+for state in ["NW", "NI", "HE", "RP", "MV", "HH", "SN", "TH"]:
     batch = db.sql(f"""select oid,street,house||coalesce(suffix,'') as number,
         coalesce(municipality,locality) as municipality, plz,lat,lon,state
         from '.cache/{state}.parquet' where quality in ('A','G','P')

@@ -105,11 +105,14 @@ test("administrative designations in locality input", () => {
 test("regional levels and source notices", async () => {
   const { readFileSync } = await import("node:fs");
   for (const [state, level] of Object.entries({
-    NW: "address_point",
+    NW: "building",
     NI: "building",
     HE: "building",
     RP: "building",
     MV: "address_point",
+    HH: "address_point",
+    TH: "building",
+    SN: "building",
   })) {
     const records = JSON.parse(
       readFileSync(".cache/" + state + "-control.json", "utf8"),
