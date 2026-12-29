@@ -26,3 +26,12 @@ with locations as (
  {% endif %}
 )
 select * from points union all select * from sides
+{% if env_var('REGION') == 'PR' and env_var('HPMS_TRIAL','') == '1' %}
+union all
+select 'M:'||route||':'||tenth||':'||{{ clean('city') }} as k,
+ to_json({kind:'street',strategy:'route_measure',id:section,geoid:county,
+    street:route||' KM '||printf('%.1f',tenth::double/10),city:city,
+    lat:lat::double,lng:lng::double})::varchar as v
+from read_csv('.cache/measures.csv',header=true,all_varchar=true)
+qualify count(*) over(partition by route,tenth)=1
+{% endif %}

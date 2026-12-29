@@ -91,6 +91,7 @@ function refine(r: Row) {
 }
 export function result(r: Row, codes: boolean) {
   const adjusted = refine(r);
+  const measured = r.strategy === "route_measure";
   const range = r.kind === "range",
     point = r.kind === "address";
   const state = r.st ?? (r.region === "US" ? null : r.region);
@@ -100,13 +101,15 @@ export function result(r: Row, codes: boolean) {
     latitude: adjusted?.latitude ?? r.lat,
     longitude: adjusted?.longitude ?? r.lng,
     match_level: point || range ? "house_number" : r.kind,
-    coordinates_level: range ? "interpolated" : (r.pointLevel ?? r.kind),
+    coordinates_level: range || measured ? "interpolated" : (r.pointLevel ?? r.kind),
     evidence: {
-      source: point
-        ? (r.pointSource ?? (r.id.startsWith("LA:") ? "LA County eGIS" : "NAD"))
-        : range || r.kind === "street" || r.kind === "intersection"
-          ? "ADDRFEAT"
-          : "Gazetteer",
+      source: measured
+        ? "FHWA HPMS 2024"
+        : point
+          ? (r.pointSource ?? (r.id.startsWith("LA:") ? "LA County eGIS" : "NAD"))
+          : range || r.kind === "street" || r.kind === "intersection"
+            ? "ADDRFEAT"
+            : "Gazetteer",
       id: r.id,
       provider: r.provider,
       placement: r.placement,
@@ -134,7 +137,11 @@ export async function forward(
   areaAt?: (
     lat: number,
     lng: number,
-  ) => Promise<{ state?: string; place?: string; codes?: { place_geoid?: string } }>,
+  ) => Promise<{
+    state?: string;
+    place?: string;
+    codes?: { place_geoid?: string };
+  }>,
   coarse = false,
 ) {
   const q = parse(address);
@@ -170,6 +177,14 @@ export async function forward(
     }
   }
   const keys = ways.flatMap((w) => ["P:" + q.house + " " + w.road, "R:" + w.road]);
+  // Keep the decimal before ordinary address normalization removes periods.
+  if (coarse && q.st === "PR" && q.city) {
+    const km = address.trim().match(/^PR[ -]*(\d+)\s*,?\s*KM\.?\s*(\d+)(?:\.(\d))?(?=\s|,|$)/i);
+    if (km)
+      keys.push(
+        "M:PR-" + Number(km[1]) + ":" + (Number(km[2]) * 10 + Number(km[3] ?? 0)) + ":" + q.city,
+      );
+  }
   const grid = q.house.match(/^([A-Z0-9-]*[A-Z-])([0-9]+)$/);
   const fetchRegion = async (st: string, keys: string[]) => {
     if (!grid) return read(st, keys);
@@ -183,7 +198,11 @@ export async function forward(
     ]);
     return [
       ...points,
-      ...ranges.map((r) => ({ ...r, region: st, key: "R:" + r.key.slice(prefix.length) })),
+      ...ranges.map((r) => ({
+        ...r,
+        region: st,
+        key: "R:" + r.key.slice(prefix.length),
+      })),
     ];
   };
   const [areas, local]: [Row[], Row[]] = await Promise.all([
@@ -191,6 +210,10 @@ export async function forward(
     !q.st || (!q.zip && areaAt) || allowArea ? read("US", areaKeys) : [],
     q.st ? fetchRegion(q.st, keys) : [],
   ]);
+  if (coarse && q.st === "PR") {
+    const measure = local.find((r) => r.strategy === "route_measure");
+    if (measure) return { address, ambiguous: false, results: [result(measure, codes)] };
+  }
   const cities = areas.filter((r) => r.kind === "place" && (!q.st || r.st === q.st));
   const regions = [...new Set(cities.map((r) => r.st!))];
   const postalArea = areas.find((r) => r.kind === "zcta");

@@ -13,14 +13,20 @@ import { openAreas, locate } from "../src/geography";
 import { forward } from "../src/forward";
 import { distanceM } from "../../../worker/src/nearby";
 const root = "public/sdb/";
+const roadsOnly = process.env.ROADS_ONLY === "1";
+const roadLexicon = roadsOnly && process.env.ROAD_LEXICON === "1";
+if (roadLexicon && !existsSync("public/withheld/LX/data/manifest.json"))
+  throw Error("Build the road vocabulary first");
 const bucket: Bucket = {
   async get(path, options) {
     const file =
-      process.env.RURAL_REGION && path.startsWith(process.env.RURAL_REGION + "/")
-        ? (process.env.RURAL_ROOT ?? "public/rural") + "/" + path
-        : process.env.CATALOG && path.startsWith("US/")
-          ? process.env.CATALOG + "/" + path
-          : root + path;
+      roadLexicon && path.startsWith("LX/")
+        ? "public/withheld/" + path
+        : process.env.RURAL_REGION && path.startsWith(process.env.RURAL_REGION + "/")
+          ? (process.env.RURAL_ROOT ?? "public/rural") + "/" + path
+          : process.env.CATALOG && path.startsWith("US/")
+            ? process.env.CATALOG + "/" + path
+            : root + path;
     if (!existsSync(file)) return null;
     return {
       async arrayBuffer() {
@@ -42,22 +48,32 @@ const [version, split, ...panels] = process.argv.slice(2);
 const db = await openAreas(bucket);
 for (const panel of panels) {
   const regions = readdirSync(root).filter((r) => existsSync(root + r + "/data/manifest.json"));
-  const lookup = store(bucket, regions.filter((r) => r !== "R" + process.env.RURAL_REGION).join(","));
-  const read: typeof lookup = ["apt", "borough"].includes(panel)
+  const lookup = store(
+    bucket,
+    regions.filter((r) => r !== "R" + process.env.RURAL_REGION).join(","),
+  );
+  const withhold = ["apt", "borough"].includes(panel) || roadsOnly;
+  const read: typeof lookup = withhold
     ? (region, keys) =>
-        lookup(
-          region,
-          keys.filter((k) => !k.startsWith("P:")),
-        )
+        roadsOnly && region === "LX" && !roadLexicon
+          ? Promise.resolve([])
+          : lookup(
+              region,
+              keys.filter((k) => !k.startsWith("P:")),
+            )
     : lookup;
   const out = [];
   const rows = JSON.parse(readFileSync(".cache/" + panel + "-" + split + ".json", "utf8"));
   for (const row of rows) {
-    const res = await forward(read, row.address, true, 20, (x, y) => locate(db, x, y));
-    if (
-      ["apt", "borough"].includes(panel) &&
-      res.results.some((r) => r.coordinates_level === "address")
-    )
+    const res = await forward(
+      read,
+      row.address,
+      true,
+      20,
+      (x, y) => locate(db, x, y),
+      process.env.ALLOW_AREA === "1",
+    );
+    if (withhold && res.results.some((r) => ["address", "parcel"].includes(r.coordinates_level)))
       throw Error("Point leakage");
     const hits = res.results.map((r) => ({
       lat: r.latitude,
@@ -68,7 +84,12 @@ for (const panel of panels) {
       level: r.coordinates_level,
       number: r.match_level === "house_number",
     }));
-    out.push({ id: row.id, pattern: row.pattern, hits, ambiguous: res.ambiguous });
+    out.push({
+      id: row.id,
+      pattern: row.pattern,
+      hits,
+      ambiguous: res.ambiguous,
+    });
   }
   writeFileSync(".cache/" + panel + "-" + split + "-" + version, JSON.stringify(out));
   const errs = out.flatMap((r) => r.hits.slice(0, 1).map((h) => h.error)).sort((a, b) => a - b);

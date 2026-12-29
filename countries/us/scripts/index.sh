@@ -3,6 +3,11 @@ set -euo pipefail
 exec 9>.cache/build.lock
 flock 9
 export REGION=${1:?region}
+if [[ ${HPMS_TRIAL:-} == 1 ]]; then
+  [[ $REGION == PR ]] || exit 2
+  export HOLDOUT=trial
+  python scripts/hpms.py
+fi
 export DBT_SEND_ANONYMOUS_USAGE_STATS=false
 if [[ $REGION == US ]]; then
   dbt run --profiles-dir . --no-partial-parse --select areas entries

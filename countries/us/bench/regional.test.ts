@@ -122,16 +122,50 @@ test("a dwelling can refine an estimate without changing the match or its source
 });
 
 test("a parcel can match a house number without claiming a building location", () => {
-  const match = result({
-    ...side("OC:fixture"),
-    kind: "address",
-    pointLevel: "parcel",
-    pointSource: "Oakland County, Michigan",
-    placement: "Parcel center",
-  }, false);
+  const match = result(
+    {
+      ...side("OC:fixture"),
+      kind: "address",
+      pointLevel: "parcel",
+      pointSource: "Oakland County, Michigan",
+      placement: "Parcel center",
+    },
+    false,
+  );
   assert.equal(match.match_level, "house_number");
   assert.equal(match.coordinates_level, "parcel");
   assert.equal(match.evidence.source, "Oakland County, Michigan");
   assert.equal(match.evidence.id, "OC:fixture");
   assert.equal(result({ ...side("test"), kind: "address" }, false).evidence.source, "NAD");
+});
+
+test("Puerto Rico road measures require a municipality and explicit coarse fallback", async () => {
+  const measure = {
+    ...side("HPMS2024:fixture"),
+    region: "PR",
+    kind: "street",
+    key: "M:PR-3:12:SAN JUAN",
+    street: "PR-3 KM 1.2",
+    city: "San Juan",
+    strategy: "route_measure",
+    geoid: "72127",
+  };
+  const read = reader([measure]);
+  const input = "PR-3 KM 1.2, San Juan, PR";
+  const response = await forward(read, input, true, 1, undefined, true);
+  const hit = response.results[0];
+  assert.equal(hit.match_level, "street");
+  assert.equal(hit.coordinates_level, "interpolated");
+  assert.equal(hit.evidence.source, "FHWA HPMS 2024");
+  assert.equal(hit.codes?.county_geoid, "72127");
+  assert.equal((await forward(read, input, true, 1)).results.length, 0);
+  for (const address of [
+    "PR-3 KM 12, San Juan, PR",
+    "PR-3 KM 1.25, San Juan, PR",
+    "PR-3 KM 1.2, PR",
+    "PR-3 KM 1.2, Carolina, PR",
+    "PR-3 KM 1.2, San Juan, TX",
+  ]) {
+    assert.equal((await forward(read, address, true, 1, undefined, true)).results.length, 0);
+  }
 });
