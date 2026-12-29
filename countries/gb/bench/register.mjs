@@ -12,7 +12,7 @@ for await (const line of createInterface({
   const r = JSON.parse(line);
   if (r.ref.startsWith("LLPG/")) rows.set(r.ref, r);
 }
-assert.equal(rows.size, 25345);
+assert.equal(rows.size, 37920);
 const dir = mkdtempSync(".cache/test-");
 try {
   const path = join(dir, "queries.jsonl");
@@ -25,7 +25,7 @@ try {
   for await (const line of createInterface({ input: child.stdout })) {
     const { id, results } = JSON.parse(line);
     const p = rows.get(id);
-    assert(p && results.length === 1 && results[0].numberMatched);
+    assert(p && results.length === 1 && results[0].numberMatched === !p.k.startsWith("Q:"));
     assert(results[0].latitude === p.latitude && results[0].longitude === p.longitude);
     rows.delete(id);
     verified++;

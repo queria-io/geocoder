@@ -12,10 +12,10 @@ db.execute("""create table points as
 """)
 counts=db.execute("select country,count(*),count(distinct reference) from points group by 1 order by 1").fetchall()
 print(counts)
-expected={'England':61812,'Scotland':18030,'Wales':2618,'Northern Ireland':3133}
+expected={'England':74387,'Scotland':18030,'Wales':2618,'Northern Ireland':3133}
 if {c:n for c,n,_ in counts}!=expected or any(n!=distinct for _,n,distinct in counts):
     raise ValueError('Incomplete or repeated designation records')
-if db.execute("select count(distinct(k,locality)) from points where starts_with(reference,'LLPG/')").fetchone()[0]!=25345:
+if db.execute("select count(distinct(k,locality)) from points where starts_with(reference,'LLPG/')").fetchone()[0]!=37920:
     raise ValueError('Copeland primary address count changed')
 print(db.execute("select count(distinct k),max(n) from (select k,count(*) n from points group by k)").fetchall())
 db.execute("copy (from points order by k,country,reference) to '.cache/premises.parquet' (format parquet, compression zstd)")

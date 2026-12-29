@@ -46,28 +46,33 @@ for page, sha in enumerate(NI_DIGESTS):
 
 COPELAND_URL = "https://services8.arcgis.com/FOeNsIAoVWzxh1TN/arcgis/rest/services/LLPG_Addresses/FeatureServer/0/query?"
 COPELAND_DIGESTS = [
-    "7dc02a09a652301cb62fda922776c41d52625d99e49e9061a730e8a08a6002a2",
-    "4a5a0867aa8cf9d4e9ea1ed08584b9fe16645e2b6468dd83f50d7d5374ff934f",
-    "79c9b67f9a3dae541d250e61ca59b8a6a5e2db5319104df970f7f4a2678343e8",
-    "96806dc829a70d2e7410008df56d5cb23dada6d5af40c5f43892228544822abd",
-    "0aa6c96af5450a2ed6c88187cf12a472872c52fdb9cc4309b3cf0cbe2ce4dad8",
-    "53a280e959813defdb33c3ef208405e36d45538460ee234634bc3d12e68311af",
-    "48a44d4bde0e04db554f0a8094e71d039c5a6d000e5b6376a5f3305123dd14b5",
-    "d6f2bbceab3d9cf7c8757337781123399368bb755d84cca360170b700e6911a7",
-    "947b0322823e7b9513871692b931002d9fb51a269e8675dfddb848d7ab9181b5",
-    "50d5c757b0eef83758faf4ed38007ba8f6cfe0adb6c2884f5c58dfeddc36c706",
-    "f907c294a4d456fb2204554c7191c5542c0f3238cadd2c806a6ec0b318224a91",
-    "6710ef036dba8d44f7a67c2affa40eda4bd20369bd0e88d31dab1c12d8bd78ef",
-    "628de471d5138bcdb38696b05972ad23f7cf8607d347aee145ec4747fbef3b3e",
-    "8480bd07cbfe44e5829a72b21d4b523e7153e49ed1ce763ef2d0898c5d622151",
-    "3ac1d9baaaa6faa2dba2e759e85a5d1b8d0f924cbc78ef6663108e084aace555"
+    "5e3bee2e72fee842f753f3aeab3f0a8e539397663e6cd8acd86e778903184174",
+    "31773201f7ea1251b5351d6c524867a5cf2453306c4d7ed9bc53bd9be6c9f700",
+    "28523aaa2249292aefa8ab09a172bf564a318b96ec9fe41e53021e32dae49f9e",
+    "7156815699405af16ea52d270a0728a90b6f7cb123140b5cad5ae82b574b99b8",
+    "3744a2fbf1fb5ce0a7d5517ceb86c1184c5a8805fd604cae2f684af36b8e4345",
+    "0841d4bf153599c5627f9c42ebde9de61794d634f3d9571feb3f588878f40024",
+    "e9db075619ae8360cc11a1cc9781b42f509f8ef0ecbe963d47b4f9e01e0577f9",
+    "cfc6649c0c12642739eacc233c54d3e2f062f5a260668d1c55763aeeaf49836f",
+    "089181ee2852246dad6ed3e2ed99bc6a7489f7bcc24a18cf095609ae28eaf5e2",
+    "3ae2b100bb5812ac527f4c563120b98ea7575d8e721bd16632dfe1b9e73726a8",
+    "30dbfceb39a5ae4974b52a35e222915213b4fc3d2dda8449aae89f3df809f3ea",
+    "c5fb8080190199541191fe8950250825de11dfd80c7c12f04c1e968a5dbf38e2",
+    "ed689a615fbd0a27fb6d73666f6b2ffecce95420e7a6f7e4aebdfebbe65d0d13",
+    "76c814ff038c28263a9c98d48a0cb30166c42bf06d55fabff53710e39d9aeb5d",
+    "d5e04c843eedb84754b40765f9bc096475e6ac8a45c88e686e4fabc918cd1dfe",
+    "52cf664bbc0c66a3abb8f881e788fd8dee4245124e19ca4620d7b07459b020ea",
+    "986548d7280a945b53785a6754a3e3c9263295ea3761cbc6041ec5dae627944d",
+    "cc68bbcd16edd5064e4253cc9abf55f9251db67c9a736808952b0a0d475835d8",
+    "1ff5badd73387ca95423bd1a9fbf09e683ffa0b50c7ba676d2b7e11c8e80b281",
+    "2c1954882ebad0ec50e11b9589dd9eca8ab6665588fbde472f92459c2bcb1735"
 ]
 for page, sha in enumerate(COPELAND_DIGESTS):
     offset=page*2000
-    query=urlencode(dict(where="BLPU_LOGICAL_STATUS_CODE='1' AND LPI_LOGICAL_STATUS_CODE='1' AND BLPU_STATE_CODE=2 AND PAO_FROM IS NOT NULL",
-                         outFields="OBJECTID,UPRN,BLPU_CLASS,PAO_FROM,PAO_FROM_SUFF,PAO_TO,PAO_TO_SUFF,SAON,STREET_NAME,STREET_TOWN,EASTING,NORTHING",
+    query=urlencode(dict(where="BLPU_LOGICAL_STATUS_CODE='1' AND LPI_LOGICAL_STATUS_CODE='1' AND BLPU_STATE_CODE=2",
+                         outFields="OBJECTID,UPRN,BLPU_CLASS,PAO_FROM,PAO_FROM_SUFF,PAO_TO,PAO_TO_SUFF,PAO_NAME,SAON,SAO_FROM,SAO_FROM_SUFF,SAO_TO,SAO_TO_SUFF,STREET_NAME,STREET_TOWN,EASTING,NORTHING",
                          orderByFields='OBJECTID',resultOffset=offset,resultRecordCount=2000,returnGeometry='false',f='json'))
-    FILES[f"cp{offset}.json"]=(COPELAND_URL+query,sha)
+    FILES[f"llpg{offset}.json"]=(COPELAND_URL+query,sha)
 
 def acquire(name):
     path = ROOT/name
@@ -141,18 +146,29 @@ def properties(transform):
     # Council-generated address components only. Omit all repeated UPRNs.
     from collections import Counter
     rows=[f["attributes"] for page in range(len(COPELAND_DIGESTS))
-          for f in json.loads(acquire(f"cp{page*2000}.json").read_bytes())["features"]]
+          for f in json.loads(acquire(f"llpg{page*2000}.json").read_bytes())["features"]]
+    if len(rows)!=38259 or len({r['OBJECTID'] for r in rows})!=len(rows):
+        raise ValueError("Incomplete register or overlapping pages")
     ids=Counter(r["UPRN"] for r in rows)
     for r in rows:
         if not r["UPRN"] or ids[r["UPRN"]]!=1: continue
-        if r["BLPU_CLASS"] not in ("RD","RD02","RD03","RD04"): continue
-        if r["PAO_TO"] or r["PAO_TO_SUFF"] or (r["SAON"] or "").strip(): continue
-        number=str(r["PAO_FROM"])+(r["PAO_FROM_SUFF"] or "").strip()
+        if r["PAO_TO"] or r["PAO_TO_SUFF"] or r["SAO_TO"] or r["SAO_TO_SUFF"]: continue
+        number=r["PAO_FROM"]
+        unit=(r["SAON"] or "").strip()
+        name=(r["PAO_NAME"] or "").strip()
         town=(r["STREET_TOWN"] or "").strip()
-        if not town or not r["STREET_NAME"]: continue
+        street=(r["STREET_NAME"] or "").strip()
+        if not street or not town or (r["SAO_FROM"] and not unit): continue
+        if number:
+            primary=str(number)+(r["PAO_FROM_SUFF"] or "").strip()+" "+street
+        elif name and not r["PAO_FROM_SUFF"]:
+            primary=name+", "+street
+        else: continue
+        title=(unit+", " if unit else "")+primary
+        if any("," in v for v in (street,town,name if not number else "",unit)): continue
         x,y=r["EASTING"],r["NORTHING"]
         if not (294000<x<324000 and 478000<y<524500): raise ValueError("Copeland extent")
-        yield ("England","LLPG/"+str(r["UPRN"]),number+" "+r["STREET_NAME"].strip(),town,
+        yield ("England","LLPG/"+str(r["UPRN"]),title,town,
                *transform.transform(x,y,errcheck=True))
 
 if __name__=="__main__":
@@ -161,7 +177,7 @@ if __name__=="__main__":
         raise RuntimeError("Reserve disk space for processing")
     with (ROOT/"numbered.jsonl").open("w") as out:
         for country,ref,title,place,lon,lat in project():
-            if not re.match(r"^\d+[a-zA-Z]?[, ]",title or ""): continue
+            if not ref.startswith("LLPG/") and not re.match(r"^\d+[a-zA-Z]?[, ]",title or ""): continue
             if not ref or not (49<lat<61.5 and -9<lon<3):
                 raise ValueError("Invalid designation")
             print(json.dumps(dict(country=country,ref=ref,title=title,place=place or "",

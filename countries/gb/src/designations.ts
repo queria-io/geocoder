@@ -52,18 +52,18 @@ export function building(
       row.locality && country !== "Scotland" ? row.title + ", " + row.locality : row.title,
     latitude: row.latitude,
     longitude: row.longitude,
-    match_level: "house_number",
+    match_level: row.k.startsWith("Q:") ? "premise" : "house_number",
     coordinates_level: register ? "property" : "building",
     ambiguity: multiple
       ? "Multiple records match this number and street"
       : register
         ? "Council property point from 2023. Current occupancy and entrance are unknown."
         : "Listed feature point. A designation can include multiple premises.",
-    evidence: postal ? "number_street_near_postcode" : "number_street_locality",
+    evidence: row.k.startsWith("Q:") ? "register_components_locality" : postal ? "number_street_near_postcode" : "number_street_locality",
     source: register
       ? {
           dataset: "Copeland Borough Council LLPG Addresses",
-          archive_sha256: "21a243338a50b71e8aa1ed2f940be99faf8815ec0d82bced71804ad54a41e2d8",
+          archive_sha256: "d5339c4eecc58cd2c895c0725c2e2d33f43b1aa36a918f340b7d29767d139050",
           attribution: "Contains public sector information licensed under the Open Government Licence v3.0. Copeland Borough Council.",
           version: "2023-04-13",
           record: row.reference,
@@ -71,7 +71,7 @@ export function building(
       : { ...sources[country], version: "2026-12-29", record: row.reference },
     postcode_source: postal?.source ?? null,
     ...(codes
-      ? { codes: { postcode: postal?.matched_address ?? null, admin_district_code: null } }
+      ? { codes: { ...(register ? { uprn: row.reference.slice(5) } : {}), postcode: postal?.matched_address ?? null, admin_district_code: null } }
       : {}),
   };
 }

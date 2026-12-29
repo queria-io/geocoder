@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { house, designation } from "../src/house.mjs";
+import { house, designation, compound } from "../src/house.mjs";
 import { parseUnit } from "../src/postal.mjs";
 
 test("preserve number suffix, saint and directions", () => {
@@ -30,4 +30,16 @@ test("do not infer a number from a flat, a range or a group designation", () => 
     "12 EXAMPLE STREET AND RAILINGS",
   ])
     assert.equal(designation(s, "England", ""), null);
+});
+
+test("require the full register label and town for named premises and units", () => {
+  const text = "Flat 2, Orchard House, Example Road, Sampleton";
+  const expected = { k: "Q:FLAT 2, ORCHARD HOUSE, EXAMPLE ROAD", place: "SAMPLETON" };
+  assert.deepEqual(compound(text.toLowerCase(), null), expected);
+  const postal = text + ", XX1 1AA";
+  assert.deepEqual(compound(postal, parseUnit(postal)), expected);
+  assert.notEqual(compound(text.replace("2", "3"), null).k, expected.k);
+  assert.equal(compound("Orchard House, Example Road", null), null);
+  assert.equal(compound(text + ", BT1 1AA", null), null);
+  assert.equal(compound("Flat 2,, Example Road, Sampleton", null), null);
 });

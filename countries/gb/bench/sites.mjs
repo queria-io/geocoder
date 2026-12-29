@@ -27,7 +27,7 @@ async function run() {
     {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ addresses }),
+      body: JSON.stringify({ addresses, include: "codes" }),
     },
     { INDEX },
   );
@@ -36,6 +36,9 @@ async function run() {
   assert.equal(data.results.length, batch.length);
   for (const [i, { address, results }] of data.results.entries()) {
     assert(address === addresses[i]);
+    if (batch[i].id.startsWith("LLPG/")) {
+      assert(results[0]?.codes?.uprn === batch[i].id.slice(5));
+    }
     console.log(
       JSON.stringify({
         id: batch[i].id,

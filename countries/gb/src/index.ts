@@ -6,7 +6,7 @@ import { createClient } from "static-db-builder/client";
 import { search } from "./sdb.generated";
 import snapshot from "./snapshot.generated";
 import { building } from "./designations";
-import { house } from "./house.mjs";
+import { house, compound } from "./house.mjs";
 import { parseUnit, agrees } from "./postal.mjs";
 
 type Env = ApiBindings & { INDEX: R2Bucket };
@@ -80,7 +80,7 @@ function forward(env: Env, codes: boolean) {
   const pending = new Map<string, Promise<Unit[]>>();
   return async (address: string) => {
     const parsed = parseUnit(address);
-    const query = house(address, parsed);
+    const query = house(address, parsed) ?? compound(address, parsed);
     if (!parsed && !query) return { address, results: [] };
     const store = (read ??= reader(env.INDEX));
     let lookup: Promise<Unit[]> | undefined;
@@ -102,6 +102,7 @@ function forward(env: Env, codes: boolean) {
     if (query && (!parsed || unit)) {
       const nearby = points.filter((p) => {
         if (!unit) return p.locality && p.locality === query.place;
+        if (p.k.startsWith("Q:") && p.locality !== query.place) return false;
         if (p.country === "Northern Ireland") return false;
         if (snapshot.dataset === "Open Postcode Geo" && unit.district !== p.country) return false;
         return distanceM(unit.latitude, unit.longitude, p.latitude, p.longitude) <= 100;

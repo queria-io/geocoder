@@ -2,7 +2,7 @@ import { createReadStream } from "node:fs";
 import { createInterface } from "node:readline";
 import assert from "node:assert/strict";
 import { db } from "./local.mjs";
-import { house } from "../src/house.mjs";
+import { house, compound } from "../src/house.mjs";
 const groups = new Map();
 for await (const line of createInterface({
   input: createReadStream(".cache/designations/keys.jsonl"),
@@ -23,7 +23,8 @@ for (let i = 0; i < keys.length; i += 256) {
     for (const field of ["title", "country", "locality", "latitude", "longitude"])
       assert(row[field] === gold[field]);
     if (row.locality) {
-      const input = house(row.k.toLowerCase() + ", " + row.locality, null);
+      const text = (row.k.startsWith("Q:") ? row.title : row.k).toLowerCase() + ", " + row.locality;
+      const input = house(text, null) ?? compound(text, null);
       assert(input?.k === row.k && input.place === row.locality);
       locality++;
     }

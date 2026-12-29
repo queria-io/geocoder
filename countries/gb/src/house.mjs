@@ -49,3 +49,15 @@ export function house(address, parsed) {
   if (!parsed && (!place || parts.length !== 1)) return null;
   return { k: key(m[1], m[2]), place };
 }
+
+// Register-only addresses have comma-separated components. Keep all components
+// so a unit or named property cannot be silently reduced to its parent.
+export function compound(address, parsed) {
+  const parts = clean(parsed ? parsed.before : address).replace(/[, ]+$/, "").split(/\s*,\s*/);
+  const place = parts.pop();
+  if (!place || !/^[\p{L} -]+$/u.test(place) || parts.length < 2 || parts.length > 3)
+    return null;
+  if (parts.some((s) => !/^[\p{L}\d &/-]+$/u.test(s) || !/[\p{L}\d]/u.test(s)))
+    return null;
+  return { k: "Q:" + parts.join(", "), place };
+}
