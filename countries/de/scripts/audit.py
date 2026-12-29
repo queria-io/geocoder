@@ -1,6 +1,6 @@
 from project import db
 
-db.execute("""create view hk as select * from read_parquet('.cache/B[EW].parquet')""")
+db.execute("""create view hk as select * from read_parquet('.cache/B[BEW].parquet')""")
 print(
     db.sql(
         """select state, quality, count(*), count(oid), count(distinct oid), count(plz), count(street),count(house),count(municipality) from hk group by all"""

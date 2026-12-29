@@ -2,7 +2,9 @@ import os
 
 from project import Path, db
 
-states = {"area": [], "pilot": ["BE"], "full": ["BE", "BW"]}[os.getenv("PANEL", "full")]
+states = {"area": [], "pilot": ["BE"], "full": ["BE", "BW", "BB"]}[
+    os.getenv("PANEL", "full")
+]
 db.execute("create table enabled(state varchar)")
 for state in states:
     db.execute("insert into enabled values (?)", [state])

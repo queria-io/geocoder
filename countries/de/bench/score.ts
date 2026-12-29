@@ -23,7 +23,7 @@ function query(r: any) {
     street,
     r.number + ",",
     zip,
-    r.municipality,
+    mode === "postal-town" ? r.locality : r.municipality,
     mode === "unit" ? ", Wohnung 7" : "",
   ]
     .filter(Boolean)

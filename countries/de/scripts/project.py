@@ -26,7 +26,7 @@ def project(region):
     if not path.exists():
         time.sleep(1.1)
         tmp = path.with_suffix(".part")
-        subprocess.run(["curl", "-fsS", meta["url"], "-o", tmp], check=True)
+        subprocess.run(["curl", "-fsSL", meta["url"], "-o", tmp], check=True)
         tmp.replace(path)
     with path.open("rb") as f:
         digest = hashlib.file_digest(f, "sha256").hexdigest()
@@ -66,7 +66,7 @@ def project(region):
         column16 as suffix, column20 as plz, column21 as locality,
         {region}0(column18::double,column19::double) as lon,
         {region}1(column18::double,column19::double) as lat
-        from read_csv('.cache/input.txt', delim=';', header=false, skip={int(region == "BW")},
+        from read_csv('.cache/input.txt', delim=';', header=false, skip={int(region != "BE")},
         quote='', all_varchar=true)"""
     tmp = dest.with_suffix(".tmp.parquet")
     db.execute(

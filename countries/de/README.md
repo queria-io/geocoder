@@ -1,0 +1,40 @@
+# German geocoder (experimental)
+
+Standalone Worker. Postal locality lookup spans all 16 Länder. House numbers are available only in Berlin, Brandenburg and Baden-Württemberg. A response can be empty. The [benchmark](BENCHMARK.md) separates postal lookup, indexed spelling tests and independent positions.
+
+## Build locally
+
+Use Node 24, Python 3.12 and the repository's Worker dependencies. From this directory, install them once and build from the locked releases.
+
+```sh
+(cd ../../worker && pnpm install --frozen-lockfile)
+npm ci
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+bash scripts/build.sh
+node_modules/.bin/tsx --test bench/test.ts
+node bench/local.mjs full
+```
+
+The local workerd harness listens on 127.0.0.1:8799. It emulates R2 using range reads from public/full/data. The standalone entry is src/index.ts. Bind INDEX to an R2 bucket with data/ at its root. Use immutable builds and replace the binding with the matching Worker. Supply KEYS before exposing an authenticated service. No deployment is part of the build.
+
+The publisher URLs can change in place. Keep .cache/{DE,BE,BW,BB}.zip or provide the matching original files there. A hash mismatch stops the build. Check metadata, rights, schema, counts and region bounds before revising sources.json. Recreate affected projections when changing the transform. Never retry a blocked publisher. Use PANEL=area or PANEL=pilot on the build command for postal-only or postal plus Berlin. The build uses the same projections for every panel. Regenerate all panels when changing keys.
+
+## HTTP
+
+- GET /v1/forward?address=10115%20Berlin&include=codes
+- POST /v1/forward/batch with JSON `{"addresses":["Berlin","Potsdam"],"limit":3}`. One to 25 strings. Results follow input order.
+- GET /v1/reverse?latitude=52.52&longitude=13.4 returns nearby indexed points within 600 m. It cannot establish an administrative boundary.
+- GET /v1/autocomplete?input=Ber&limit=5 searches locality prefixes of at least two normalized characters.
+
+Supply limit (1–20, default 1) and include=codes to get state and available postal code. Enter a street, number, comma, optional five-digit postal code and town. Use fallback=area on forward or in the batch body only if a postal locality point is useful when the number fails. Even an exact postal lookup may be kilometres from the site. The BW source has no postal codes, so it cannot verify this component. The service does not match people, units or PO boxes. Check ambiguous and candidate_count before accepting the first result.
+
+## Source notices
+
+Keep the attribution and URI in each result. Modified projections use WGS84. [Release lock](sources.json) gives archive hashes and original member names. A source_id ends in the cadastral OID or the 1-based postal file row.
+
+- GeoNames, https://www.geonames.org/ — [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Only rated postal records assigned to a state.
+- Geoportal Berlin / Hauskoordinaten Berlin — [DL-DE Zero 2.0](https://www.govdata.de/dl-de/zero-2-0).
+- Datenquelle: LGL, www.lgl-bw.de, [dl-de/by-2-0](https://www.govdata.de/dl-de/by-2-0), Daten geändert.
+- © GeoBasis-DE/LGB, [dl-de/by-2-0](https://www.govdata.de/dl-de/by-2-0), Daten geändert. [Georeferenzierte Adresse](https://geobroker.geobasis-bb.de/gbss.php?MODE=GetProductInformation&PRODUCTID=51600a1d-c7a3-4211-aff8-e94fb7dc166d), cached source archive via OpenAddresses.

@@ -51,6 +51,9 @@ function reader(bucket: Bucket) {
 }
 const credit = {
   DE: "GeoNames https://www.geonames.org/ CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ modified",
+  BB:
+    "© GeoBasis-DE/LGB, dl-de/by-2-0, Daten geändert. https://www.govdata.de/dl-de/by-2-0 " +
+    sources.BB.provider,
   BW: "Datenquelle: LGL, www.lgl-bw.de, dl-de/by-2-0 https://www.govdata.de/dl-de/by-2-0 geändert",
   BE: "Geoportal Berlin / Hauskoordinaten Berlin, DL-DE Zero 2.0",
 };
@@ -58,7 +61,12 @@ function format(
   [state, id, city, plz, latitude, longitude, street, number, quality]: Row,
   codes: boolean,
 ) {
-  const origin = street ? (state === "BE" ? "BE" : "BW") : "DE";
+  if (street && state !== "BE" && state !== "BW" && state !== "BB")
+    throw Error("Unknown source");
+  const origin =
+    street && (state === "BE" || state === "BW" || state === "BB")
+      ? state
+      : "DE";
   const meta = sources[origin];
   return {
     matched_address: [
