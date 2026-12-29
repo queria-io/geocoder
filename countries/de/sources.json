@@ -1,0 +1,23 @@
+{
+  "DE": {
+    "url": "https://download.geonames.org/export/zip/DE.zip",
+    "member": "DE.txt",
+    "epsg": 4326,
+    "sha256": "405c27f5d88993b9318fe940624b93d6e73146666190bba0433e91addd2edbdf",
+    "rows": 23296
+  },
+  "BE": {
+    "url": "https://gdi.berlin.de/data/adressen_berlin/atom/HKO_EPSG25833.zip",
+    "member": "HKO_EPSG25833/adressen-be.txt",
+    "epsg": 25833,
+    "sha256": "a9bcc54901f1526e1cedcf4469529bd3720fa2531c7911d5d54b4aab03e3753e",
+    "rows": 395153
+  },
+  "BW": {
+    "url": "https://opengeodata.lgl-bw.de/data/hk/hk_bw.zip",
+    "member": "adressen-bw.txt",
+    "epsg": 25832,
+    "sha256": "67b4defe91d6bcf9ef86d864678a589473140805e4563dd12c774a599b676ee8",
+    "rows": 3385223
+  }
+}

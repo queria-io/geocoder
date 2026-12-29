@@ -1,0 +1,4 @@
+.cache/
+.sdb/
+node_modules/
+public/
