@@ -61,13 +61,13 @@ function format(
   [state, id, city, plz, latitude, longitude, street, number, quality]: Row,
   codes: boolean,
 ) {
-  if (street && state !== "BE" && state !== "BW" && state !== "BB")
-    throw Error("Unknown source");
-  const origin =
-    street && (state === "BE" || state === "BW" || state === "BB")
-      ? state
-      : "DE";
-  const meta = sources[origin];
+  const origin = street ? state : "DE";
+  if (!Object.hasOwn(sources, origin)) throw Error("Unknown source");
+  const meta = sources[origin as keyof typeof sources];
+  const notice =
+    "attribution" in meta
+      ? meta.attribution
+      : credit[origin as keyof typeof credit];
   return {
     matched_address: [
       street && street + " " + number,
@@ -80,15 +80,17 @@ function format(
     longitude,
     match_level: street ? "house_number" : "postal_locality",
     coordinates_level: street
-      ? quality === "A"
+      ? quality === "A" || quality === "G"
         ? "building"
-        : "parcel"
+        : quality === "P"
+          ? "address_point"
+          : "parcel"
       : "postal_locality",
     source_id: origin + ":" + id,
     source: {
       dataset: origin,
       version: meta.sha256,
-      attribution: credit[origin] + " " + meta.url,
+      attribution: notice + " " + meta.url,
     },
     ...(codes ? { codes: { state, postal_code: plz } } : {}),
   };

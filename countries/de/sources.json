@@ -28,5 +28,55 @@
     "epsg": 25833,
     "sha256": "fe7787d66fd86412d216ae561b3e4292cda0e1acc9271b246a5f91d47062900c",
     "rows": 867290
+  },
+  "NW": {
+    "url": "https://geoportal.wesel.de/opendata/Adressen/Adressen.csv",
+    "provider": "https://www.offenesdatenportal.de/dataset/05170048_0036",
+    "member": null,
+    "epsg": 4326,
+    "sha256": "4f417e28f78280545c00a075a8ac9f5bab281a0bd2a2bac4695aa99d0378a97e",
+    "rows": 17147,
+    "license": "DL-DE-ZERO-2.0",
+    "attribution": "Stadt Wesel, Adressverzeichnis, DL-DE Zero 2.0, Daten geändert https://www.govdata.de/dl-de/zero-2-0 https://www.offenesdatenportal.de/dataset/05170048_0036"
+  },
+  "NI": {
+    "url": "https://data.openaddresses.io/cache/uploads/jeffdefacto/2026-12-17-gpchb/ni_alkis_addresses_2026-12-11.csv.zip",
+    "provider": "https://ni-lgln-opengeodata.hub.arcgis.com/apps/lgln-opengeodata::alkis/about",
+    "member": "ni_alkis_addresses.csv",
+    "epsg": 25832,
+    "sha256": "bdd8da1240153d88f2c826374654f248bd41729bdd19a9d4df1cebb82dc78c7e",
+    "rows": 2568494,
+    "license": "CC-BY-4.0",
+    "attribution": "Quelle: Auszug aus den Geodaten des Landesamtes für Geoinformation und Landesvermessung Niedersachsen, ©2026, CC BY 4.0, Daten geändert. OpenAddresses https://creativecommons.org/licenses/by/4.0/ https://ni-lgln-opengeodata.hub.arcgis.com/apps/lgln-opengeodata::alkis/about"
+  },
+  "HE": {
+    "url": "https://offenedaten.frankfurt.de/dcat/dataset/de-he-frankfurtam-hauskoordinaten/content.csv",
+    "provider": "https://offenedaten.frankfurt.de/dcat/dataset/de-he-frankfurtam-hauskoordinaten.html",
+    "member": null,
+    "epsg": 4647,
+    "sha256": "264f99031d0d1ad7c0cc3a6786f76595f9c13e4c43bce1c9998f43ed13d7dd0c",
+    "rows": 92336,
+    "license": "DL-DE-BY-2.0",
+    "attribution": "Stadtvermessungsamt Frankfurt am Main, dl-de/by-2-0, Daten geändert https://www.govdata.de/dl-de/by-2-0 https://offenedaten.frankfurt.de/dcat/dataset/de-he-frankfurtam-hauskoordinaten.html"
+  },
+  "RP": {
+    "url": "https://geobasis-rlp.de/data/hk/current/zip/HAUSKOORDINATEN_RP.zip",
+    "provider": "https://lvermgeo.rlp.de/geodaten-geoshop/open-data",
+    "member": "HAUSKOORDINATEN_RP_hk.csv",
+    "epsg": 25832,
+    "sha256": "0ce19cdd59274f9f5fc99bb034826195947c428e6a721ad7fdcd07b9cc0769e7",
+    "rows": 1407984,
+    "license": "DL-DE-BY-2.0",
+    "attribution": "©GeoBasis-DE / LVermGeoRP 2026, dl-de/by-2-0, www.lvermgeo.rlp.de [Daten bearbeitet] https://www.govdata.de/dl-de/by-2-0 https://lvermgeo.rlp.de/geodaten-geoshop/open-data"
+  },
+  "MV": {
+    "url": "https://data.openaddresses.io/cache/uploads/jeffdefacto/2026-11-17-narbu/mv_alkis_addresses.csv.zip",
+    "provider": "https://laiv.geodaten-mv.de/afgvk/Liegenschaftskataster/Beschreibung?produkt=ALKIS",
+    "member": "mv_alkis_addresses.csv",
+    "epsg": 25833,
+    "sha256": "92fa250446442777487117291fd6e50c1e3507a5ca163d261ad1dac4ecd598e3",
+    "rows": 516639,
+    "license": "CC-BY-4.0",
+    "attribution": "©GeoBasis-DE/MV/CC BY 4.0 (Quelle verändert). OpenAddresses https://creativecommons.org/licenses/by/4.0/ https://laiv.geodaten-mv.de/afgvk/Liegenschaftskataster/Beschreibung?produkt=ALKIS"
   }
 }

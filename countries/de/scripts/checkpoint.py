@@ -84,11 +84,12 @@ if __name__ == "__main__":
             Path(".cache").mkdir(exist_ok=True)
             for region, meta in json.loads(Path("sources.json").read_text()).items():
                 digest = meta["sha256"]
+                ext = ".zip" if meta["member"] else ".csv"
                 transfer(
                     client,
                     op,
-                    Path(".cache", region + ".zip"),
-                    f"raw/{region}/{digest}.zip",
+                    Path(".cache", region + ext),
+                    f"raw/{region}/{digest}{ext}",
                     digest,
                 )
                 if op == "save":

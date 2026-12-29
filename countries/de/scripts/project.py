@@ -17,9 +17,86 @@ db = duckdb.connect(config={"threads": 3, "memory_limit": "4GB"})
 sources = json.loads(Path("sources.json").read_text())
 
 
+def regional_sql(region):
+    # Missing upstream IDs use a one-based data row within the locked file.
+    layouts = {
+        "NW": (
+            "row_number() over ()::varchar",
+            "'P'",
+            "'Wesel'",
+            "STADTTEIL",
+            "STRASSENNAME",
+            "HAUSNR",
+            "HAUSNR_ZU",
+            "PLZ",
+            "RW",
+            "HW",
+        ),
+        "HE": (
+            "column01",
+            "column02",
+            "'Frankfurt am Main'",
+            "column17",
+            "column13",
+            "column09",
+            "column10",
+            "column14",
+            "column11",
+            "column12",
+        ),
+        "RP": (
+            "OID",
+            "QUA",
+            "GMD",
+            "OTT",
+            "STR",
+            "HNR",
+            "ADZ",
+            "NULL",
+            "OSTWERT",
+            "NORDWERT",
+        ),
+        "NI": (
+            "row_number() over ()::varchar",
+            "'G'",
+            "city",
+            "NULL",
+            "street",
+            "number",
+            "NULL",
+            "NULL",
+            "X",
+            "Y",
+        ),
+        "MV": (
+            "row_number() over ()::varchar",
+            "'P'",
+            "city",
+            "district",
+            "street",
+            "number",
+            "NULL",
+            "NULL",
+            "X",
+            "Y",
+        ),
+    }
+    oid, quality, city, district, street, house, suffix, plz, x, y = layouts[region]
+    sep = "," if region in ("MV", "NI") else ";"
+    postal = "column15" if region == "HE" else "NULL"
+    header = "header=false, skip=1" if region == "HE" else "header=true"
+    return f"""select {oid} as oid,{quality} as quality,'{region}' as state,
+      {city} as municipality, {district}::varchar as district,{street} as street,
+      {house} as house,{suffix}::varchar as suffix,{plz}::varchar as plz,
+      {postal}::varchar as locality,
+      {region}0(replace({x},',','.')::double,replace({y},',','.')::double) as lon,
+      {region}1(replace({x},',','.')::double,replace({y},',','.')::double) as lat
+      from read_csv('.cache/input.txt', delim='{sep}',{header},quote='"',escape='"',all_varchar=true,parallel=false)"""
+
+
 def project(region):
     meta = sources[region]
-    path = cache / (region + ".zip")
+    path = cache / (region + (".zip" if meta["member"] else ".csv"))
     dest = cache / (region + ".parquet")
     if shutil.disk_usage(cache).free < 7_000_000_000:
         raise RuntimeError("Insufficient staging space")
@@ -39,8 +116,15 @@ def project(region):
     ).fetchall()[0][0] == meta.get("rows"):
         return
     raw = cache / "input.txt"
-    with zipfile.ZipFile(path) as z, z.open(meta["member"]) as src, raw.open("wb") as f:
-        shutil.copyfileobj(src, f)
+    if not meta["member"]:
+        shutil.copyfile(path, raw)
+    else:
+        with (
+            zipfile.ZipFile(path) as z,
+            z.open(meta["member"]) as src,
+            raw.open("wb") as f,
+        ):
+            shutil.copyfileobj(src, f)
     if region == "DE":
         # Blank accuracy includes bulk mail recipients. Retain only rated places.
         sql = """select * from (select row_number() over () as source_row, column01 as plz, column02 as locality,
@@ -68,6 +152,8 @@ def project(region):
         {region}1(column18::double,column19::double) as lat
         from read_csv('.cache/input.txt', delim=';', header=false, skip={int(region != "BE")},
         quote='', all_varchar=true)"""
+        if region in ("NW", "NI", "HE", "RP", "MV"):
+            sql = regional_sql(region)
     tmp = dest.with_suffix(".tmp.parquet")
     db.execute(
         f"copy (select *, '{digest}' as sha256 from ({sql})) to '{tmp}' (format parquet, compression zstd)"

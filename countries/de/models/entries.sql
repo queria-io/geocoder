@@ -10,8 +10,8 @@ create view homes as
 select norm(municipality) city, norm(locality) postal, regexp_replace(norm(street),'str$','strasse')||':'||lower(replace(house||coalesce(suffix,''),' ','')) street_key,
  cell(round(lat,6),round(lon,6)) grid,
  json_array(state,oid,municipality,plz,round(lat,6),round(lon,6),street,house||coalesce(suffix,''),quality)::varchar v
-from read_parquet(['.cache/BE.parquet','.cache/BW.parquet','.cache/BB.parquet'])
-where quality in ('A','B') and state in (select state from enabled);
+from address_points
+where quality in ('A','B','G','P') and state in (select state from enabled);
 copy (
  select unnest(['c:'||city,'p:'||plz,grid]) k,v from places
  union all

@@ -1,10 +1,16 @@
 import os
 
-from project import Path, db
+from project import Path, db, sources
 
-states = {"area": [], "pilot": ["BE"], "full": ["BE", "BW", "BB"]}[
-    os.getenv("PANEL", "full")
-]
+states = {
+    "area": [],
+    "pilot": ["BE"],
+    "cities": ["NW", "HE"],
+    "west": ["BE", "BB", "BW", "NW", "HE", "RP"],
+    "full": [key for key in sources if key != "DE"],
+}[os.getenv("PANEL", "full")]
+files = [f".cache/{state}.parquet" for state in (states or ["BE"])]
+db.read_parquet(files).create_view("address_points")
 db.execute("create table enabled(state varchar)")
 for state in states:
     db.execute("insert into enabled values (?)", [state])
