@@ -30,7 +30,7 @@ def verified(folder, count, key):
 
 paths = verified(root, 13, "aliases") if aliases else verified(root, 34, "sha256")
 params = {"paths": paths}
-if shutil.disk_usage(".").free < 19*1024**3:
+if shutil.disk_usage(".").free < (7 if aliases else 19)*1024**3:
     raise RuntimeError("Insufficient workspace")
 Path(".cache").mkdir(exist_ok=True)
 sql=Path("models/national.sql").read_text()
@@ -44,12 +44,13 @@ expr="""array_to_string(list_transform(string_split(cleaned,' '),
 sql=sql.replace("/* normalized */ cleaned",expr)
 if aliases:
     sql = "select * from (" + sql + ") where starts_with(k,'P:')"
-    params["links"] = verified(root.parent/"address_secondary_lookup", 50, "parents")
-    sql += """ union all
-        select 'H:' || primary_pid, json_array(primary_pid)::varchar
-        from read_parquet($links)
+    sql = sql.replace("/* parent */ false", "false")
+else:
+    params["links"] = verified(root/"address_secondary_lookup", 50, "parents")
+    sql = sql.replace("/* parent */ false", """gnaf_pid in (
+        select primary_pid from read_parquet($links)
         where primary_pid is not null and primary_pid <> secondary_pid
-        group by primary_pid"""
+    )""")
 with duckdb.connect(config={"memory_limit":"3GB","threads":4}) as db:
     db.execute("set preserve_insertion_order=false")
     db.execute("copy ("+sql+f") to '.cache/{name}.parquet' (compression zstd)",params)

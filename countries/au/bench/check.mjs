@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {keys,forward,reverse} from "../src/match.mjs";
+import {unpack,keys,forward,reverse} from "../src/match.mjs";
 import {score} from "./score.mjs";
 
 const row = {address:"7/10 EXAMPLE STREET TEST NT 0800",region:"NT",postcode:"0800",
@@ -32,7 +32,7 @@ const shop = async () => [{...row, unitType:"SHOP"}];
 assert.equal((await forward(shop,"Shop 7, 10 Example St Test NT")).results.length,1);
 assert.equal((await forward(shop,"Suite 7, 10 Example St Test NT")).results.length,0);
 assert.equal((await forward(shop,"7/10 Example St Test NT")).results.length,1);
-const base={...row,address:"10 EXAMPLE STREET TEST NT 0800"};
+const base={...row,parentDigest:"test",address:"10 EXAMPLE STREET TEST NT 0800"};
 const byKey=async ks=>keys(base).some(k=>ks.includes(k))?[base]:[];
 const named=await forward(byKey,"Example Hall 10 Example St Test NT 0800");
 assert.equal(named.unmatched_prefix,"EXAMPLE HALL");
@@ -61,7 +61,10 @@ assert.equal((await forward(byKey,"7/"+range)).results.length,0);
 const distant=async keys=>keys.length===2?[base,{...base,address:input.replace("10","12"),latitude:-31}]:[];
 assert.equal((await forward(distant,range)).results.length,0);
 
-const parentRead=async keys=>keys[0]==="H:a"?[{parentId:"a",linkDigest:"test"}]:[];
+const parentRead=async keys=>{
+  assert.ok(keys.every(k=>k.startsWith("P:")));
+  return [];
+};
 const unitQuery="Unit 99 10 Example St Test NT 0800";
 const parent=await forward(byKey,unitQuery,1,true,false,parentRead);
 assert.equal(parent.unmatched_unit,"99");
@@ -75,10 +78,30 @@ for(const q of [unitQuery.replace("Unit","SHOP"),unitQuery.replace("0800",""),
   assert.equal((await forward(byKey,q,1,false,false,parentRead)).results.length,0);
 for(const bad of [[base,base],[{...base,principal:false}],[{...base,type:"GG"}]])
   assert.equal((await forward(async()=>bad,unitQuery,1,false,false,parentRead)).results.length,0);
-assert.equal((await forward(byKey,unitQuery,1,false,false,async()=>[])).results.length,0);
+assert.equal((await forward(async()=>[{...base,parentDigest:undefined}],unitQuery,1,false,false,parentRead)).results.length,0);
 assert.equal((await forward(byKey,unitQuery,1,false,true,parentRead)).results.length,0);
 assert.equal((await forward(read,row.address,1,false,false,parentRead)).results[0].match_level,"unit");
 const aliasUnit=async ks=>keys(row).some(k=>ks.includes(k))?[{...row,principal:false}]:parentRead(ks);
 assert.equal((await forward(byKey,row.address,1,false,false,aliasUnit)).results[0].match_level,"unit");
-assert.equal((await forward(byKey,unitQuery,1,false,false,async ks=>
-  ks[0].startsWith("H:")?[{parentId:"other",linkDigest:"test"}]:[])).results.length,0);
+
+for (const [word,full] of [["ST","SAINT"],["MT","MOUNT"]]) {
+  const query="10 "+word+" Example St Test NT 0800";
+  const long={...base,address:query.replace(word,full)};
+  const lookup=async ks=>keys(long).some(k=>ks.includes(k))?[long]:[];
+  const hit=(await forward(lookup,query)).results[0];
+  assert.equal(hit.evidence.street_initial_expansion,full);
+  for (const bad of [query.replace("0800",""),query.replace("NT","NSW"),
+    query.replace("0800","0810"),query.replace("10 ","7/10 "),"10 Example ST Test NT 0800"])
+    assert.equal((await forward(lookup,bad)).results.length,0);
+  assert.equal((await forward(async()=>[long,long],query)).results.length,0);
+  const literal={...base,address:query,id:"literal"};
+  const first=await forward(async()=>[literal,long],query);
+  assert.equal(first.results[0].evidence.address_detail_pid,"literal");
+}
+
+const encoded=["pid","NT","0800",-30,140,"PROPERTY CENTROID",base.address,null];
+for (const flag of [undefined,false,1,"true",true]) {
+  const data=JSON.stringify(flag===undefined ? encoded : [...encoded,flag]);
+  assert.equal(unpack(data,"snapshot",false,"digest").parentDigest,flag===true ? "digest" : undefined);
+  assert.equal(unpack(data,"snapshot",true,"digest").parentDigest,undefined);
+}

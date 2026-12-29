@@ -23,3 +23,9 @@ On a principal miss with an explicit state, the national Worker checks a second 
 For a numeric range with no matching principal or alias, try both civic endpoints together using one SDB many call. Do not apply this to a unit, a descending range or a missing state. Require direct point evidence. A range spanning more than two numbers needs both endpoints. Reject clusters with an endpoint over 50 m from the first. Report range_endpoint and ambiguity even when there is just one candidate. Never turn an endpoint into an interpolated location or count it as a literal number hit.
 
 A tower or building label can include a numeric identifier before the civic number. A label can also include a nonterminal apartment descriptor. The parser keeps occupancy and mailing exclusions and reports unmatched_prefix. No listed building or individual house is a special case.
+
+## Parent lookup and street initials
+
+A primary row carries a boolean indicating that the pinned relationship table lists that PID as a parent. This avoids opening a separate relationship block after the primary site has already been found. The evidence retains the relationship receipt digest. Missing flags, legacy records, and alias rows cannot authorize this fallback. A positive flag is meaningful only for a unique site with a point and an explicit state and postcode. It does not verify an individual child.
+
+When the exact principal and alias lookups miss, a fully qualified address starting its street name with ST or MT can be retried as SAINT or MOUNT. Only that first word may change. Require one principal with the same complete normalized key after expansion and preserve the number, unit, state and postcode checks. Report the expanded word in evidence.street_initial_expansion. Do not retry autocomplete, trailing street types, or locality abbreviations.

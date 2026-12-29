@@ -62,14 +62,30 @@ export async function forward(read, address, limit=5, codes=false, suggest=false
   const empty = {address,results:[],ambiguous:false};
   if (!p || (suggest && p.key.length < 12)) return empty;
   const rows = await read(["P:"+p.key.slice(0,12)]);
-  const matches = row => (!p.state || p.state === row.region) &&
+  const matches = (row, key) => (!p.state || p.state === row.region) &&
     (!p.kind || !row.unitType || row.unitType===p.kind) &&
     (!p.postcode || p.postcode === row.postcode) &&
-    (suggest ? parse(row.address)?.key.startsWith(p.key) : parse(row.address)?.key === p.key);
-  const hits = rows.filter(matches);
+    (suggest ? parse(row.address)?.key.startsWith(key) : parse(row.address)?.key === key);
+  const hits = rows.filter(row=>matches(row,p.key));
   if (!hits.length && !suggest && aliases && p.state) {
     const alternate = await aliases(["P:"+p.key.slice(0,12)]);
-    hits.push(...alternate.filter(matches));
+    hits.push(...alternate.filter(row=>matches(row,p.key)));
+  }
+  // Expand only the first word of a street after a literal miss. A trailing
+  // ST is a street type. Never rewrite locality words or relax the unit.
+  if (!hits.length && !suggest && p.state && p.postcode) {
+    const initial=p.key.match(/^(\S+) (ST|MT) (.+)$/);
+    if (initial) {
+      const expanded=initial[2]==="ST" ? "SAINT" : "MOUNT";
+      const key=initial[1]+" "+expanded+" "+initial[3];
+      const candidates=(await read(["P:"+key.slice(0,12)])).filter(row=>
+        row.principal && matches(row,key));
+      if (candidates.length===1) {
+        const hit=result(candidates[0],codes,p.unit ? "unit" : "number");
+        return {address,ambiguous:false,...(skipped ? {unmatched_prefix:skipped} : {}),
+          results:[{...hit,evidence:{...hit.evidence,street_initial_expansion:expanded}}]};
+      }
+    }
   }
   // An unmatched residential unit may identify a site, never a confirmed unit.
   // Require a unique literal primary number and a recorded primary-secondary link.
@@ -82,14 +98,11 @@ export async function forward(read, address, limit=5, codes=false, suggest=false
     if (candidates.length===1) {
       const row=candidates[0];
       const parent=result(row,codes,"parent_site");
-      if (parent.method==="point") {
-        const links=await aliases(["H:"+row.id]);
-        if (links.length===1 && links[0].parentId===row.id && links[0].linkDigest) {
-          return {address,ambiguous:true,unmatched_unit:p.unit,results:[{
-            ...parent,evidence:{...parent.evidence,unit_verified:false,
-              parent_links_sha256:links[0].linkDigest}
-          }]};
-        }
+      if (parent.method==="point" && row.parentDigest) {
+        return {address,ambiguous:true,unmatched_unit:p.unit,results:[{
+          ...parent,evidence:{...parent.evidence,unit_verified:false,
+            parent_links_sha256:row.parentDigest}
+        }]};
       }
     }
   }
@@ -131,11 +144,12 @@ const descriptions = new Map(Object.entries({
   "EMERGENCY ACCESS SECONDARY":"EAS", "LOCALITY":"LOC", "GAP GEOCODE":"GG"
 }));
 
-export function unpack(value,sha,alias=false) {
+export function unpack(value,sha,alias=false,links="") {
   const data = JSON.parse(value);
   if (!Array.isArray(data)) return data;
-  const [id,region,postcode,latitude,longitude,description,address,unitType] = data;
+  const [id,region,postcode,latitude,longitude,description,address,unitType,isParent] = data;
   return {id,region,postcode,latitude,longitude,address,sha,description,unitType,
+    parentDigest:!alias && isParent===true ? links : undefined,
     type:descriptions.get(description),principal:!alias};
 }
 

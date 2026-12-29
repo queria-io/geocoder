@@ -16,7 +16,7 @@ node bench/run.mjs
 DELAY=100 node bench/run.mjs
 ```
 
-The benchmark needs private samples, as described in BENCHMARK.md. Serve the Worker bundle with an INDEX bucket rooted at public/sdb. No deployment is configured. Use a separate bucket binding for each snapshot. Keep data/ and aliases/ together under that root. Each directory has a separate manifest. The national bundle requires both. Put the alias source parts and their receipt in the aliases/ subdirectory of AU_STAGE. Put the 50 secondary relationship parts and their receipt in the sibling address_secondary_lookup/ directory. Rebuild the alias SDB to enable parent evidence.
+The benchmark needs private samples, as described in BENCHMARK.md. Serve the Worker bundle with an INDEX bucket rooted at public/sdb. No deployment is configured. Use a separate bucket binding for each snapshot. Keep data/ and aliases/ together under that root. Each directory has a separate manifest. The national bundle requires both. Put the alias source parts and their receipt in the aliases/ subdirectory of AU_STAGE. Put the 50 secondary relationship parts and their receipt in the sibling address_secondary_lookup/ directory. Rebuild both SDBs together. The principal index carries parent evidence. The alias index contains only alternate addresses.
 
 ### Partial unit results
 

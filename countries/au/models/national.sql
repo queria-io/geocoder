@@ -15,7 +15,7 @@ with eligible as (
 ), projected as (
   select label, latitude, longitude, geocode_type,
     json_array(gnaf_pid,state,postcode,latitude,longitude,geocode_type,
-      concat_ws(' ',label,state,postcode),unit_type)::varchar as v,
+      concat_ws(' ',label,state,postcode),unit_type,/* parent */ false)::varchar as v,
     regexp_replace(trim(regexp_replace(translate(upper(label), '.,''’','  '),
       '\s*([/-])\s*','\1','g')), '\s+', ' ', 'g') as cleaned
   from eligible
