@@ -11,7 +11,7 @@ const app = apiApp<{ Bindings: Env }>("geocoder", undefined, {
 const source = {
   dataset: "US",
   version: "NAD r24, TIGER/Line 2026, Gazetteer 2025",
-  attribution: "U.S. Department of Transportation and U.S. Census Bureau",
+  attribution: "U.S. Department of Transportation, U.S. Census Bureau, County of Los Angeles eGIS",
 };
 const validate = (x: unknown): string => {
   if (typeof x !== "string" || !x.trim() || x.length > 250)

@@ -2,16 +2,22 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { chunks } from "../../../worker/bench/csv";
 import { distanceM } from "../../../worker/src/nearby";
 import { execFileSync } from "node:child_process";
-const [input, out, previous] = process.argv.slice(2);
+const [input, out, previous, external] = process.argv.slice(2);
 const answers = [];
+const reference = external ? JSON.parse(readFileSync(external, "utf8")) : null;
 for (const group of chunks<any>(JSON.parse(readFileSync(input, "utf8")), 25)) {
-  const response = await fetch("http://127.0.0.1:8799/v1/forward/batch", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ addresses: group.map((x) => x.address), include: "codes" }),
-  });
-  if (!response.ok) throw Error(String(response.status));
-  const body = await response.json();
+  const run = async () => {
+    const response = await fetch(`http://127.0.0.1:${process.env.PORT ?? 8799}/v1/forward/batch`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ addresses: group.map((x) => x.address), include: "codes" }),
+    });
+    if (!response.ok) throw Error(String(response.status));
+    return await response.json();
+  };
+  const body = reference
+    ? { results: group.map((_, i) => ({ results: [reference[answers.length + i]] })) }
+    : await run();
   if (body.results.length !== group.length) throw Error("Batch size mismatch");
   for (const [i, row] of group.entries()) {
     const hit = body.results[i].results[0];

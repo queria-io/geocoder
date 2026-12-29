@@ -52,7 +52,13 @@ export function result(r: Row, codes: boolean) {
     match_level: point || range ? "house_number" : r.kind,
     coordinates_level: range ? "interpolated" : r.kind,
     evidence: {
-      source: point ? "NAD" : range ? "ADDRFEAT" : "Gazetteer",
+      source: point
+        ? r.id.startsWith("LA:")
+          ? "LA County eGIS"
+          : "NAD"
+        : range
+          ? "ADDRFEAT"
+          : "Gazetteer",
       id: r.id,
       provider: r.provider,
       placement: r.placement,

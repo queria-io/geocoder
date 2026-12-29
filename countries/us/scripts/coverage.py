@@ -54,7 +54,7 @@ if __name__=='__main__':
             if len(found)==1:
                 counts[next(iter(found))]+=n
             else:
-                if not found and county and len(county.rstrip()) in (39,40):
+                if not found and county and len(county.rstrip()) >= 39:
                     found=set().union(*(v for (s,k),v in aliases.items() if s==st and k.startswith(norm(county))))
                 if found and all(key in polygons for key in found):
                     x,y=db.execute("""select lng,lat from '.cache/nad/*.parquet'

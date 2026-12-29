@@ -1,5 +1,5 @@
 import argparse
-from download import get, states
+from download import get, states, root
 base='https://www2.census.gov/'
 tiger=base+'geo/tiger/TIGER2026/'
 gaz=base+'geo/docs/maps-data/data/gazetteer/2025_Gazetteer/2025_Gaz_'
@@ -19,6 +19,8 @@ if __name__=='__main__':
     args.add_argument('counties',nargs='*')
     opts=args.parse_args()
     for key,url in sources.items():
+        if key=='TXT.zip' and (root/'complete').exists():
+            continue
         get(key,url)
     for code in opts.counties:
         if len(code)!=5 or not code.isdigit():

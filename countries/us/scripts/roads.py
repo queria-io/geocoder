@@ -4,7 +4,21 @@ import duckdb, shapefile
 from download import get,root
 from inputs import tiger
 from storage import connect,save
-def road(code,db,client):
+def upload(code,path,client,dest):
+    folder=dest.parent
+    if client:
+        save(client,folder/(code+'.parquet.tmp'),f'tiger/2026/{code}.parquet')
+        save(client,root/(code+'.zip.json'),f'tiger/2026/{code}.json')
+        path.unlink()
+    (folder/(code+'.parquet.tmp')).replace(dest)
+    print(code,flush=True)
+
+def fetch(code):
+    if not re.fullmatch('[0-9]{5}',code):
+        raise ValueError('Expected a county GEOID')
+    return get(code+'.zip',tiger+f'ADDRFEAT/tl_2026_{code}_addrfeat.zip')
+
+def road(code,db,path):
     if not re.fullmatch('[0-9]{5}',code):
         raise ValueError('Expected a county GEOID')
     folder=root/'roads'
@@ -12,7 +26,7 @@ def road(code,db,client):
     dest=folder/(code+'.parquet')
     if dest.exists():
         return
-    path=get(code+'.zip',tiger+f'ADDRFEAT/tl_2026_{code}_addrfeat.zip')
+
     with zipfile.ZipFile(path) as z:
         xml=z.read(next(x for x in z.namelist() if x.endswith('.shp.iso.xml')))
         if b'free to use in a product or publication' not in xml:
@@ -32,12 +46,7 @@ def road(code,db,client):
     db.execute(f"""copy (select * from read_csv('.cache/road.csv',header=true,all_varchar=true))
         to '{dest}.tmp' (format parquet,compression zstd)""")
     tmp.unlink()
-    if client:
-        save(client,folder/(code+'.parquet.tmp'),f'tiger/2026/{code}.parquet')
-        save(client,root/(code+'.zip.json'),f'tiger/2026/{code}.json')
-        path.unlink()
-    (folder/(code+'.parquet.tmp')).replace(dest)
-    print(code,flush=True)
+    return dest
 if __name__=='__main__':
     db=duckdb.connect(config={'threads':1,'memory_limit':'1GB'})
     codes=sys.argv[1:]
@@ -47,9 +56,31 @@ if __name__=='__main__':
         codes=[r['geoid'] for r in csv.DictReader(open(root/'coverage.csv')) if r['geoid'] in all_codes]
         codes+=sorted(all_codes-set(codes))
     client=connect()
-    for code in codes:
+    from concurrent.futures import ThreadPoolExecutor
+    from collections import deque
+    codes=[c for c in dict.fromkeys(codes) if not (root/'roads'/(c+'.parquet')).exists()]
+    # Only the single downloader contacts the publisher. Pipeline remote I/O
+    # with one local transformation. Bound the number of files in flight.
+    with ThreadPoolExecutor(1) as downloader, ThreadPoolExecutor(2) as uploads:
+        pending=deque()
+        batches=iter(codes)
+        code=''
         try:
-            road(code,db,client)
+            next_code=next(batches,None)
+            if next_code:
+                task=downloader.submit(fetch,next_code)
+            while next_code:
+                code=next_code
+                path=task.result()
+                next_code=next(batches,None)
+                if next_code:
+                    task=downloader.submit(fetch,next_code)
+                dest=road(code,db,path)
+                pending.append(uploads.submit(upload,code,path,client,dest))
+                if len(pending)>=4:
+                    pending.popleft().result()
+            for future in pending:
+                future.result()
         except Exception as exc:
             print(code,type(exc).__name__,getattr(exc,'response',{}).get('ResponseMetadata',{}).get('HTTPStatusCode'),flush=True)
             sys.exit(1)

@@ -32,7 +32,7 @@ let reads = 0,
   bytes = 0;
 const mf = new Miniflare(
   convertV4MiniflareOptions({
-    port: 8799,
+    port: Number(process.env.PORT ?? 8799),
     workers: [
       {
         name: "local",
@@ -57,7 +57,12 @@ const mf = new Miniflare(
                 }),
               );
             } else {
-              const file = join(root, jp ? path.replace(/^.*\/builds\/[^/]+\//, "") : path);
+              const file = join(
+                process.env.HOLDOUT && path.startsWith("/" + process.env.HOLDOUT + "/")
+                  ? "public/withheld"
+                  : root,
+                jp ? path.replace(/^.*\/builds\/[^/]+\//, "") : path,
+              );
               let size;
               try {
                 size = statSync(file).size;

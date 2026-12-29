@@ -29,7 +29,7 @@ export function street(raw: string) {
 }
 export function parse(raw: string) {
   let rest = clean(raw).replace(/,?\s+(USA|UNITED STATES)$/, "");
-  const z = rest.match(/(?:^|[ ,])(\d{5})(?:-\d{4})?$/);
+  const z = rest.match(/(?:^|[ ,])(\d{5})(?:-?\d{4})?$/);
   if (z) rest = rest.slice(0, z.index).trim().replace(/,$/, "");
   const tail = rest.match(/(?:^|[ ,])([A-Z]{2})$/);
   const st = tail && states.has(tail[1]) ? tail[1] : "";
