@@ -1,0 +1,5 @@
+{
+  "extends":"../../worker/tsconfig.json",
+  "compilerOptions":{"allowJs":true,"types":["@cloudflare/workers-types"]},
+  "include":["src","bench/local.ts"]
+}

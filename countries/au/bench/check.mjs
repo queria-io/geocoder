@@ -27,3 +27,8 @@ assert.equal(hit.coordinates_level,"interpolated");
 assert.equal(hit.method,"source_interpolation");
 assert.equal((await reverse(gap,-30,140)).results.length,0);
 assert.equal((await forward(read,row.address)).results[0].coordinates_level,"property");
+
+const shop = async () => [{...row, unitType:"SHOP"}];
+assert.equal((await forward(shop,"Shop 7, 10 Example St Test NT")).results.length,1);
+assert.equal((await forward(shop,"Suite 7, 10 Example St Test NT")).results.length,0);
+assert.equal((await forward(shop,"7/10 Example St Test NT")).results.length,1);

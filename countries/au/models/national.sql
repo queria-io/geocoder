@@ -1,7 +1,8 @@
 -- Keep the release PID and the source's geocode description. The derived
 -- distribution has no ADDRESS_DEFAULT_GEOCODE_PID.
 with eligible as (
-  select gnaf_pid, state, postcode, latitude, longitude, geocode_type,
+  select nullif(regexp_extract(flat_number,'^([A-Z ]+) [A-Z0-9]+$',1),'') as unit_type,
+    gnaf_pid, state, postcode, latitude, longitude, geocode_type,
     concat_ws(' ',concat_ws('/',regexp_extract(flat_number,'([A-Z0-9]+)$',1),
        concat_ws('-',number_first,number_last)),street_name,street_type,
        street_suffix,locality_name) as label
@@ -14,7 +15,7 @@ with eligible as (
 ), projected as (
   select label, latitude, longitude, geocode_type,
     json_array(gnaf_pid,state,postcode,latitude,longitude,geocode_type,
-      concat_ws(' ',label,state,postcode))::varchar as v,
+      concat_ws(' ',label,state,postcode),unit_type)::varchar as v,
     regexp_replace(trim(regexp_replace(translate(upper(label), '.,''’','  '),
       '\s*([/-])\s*','\1','g')), '\s+', ' ', 'g') as cleaned
   from eligible

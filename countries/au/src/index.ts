@@ -13,7 +13,7 @@ interface Bucket {
 // SDB keys decoded metadata by revision and evicts older revisions.
 const memory = new Map<string,unknown>();
 function reader(bucket: Bucket) {
-  const client = createClient(search, {
+  const open = () => createClient(search, {
     files: async (path:string) => (await bucket.get(path))?.arrayBuffer() ?? null,
     range: async (path:string, offset:number, length:number) => {
       const block = await bucket.get(path,{range:{offset,length}});
@@ -22,8 +22,14 @@ function reader(bucket: Bucket) {
     },
     memory,
   });
-  return async (keys:string[]) =>
-    (await (await client).entries.lookup.many(keys)).map(row => unpack(row.v,release.sha256));
+  let client: ReturnType<typeof open> | undefined;
+  return async (keys:string[]) => {
+    const db = await (client ??= open());
+    return (await db.entries.lookup.many(keys)).map(row => {
+      if (national !== row.v.startsWith("[")) throw Error("Index distribution mismatch");
+      return unpack(row.v,release.sha256);
+    });
+  };
 }
 
 const batch = "/v1/forward/batch";
@@ -35,7 +41,7 @@ const national = typeof MINUS34 !== "undefined" && MINUS34;
 const source = {
   dataset:"Open G-NAF", version:national ? "2026-11 Minus34 GeoParquet WGS84" : "2026-11 GDA2020",
   attribution:"Incorporates or developed using G-NAF © Geoscape Australia licensed by the Commonwealth of Australia under the Open Geo-coded National Address File (G-NAF) End User Licence Agreement. Independently verify delivery before preparing mailing lists.",
-  ...(national ? {processing:"Minus34 gnaf-loader, selected principal addresses and normalized keys",url:"https://github.com/minus34/gnaf-loader/tree/8eb20d8"} : {}),
+  ...(national ? {boundaries:"Administrative Boundaries © Geoscape Australia licensed by the Commonwealth of Australia under CC BY 4.0 https://creativecommons.org/licenses/by/4.0/",processing:"Minus34 gnaf-loader, selected principal addresses and normalized keys",url:"https://github.com/minus34/gnaf-loader/tree/8eb20d8"} : {}),
   licence:"https://data.gov.au/data/dataset/19432f89-dc3a-4ef3-b943-5326ef1dbecc/resource/09f74802-08b1-4214-a6ea-3591b2753d30/download/20160226-eula-open-g-naf.pdf"
 };
 function address(value:unknown) {

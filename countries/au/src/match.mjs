@@ -8,7 +8,10 @@ function clean(value) {
 }
 
 export function parse(value) {
-  const input = clean(value).replace(/^(?:UNIT|FLAT|APT|APARTMENT) ([A-Z0-9]+) (?=\d)/, "$1/");
+  const text = clean(value);
+  const typed = /^(UNIT|FLAT|APT|APARTMENT|SHOP|SUITE|OFFICE|FACTORY|ROOM|VILLA|TOWNHOUSE|SITE|CARSPACE|GARAGE|SHED|KIOSK) ([A-Z0-9]+) (?=[A-Z]?\d)/;
+  const kind = text.match(typed)?.[1];
+  const input = text.replace(typed, "$2/");
   const m = input.match(/^(?:([A-Z0-9]+)\/)?([A-Z]?\d+[A-Z]?(?:-[A-Z]?\d+[A-Z]?)?) (.+)$/u);
   if (!m) return null;
   const words = m[3].split(" ");
@@ -17,7 +20,7 @@ export function parse(value) {
   if (!words.length) return null;
   const key = (m[1] ? m[1]+"/" : "") + m[2] + " " +
     words.map((word,i) => i ? types.get(word) ?? word : word).join(" ");
-  return {key, postcode, state, unit: m[1]};
+  return {key, postcode, state, unit: m[1], kind: kind==="APT" ? "APARTMENT" : kind};
 }
 
 export function keys(row) {
@@ -33,6 +36,7 @@ export async function forward(read, address, limit=5, codes=false, suggest=false
   if (!p || (suggest && p.key.length < 12)) return empty;
   const rows = await read(["P:"+p.key.slice(0,12)]);
   const hits = rows.filter(row => (!p.state || p.state === row.region) &&
+    (!p.kind || !row.unitType || row.unitType===p.kind) &&
     (!p.postcode || p.postcode === row.postcode) &&
     (suggest ? parse(row.address)?.key.startsWith(p.key) : parse(row.address)?.key === p.key));
   hits.sort((a,b) => Number(b.principal)-Number(a.principal) || a.id.localeCompare(b.id));
@@ -51,8 +55,8 @@ const descriptions = new Map(Object.entries({
 export function unpack(value,sha) {
   const data = JSON.parse(value);
   if (!Array.isArray(data)) return data;
-  const [id,region,postcode,latitude,longitude,description,address] = data;
-  return {id,region,postcode,latitude,longitude,address,sha,description,
+  const [id,region,postcode,latitude,longitude,description,address,unitType] = data;
+  return {id,region,postcode,latitude,longitude,address,sha,description,unitType,
     type:descriptions.get(description),principal:true};
 }
 
@@ -70,7 +74,7 @@ function result(row,codes,level) {
     ["unknown","street_locality","locality"].includes(levelOfPoint) ? "other" : "point";
   return {address:row.address, latitude:row.latitude, longitude:row.longitude,
     match_level:level, coordinates_level:levelOfPoint, method,
-    evidence:{address_detail_pid:row.id, address_default_geocode_pid:row.geocode,
+    evidence:{unit_type:row.unitType,address_detail_pid:row.id, address_default_geocode_pid:row.geocode,
       geocode_type_code:row.type, ...(row.description ? {geocode_type:row.description,manifest_sha256:row.sha} : {source_sha256:row.sha})},
     ...(codes ? {codes:{state:row.region,postcode:row.postcode}} : {})};
 }
