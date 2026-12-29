@@ -9,3 +9,4 @@ node_modules/
 node_modules
 .tmp/
 src/sdb.generated.ts.tmp
+src/aliases.generated.ts.tmp

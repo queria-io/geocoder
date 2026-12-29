@@ -21,7 +21,7 @@ export async function evaluate(request, suite, omit=false) {
     batch.forEach((row,j)=>{
       const results=data.results[j].results;
       if(row.suite==="spelling" && results[0]?.evidence.address_detail_pid===row.id) exact++;
-      scored.push({truth:{...row,split,postcode:omit?"absent":"present"},results});
+      scored.push({truth:{...row,split,postcode:omit?"absent":row.postcode??"present"},results});
     });
   }
   return {sha256:digest(file),exact:suite==="spelling"?exact:null,metrics:panels(scored)};

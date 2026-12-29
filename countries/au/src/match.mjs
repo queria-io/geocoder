@@ -30,14 +30,28 @@ export function keys(row) {
     "G:"+Math.floor(row.latitude*1000)+":"+Math.floor(row.longitude*1000)];
 }
 
-export async function forward(read, address, limit=5, codes=false, suggest=false) {
+function safeLabel(label) {
+  // Numeric tower identifiers and trading names may precede the civic number.
+  // Keep delivery and occupancy markers out of this fallback.
+  const words = label.split(" ");
+  if (/\b(?:P ?O|BOX|BAG|LOT|LEVEL|FLOOR|UNIT|APT|FLAT|SUITE|SHOP|ROOM|VILLA|CARSPACE|GARAGE|KIOSK|SHED|FACTORY|TOWNHOUSE|LOCKED|GPO|PRIVATE|RMB|RSD|RR|CNR|CORNER|REAR)\b/.test(label)) return false;
+  if (/\bAPARTMENT(?:$| [A-Z]*\d)/.test(label)) return false;
+  if (words.includes("SITE") || words.includes("OFFICE")) return false;
+  if (/\b(?:DUPLEX|HOUSE|COTTAGE|BERTH|WAREHOUSE|CARPARK|TOWER|BLOCK|BLDG) [A-Z]*\d/.test(label)) return false;
+  if (/\b(?:U|L|F|G|APT|PO|BOX|LOT|LEVEL|FLAT|UNIT|SHOP|SUITE)\d/.test(label)) return false;
+  if (/\d/.test(label) && !/\b(?:BUILDING|TOWER|APARTMENTS)\b/.test(label)) return false;
+  return true;
+}
+
+/** @param {null | ((keys:string[])=>Promise<any[]>)} [aliases] */
+export async function forward(read, address, limit=5, codes=false, suggest=false, aliases=null) {
   let p = parse(address);
   let skipped;
   if (!p && !suggest) {
     // A named building before a complete street address can be left unverified.
     // Never discard an explicit delivery, unit, lot or floor identifier.
-    const match = clean(address).match(/^([A-Z][A-Z &'’-]*?) (\d.* [A-Z]{2,3} \d{4})$/);
-    if (match && !/\b(?:P ?O|BOX|BAG|LOT|LEVEL|FLOOR|UNIT|APT|APARTMENT|FLAT|SUITE|SHOP|ROOM|OFFICE|SITE|VILLA|CARSPACE|GARAGE|KIOSK|SHED|FACTORY|TOWNHOUSE|LOCKED|GPO|PRIVATE|RMB|RSD|RR|CNR|CORNER|REAR)\b/.test(match[1])) {
+    const match = clean(address).match(/^([A-Z][A-Z0-9 &'’-]*) (\d.* [A-Z]{2,3} \d{4})$/);
+    if (match && safeLabel(match[1])) {
       const rest = parse(match[2]);
       if (rest?.state && rest.postcode && !rest.unit) {
         p = rest;
@@ -48,10 +62,40 @@ export async function forward(read, address, limit=5, codes=false, suggest=false
   const empty = {address,results:[],ambiguous:false};
   if (!p || (suggest && p.key.length < 12)) return empty;
   const rows = await read(["P:"+p.key.slice(0,12)]);
-  const hits = rows.filter(row => (!p.state || p.state === row.region) &&
+  const matches = row => (!p.state || p.state === row.region) &&
     (!p.kind || !row.unitType || row.unitType===p.kind) &&
     (!p.postcode || p.postcode === row.postcode) &&
-    (suggest ? parse(row.address)?.key.startsWith(p.key) : parse(row.address)?.key === p.key));
+    (suggest ? parse(row.address)?.key.startsWith(p.key) : parse(row.address)?.key === p.key);
+  const hits = rows.filter(matches);
+  if (!hits.length && !suggest && aliases && p.state) {
+    const alternate = await aliases(["P:"+p.key.slice(0,12)]);
+    hits.push(...alternate.filter(matches));
+  }
+  // A range can be recorded as separate civic numbers. Keep endpoint
+  // evidence distinct from a literal range match.
+  if (!hits.length && !suggest && !p.unit && p.state) {
+    const bounds = p.key.match(/^(\d+)-(\d+) (.+)$/);
+    if (bounds && Number(bounds[1]) < Number(bounds[2])) {
+      const terms = bounds.slice(1,3).map(n=>n+" "+bounds[3]);
+      const endpoints = await read([...new Set(terms.map(t=>"P:"+t.slice(0,12)))]);
+      const found = endpoints.filter(row=>row.region===p.state &&
+        (!p.postcode || row.postcode===p.postcode) &&
+        terms.includes(parse(row.address)?.key) && result(row,false,"").method==="point");
+      if (found.length) {
+        const first = found[0];
+        const short = Number(bounds[2])-Number(bounds[1])<=2;
+        const both = new Set(found.map(row=>parse(row.address).key)).size===2;
+        // Require a local cluster within the reverse search radius. A single
+        // anchor is only useful for adjacent numbers or a one-step parity gap.
+        const nearby = found.every(row=>distance(first.latitude,first.longitude,row)<=50);
+        if (nearby && (short || both)) {
+          return {address, ambiguous:true, ...(skipped ? {unmatched_prefix:skipped} : {}),
+            results:found.sort((a,b)=>a.id.localeCompare(b.id)).slice(0,limit)
+              .map(row=>result(row,codes,"range_endpoint"))};
+        }
+      }
+    }
+  }
   hits.sort((a,b) => Number(b.principal)-Number(a.principal) || a.id.localeCompare(b.id));
   return {address, ...(skipped && hits.length ? {unmatched_prefix:skipped} : {}), ambiguous:hits.length>1, results:hits.slice(0,limit).map(row =>
     result(row,codes,suggest ? "prefix" : p.unit ? "unit" : "number"))};
@@ -65,12 +109,12 @@ const descriptions = new Map(Object.entries({
   "EMERGENCY ACCESS SECONDARY":"EAS", "LOCALITY":"LOC", "GAP GEOCODE":"GG"
 }));
 
-export function unpack(value,sha) {
+export function unpack(value,sha,alias=false) {
   const data = JSON.parse(value);
   if (!Array.isArray(data)) return data;
   const [id,region,postcode,latitude,longitude,description,address,unitType] = data;
   return {id,region,postcode,latitude,longitude,address,sha,description,unitType,
-    type:descriptions.get(description),principal:true};
+    type:descriptions.get(description),principal:!alias};
 }
 
 const levels = new Map([
@@ -87,9 +131,14 @@ function result(row,codes,level) {
     ["unknown","street_locality","locality"].includes(levelOfPoint) ? "other" : "point";
   return {address:row.address, latitude:row.latitude, longitude:row.longitude,
     match_level:level, coordinates_level:levelOfPoint, method,
-    evidence:{unit_type:row.unitType,address_detail_pid:row.id, address_default_geocode_pid:row.geocode,
+    evidence:{alias:row.principal===false,unit_type:row.unitType,address_detail_pid:row.id, address_default_geocode_pid:row.geocode,
       geocode_type_code:row.type, ...(row.description ? {geocode_type:row.description,manifest_sha256:row.sha} : {source_sha256:row.sha})},
     ...(codes ? {codes:{state:row.region,postcode:row.postcode}} : {})};
+}
+
+function distance(latitude,longitude,row) {
+  return Math.hypot(latitude-row.latitude,
+    (longitude-row.longitude)*Math.cos(latitude*Math.PI/180))*111195;
 }
 
 export async function reverse(read, latitude, longitude, codes=false) {
@@ -97,8 +146,7 @@ export async function reverse(read, latitude, longitude, codes=false) {
   for (const i of [-1,0,1]) for (const j of [-1,0,1])
     cells.push("G:"+(Math.floor(latitude*1000)+i)+":"+(Math.floor(longitude*1000)+j));
   const rows = await read(cells);
-  const d = row => Math.hypot(latitude-row.latitude,
-    (longitude-row.longitude)*Math.cos(latitude*Math.PI/180))*111195;
+  const d = row => distance(latitude,longitude,row);
   const close = rows.filter(row => result(row,false,"nearest").method==="point" && d(row)<=50).sort((a,b)=>d(a)-d(b)||a.id.localeCompare(b.id));
   return {latitude,longitude,ambiguous:close.length>1,
     results:close.slice(0,1).map(row=>({...result(row,codes,"nearest"),distance_m:d(row)}))};

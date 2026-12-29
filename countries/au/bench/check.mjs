@@ -40,3 +40,23 @@ assert.equal(named.results[0].match_level,"number");
 for(const prefix of ["Unit","PO Box","Level","Lot","Shop","Private Bag","Rear"])
   assert.deepEqual((await forward(byKey,prefix+" 10 Example St Test NT 0800")).results,[]);
 assert.deepEqual((await forward(byKey,"Example Hall 10 Example St Test NT")).results,[]);
+
+const labelled=await forward(byKey,"Example Tower No. 2 10 Example St Test NT 0800");
+assert.equal(labelled.unmatched_prefix,"EXAMPLE TOWER NO 2");
+for (const prefix of ["UNIT 9", "LEVEL 7", "PO BOX 5", "House 7", "Apartment 2", "Shop 5"]) {
+  assert.equal((await forward(byKey,prefix+" 10 Example St Test NT 0800")).results.length,0);
+}
+let aliasReads=0;
+const alias=async keys=>{aliasReads++;return (await byKey(keys)).map(x=>({...x,principal:false}))};
+const input=base.address;
+await forward(byKey,input,1,false,false,alias);
+assert.equal(aliasReads,0);
+assert.equal((await forward(async()=>[],input,1,false,false,alias)).results[0].evidence.alias,true);
+const range="10-12 Example St Test NT 0800";
+const endpoint=await forward(byKey,range);
+assert.equal(endpoint.ambiguous,true);
+assert.equal(endpoint.results[0].match_level,"range_endpoint");
+assert.equal((await forward(byKey,range.replace("12","32"))).results.length,0);
+assert.equal((await forward(byKey,"7/"+range)).results.length,0);
+const distant=async keys=>keys.length===2?[base,{...base,address:input.replace("10","12"),latitude:-31}]:[];
+assert.equal((await forward(distant,range)).results.length,0);

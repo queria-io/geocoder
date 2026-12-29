@@ -3,6 +3,7 @@ import { apiApp, reject, rows, type ApiBindings } from "../../../worker/src/api/
 import { rejectUnknown } from "../../../worker/src/api/parameters";
 import { mapLimit } from "../../../worker/src/limit";
 import { search } from "./sdb.generated";
+import {search as aliasSearch} from "./aliases.generated";
 import release from "../models/release.json";
 import { forward, reverse, unpack } from "./match.mjs";
 
@@ -12,22 +13,23 @@ interface Bucket {
 }
 // SDB keys decoded metadata by revision and evicts older revisions.
 const memory = new Map<string,unknown>();
-function reader(bucket: Bucket) {
-  const open = () => createClient(search, {
+const aliasMemory = new Map<string,unknown>();
+function reader(bucket: Bucket, alias=false) {
+  const open = () => createClient(alias ? aliasSearch : search, {
     files: async (path:string) => (await bucket.get(path))?.arrayBuffer() ?? null,
     range: async (path:string, offset:number, length:number) => {
       const block = await bucket.get(path,{range:{offset,length}});
       if (!block) throw Error("Missing address index block");
       return block.arrayBuffer();
     },
-    memory,
+    memory:alias ? aliasMemory : memory,
   });
   let client: ReturnType<typeof open> | undefined;
   return async (keys:string[]) => {
     const db = await (client ??= open());
     return (await db.entries.lookup.many(keys)).map(row => {
       if (national !== row.v.startsWith("[")) throw Error("Index distribution mismatch");
-      return unpack(row.v,release.sha256);
+      return unpack(row.v,alias ? release.aliases : release.sha256,alias);
     });
   };
 }
@@ -41,7 +43,7 @@ const national = typeof MINUS34 !== "undefined" && MINUS34;
 const source = {
   dataset:"Open G-NAF", version:national ? "2026-11 Minus34 GeoParquet WGS84" : "2026-11 GDA2020",
   attribution:"Incorporates or developed using G-NAF © Geoscape Australia licensed by the Commonwealth of Australia under the Open Geo-coded National Address File (G-NAF) End User Licence Agreement. Independently verify delivery before preparing mailing lists.",
-  ...(national ? {boundaries:"Administrative Boundaries © Geoscape Australia licensed by the Commonwealth of Australia under CC BY 4.0 https://creativecommons.org/licenses/by/4.0/",processing:"Minus34 gnaf-loader, selected principal addresses and normalized keys",url:"https://github.com/minus34/gnaf-loader/tree/8eb20d8"} : {}),
+  ...(national ? {boundaries:"Administrative Boundaries © Geoscape Australia licensed by the Commonwealth of Australia under CC BY 4.0 https://creativecommons.org/licenses/by/4.0/",processing:"Minus34 gnaf-loader, selected principal and alias addresses and normalized keys",url:"https://github.com/minus34/gnaf-loader/tree/8eb20d8"} : {}),
   licence:"https://data.gov.au/data/dataset/19432f89-dc3a-4ef3-b943-5326ef1dbecc/resource/09f74802-08b1-4214-a6ea-3591b2753d30/download/20160226-eula-open-g-naf.pdf"
 };
 function address(value:unknown) {
@@ -62,7 +64,7 @@ for (const route of ["/v1/forward","/v1/autocomplete"]) {
     rejectUnknown(new URL(c.req.url).searchParams,["address","include","limit"]);
     const q = c.req.query(), input = address(q.address);
     const {limit,codes} = options(q);
-    const item = await forward(reader(c.env.INDEX),input,limit,codes,route.endsWith("autocomplete"));
+    const item = await forward(reader(c.env.INDEX),input,limit,codes,route.endsWith("autocomplete"),national ? reader(c.env.INDEX,true) : undefined);
     return c.json({...item,source});
   });
 }
@@ -79,7 +81,8 @@ app.on(["GET","POST"],batch,async c=>{
   const {limit,codes} = options(body);
   const inputs = list.map(address);
   const read = reader(c.env.INDEX);
-  const results = await mapLimit(inputs,4,item=>forward(read,item,limit,codes));
+  const aliases = national ? reader(c.env.INDEX,true) : undefined;
+  const results = await mapLimit(inputs,4,item=>forward(read,item,limit,codes,false,aliases));
   return c.json({results,source});
 });
 app.get("/v1/reverse",async c=>{

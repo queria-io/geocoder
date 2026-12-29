@@ -26,7 +26,7 @@ const mf=new Miniflare({
   modules:true,scriptPath:".cache/local.mjs",compatibilityDate:"2026-06-01",
   serviceBindings:{FILES:async request=>{
     const url=new URL(request.url);
-    if(!url.pathname.startsWith("/data/")) throw Error("Unexpected prefix");
+    if(!url.pathname.startsWith("/data/") && !url.pathname.startsWith("/aliases/")) throw Error("Unexpected prefix");
     if(wait) await delay(wait);
     const f=await open("public/sdb"+url.pathname);
     try {
