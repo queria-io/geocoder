@@ -128,7 +128,7 @@ The Puerto Rico experiment requires the trial index and `fallback=area`. It acce
 Run from this directory with the same Python environment as the index build.
 Use one clean working directory per source vintage. Run producers serially.
 
-- Address inputs are the existing NAD r24 partitions under
+- Run `bash scripts/addresses.sh` once per release. Address inputs are the existing NAD r24 partitions under
   `.cache/points/st=XX/` and the archive receipt `.cache/TXT.zip.json`.
 - Run `python scripts/features.py streets 48301 15005` before
   `python scripts/roads.py 48301 15005` to share the same TIGER/Line

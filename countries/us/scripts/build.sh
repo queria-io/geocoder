@@ -2,16 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 python scripts/inputs.py --places "$@"
-python scripts/prepare.py
-if [[ ! -f .cache/complete ]]; then
- python scripts/nad.py --stream | python scripts/nad.py
- python scripts/coverage.py
- python scripts/los_angeles.py
- python scripts/prepare.py --partition
- python scripts/checkpoint.py
- touch .cache/complete
- python -c 'from pathlib import Path; Path(".cache/TXT.zip").unlink(missing_ok=True)'
-fi
+bash scripts/addresses.sh
 if (($#)); then python scripts/roads.py "$@"; else python scripts/roads.py all; fi
 python scripts/national.py
 bash scripts/lexicon.sh
