@@ -15,3 +15,11 @@ G stores thousandth-degree cells. Search the surrounding nine cells together, re
 Use one isolated Worker and the existing request, error, authorization and batch helpers. SDB caches decoded metadata by revision. A cold lookup normally reads the manifest, block directory and one compressed block in sequence. A warm lookup usually needs one range. Dense keys may cross blocks. A batch limits outstanding lookups to four. No stored queries, server database or external geocoding calls. Bind the matching distribution and Worker together. Measure the 128 MiB isolate budget separately from process RSS.
 
 When initial parsing fails, a leading alphabetic building label may precede a numbered street address. Require both state and postcode, reject delivery and subunit markers and only accept a complete match. Return the skipped text as unmatched_prefix. It supplies no location evidence.
+
+## Alias and endpoint retrieval
+
+On a principal miss with an explicit state, the national Worker checks a second SDB containing P keys for source aliases. It requires the same complete key, state and supplied postcode. The response preserves the alias PID, alias flag and alias manifest digest. The two revision caches are separate. Neither autocomplete nor reverse uses aliases.
+
+For a numeric range with no matching principal or alias, try both civic endpoints together using one SDB many call. Do not apply this to a unit, a descending range or a missing state. Require direct point evidence. A range spanning more than two numbers needs both endpoints. Reject clusters with an endpoint over 50 m from the first. Report range_endpoint and ambiguity even when there is just one candidate. Never turn an endpoint into an interpolated location or count it as a literal number hit.
+
+A tower or building label can include a numeric identifier before the civic number. A label can also include a nonterminal apartment descriptor. The parser keeps occupancy and mailing exclusions and reports unmatched_prefix. No listed building or individual house is a special case.

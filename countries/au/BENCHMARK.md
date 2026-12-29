@@ -34,3 +34,21 @@ Local workerd 1.20260730.1, Miniflare 4.20260730.0, SDB 0.19.0. A cached-source 
 | 100 ms | 30 | 466 / 126 | 126 / 466 / 550 | 1.07 / 44,386 | 26.7 | 94,848 | 849 / 330 |
 
 All measured requests completed without HTTP errors. Linux process ticks and peak RSS include runtime overhead. They cannot establish isolate limits or production cost. The first lookup consumed 308,435 bytes over three reads. A warm range took 34,717 bytes on the next input. No production or matched Japanese control measurement was performed.
+
+## Follow-up on 2026-12-29 UTC
+
+Code 9d7be07 uses the same principal index plus 823,888 eligible alternate addresses from 844,351 aliases. The second SDB took 13.2 seconds to build from local parts and adds 32,008,582 bytes. Combined size is 893,200,708 bytes. Earlier results above refer to the principal-only build.
+
+| Development panel | Inputs | Responses before → after | Within 100 m before → after | Over 1 km after |
+|---|---:|---:|---:|---:|
+| National spelling | 8,945 | 8,800 → 8,897 | 8,799 → 8,896 | 0 |
+| Brisbane official locations | 10,000 | 9,613 → 9,749 | 9,582 → 9,718 | 3 |
+| Melbourne residential | 6,077 | 6,047 → 6,062 | 6,046 → 6,061 | 0 |
+
+Both versions were run on the same development IDs. No prior first PID changed. The extra spelling hits are alias records. Exact principal PID recovery remains 8,792. Melbourne includes two newly returned range endpoints. A separate comparison using the Data61 Lucene component on the same eligible principal and alias rows restricted to the input postcodes returned 6,076 answers, 6,053 within 100 m and four over 1 km. The national Worker gained eight hits within 100 m over that comparator but missed fourteen more requests. Median distance among answers was 3.82 m versus 3.88 m. The comparator uses a custom input adapter with missing-field scoring and no fuzzy expansion. This measures a component and a particular configuration. It cannot establish national superiority over complete services. The prior Melbourne confirmation panel was not reused.
+
+Set PAIR_LOG to a fresh private path when running bench/offline.mjs on development data. To compare two logs run node bench/paired.mjs with the input file followed by the old and new logs. Keep logs out of version control. Endpoint matches are excluded from the numbered rate.
+
+The local 200-request workerd rerun measured p50/p95/p99 of 17.62/39.77/53.41 ms, mean CPU 14.7 ms, peak process RSS 114,864 KiB, and 1.035 reads averaging 37,593 bytes per input. With 100 ms delay per read, 30 requests measured 124.62/177.70/497.05 ms. These samples mainly exercise principal hits. An alias miss can add a second manifest, directory and block lookup.
+
+Two geometry-based diagnostics used no postcode. For 1,377 South Australian heritage building centroids, responses rose from 1,049 to 1,185 and hits within 100 m from 1,007 to 1,140. The same Data61 adapter indexed all eligible SA rows and returned 1,377 answers, 1,126 within 100 m and 27 over 1 km, versus zero over 1 km for the Worker. The disjoint 351-site SA confirmation split yielded 299 answers, 290 within 100 m and one over 1 km. Among 687 NSW heritage boundaries restricted to compact polygons, 512 were answered, 492 within 100 m and two over 1 km. These centroids represent properties, not entrances. Heritage selection, polygon size and potential shared upstream geometry limit independence. No confirmation input was used for tuning.
