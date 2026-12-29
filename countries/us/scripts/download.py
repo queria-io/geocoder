@@ -25,7 +25,7 @@ def get(name, url):
     path = root / name
     stop = root / ("stop-" + urllib.parse.urlparse(url).hostname)
     if not path.exists():
-        if stop.exists():
+        if stop.exists() or (root / (name + ".rejected")).exists():
             raise RuntimeError("Source paused after HTTP denial")
         time.sleep(1.1)
         tmp = path.with_suffix(".part")
@@ -43,7 +43,12 @@ def get(name, url):
                 stop.touch()
             raise RuntimeError(f"{name} HTTP {error.code}") from None
         if name.endswith(".zip"):
-            zipfile.ZipFile(tmp).close()
+            if not zipfile.is_zipfile(tmp):
+                with tmp.open("rb") as data:
+                    if b"Request Rejected" in data.read(4096):
+                        (root / (name + ".rejected")).touch()
+                        raise RuntimeError("Publisher rejected file " + name)
+                raise ValueError("Invalid ZIP for " + name)
         tmp.replace(path)
     meta = root / (name + ".json")
     if not meta.exists():
@@ -70,3 +75,15 @@ def states():
             row.split("|")[1][:2]: row.split("|")[0]
             for row in z.read(z.namelist()[0]).decode().splitlines()[1:]
         }
+
+
+def unavailable(listing):
+    """Require every declared gap to correspond to a real county distribution."""
+    import os
+
+    omit = set(filter(None, os.environ.get("UNAVAILABLE_COUNTIES", "").split(",")))
+    if not omit <= listing or (listing and omit == listing):
+        raise ValueError("Invalid list of unavailable counties")
+    if omit:
+        print("Excluded county files", sorted(omit), flush=True)
+    return omit

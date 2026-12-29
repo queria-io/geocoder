@@ -2,7 +2,7 @@
 
 import json, re, sys
 from pathlib import Path
-from download import root, states
+from download import root, states, unavailable
 
 
 def audit():
@@ -56,7 +56,8 @@ def audit():
         total,
     )
     print("Missing", missing, "unindexed", len(listing - built))
-    if missing or not listing or listing != projected or built != listing:
+    expected = listing - unavailable(listing)
+    if missing or not listing or expected != projected or built != expected:
         sys.exit(1)
     (root / "regions.txt").write_text(",".join(ready) + "\n")
 

@@ -2,7 +2,7 @@
 
 import sys, csv, json, re, zipfile
 import duckdb, shapefile
-from download import get, root
+from download import get, root, unavailable
 from inputs import tiger
 from storage import connect, save
 
@@ -71,6 +71,9 @@ if __name__ == "__main__":
     if codes == ["all"]:
         listing = get("addrfeat.html", tiger + "ADDRFEAT/").read_text()
         all_codes = set(re.findall(r"tl_2026_(\d{5})_addrfeat.zip", listing))
+        if not all_codes:
+            sys.exit("Missing county listing")
+        all_codes -= unavailable(all_codes)
         codes = [
             r["geoid"]
             for r in csv.DictReader(open(root / "coverage.csv"))

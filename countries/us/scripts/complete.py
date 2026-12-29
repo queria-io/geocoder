@@ -3,12 +3,13 @@
 import re, sys, time, json
 from national import build
 from storage import connect
-from download import states, root
+from download import states, root, unavailable
 
 codes = {**states(), "78": "VI", "66": "GU", "69": "MP"}
 listing = set(
     re.findall(r"tl_2026_(\d{5})_addrfeat.zip", (root / "addrfeat.html").read_text())
 )
+listing -= unavailable(listing)
 client = connect()
 todo = set(codes.values())
 while todo:
