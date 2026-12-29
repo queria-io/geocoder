@@ -88,3 +88,46 @@ node bench/local.mjs full 100 20 > /tmp/de-delay
 HEAP=1 BATCH=1 node bench/local.mjs full 0 5 > /tmp/de-heap
 python bench/performance.py /tmp/de-{single,batch,delay,heap}
 ```
+
+## Regional expansion on 2026-12-29 UTC
+
+A second sample excludes all earlier check and reserve IDs, exact coordinates and postal code / street / number combinations. The first draw includes at most 30 sites per remaining municipality (504 records, 18 municipalities). The next draw also excludes those 504 and caps each remaining municipality at 100. These are still samples of the same Saarland WFS snapshot.
+
+|Strict postal input, then optional area fallback|Indexed points|Strict answers / 504|Area answers / 504|Area within 100 m|Area over 1 km|
+|---|---:|---:|---:|---:|---:|
+|Original three states|4355071|0|470|2|357|
+|Wesel and Frankfurt only|109483|0|470|2|357|
+|Eight states with two partial, e4b9cf1|8955595|0|470|2|357|
+|Ten states with two partial, cf6b547|10231787|0|470|2|357|
+
+On the same 504 inputs Nominatim returned 444 answers, 369 matching number tags, 403 within 100 m and one over 1 km. The median was 4 m versus 2,069 m with area fallback. The new states do not provide a local house layer for this evaluation. A matched number in the wrong state remains possible without a postal code.
+
+### External address list
+
+[Bundesnetzagentur.de](https://www.bundesnetzagentur.de/DE/Fachthemen/ElektrizitaetundGas/E-Mobilitaet/Ladesaeulenkarte/start.html), charging register of 8 December 2026, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), filtered and deduplicated. Use the [CSV release](https://data.bundesnetzagentur.de/Bundesnetzagentur/DE/Fachthemen/ElektrizitaetundGas/E-Mobilitaet/Ladesaeulenregister_BNetzA_2026-12-08.csv). Only streets, simple numbers with optional letter, five-digit codes and place names enter this exercise. Operators submit coordinates whose measurement method is unknown. This exercise evaluates answer coverage alone. It cannot establish building accuracy or residential coverage.
+
+|City|Unique inputs|Number at e4b9cf1|Number at cf6b547|
+|---|---:|---:|---:|
+|Wesel|41|24|24|
+|Hannover|657|0|310|
+|Frankfurt am Main|291|252|252|
+|Mainz|167|139|139|
+|Rostock|133|0|124|
+|Hamburg|1864|Unmeasured|1617|
+|Dresden|241|Unmeasured|174|
+
+The original three-state index returned no numbers in the first five cities. The change from 415 to 849 number responses on the same 1,289 inputs follows the handling of administrative titles in NI and independent cities in MV. The expanded SDB took 169.222 seconds and 295,416,529 bytes at e4b9cf1, then 258.797 seconds and 366,137,762 bytes at cf6b547. Timings include cached projection validation.
+
+For the 26 records in postal areas 60311 and 60313, local Nominatim returned 26 answers with 17 matching house number tags. Strict search returned 21 house matches. The comparator used a clipped [BBBike Frankfurt extract](https://download.bbbike.org/osm/bbbike/Frankfurt/), © OpenStreetMap contributors, retrieved on 29 December 2026. The small sample and the import boundary limit comparison. For reproducibility, use osmium 4.4.0 and bench/frankfurt.py with input and output PBF paths, import into Nominatim 5.2 with address style and use loopback port 18082. Only the comparator uses this extract.
+
+```sh
+python bench/extension.py
+python bench/extension.py --confirm
+python bench/regional.py
+node_modules/.bin/tsx bench/score.ts NI-control
+COMPARE=nominatim node_modules/.bin/tsx bench/score.ts sl-extension
+AREA=1 node_modules/.bin/tsx bench/score.ts sl-extension
+python bench/charging.py /path/to/register.csv
+node_modules/.bin/tsx bench/coverage.ts NW NI HE RP MV HH SN central
+CENTRAL=1 COMPARE=nominatim node_modules/.bin/tsx bench/coverage.ts central
+```

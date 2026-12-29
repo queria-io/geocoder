@@ -1,6 +1,6 @@
 # German geocoder (experimental)
 
-Standalone Worker. Postal locality lookup spans all 16 Länder. House numbers are available only in Berlin, Brandenburg and Baden-Württemberg. A response can be empty. The [benchmark](BENCHMARK.md) separates postal lookup, indexed spelling tests and independent positions.
+Standalone Worker. Postal locality lookup spans all 16 Länder. House numbers cover Berlin, Brandenburg, Baden-Württemberg, Lower Saxony, Rhineland-Palatinate, Mecklenburg-Western Pomerania, Saxony and Hamburg, plus Wesel and Frankfurt am Main. A response can be empty. The [benchmark](BENCHMARK.md) separates postal lookup, indexed spelling tests and independent positions.
 
 ## Build locally
 
@@ -14,6 +14,7 @@ source .venv/bin/activate
 pip install -r requirements.txt
 bash scripts/build.sh
 python bench/sample.py
+python bench/regional.py
 node_modules/.bin/tsx --test bench/test.ts
 node bench/local.mjs full
 ```
@@ -39,3 +40,15 @@ Keep the attribution and URI in each result. Modified projections use WGS84. [Re
 - Geoportal Berlin / Hauskoordinaten Berlin — [DL-DE Zero 2.0](https://www.govdata.de/dl-de/zero-2-0).
 - Datenquelle: LGL, www.lgl-bw.de, [dl-de/by-2-0](https://www.govdata.de/dl-de/by-2-0), Daten geändert.
 - © GeoBasis-DE/LGB, [dl-de/by-2-0](https://www.govdata.de/dl-de/by-2-0), Daten geändert. [Georeferenzierte Adresse](https://geobroker.geobasis-bb.de/gbss.php?MODE=GetProductInformation&PRODUCTID=51600a1d-c7a3-4211-aff8-e94fb7dc166d), cached source archive via OpenAddresses.
+
+Additional attribution for the regional releases is recorded in [sources.json](sources.json). The coordinates are transformed, filtered and indexed. Keep the original URI, attribution and indication of changes with redistributed results.
+
+- Stadt Wesel, Adressverzeichnis, DL-DE Zero 2.0.
+- Stadtvermessungsamt Frankfurt am Main, dl-de/by-2-0, Daten geändert.
+- Quelle: Auszug aus den Geodaten des Landesamtes für Geoinformation und Landesvermessung Niedersachsen, ©2026, CC BY 4.0, Daten geändert. OpenAddresses.
+- ©GeoBasis-DE / LVermGeoRP 2026, dl-de/by-2-0, www.lvermgeo.rlp.de [Daten bearbeitet].
+- GeoSN, dl-de/by-2-0, Daten geändert.
+- Freie und Hansestadt Hamburg, Landesbetrieb Geoinformation und Vermessung (LGV), dl-de/by-2-0, Daten geändert.
+- ©GeoBasis-DE/MV/CC BY 4.0 (Quelle verändert). OpenAddresses.
+
+The extra address_point level indicates an official point without a confirmed position inside a building. NI uses representative points of building geometries. In MV, a cadastral district can be returned with no verified municipality. NW, NI and MV extracts without a persistent identifier use the one-based data row in the pinned source version. Check state_ambiguous on no-code inputs. A single indexed street can still have a namesake elsewhere.

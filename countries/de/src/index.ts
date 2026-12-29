@@ -168,9 +168,11 @@ function engine(env: Env, p: Record<string, unknown>) {
       const q = parse(address);
       if (!q) return result([]);
       if (q.street && q.city) {
-        let points = (
-          await read(["h:" + q.city + ":" + q.street + ":" + q.number])
-        ).filter(
+        const [matches, names] = await Promise.all([
+          read(["h:" + q.city + ":" + q.street + ":" + q.number]),
+          q.zip ? Promise.resolve([]) : byPlace("c:" + q.city),
+        ]);
+        let points = matches.filter(
           (x) =>
             x[7]?.replace(/\s/g, "").toLowerCase() === q.number &&
             (!q.zip || !x[3] || x[3] === q.zip),
@@ -182,14 +184,20 @@ function engine(env: Env, p: Record<string, unknown>) {
             (x) => x[3] === q.zip || areas.some((a) => a[0] === x[0]),
           );
         }
-        if (points.length)
-          return result(
+        if (points.length) {
+          const answer = result(
             points.sort(
               (a, b) =>
                 String(a[8]).localeCompare(String(b[8])) ||
                 a[1].localeCompare(b[1]),
             ),
           );
+          // A single indexed address does not rule out a namesake in another state.
+          if (!q.zip && names.some((x) => x[0] !== points[0][0])) {
+            return { ...answer, ambiguous: true, state_ambiguous: true };
+          }
+          return answer;
+        }
       }
       if (q.hasLine && p.fallback !== "area") return result([]);
       const places = await byPlace(q.zip ? "p:" + q.zip : "c:" + q.city);

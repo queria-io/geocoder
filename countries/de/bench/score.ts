@@ -29,6 +29,8 @@ function query(r: any) {
     .filter(Boolean)
     .join(" ");
 }
+let stateAmbiguous = 0,
+  wrongFlagged = 0;
 const ids = [];
 const near = [0, 0, 0];
 const system = process.env.COMPARE;
@@ -75,6 +77,12 @@ for (const group of chunks<any>(data, 25)) {
     site += Number(hit.match_level === "house_number");
     point += Number(hit.coordinates_level === "building");
     wrong += Number(Boolean(hit.codes.state) && hit.codes.state !== r.state);
+    stateAmbiguous += Number(!!results[i].state_ambiguous);
+    wrongFlagged += Number(
+      !!results[i].state_ambiguous &&
+        !!hit.codes.state &&
+        hit.codes.state !== r.state,
+    );
     municipality += Number(
       hit.municipality === r.municipality && hit.codes.state === r.state,
     );
@@ -110,6 +118,8 @@ console.log(
     interpolation: system === "nominatim" ? null : 0,
     municipalityLabel: rate(municipality),
     wrongState: rate(wrong),
+    stateAmbiguous: rate(stateAmbiguous),
+    wrongFlagged: rate(wrongFlagged),
     within100Top135: near.map(rate),
     top135: panel.startsWith("sl-") || system ? null : ranks.map(rate),
     p509095: [0.5, 0.9, 0.95].map((f) => errors[Math.ceil(f * a) - 1] ?? null),
