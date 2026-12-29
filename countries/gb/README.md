@@ -1,17 +1,20 @@
-# Experimental UK postcode Worker
+# Experimental UK forward geocoder
 
-Run a local Great Britain postcode lookup. A unit can represent several addresses. There is no street or premise search. Northern Ireland is outside the source. See [evidence](RESEARCH.md), [design](DESIGN.md) and [evaluation](BENCHMARK.md).
+The Worker searches 25,345 residential property points in the former Copeland district of England and 60,248 numbered listed features across the four UK countries. These are source records. Some properties may appear in both registers. Coverage is selective. For other premises in England, Scotland and Wales it can return a postcode representative point. Northern Ireland has no postcode fallback. See [evidence](RESEARCH.md), [design](DESIGN.md) and [evaluation](BENCHMARK.md).
 
-Use Node 24 and Python 3.12 on Linux. Install the shared Worker dependencies with its frozen pnpm lockfile. From this directory run
+Use Node 24, Python 3.12 and GDAL with ogr2ogr on Linux. Install the shared Worker dependencies with its frozen pnpm lockfile. From this directory run
 
 ```sh
 npm ci
-python -m pip install duckdb==2.0.1
+python -m pip install duckdb==2.0.1 pyproj==3.8.0
 bash scripts/snapshot.sh
 npm test
 ../../worker/node_modules/.bin/tsc -p .
 python bench/panel.py
 node --import tsx bench/panel.mjs
+node --import tsx bench/designations.mjs
+node --import tsx bench/roundtrip.mjs
+node --import tsx bench/register.mjs
 node bench/worker.mjs
 ```
 
@@ -19,10 +22,29 @@ The snapshot command accepts a local ZIP path. Otherwise it downloads [Open Post
 
 Keep .cache private. Each area has a Parquet and digest. UNASSIGNED holds missing area labels. The source table retains terminated records. Verify the live counts in .cache/coverage.csv. Rebuild the generated client and metadata with the index. Use an isolated INDEX binding with public/data mirrored at gb/data. Never point at another snapshot.
 
-Use GET /v1/forward with address, POST /v1/forward/batch with a JSON addresses array (1–25), GET /v1/reverse with latitude and longitude, or GET /v1/autocomplete with a postcode prefix in address and optional limit (1–20). Pass include=codes for the unit. The source has no council code. A missing postcode yields an empty list.
+Use GET /v1/forward with address, POST /v1/forward/batch with a JSON addresses array (1–25), GET /v1/reverse with latitude and longitude, or GET /v1/autocomplete with a postcode prefix in address and optional limit (1–20). Pass include=codes for the unit. The source has no council code. For forward search, use a primary number and street followed by comma-separated locality fields and a unit postcode. Without a code use a number and street, a comma and one exact locality where the source provides one. Northern Ireland supports only this second form. A BT code alone is unsupported. Reverse and autocomplete currently return postal units only. The 25-row batch bound limits concurrent reads and result growth.
+
+The designation build uses the pinned files in scripts/listings.py. Preserve the original files privately under .cache/designations. For a source that has refused access, stop requests and use a previously reviewed archive. A changed file stops the build. Review the new license, retrieval date, counts, digests and attribution before repinning. Propagate both source and postcode_source when displaying a result. Never publish the local test configuration without an authentication binding.
 
 Derived from the ONS Postcode Directory under the [published terms](https://www.ons.gov.uk/methodology/geography/licences). Include these acknowledgments with results for the 2026 snapshot.
 
 - Contains OS data © Crown copyright and database right 2026
 - Contains Royal Mail data © Royal Mail copyright and database right 2026
 - Contains National Statistics data © Crown copyright and database right 2026
+
+## Property points
+
+Contains public sector information licensed under the [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/). Copeland Borough Council. The council register was last edited in April 2023. The property identifier follows LLPG/ in source.record. The coordinates_level value property means a council property point. No positional accuracy or present occupancy is implied.
+
+## Listed feature acknowledgments
+
+- © Historic England 2026. Contains Ordnance Survey data © Crown copyright and database right 2026. The Historic England GIS Data contained in this material was obtained on 2026-12-29. The most publicly available up to date Historic England GIS Data can be obtained from HistoricEngland.org.uk.
+- Contains Historic Environment Scotland and Ordnance Survey data © Historic Environment Scotland - Scottish Charity No. SC045925 © Crown copyright and database right 2026
+- Designated Historic Asset GIS Data, The Welsh Historic Environment Service (Cadw), 2026-12-29, licensed under the [Open Government Licence](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/).
+- Contains public sector information licensed under the [Open Government Licence v2.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/2/). Department for Communities, Northern Ireland via OpenDataNI.
+
+## Local release checks
+
+Bundle with `node_modules/.bin/esbuild src/index.ts --bundle --format=esm --platform=browser --outfile=.cache/worker.mjs`. Run `node bench/r2.mjs` after generating the panel. For private address performance runs supply GB_DEV_PANEL as a path to a development JSONL file with at least 3,000 addresses. The performance harness checks request order and response shape for these inputs. Grade coordinates separately.
+
+Rebuild from the same archives and compare every manifest, SST and index digest. Stage under an isolated versioned prefix, verify ranged reads and bind the matching Worker bundle and metadata together. Preserve the previous complete set for rollback. Do not use a remote bucket in the local tests. Before any public release, resolve the source vintage, access terms, production authentication, real storage performance and address coverage gaps described above.

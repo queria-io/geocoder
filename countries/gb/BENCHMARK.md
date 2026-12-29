@@ -1,6 +1,6 @@
 # UK benchmark protocol
 
-No independent sample has been accepted. No national score or comparison is available.
+The initial postcode baseline below predates the local application-site evaluations at the end of this document. No national accuracy score is available.
 
 Keep all data under .cache. Audit source rights, survey method, coordinate precision, observation date and upstream lineage against the index first. Reject geocoded, ambiguous and shared-source references. Use stable string IDs, globally consistent building, parcel and canonicalAddress keys, and set independenceReviewed only after manual review. Run python bench/split.py .cache/input.jsonl .cache/split once. Keep confirmation data sealed until code, source hashes and indexes are frozen. Connected components are assigned by SHA-256 modulo five with seed gb-v1.
 
@@ -60,3 +60,55 @@ All 3,300 responses at row level matched, including the 300 units repeated acros
 ## Full exact-index audit
 
 Run `python bench/audit.py PATH_TO_PARTITIONS` followed by `node --import tsx bench/audit.mjs`. This reads the original area Parquet files independently of the index projection, then calls SDB in ordered groups of 512. All 1,744,035 eligible postcodes parsed and returned matching country, coordinates, quality, member and record on December 29, 2026. A separate clean download also reproduced the release receipt. This test checks index fidelity only.
+
+## Application-site evaluation on December 29, 2026
+
+These are local, historical application-site tests. The targets are council polygons, independent of our address registers at record level. We cannot rule out shared base mapping or use of council data by external comparators. No comparator predictions were used to select targets. A small planning site can describe a garden or an extension. The result measures distance to the site centroid. It does not measure entrance accuracy.
+
+- Source: City of Bradford Metropolitan District Council, [householder applications](https://www.arcgis.com/home/item.html?id=eeb3ad1f520a45eea580506c8f097f3f). 30,079 records yielded 18,198 sites.
+- [Nottingham City Council](https://www.arcgis.com/home/item.html?id=e86eb8d8fe7043818e0672d4aa13b149). Contains OS data © Crown copyright and database right 2026. 6,332 Q21 applications yielded 3,999 sites.
+- [Bristol City Council](https://www.arcgis.com/home/item.html?id=3d58faee1240476380d30b8276142f86). 7,456 applications ending in /H yielded 5,932 sites. Report separately because residential type and boundary accuracy are uncertain.
+
+Contains public sector information licensed under the Open Government Licence v3.0. Retain single numbers with postcodes. Require a valid single ring of 30 to 1,200 square metres in British National Grid, containing its centroid with all vertices within 30 m. This limits geometric extent only. Select one application per normalized number, street and postcode. Group positive-area overlaps before splitting within each city. Flats, named properties, rural households and non-applicants are poorly represented or absent.
+
+Bradford development had 14,542 cases. Revision 0caac64 answered 14,538 with only a postcode. Version 1675daa found five house numbers. Four were closer and the fifth tied by rounded distance. The fraction within 25 m moved from 27.507% to 27.527%. On 3,656 confirmation cases the two versions produced identical scored outputs and no number matches. The later Copeland data covers a different area. Repeating Bradford is a regression check. Nottingham and Bristol were reserved separately.
+
+Run the local Worker via `node --import tsx bench/sites.mjs INPUT > OUTPUT` and use the report command above. Remove only the final postcode for the second pass. Compare pgeocode 0.5.0 with the supplied postcode field using [GeoNames](https://www.geonames.org/) GB data under CC BY 4.0. It resolves outward districts and cannot parse the full address. Nominatim 5.3.3 used the same full strings in Bradford with the default import, PostgreSQL 17, PostGIS 3.5 and the West Yorkshire extract from [Geofabrik](https://download.geofabrik.de/europe/united-kingdom/england/west-yorkshire.html), © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) under ODbL. Local comparison only. Import used three threads and no extra postcode files. Search requested five hits. A reported number match means a matching primary number on the first result. It does not certify the street, building or unit.
+
+|Bradford confirmation|Answers|Same first number|Median / p95 m|Within 100 m|Over 1 km|
+|---|---:|---:|---:|---:|---:|
+|1675daa|3,656|0|41 / 118|91.90%|0%|
+|Nominatim|3,126|221|53 / 446|62.94%|2.43%|
+|pgeocode|3,656|0|1,646 / 4,861|0.22%|75.74%|
+|1675daa without postcode|0|0|undefined|0%|0%|
+|Nominatim without postcode|3,126|222|54 / 655|61.21%|3.15%|
+
+Thresholds use all 3,656 rows. Quantiles use answers only. A zero error count from an abstaining method does not imply accuracy. With postcodes the Worker was closer on 1,941 common answers, Nominatim on 1,145 and 40 tied. Of 221 Nominatim number matches, 202 were within 25 m and 14 exceeded 1 km. Its top-five coverage within 100 m was 68.38%. A district or unit centroid lacks the house evidence of an explicit address point. Neither distance nor coverage alone demonstrates leadership.
+
+For [December 2025 ONS generalized council boundaries](https://www.arcgis.com/home/item.html?id=54b2a8f849f743aea669488cab415c8f), exclude references outside the expected district or within 100 m of its edge. Count an answer inside the district as correct. Among 3,613 eligible Bradford sites the Worker returned 3,613 inside, Nominatim 3,100 inside and 513 misses, and pgeocode 3,402 inside with 211 outside. All 211 outside pgeocode results are within 100 m of the generalized edge. Boundary simplification can affect this finding. This is a test of containment in one council per panel.
+
+### Register integrity, revision 92f699a
+
+Every one of 85,593 input records could be read from SDB with the expected source reference and coordinates. All 49,126 entries with locality labels passed the key parser round trip. A separate full test sent the 25,345 Copeland primary numbers and streets in lower case with the source town and no postcode through the local batch handler. Each yielded one number-level result with matching coordinates. This closed-world test measures lookup and serialization. It cannot establish independent residential accuracy in Copeland.
+
+### Forward latency with street text
+
+Local workerd and emulated R2, revision 92f699a. Use GB_DEV_PANEL with the Bradford development rows in the order of split.py. Take the first 3,000, then visit index (row × 1009) modulo 3,000. The first 300 repeat in the batch tests. Include the first request and check response shape and order. Timing covers local dispatch through JSON decoding.
+
+|Rows per request|Requests|First ms|p50 / p95 / p99 ms|Mean process CPU ms|
+|---|---:|---:|---|---:|
+|1|300|40.95|7.26 / 23.14 / 29.08|8.10|
+|25|120|112.01|123.84 / 281.75 / 455.65|145.00|
+
+The process also hosts storage emulation. These figures do not establish production isolate CPU or memory compliance. No external network delay was simulated.
+
+### Two additional city panels after the register change
+
+Confirmation inputs for 92f699a included the following cases outside the gazetteer district. The percentage within 100 m uses all cases. Every query with a postcode returned an answer for both methods. Without postcodes the Worker returned no candidates. No regional Nominatim extract for these two cities was used.
+
+|City|Cases|Number hits|Median / p95 m|Within 100 m|Over 1 km|Council inside / eligible|
+|---|---:|---:|---:|---:|---:|---:|
+|Nottingham|787|2|47 / 148|84.88%|0%|744 / 745|
+|Bristol|1,200|2|36 / 97|95.75%|0%|1,162 / 1,162|
+
+The pgeocode district baseline was within 100 m for 0% and 0.17% respectively, with medians of 2,019 m and 1,535 m. For each of the four house-number results the returned feature was within 25 m. Querying only the corresponding postal unit increased rounded distance in three cases and tied in one. The sample of four does not support extrapolation. These results leave large gaps in ordinary housing coverage and in searches without postcodes.

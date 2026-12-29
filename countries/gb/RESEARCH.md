@@ -21,7 +21,7 @@ Preserve sub-building, building name, number including suffix or range, dependen
 
 ## Implementation review
 
-These are code observations. No comparator was run. Keep comparator data, caches and predictions outside build inputs.
+These are code observations. See BENCHMARK.md for the subsequent local runs. Keep comparator data, caches and predictions outside build inputs.
 
 |Reference|Mechanism and limits|
 |---|---|
@@ -39,3 +39,22 @@ Compare on identical inputs, including postcode deletion, with local services an
 [Open Postcode Geo](https://www.getthedata.com/open-postcode-geo) redistributes ONS directory fields with postal components. Its ZIP includes a license file. Northern Ireland requires separate commercial rights. Restrict ingestion to the three named countries in Great Britain. The directory quality scale differs from Code-Point Open. Values 1 and 2 locate the building nearest the mean of matched addresses, with visual assessment for 2. Value 3 is approximate to 50 m. Lower quality, sector means and expired entries cannot support this lookup. Do not use the directory as independent truth for Code-Point Open or vice versa.
 
 The MIT [postcode](https://www.npmjs.com/package/postcode/v/5.1.0) library searches free text with a case-insensitive pattern. Its match function can extract multiple hits and accepts arbitrary final letters. Evaluate first-hit extraction separately from the decision to return a coordinate.
+
+## Numbered listed features
+
+Reviewed December 29, 2026. Each feature can mark one part of a wider designation. Use the point for locating the feature only. No source establishes an entrance, cadastral extent or mail delivery point.
+
+|Area|Source and reuse evidence|Selected rows|
+|---|---|---:|
+|England|[Planning Data](https://www.planning.data.gov.uk/dataset/listed-building), Historic England, OGL 3.0. Active authoritative entries with point geometry.|36,467|
+|Scotland|[Historic Environment Scotland](https://portal.historicenvironment.scot/apex/f?p=PORTAL:downloads:::::DATASET:LB), OGL as specified in Listed_Buildings.txt. Digitized on OS MasterMap with stated precision within 10 m or better.|18,030|
+|Wales|[Cadw](https://datamap.gov.wales/layers/inspire-wg:Cadw_ListedBuildings), OGL 3.0. Domestic, designated, one point only. Some single points still represent a group.|2,618|
+|Northern Ireland|[DfC register](https://www.data.gov.uk/dataset/e5354413-a97c-4f1b-92e5-cebf0ca824b5/listed-buildings-northern-ireland), [OGL 2.0 distribution](https://www.arcgis.com/home/item.html?id=073026f2b3e64c3d9bcddd5b6ccb15fb). Retain grades A, B+, B, B1 and B2. Use the first address line and the following locality line only. Exclude BT codes.|3,133|
+
+The Northern Ireland digest covers the eight JSON responses concatenated in ascending offset order. The other digests cover individual upstream files. Scottish references pair DES_REF with ENT_REF. Northern Ireland references pair HB_ref with the release-specific OBJECTID. These sources are independent of the council application table used in evaluation. Shared national base mapping may introduce correlated spatial errors.
+
+## Residential gazetteer
+
+[Copeland Borough Council](https://www.arcgis.com/home/item.html?id=31facb17eb3a439f9ac93ae6106018e3) describes its local land and property gazetteer as council-maintained data supplied to GeoPlace. The distribution explicitly grants OGL 3.0. Retrieved December 29, 2026. Last layer edit April 13, 2023. Obtain only the council fields in scripts/listings.py. Never use postal_address or postcode from this register.
+
+The 15 pages contain 28,283 records with logical status 1 for the property and identifier, state 2 and a primary number. Require a unique UPRN within that selection, dwelling classification RD, RD02, RD03 or RD04, a single number, no secondary address, a street and a street town. Project eastings and northings from EPSG:27700. Exact parsing retains 25,345 records across 49 street town labels. The release digest covers raw pages in offset order. Do not use this source for independent validation.
