@@ -31,7 +31,11 @@ export function comparison(system: string, panel: string) {
       countrycodes: "de",
       q: address,
     });
-    const port = process.env.CENTRAL ? 18082 : 18081;
+    const port = panel.startsWith("front-")
+      ? 18083
+      : process.env.CENTRAL
+        ? 18082
+        : 18081;
     const res = await fetch("http://127.0.0.1:" + port + "/search?" + q);
     if (!res.ok) throw Error("Local comparator failed " + res.status);
     const items = await res.json();

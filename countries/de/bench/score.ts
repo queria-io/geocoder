@@ -19,6 +19,9 @@ function query(r: any) {
   const street =
     mode === "abbr" ? r.street.replace(/straße$/i, "str.") : r.street;
   const zip = mode === "nozip" ? "" : (r.plz ?? "");
+  if (mode === "district")
+    return street + " " + r.number + ", " + r.municipality + "-" + r.district;
+  if (mode === "first") return r.number + " " + street + ", " + r.municipality;
   return [
     street,
     r.number + ",",
@@ -121,7 +124,10 @@ console.log(
     stateAmbiguous: rate(stateAmbiguous),
     wrongFlagged: rate(wrongFlagged),
     within100Top135: near.map(rate),
-    top135: panel.startsWith("sl-") || system ? null : ranks.map(rate),
+    top135:
+      panel.startsWith("sl-") || panel.startsWith("front-") || system
+        ? null
+        : ranks.map(rate),
     p509095: [0.5, 0.9, 0.95].map((f) => errors[Math.ceil(f * a) - 1] ?? null),
     within: Object.fromEntries(
       [10, 25, 50, 100, 250].map((d) => [
