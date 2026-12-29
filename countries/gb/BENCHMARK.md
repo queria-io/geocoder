@@ -112,3 +112,17 @@ Confirmation inputs for 92f699a included the following cases outside the gazette
 |Bristol|1,200|2|36 / 97|95.75%|0%|1,162 / 1,162|
 
 The pgeocode district baseline was within 100 m for 0% and 0.17% respectively, with medians of 2,019 m and 1,535 m. For each of the four house-number results the returned feature was within 25 m. Querying only the corresponding postal unit increased rounded distance in three cases and tied in one. The sample of four does not support extrapolation. These results leave large gaps in ordinary housing coverage and in searches without postcodes.
+
+## Copeland register expansion, December 29, 2026
+
+Revision 1d99583 passed the full 37,920-record API round trip including codes.uprn and coordinates. Revision 7f34dd8 also verified the 3,863 shorter name lookups and all 98,168 underlying SDB records. These are integrity checks.
+
+A practical linking test used the [conditional planning applications](https://www.arcgis.com/home/item.html?id=75cd9acc01dc44d5a01dc8cbcd72a981) from Copeland Borough Council under OGL 3.0. Take non-null address and UPRN pairs, trim addresses, deduplicate case-insensitively by address and UPRN and submit the full strings in batches of 25. There were 3,700 rows and 2,269 pairs. Count only a first-result UPRN equal to the supplied identifier. The previous Worker encoded this value in its source record. A result without an identifier counts as no ID.
+
+|Version|Correct|Different ID|No ID|Correct / all|Correct / IDs returned|
+|---|---:|---:|---:|---:|---:|
+|864b697|309|5|1,955|13.62%|98.41%|
+|1d99583|456|13|1,800|20.10%|97.23%|
+|7f34dd8|583|24|1,662|25.69%|96.05%|
+
+Both datasets are maintained by the same council and may share records. The planning table was used during development of the shorter name route. It was never imported into the index. Sixty-six input labels have multiple target identifiers. A different ID is a mismatch against that record, even if another record shares the label. The extra coverage comes with more mismatches. Use the evidence field to exclude short-name matches where appropriate. These figures measure local record linkage only.

@@ -23,3 +23,9 @@ With a valid postal unit, fetch the postal and designation keys concurrently. Re
 A designation can cover an entire complex. A property point represents a register entry. Neither identifies an entrance. An individual result includes a source record, its release digest and attribution. For postcode-assisted results retain both sources. Do not infer number ranges or interpolate. Version 1675daa uses five SDB files totaling 91,021,663 bytes.
 
 Revision 92f699a extends the same two tables to 85,593 numbered records. The 25,345 additional records add 974,204 bytes to the preceding snapshot. Total size is 91,995,867 bytes. The five files include the manifest. Of the numbered records, 49,126 have a locality label. Multiple candidates can share a locality and key. A label does not guarantee unique resolution.
+
+## Expanded register
+
+The property export keeps one row per accepted UPRN without lookup aliases. The SDB projection adds 3,863 secondary keys for multi-word building names that are unique with the street town among all 38,259 input records. Exclude properties with a primary number or secondary label from that shorter lookup. Keep unit labels and building names separated by commas for the full lookup. A number is never interpolated. Treat a property point shared by several units as a property-level location.
+
+Keys beginning with Q encode the complete compound label. Keys beginning with N include both the building name and town. Neither route can omit the town. The original numbered route can use the postcode proximity check. Each source label remains inspectable on the result. The final five-file index occupies 92,627,091 bytes.

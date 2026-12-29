@@ -1,6 +1,6 @@
 # Experimental UK forward geocoder
 
-The Worker searches 25,345 residential property points in the former Copeland district of England and 60,248 numbered listed features across the four UK countries. These are source records. Some properties may appear in both registers. Coverage is selective. For other premises in England, Scotland and Wales it can return a postcode representative point. Northern Ireland has no postcode fallback. See [evidence](RESEARCH.md), [design](DESIGN.md) and [evaluation](BENCHMARK.md).
+The Worker searches 37,920 residential and non-residential property points in the former Copeland district of England and 60,248 numbered listed features across the four UK countries. These are source records. Some properties may appear in both registers. Coverage is selective. For other premises in England, Scotland and Wales it can return a postcode representative point. Northern Ireland has no postcode fallback. See [evidence](RESEARCH.md), [design](DESIGN.md) and [evaluation](BENCHMARK.md).
 
 Use Node 24, Python 3.12 and GDAL with ogr2ogr on Linux. Install the shared Worker dependencies with its frozen pnpm lockfile. From this directory run
 
@@ -15,6 +15,7 @@ node --import tsx bench/panel.mjs
 node --import tsx bench/designations.mjs
 node --import tsx bench/roundtrip.mjs
 node --import tsx bench/register.mjs
+node --import tsx bench/register.mjs --names
 node bench/worker.mjs
 ```
 
@@ -34,7 +35,9 @@ Derived from the ONS Postcode Directory under the [published terms](https://www.
 
 ## Property points
 
-Contains public sector information licensed under the [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/). Copeland Borough Council. The council register was last edited in April 2023. The property identifier follows LLPG/ in source.record. The coordinates_level value property means a council property point. No positional accuracy or present occupancy is implied.
+Contains public sector information licensed under the [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/). Copeland Borough Council. The council register was last edited in April 2023. The property identifier follows LLPG/ in source.record. With include=codes, codes.uprn returns it as a string for register hits. A postcode or a listed feature alone cannot supply a UPRN.
+
+For named properties or units, use the complete comma-separated council label followed by the street town. The Worker also accepts an unambiguous multi-word building name followed by its street town on the selected snapshot. Examples with fictional labels are `Flat 2, Orchard House, Example Road, Sampleton` and `Orchard House, Sampleton`. The match_level value premise denotes a register label. The evidence value register_name_locality identifies the shorter, less specific route. It does not establish nationwide uniqueness. Treat these as candidates and check the source before linking records. The coordinates_level value property means a council property point. No positional accuracy or present occupancy is implied.
 
 ## Listed feature acknowledgments
 
