@@ -74,3 +74,73 @@ The same Vermont development inputs scored again after processing all 14 countie
 |Balanced|No|434/500|307|122/153|110|206|106|
 |State|Yes|500/500|499|160/160|0|498|1|
 |State|No|425/500|292|131/160|119|202|114|
+
+## Independent results on December 29, 2026 JST
+
+The evaluation used code revision 64f9ccb and the 107 index manifests described above. The population panel drew from 47 states or equivalents in the check split. The balanced panel covered 27. Small regional samples cannot estimate performance in all counties. Facility coverage differs from the distribution of US households.
+
+|Split and panel|Answers|House number|Place correct|Median m|Within 100 m|Over 1 km|
+|---|---:|---:|---:|---:|---:|---:|
+|Development, population|496/500|244/500|213/290|732|110/500|225/496|
+|Check, population|491/500|246/500|239/306|556|129/500|213/491|
+|Development, balanced|492/498|136/498|161/246|2886|84/498|319/492|
+|Check, balanced|491/498|141/498|162/253|2460|78/498|310/491|
+
+The population check answered 98.2% of requests. A primary number was supported for 49.2%, including 138 point matches and 108 interpolations. Place accuracy was 78.1% where defined. Of all requests, 25.8% were within 100 m. Of returned coordinates, 43.4% were farther than 1 km. Of those 213 large errors, 175 came from a ZCTA point, 21 from a street, 9 from interpolation, 5 from an address point and 3 from a place. Coverage alone therefore gives little information about suitability for precise positioning.
+
+|Form in population check|House number|Place correct|Median m|Within 100 m|Over 1 km, count|
+|---|---:|---:|---:|---:|---:|
+|Numbered|234/351|197/233|217|121/351|101|
+|Route|12/57|13/23|5210|4/57|45|
+|Other|0/92|29/50|3453|4/92|67|
+
+For precision-sensitive use, inspect both levels and ambiguity before accepting a coordinate. Missing local points, routes with multiple names, facility entrances away from roads and incomplete physical addresses all require further evaluation. No claim of nationwide accuracy equivalence follows from this experiment.
+
+[Aggregate scores by state, pattern and coordinate level](bench/results/2026-12-29.csv) give counts and the median in meters. The rows for a single panel group the same observations several ways. Never sum different grouping columns or combine the independent, variant and omission panels.
+
+## Local profiles on December 29, 2026 JST
+
+The following commands ran at 64f9ccb using the national incremental layout. The 100 ms run used the first 20 records of the population development panel after an initial request, then a batch of the first 25. Three fresh starts returned HTTP 200 throughout. CPU figures are process deltas from Linux clock ticks, including workerd overhead. They are unsuitable for billing estimates.
+
+```sh
+for port in 8831 8832 8833; do
+  PORT=$port PROFILE=.cache/facilities-dev-population.json node bench/local.mjs us 100
+done
+PORT=8834 SINGLES=500 PROFILE=.cache/facilities-dev-population.json node bench/local.mjs us 0
+node bench/local.mjs jp 100
+```
+
+|Run|Cold ms|Single median ms|Single p95 ms|Mean reads|Mean bytes|Mean process CPU ms|Batch ms|Batch process CPU ms|
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+|1|535|327.5|493|9.15|218307|32.0|2034|660|
+|2|397|330.5|553|9.15|218307|48.5|2034|610|
+|3|388|335.0|517|9.15|218307|47.5|1889|500|
+|500 singles, zero added delay|86|20|41|9.11|240185|20.04|328|330|
+
+The longer run sampled a maximum used JS heap of 78,209,040 bytes. Whole-process resident high-water mark was 297,436 KiB. These measure different scopes. Neither proves compliance with the isolate limit. The Japan fixture read took 644 ms initially and 209.5 ms at the median of 20 subsequent reads. The national Japanese evaluation input and index were unavailable for a matched comparison. This report excludes hosted performance.
+
+The stress panel selected the 25 largest transfers from the 500 development singles, then repeated the profile with 100 ms delay per read. The batch made 276 reads of 9,487,192 bytes in total and took 2,546 ms, including 820 ms of workerd process CPU. The maximum sampled JS heap across that run was 41,644,512 bytes. The single-request profile and the batch share a warm process. Repeat measurements in the actual delivery environment before setting service limits.
+
+## Diagnostic check panels
+
+Use the following commands to draw variants in a separate workspace or save the national panels before selecting Vermont. Use the same scoring command and port setup described above, with variants-check in place of facilities-dev. Do not submit source variants to external services.
+
+```sh
+python bench/variants.py $(ls .cache/points | cut -d= -f2)
+python bench/sample.py variants check
+# Score both national panels before resampling.
+python bench/sample.py variants check VT
+```
+
+The national variant sample starts with 2,000 records per available NAD region, including the Virgin Islands where place scoring is unavailable. The population draw uses only regions with weights. Within Vermont the held-out population panel uses all remaining eligible IDs. Counts below refer to the December 29 check split. Omission changes only the search index.
+
+|Panel|Answers|Numbers|Place|Median m|Within 100 m|Over 1 km|
+|---|---:|---:|---:|---:|---:|---:|
+|Variants, population|500/500|497/500|352/354|0|490/500|3/500|
+|Variants, balanced|500/500|498/500|355/360|0|482/500|7/500|
+|Vermont, population|412/412|412/412|134/134|0|412/412|0/412|
+|Vermont, balanced|368/368|368/368|120/120|0|368/368|0/368|
+|Vermont omitted, population|366/412|261/412|111/134|103|180/412|88/366|
+|Vermont omitted, balanced|332/368|242/368|100/120|97|170/368|74/332|
+
+The gap between the independent and source-variant panels is substantial. Source variants primarily test recognition of known records. Omission tests interpolation in a single state. Neither diagnostic substitutes for independent facility measurements.
