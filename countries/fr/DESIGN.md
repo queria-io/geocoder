@@ -1,0 +1,5 @@
+# France
+
+Each department contributes postal code and normalized way keys to one national SSTable. Group the number observations in each way record so a request reads one street. Postal boundaries cross departments. A commune-name directory maps exact locality suffixes to postal codes when missing. Include old names, postal delivery names and municipal arrondissements. Use exact number plus suffix, then report a street centroid when the number is absent. Keep ties. No linear interpolation without a surveyed road segment. Averages can leave the street.
+
+The build lowercases, removes accents, expands ligatures and splits punctuation. The reader expands conventional abbreviations. Keep digits in the street and never equate different suffixes. Prioritize locality agreement and number evidence. Treat post boxes as unlocatable. Use the BAN export date and physical row to disambiguate duplicate identifiers. Estimate 26 million points at 60 bytes each plus way headers before compression. Expect a manifest, directory and leaf on cold reads. Limit build memory and cap query fan-out for the 128 MiB isolate.
