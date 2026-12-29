@@ -29,7 +29,7 @@ The publisher URLs can change in place. Keep .cache/{DE,BE,BW,BB}.zip or provide
 - GET /v1/reverse?latitude=52.52&longitude=13.4 returns nearby indexed points within 600 m. It cannot establish an administrative boundary.
 - GET /v1/autocomplete?input=Ber&limit=5 searches locality prefixes of at least two normalized characters.
 
-Supply limit (1–20, default 1) and include=codes to get state and available postal code. Enter a street, number, comma, optional five-digit postal code and town. Use fallback=area on forward or in the batch body only if a postal locality point is useful when the number fails. Even an exact postal lookup may be kilometres from the site. The BW source has no postal codes, so it cannot verify this component. The service does not match people, units or PO boxes. Check ambiguous and candidate_count before accepting the first result.
+Supply limit (1–20, default 1) and include=codes to get state and available postal code. Enter a street, number, comma, optional five-digit postal code and town. Use fallback=area on forward or in the batch body only if a postal locality point is useful when the number fails. Even an exact postal lookup may be kilometres from the site. The BW source has no postal codes. For such points an input code must support the state, but the code itself remains unverified. Without a code, even a matching street and number may be in another state. With area fallback, a unique postal entry can return match_level=postal_code and locality_matched=false. Ambiguous cross-state localities after a failed street search can return alternatives with no selected result. The service does not match people, units or PO boxes. Check ambiguous and candidate_count before accepting the first result.
 
 ## Source notices
 
