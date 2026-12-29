@@ -120,3 +120,18 @@ test("a dwelling can refine an estimate without changing the match or its source
     assert.equal(unchanged.evidence.support, undefined);
   }
 });
+
+test("a parcel can match a house number without claiming a building location", () => {
+  const match = result({
+    ...side("OC:fixture"),
+    kind: "address",
+    pointLevel: "parcel",
+    pointSource: "Oakland County, Michigan",
+    placement: "Parcel center",
+  }, false);
+  assert.equal(match.match_level, "house_number");
+  assert.equal(match.coordinates_level, "parcel");
+  assert.equal(match.evidence.source, "Oakland County, Michigan");
+  assert.equal(match.evidence.id, "OC:fixture");
+  assert.equal(result({ ...side("test"), kind: "address" }, false).evidence.source, "NAD");
+});

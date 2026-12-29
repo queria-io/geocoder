@@ -19,6 +19,10 @@ if "ROAD_CODES" in os.environ:
 points = list((root / "points" / ("st=" + st)).glob("*.parquet"))
 if st == "CA" and (root / "la.parquet").exists():
     points.append(root / "la.parquet")
+if os.getenv("RURAL_COUNTIES") and os.getenv("OAKLAND_PARCELS") == "1":
+    if st != "MI" or "26125" not in os.environ["RURAL_COUNTIES"].split(","):
+        raise ValueError("Oakland parcels require a Michigan pilot including county 26125")
+    points.append(root / "oakland.parquet")
 if os.getenv("HOLDOUT") == st or os.getenv("OMIT_POINTS"):
     points = []
 for table, paths, schema in [

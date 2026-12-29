@@ -17,7 +17,7 @@ const bucket: Bucket = {
   async get(path, options) {
     const file =
       process.env.RURAL_REGION && path.startsWith(process.env.RURAL_REGION + "/")
-        ? "public/rural/" + path
+        ? (process.env.RURAL_ROOT ?? "public/rural") + "/" + path
         : process.env.CATALOG && path.startsWith("US/")
           ? process.env.CATALOG + "/" + path
           : root + path;

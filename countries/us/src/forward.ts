@@ -22,6 +22,8 @@ export type Row = {
   house?: string;
   provider?: string;
   placement?: string;
+  pointLevel?: "parcel";
+  pointSource?: string;
   strategy?: string;
   prefix?: string;
   urb?: string;
@@ -98,12 +100,10 @@ export function result(r: Row, codes: boolean) {
     latitude: adjusted?.latitude ?? r.lat,
     longitude: adjusted?.longitude ?? r.lng,
     match_level: point || range ? "house_number" : r.kind,
-    coordinates_level: range ? "interpolated" : r.kind,
+    coordinates_level: range ? "interpolated" : (r.pointLevel ?? r.kind),
     evidence: {
       source: point
-        ? r.id.startsWith("LA:")
-          ? "LA County eGIS"
-          : "NAD"
+        ? (r.pointSource ?? (r.id.startsWith("LA:") ? "LA County eGIS" : "NAD"))
         : range || r.kind === "street" || r.kind === "intersection"
           ? "ADDRFEAT"
           : "Gazetteer",

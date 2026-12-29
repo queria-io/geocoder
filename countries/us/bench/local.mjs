@@ -16,7 +16,7 @@ const jp = process.argv[2] === "jp";
 const lag = Number(process.argv[3] ?? 100);
 const root = jp ? "../../worker/test/fixture-index" : "public/sdb";
 const override = jp ? undefined : (process.env.RURAL_REGION ?? process.env.HOLDOUT);
-const overrideRoot = process.env.RURAL_REGION ? "public/rural" : "public/withheld";
+const overrideRoot = process.env.RURAL_REGION ? (process.env.RURAL_ROOT ?? "public/rural") : "public/withheld";
 const regions = jp
   ? undefined
   : (process.env.REGIONS ??
