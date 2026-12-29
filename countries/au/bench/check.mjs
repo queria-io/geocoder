@@ -1,0 +1,22 @@
+import assert from "node:assert/strict";
+import {keys,forward,reverse} from "../src/match.mjs";
+import {score} from "./score.mjs";
+
+const row = {address:"7/10 EXAMPLE STREET TEST NT 0800",region:"NT",postcode:"0800",
+  latitude:-30,longitude:140,id:"a",principal:true};
+const read = async ks => [row].filter(r=>keys(r).some(k=>ks.includes(k)));
+for (const [s,want] of [
+  ["UNIT 7 10 EXAMPLE ST TEST NT 0800",1],["7/10 EXAMPLE STREET TEST",1],
+  ["7/10 EXAMPLE ST TEST NSW",0],["7/10 EXAMPLE ST TEST NT 0900",0],
+  ["PO BOX 7 TEST",0],["8/10 EXAMPLE ST TEST",0]
+]) assert.equal((await forward(read,s)).results.length,want);
+assert.equal((await reverse(read,-30,140)).results.length,1);
+assert.equal((await reverse(read,-31,140)).results.length,0);
+assert.equal((await forward(read,"7/10 EXAMPLE ST TE",5,false,true)).results.length,1);
+const truth = {...row,lga:"x"};
+const far = {...truth,latitude:-31,lga:"y"};
+const report = score([{truth,results:[]},{truth,results:[far,truth]},{truth,results:[truth]}]);
+assert.equal(report.response,2/3);
+assert.equal(report.within[100].answered,0.5);
+assert.equal(report.topWithin100[3].all,2/3);
+assert.equal(score([{truth,results:[]}]).metres[0],null);
