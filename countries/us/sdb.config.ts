@@ -14,7 +14,9 @@ export default defineConfig({
   indexes: { entries: { lookup: exact("k") } },
   host: {
     ...local(
-      (process.env.HOLDOUT ? "./public/withheld/" : "./public/sdb/") +
+      (process.env.RURAL_COUNTIES
+        ? "./public/rural/"
+        : process.env.HOLDOUT ? "./public/withheld/" : "./public/sdb/") +
         (process.env.OUTPUT_REGION ?? process.env.REGION ?? "US") +
         "/data",
     ),

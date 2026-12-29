@@ -16,9 +16,11 @@ const root = "public/sdb/";
 const bucket: Bucket = {
   async get(path, options) {
     const file =
-      process.env.CATALOG && path.startsWith("US/")
-        ? process.env.CATALOG + "/" + path
-        : root + path;
+      process.env.RURAL_REGION && path.startsWith(process.env.RURAL_REGION + "/")
+        ? "public/rural/" + path
+        : process.env.CATALOG && path.startsWith("US/")
+          ? process.env.CATALOG + "/" + path
+          : root + path;
     if (!existsSync(file)) return null;
     return {
       async arrayBuffer() {
@@ -40,7 +42,7 @@ const [version, split, ...panels] = process.argv.slice(2);
 const db = await openAreas(bucket);
 for (const panel of panels) {
   const regions = readdirSync(root).filter((r) => existsSync(root + r + "/data/manifest.json"));
-  const lookup = store(bucket, regions.join(","));
+  const lookup = store(bucket, regions.filter((r) => r !== "R" + process.env.RURAL_REGION).join(","));
   const read: typeof lookup = ["apt", "borough"].includes(panel)
     ? (region, keys) =>
         lookup(

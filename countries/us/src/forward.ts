@@ -29,6 +29,7 @@ export type Row = {
   b: number;
   parity: string;
   line: [number, number][];
+  roofs?: [number, number, number, string][];
 };
 export function interpolate(row: Row, n: number, setback: number | "roof" = 0) {
   const { a, b, line } = row;
@@ -59,15 +60,43 @@ export function interpolate(row: Row, n: number, setback: number | "roof" = 0) {
   }
   return { lng: line.at(-1)![0], lat: line.at(-1)![1] };
 }
+// A nearby dwelling is supporting evidence only. Keep the estimate within
+// 100 m of both inputs and never claim an address match to the dwelling.
+function refine(r: Row) {
+  if (r.kind !== "range" || !r.roofs?.length || !["E", "O"].includes(r.parity)) return;
+  let best = 200;
+  let roof;
+  for (const item of r.roofs) {
+    const d = distanceM(r.lat, r.lng, item[1], item[0]);
+    if (d < best) {
+      best = d;
+      roof = item;
+    }
+  }
+  if (!roof) return;
+  return {
+    latitude: (r.lat + roof[1]) / 2,
+    longitude: (r.lng + roof[0]) / 2,
+    support: {
+      source: "USA Structures, ORNL and FEMA Geospatial Response Office",
+      url: "https://www.arcgis.com/home/item.html?id=0ec8512ad21e4bb987d7e848d14e7e24",
+      build_id: roof[2],
+      image_name: roof[3],
+      license: "https://creativecommons.org/licenses/by/4.0/",
+      method: "midpoint_with_interpolated_range",
+    },
+  };
+}
 export function result(r: Row, codes: boolean) {
+  const adjusted = refine(r);
   const range = r.kind === "range",
     point = r.kind === "address";
   const state = r.st ?? (r.region === "US" ? null : r.region);
   const label = [r.house, r.street, r.city ?? r.postal, state, r.zip].filter(Boolean).join(" ");
   return {
     matched_address: label || r.id,
-    latitude: r.lat,
-    longitude: r.lng,
+    latitude: adjusted?.latitude ?? r.lat,
+    longitude: adjusted?.longitude ?? r.lng,
     match_level: point || range ? "house_number" : r.kind,
     coordinates_level: range ? "interpolated" : r.kind,
     evidence: {
@@ -82,6 +111,7 @@ export function result(r: Row, codes: boolean) {
       provider: r.provider,
       placement: r.placement,
       strategy: r.strategy,
+      ...(adjusted && { support: adjusted.support }),
     },
     ...(codes
       ? {

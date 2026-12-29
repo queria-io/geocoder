@@ -1,8 +1,10 @@
 """Select regional inputs and normalize distinct names once per build."""
 
-import sys, os
+import os
+import sys
+
 import duckdb
-from download import states, root
+from download import root, states
 
 st = sys.argv[1]
 code = {v: k for k, v in {**states(), "78": "VI", "66": "GU", "69": "MP"}.items()}[st]
@@ -41,3 +43,20 @@ for table, paths, schema in [
         )
     db.execute(f"copy {table} to '.cache/{table}.parquet' (format parquet)")
 print(st, len(points), len(files))
+
+if os.getenv("RURAL_COUNTIES"):
+    import hashlib
+    import json
+
+    paths = []
+    for c in sorted(set(os.environ["RURAL_COUNTIES"].split(","))):
+        road = root / "roads" / (c + ".parquet")
+        if road not in files:
+            raise ValueError("Rural county missing from regional roads")
+        path = root / "rural" / (c + ".parquet")
+        receipt = json.loads(path.with_suffix(".json").read_text())
+        for key, source in [("sha256", path), ("roads", road)]:
+            if hashlib.sha256(source.read_bytes()).hexdigest() != receipt[key]:
+                raise ValueError("Rural snapshot mismatch")
+        paths.append(str(path))
+    db.read_parquet(paths).write_parquet(".cache/dwellings.parquet")

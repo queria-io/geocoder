@@ -15,6 +15,8 @@ import { setTimeout as delay } from "node:timers/promises";
 const jp = process.argv[2] === "jp";
 const lag = Number(process.argv[3] ?? 100);
 const root = jp ? "../../worker/test/fixture-index" : "public/sdb";
+const override = jp ? undefined : (process.env.RURAL_REGION ?? process.env.HOLDOUT);
+const overrideRoot = process.env.RURAL_REGION ? "public/rural" : "public/withheld";
 const regions = jp
   ? undefined
   : (process.env.REGIONS ??
@@ -23,7 +25,7 @@ const regions = jp
         (r) =>
           /^R?[A-Z]{2}$/.test(r) &&
           existsSync(join(root, r, "data/manifest.json")) &&
-          r !== "R" + process.env.HOLDOUT,
+          r !== "R" + override,
       )
       .join(","));
 const bundle = await build({
@@ -79,8 +81,8 @@ const mf = new Miniflare(
               );
             } else {
               const file = join(
-                process.env.HOLDOUT && path.startsWith("/" + process.env.HOLDOUT + "/")
-                  ? "public/withheld"
+                override && path.startsWith("/" + override + "/")
+                  ? overrideRoot
                   : root,
                 jp ? path.replace(/^.*\/builds\/[^/]+\//, "") : path,
               );

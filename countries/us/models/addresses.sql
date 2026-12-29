@@ -10,7 +10,14 @@ with locations as (
  from locations join {{ref('streets')}} using(street)
 ), sides as (
  select 'R:'||name_key k,to_json({kind:'range',id:id,street:street,zip:zip,a:a::bigint,b:b::bigint,
- parity:parity,line:line::json,geoid:geoid})::varchar v
+ parity:parity,line:line::json,geoid:geoid
+ {% if env_var('RURAL_COUNTIES','') %}
+ ,roofs:roofs::json
+ {% endif %}
+ })::varchar v
  from '.cache/roads.parquet' join {{ref('streets')}} using(street)
+ {% if env_var('RURAL_COUNTIES','') %}
+ left join '.cache/dwellings.parquet' using(id)
+ {% endif %}
 )
 select * from points union all select * from sides

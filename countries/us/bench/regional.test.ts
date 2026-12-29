@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { forward, continuity, type Read, type Row } from "../src/forward";
+import { forward, continuity, result, type Read, type Row } from "../src/forward";
 function side(id: string, a = 2, b = 20, x = 0): Row {
   return {
     id,
@@ -93,4 +93,30 @@ test("state and ZIP bypass the catalog unless an area answer is allowed", async 
   await forward(read, "10 … ST, Brooklyn 11201", true, 1, locate);
   assert.equal(catalog.length, 4);
   assert.ok(catalog.every((keys) => keys.includes("Z:11201")));
+});
+
+test("a dwelling can refine an estimate without changing the match or its source", () => {
+  const r = side("aL");
+  r.roofs = [
+    [0.0015, 0, 1, "farther"],
+    [0.001, 0, 2, "nearer"],
+  ];
+  const match = result(r, true);
+  assert.equal(match.longitude, 0.0005);
+  assert.equal(match.coordinates_level, "interpolated");
+  assert.equal(match.evidence.id, "aL");
+  assert.equal(match.evidence.support?.build_id, 2);
+  assert.equal(match.evidence.support?.image_name, "nearer");
+  assert.equal(r.lng, 0);
+  for (const row of [
+    { ...r, kind: "street" },
+    { ...r, kind: "address" },
+    { ...r, parity: "B" },
+    { ...r, roofs: undefined },
+    { ...r, roofs: [[0.002, 0, 3, "outside"]] as Row["roofs"] },
+  ]) {
+    const unchanged = result(row, false);
+    assert.equal(unchanged.longitude, 0);
+    assert.equal(unchanged.evidence.support, undefined);
+  }
 });

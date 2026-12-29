@@ -80,3 +80,17 @@ This excludes one county archive and retains national address points. The same v
 5. Keep the previous Worker and complete index version together for rollback. Change traffic only after the deployment and release decisions have been approved.
 
 For lists of residential addresses, preserve the ZIP or ZIP+4 when available. Route `ambiguous: true` results to review before using a single point. You can request additional candidates with `limit`. A parity-specific range estimates a position 23 to 37 m to the indicated side of the road based on segment length. It remains an interpolation. See [residential evaluation and limitations](RESIDENTIAL.md).
+
+### Experimental rural interpolation
+
+A separate build can use dwelling locations as a hint for road interpolation. Prepare the normal state road and point inputs first. The following example fetches building and block data, projects one county at a time, runs dbt and builds a full Michigan SDB in `public/rural/MI`. It leaves the regular SDB and its receipts in place. Use a fresh cache to refresh the source vintage. The pilot uses the same optional staging credentials as the other projections.
+
+```sh
+bash scripts/rural.sh MI 26093 26099 26115 26125 26147 26161 26163
+RURAL_REGION=MI node bench/local.mjs us 100
+PYTHONPATH=scripts python bench/rural_test.py
+```
+
+Use only with `RURAL_REGION` set to a state with a complete pilot index. A dwelling is not proof of a particular street number. The response retains the road ID and the `interpolated` coordinate level. For adjusted estimates, preserve `evidence.support` with the result when redistributing it.
+
+Building data adapted from [USA Structures](https://www.arcgis.com/home/item.html?id=0ec8512ad21e4bb987d7e848d14e7e24), September 13, 2026, Oak Ridge National Laboratory and FEMA Geospatial Response Office, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The pilot filters residential locations, associates them with road sides and averages coordinates. The support record identifies the building, image, license and modification. Rural classification uses [Census TIGER/Line 2025 tabulation blocks](https://www2.census.gov/geo/tiger/TIGER2025/TABBLOCK20/).
