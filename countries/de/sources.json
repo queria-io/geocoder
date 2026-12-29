@@ -78,5 +78,25 @@
     "rows": 516639,
     "license": "CC-BY-4.0",
     "attribution": "©GeoBasis-DE/MV/CC BY 4.0 (Quelle verändert). OpenAddresses https://creativecommons.org/licenses/by/4.0/ https://laiv.geodaten-mv.de/afgvk/Liegenschaftskataster/Beschreibung?produkt=ALKIS"
+  },
+  "SN": {
+    "url": "https://geocloud.landesvermessung.sachsen.de/public.php/dav/files/B3HnXbDDgAkw69a/hk_sn_ascii.zip",
+    "provider": "https://gdk.gdi-de.org/gdi-de/srv/ger/csw?service=CSW&request=GetRecordById&version=2.0.2&elementSetName=full&id=1cf02f99-3e1c-471e-b2a3-573e2d345c18&outputSchema=http://www.isotc211.org/2005/gmd",
+    "member": "hk_sn_adressen_20261022.txt",
+    "epsg": 25833,
+    "sha256": "b43a5f6de18040d9da25de839526130280a577bb8ea352ebe00399e3684be927",
+    "rows": 991191,
+    "license": "DL-DE-BY-2.0",
+    "attribution": "GeoSN, dl-de/by-2-0, Daten geändert. https://www.govdata.de/dl-de/by-2-0"
+  },
+  "HH": {
+    "url": "https://daten-hamburg.de/opendata/ALKIS_Adressen/ALKIS_Adressen_HH_2026-10-02.zip",
+    "provider": "https://gdk.gdi-de.org/gdi-de/srv/ger/csw?service=CSW&request=GetRecordById&version=2.0.2&elementSetName=full&id=0C6CD167-F1F3-43E7-B897-9C49D3CD6AB7&outputSchema=http://www.isotc211.org/2005/gmd",
+    "member": "Adressen.gml",
+    "epsg": 25832,
+    "sha256": "61f7514547e96a5ad9599ce94b8f6e96e75f8efc961d8597dc3880d2c79c2476",
+    "rows": 285001,
+    "license": "DL-DE-BY-2.0",
+    "attribution": "Freie und Hansestadt Hamburg, Landesbetrieb Geoinformation und Vermessung (LGV), dl-de/by-2-0, Daten geändert. https://www.govdata.de/dl-de/by-2-0"
   }
 }

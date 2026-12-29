@@ -1,6 +1,8 @@
 """Verify locked releases and materialize neutral, source-specific projections."""
 
+import csv
 import hashlib
+import xml.etree.ElementTree as ET
 import json
 import shutil
 import subprocess
@@ -17,9 +19,44 @@ db = duckdb.connect(config={"threads": 3, "memory_limit": "4GB"})
 sources = json.loads(Path("sources.json").read_text())
 
 
+def hamburg(source, target):
+    with target.open("w", newline="") as out:
+        writer = csv.writer(out, delimiter=";")
+        writer.writerow(
+            ["oid", "street", "house", "suffix", "plz", "locality", "x", "y"]
+        )
+        for _, item in ET.iterparse(source):
+            if not item.tag.endswith("}adressen"):
+                continue
+            point = item.find(".//{*}Point")
+            if point.get("srsName") != "EPSG:25832":
+                raise ValueError("Unexpected Hamburg CRS")
+            coords = point.findtext("{*}pos").split()
+            fields = [
+                item.findtext("{*}" + name)
+                for name in ("strname", "hausnr", "zusatz", "plz", "portsname")
+            ]
+            writer.writerow(
+                [item.attrib["{http://www.opengis.net/gml}id"], *fields, *coords]
+            )
+            item.clear()
+
+
 def regional_sql(region):
     # Missing upstream IDs use a one-based data row within the locked file.
     layouts = {
+        "HH": (
+            "oid",
+            "'P'",
+            "'Hamburg'",
+            "NULL",
+            "street",
+            "house",
+            "suffix",
+            "plz",
+            "x",
+            "y",
+        ),
         "NW": (
             "row_number() over ()::varchar",
             "'P'",
@@ -84,6 +121,14 @@ def regional_sql(region):
     oid, quality, city, district, street, house, suffix, plz, x, y = layouts[region]
     sep = "," if region in ("MV", "NI") else ";"
     postal = "column15" if region == "HE" else "NULL"
+    if region == "HH":
+        postal = "locality"
+    if region == "MV":
+        # The parcel join supplies a cadastral area and a county. Only an
+        # independent city identifies the municipality at county level.
+        postal = "city"
+        city = """case when district like 'Landeshauptstadt %' or district like 'Hanse- und Universitätsstadt %'
+                  then regexp_replace(district,'^(Landeshauptstadt|Hanse- und Universitätsstadt) ','') end"""
     header = "header=false, skip=1" if region == "HE" else "header=true"
     return f"""select {oid} as oid,{quality} as quality,'{region}' as state,
       {city} as municipality, {district}::varchar as district,{street} as street,
@@ -111,9 +156,18 @@ def project(region):
         raise ValueError(
             f"{region} release changed: {digest}. Check terms and update sources.json"
         )
-    if dest.exists() and db.execute(
-        f"select count(*) from '{dest}' where sha256='{digest}'"
-    ).fetchall()[0][0] == meta.get("rows"):
+    compatible = region != "MV" or (
+        dest.exists()
+        and db.sql(f"select count(locality) = count(*) from '{dest}'").fetchall()[0][0]
+    )
+    if (
+        dest.exists()
+        and compatible
+        and db.execute(
+            f"select count(*) from '{dest}' where sha256='{digest}'"
+        ).fetchall()[0][0]
+        == meta.get("rows")
+    ):
         return
     raw = cache / "input.txt"
     if not meta["member"]:
@@ -122,9 +176,12 @@ def project(region):
         with (
             zipfile.ZipFile(path) as z,
             z.open(meta["member"]) as src,
-            raw.open("wb") as f,
         ):
-            shutil.copyfileobj(src, f)
+            if region == "HH":
+                hamburg(src, raw)
+            else:
+                with raw.open("wb") as f:
+                    shutil.copyfileobj(src, f)
     if region == "DE":
         # Blank accuracy includes bulk mail recipients. Retain only rated places.
         sql = """select * from (select row_number() over () as source_row, column01 as plz, column02 as locality,
@@ -152,7 +209,7 @@ def project(region):
         {region}1(column18::double,column19::double) as lat
         from read_csv('.cache/input.txt', delim=';', header=false, skip={int(region != "BE")},
         quote='', all_varchar=true)"""
-        if region in ("NW", "NI", "HE", "RP", "MV"):
+        if region in ("NW", "NI", "HE", "RP", "MV", "HH"):
             sql = regional_sql(region)
     tmp = dest.with_suffix(".tmp.parquet")
     db.execute(

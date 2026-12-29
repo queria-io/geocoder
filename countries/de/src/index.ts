@@ -75,14 +75,15 @@ function format(
     ]
       .filter(Boolean)
       .join(", "),
-    municipality: street ? city : null,
+    municipality: street && quality !== "D" ? city : null,
+    ...(quality === "D" ? { cadastral_district: city } : {}),
     latitude,
     longitude,
     match_level: street ? "house_number" : "postal_locality",
     coordinates_level: street
       ? quality === "A" || quality === "G"
         ? "building"
-        : quality === "P"
+        : quality === "P" || quality === "D"
           ? "address_point"
           : "parcel"
       : "postal_locality",
@@ -120,7 +121,13 @@ export function parse(input: string) {
   const end = zip
     ? line.match(/^(.+)\s+(\d+(?:\s?[a-z])?(?:[-/]\d+[a-z]?)?)$/i)
     : house;
-  const city = norm(zip ? tail : (house?.[3] ?? s));
+  const place = zip ? tail : (house?.[3] ?? s);
+  const city = norm(
+    place.replace(
+      /,\s*(Stadt|Flecken|Landeshauptstadt|Hansestadt|Klosterflecken|Nordseebad|Inselgemeinde)$/i,
+      "",
+    ),
+  );
   return {
     city,
     zip: zip?.[1],

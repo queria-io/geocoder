@@ -96,3 +96,45 @@ test("cross-state postal conflicts cannot return a number", async () => {
   assert.equal(area.results[0]?.match_level, "postal_code");
   assert.equal(area.locality_matched, false);
 });
+test("administrative designations in locality input", () => {
+  const city = (place: string) => parse("Musterweg 1, 12345 " + place)?.city;
+  assert.equal(city("Beispielort, Stadt"), city("Beispielort"));
+  assert.equal(city("Beispielort, Landeshauptstadt"), city("Beispielort"));
+  assert.notEqual(city("Beispielort (Nord)"), city("Beispielort"));
+});
+test("regional levels and source notices", async () => {
+  const { readFileSync } = await import("node:fs");
+  for (const [state, level] of Object.entries({
+    NW: "address_point",
+    NI: "building",
+    HE: "building",
+    RP: "building",
+    MV: "address_point",
+  })) {
+    const records = JSON.parse(
+      readFileSync(".cache/" + state + "-control.json", "utf8"),
+    );
+    let found = false;
+    for (const r of records.slice(0, 10)) {
+      const line = [r.street, r.number + ",", r.plz, r.municipality]
+        .filter(Boolean)
+        .join(" ");
+      const result = await get(
+        "forward?address=" +
+          encodeURIComponent(line) +
+          "&include=codes&limit=5",
+      );
+      const hit = result.results.find(
+        (x: any) => x.source_id === state + ":" + r.oid,
+      );
+      if (!hit) continue;
+      assert.equal(hit.coordinates_level, level);
+      assert.equal(hit.codes.state, state);
+      assert.match(hit.source.attribution, /https:\/\//);
+      if (hit.cadastral_district) assert.equal(hit.municipality, null);
+      found = true;
+      break;
+    }
+    assert.ok(found, state);
+  }
+});

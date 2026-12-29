@@ -7,9 +7,12 @@ select norm(locality) city, plz, cell(lat,lon) grid,
  json_array(state, source_row::varchar, locality, plz, lat, lon)::varchar v
 from '.cache/DE.parquet' where state is not null;
 create view homes as
-select norm(municipality) city, norm(locality) postal, regexp_replace(norm(street),'str$','strasse')||':'||lower(replace(house||coalesce(suffix,''),' ','')) street_key,
+select norm(case when state='NI' then regexp_replace(municipality,
+ ', (Stadt|Flecken|Landeshauptstadt|Hansestadt|Klosterflecken|Nordseebad|Inselgemeinde)$','')
+ else coalesce(municipality,locality) end) city, norm(locality) postal, regexp_replace(norm(street),'str$','strasse')||':'||lower(replace(house||coalesce(suffix,''),' ','')) street_key,
  cell(round(lat,6),round(lon,6)) grid,
- json_array(state,oid,municipality,plz,round(lat,6),round(lon,6),street,house||coalesce(suffix,''),quality)::varchar v
+ json_array(state,oid,coalesce(municipality,locality),plz,round(lat,6),round(lon,6),street,house||coalesce(suffix,''),
+ case when state='MV' and municipality is null then 'D' else quality end)::varchar v
 from address_points
 where quality in ('A','B','G','P') and state in (select state from enabled);
 copy (
