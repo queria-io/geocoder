@@ -1,0 +1,176 @@
+$schema: https://fdl.queria.io/schemas/table/v1.json
+table: ban.adresses
+title:
+  ja: 住所点
+  en: Address points
+description:
+  ja: Base Adresse Nationale の1行につき1件。座標は世界測地系の十進度。住所IDには重複があります。
+  en: One row per BAN record. Coordinates use WGS84 decimal degrees. Source identifiers
+    can repeat.
+primary_key:
+- source_sha256
+- source_row
+sources:
+- ban
+columns:
+- name: id
+  title:
+    ja: 住所ID
+    en: BAN identifier as delivered
+  description:
+    ja: BANの住所ID。
+    en: BAN identifier as delivered, potentially repeated
+- name: numero
+  title:
+    ja: 番地
+    en: House number
+  description:
+    ja: BANの番地。
+    en: House number
+- name: rep
+  title:
+    ja: 枝番
+    en: Number suffix
+  description:
+    ja: BANの枝番。
+    en: Number suffix
+- name: nom_voie
+  title:
+    ja: 通り名
+    en: Official way name
+  description:
+    ja: BANの通り名。
+    en: Official way name
+- name: code_postal
+  title:
+    ja: 郵便番号
+    en: Postal code with leading zeros
+  description:
+    ja: BANの郵便番号。
+    en: Postal code with leading zeros
+- name: code_insee
+  title:
+    ja: コミューンコード
+    en: Commune or municipal arrondissement code
+  description:
+    ja: BANのコミューンコード。
+    en: Commune or municipal arrondissement code
+- name: nom_commune
+  title:
+    ja: コミューン名
+    en: Commune name
+  description:
+    ja: BANのコミューン名。
+    en: Commune name
+- name: code_insee_ancienne_commune
+  title:
+    ja: 旧コミューンコード
+    en: Former commune code
+  description:
+    ja: BANの旧コミューンコード。
+    en: Former commune code
+- name: nom_ancienne_commune
+  title:
+    ja: 旧コミューン名
+    en: Former commune name
+  description:
+    ja: BANの旧コミューン名。
+    en: Former commune name
+- name: longitude
+  title:
+    ja: 経度
+    en: WGS84 degrees east
+  description:
+    ja: BANの経度。
+    en: WGS84 degrees east
+- name: latitude
+  title:
+    ja: 緯度
+    en: WGS84 degrees north
+  description:
+    ja: BANの緯度。
+    en: WGS84 degrees north
+- name: type_position
+  title:
+    ja: 位置の種類
+    en: Location type such as entrance
+  description:
+    ja: BANの位置の種類。
+    en: Location type such as entrance
+- name: alias
+  title:
+    ja: 別名
+    en: Alternative name
+  description:
+    ja: BANの別名。
+    en: Alternative name
+- name: nom_ld
+  title:
+    ja: 小地名
+    en: Locality name
+  description:
+    ja: BANの小地名。
+    en: Locality name
+- name: libelle_acheminement
+  title:
+    ja: 配達地名
+    en: Postal delivery name
+  description:
+    ja: BANの配達地名。
+    en: Postal delivery name
+- name: nom_afnor
+  title:
+    ja: 規格表記
+    en: Standardized way label
+  description:
+    ja: BANの規格表記。
+    en: Standardized way label
+- name: source_position
+  title:
+    ja: 位置の出典
+    en: Position provider
+  description:
+    ja: BANの位置の出典。
+    en: Position provider
+- name: source_nom_voie
+  title:
+    ja: 通り名の出典
+    en: Way name provider
+  description:
+    ja: BANの通り名の出典。
+    en: Way name provider
+- name: certification_commune
+  title:
+    ja: 自治体認証
+    en: Municipal certification flag as supplied
+  description:
+    ja: BANの自治体認証。
+    en: Municipal certification flag as supplied
+- name: department
+  title:
+    ja: 県別ファイルコード
+    en: Export area code
+  description:
+    ja: BANの県別ファイルコード。
+    en: Export area code
+- name: updated
+  title:
+    ja: 更新日
+    en: Export date in UTC
+  description:
+    ja: BANの更新日。
+    en: Export date in UTC
+- name: source_sha256
+  title:
+    ja: 圧縮ファイルのSHA-256
+    en: SHA-256 of compressed BAN file
+  description:
+    ja: BANの圧縮ファイルのSHA-256。
+    en: SHA-256 of compressed BAN file
+- name: source_row
+  title:
+    ja: データ行番号
+    en: One-based data row in that file
+  description:
+    ja: BANのデータ行番号。
+    en: One-based data row in that file

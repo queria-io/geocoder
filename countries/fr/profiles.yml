@@ -1,0 +1,26 @@
+fr_ban:
+  target: local
+  outputs:
+    local:
+      type: duckdb
+      path: .cache/fr_ban.duckdb
+      schema: ban
+      threads: 2
+      settings: {memory_limit: 4GB, threads: 3}
+    fdl:
+      type: duckdb
+      path: ":memory:"
+      database: fr_ban
+      schema: ban
+      threads: 1
+      settings: {memory_limit: 4GB, threads: 3}
+      extensions: [ducklake, sqlite]
+      attach:
+        - path: "ducklake:{{ env_var('FDL_WORKING', '') }}"
+          alias: fr_ban
+          is_ducklake: true
+          options:
+            DATA_PATH: "{{ env_var('FDL_DATA_PATH', '') }}"
+            META_TYPE: "'sqlite'"
+            OVERRIDE_DATA_PATH: true
+            DATA_INLINING_ROW_LIMIT: 0
