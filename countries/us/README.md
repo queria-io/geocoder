@@ -147,3 +147,12 @@ Use one clean working directory per source vintage. Run producers serially.
   and ordered IDs cannot guarantee a transactional snapshot across pages.
   Run `python scripts/check_features.py 48301 15005` after building both
   projections to compare dwelling inputs and numeric range attributes.
+
+For a clean county build, set `KEEP_ADDRFEAT=1` when running
+`python scripts/roads.py 15005 48301 11001`. The same ZIP feeds the full
+feature projection and the range projections. With work storage configured,
+the optional files go to `us/tiger-features/2026/` before the county ZIP is
+removed. Existing range checkpoints are skipped. To backfill those counties
+use scripts/features.py. Run `python scripts/test_shared_roads.py` with
+the three ZIPs, receipts and both projections cached to compare all rows
+in a temporary directory with a stubbed upload.

@@ -1,10 +1,14 @@
 """Read each county once and retain only street sides with ranges."""
 
-import sys, csv, json, re, zipfile
+import sys, csv, json, re, zipfile, os
 import duckdb, shapefile
 from download import get, root, unavailable
 from inputs import tiger
 from storage import connect, save
+
+
+def retain_features():
+    return os.getenv("KEEP_ADDRFEAT") == "1"
 
 
 def upload(code, path, client, dest):
@@ -12,6 +16,10 @@ def upload(code, path, client, dest):
     if client:
         save(client, folder / (code + ".parquet.tmp"), f"tiger/2026/{code}.parquet")
         save(client, root / (code + ".zip.json"), f"tiger/2026/{code}.json")
+        if retain_features():
+            for suffix in (".parquet", ".json"):
+                feature = root / "features" / "streets" / (code + suffix)
+                save(client, feature, "tiger-features/2026/" + feature.name)
         path.unlink()
     (folder / (code + ".parquet.tmp")).replace(dest)
     print(code, flush=True)
@@ -38,6 +46,14 @@ def road(code, db, path, client=None):
             raise ValueError("Review source terms")
     from grid import project
 
+    if retain_features():
+        from features import build
+
+        full = build("streets", code)
+        source = json.loads(path.with_suffix(".zip.json").read_text())
+        receipt = json.loads(full.with_suffix(".json").read_text())["sources"][0]
+        if receipt["sha256"] != source["sha256"]:
+            raise ValueError("Mixed ADDRFEAT versions")
     project(code, path, db, client)
     tmp = root / "road.csv"
     with shapefile.Reader(str(path)) as reader, tmp.open("w") as f:
