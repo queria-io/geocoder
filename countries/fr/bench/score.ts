@@ -36,7 +36,8 @@ if (mode !== "external") {
     },
   };
   const read = reader(bucket),
-    directory = reader(bucket, "aux/");
+    directory = reader(bucket, "aux/"),
+    places = reader(bucket, "places/");
   for (const group of chunks<any>(sample, 8))
     await Promise.all(
       group.map(async (x) => {
@@ -50,6 +51,7 @@ if (mode !== "external") {
             true,
             5,
             process.env.STRICT ? undefined : directory,
+            process.env.STRICT ? undefined : places,
           )
         ).results;
       }),

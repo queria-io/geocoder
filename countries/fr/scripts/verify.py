@@ -32,14 +32,22 @@ def verify():
     for name, expr in [
         ("entries", "json_array_length(v,'$.pts')"),
         ("aux", "json_array_length(v)"),
+        ("places", "1"),
     ]:
-        key = "s/%" if name == "entries" else "g/%"
+        key = "s/%" if name == "entries" else "g/%" if name == "aux" else "%"
         total = db.execute(
             f"select sum({expr}) from read_parquet('.cache/{name}.parquet') where k like '{key}'"
         ).fetchone()[0]
-        if total != eligible:
+        if name == "places":
+            for prefix in ("l/", "m/", "h/"):
+                if not db.execute(
+                    "select count(*) from '.cache/places.parquet' where starts_with(k,?) and json_valid(v)",
+                    [prefix],
+                ).fetchone()[0]:
+                    raise ValueError("Missing locality source")
+        elif total != eligible:
             raise ValueError(f"Unexpected {name} count")
-        folder = root / "index" / ("aux/data" if name == "aux" else "data")
+        folder = root / "index" / ("data" if name == "entries" else name + "/data")
         manifest = json.loads((folder / "manifest.json").read_text())
         files = [p for p in folder.rglob("*") if p.is_file()]
         if (

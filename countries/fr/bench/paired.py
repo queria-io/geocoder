@@ -11,8 +11,8 @@ def label(x):
     a = x["answers"][0]
     if a["codes"]["commune"] != x["city"]:
         return "different_code"
-    if a["match_level"] == "street":
-        return "street_only"
+    if a["match_level"] != "address":
+        return a["match_level"] + "_only"
     if dist(x) > 100:
         return "point_over100"
     return "point_close"

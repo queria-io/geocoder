@@ -59,3 +59,26 @@ The second argument adds milliseconds to each simulated object read. Measure the
 Cold reads totaled 429,575 bytes in six waves. Warm queries averaged 1.28 reads and 40,441 bytes. The largest observed heap plus backing store was 15,255,178 bytes. The process high-water mark reached 145,516 KiB. A 128 MiB isolate limit remains unverified. The jp option exercises a single fixture lookup from the same harness. It does not compare end-to-end geocoders.
 
 SDB 0.21.0 produced 524,562,566 bytes in 166.8 seconds for the main index and 448,819,264 bytes in 126.2 seconds for auxiliary search. Timings exclude data preparation and deployment.
+
+### Additional local diagnostics
+
+Use Python 3.12 with the benchmark dependencies, pyogrio 0.13.0, Shapely 2.2.0 and pyproj 3.8.0. Put these three public inputs under .cache/roof and prepare the 2026 half-year file as above. Keep all transactions, query strings and output rows local.
+
+* [DVF 2025](https://static.data.gouv.fr/resources/demandes-de-valeurs-foncieres-geolocalisees/20261020-114721/full-2025.csv.gz) as sales.gz
+* [DGFiP parcels, June 2026](https://cadastre.data.gouv.fr/data/etalab-cadastre/2026-06-01/geojson/departements/69/cadastre-69-parcelles.json.gz) as cad.json.gz
+* [Métropole de Lyon 2018 roofs](https://data.grandlyon.com/geoserver/metropole-de-lyon/ows?SERVICE=WFS&VERSION=2.0.0&request=GetFeature&typename=metropole-de-lyon:fpc_fond_plan_communaut.fpctoit_2018&outputFormat=shape-zip&SRSNAME=EPSG:2154) as lyon.zip
+
+Run the commands below after building the index. The comparator uses a regional index, so it benefits from knowing the department. The country diagnostic uses up to 500 development queries per department and reuses local Addok outputs. Use a clean cache on version changes.
+
+```sh
+python bench/roofs.py
+PANEL_SIZE=99999 OUTPUT=.cache/roof-addok.json python bench/compare.py 69 .cache/roof-dev.json
+node_modules/.bin/tsx bench/score.ts .cache/roof-addok.json external 99999
+node_modules/.bin/tsx bench/score.ts .cache/roof-dev.json run 99999
+python bench/compare_all.py
+node_modules/.bin/tsx bench/score.ts .cache/reference.json external 25
+```
+
+The roof diagnostic discards DVF coordinates, excludes 2026 parcels and matching addresses, and requires one substantial roof with matching parcel ID, at least 95% inside the plot. Coordinates represent the roof centroid in Lambert-93 transformed to WGS84. The dates differ and municipal mapping may share origins with BAN. This is a proxy. The 2026-12-29 run yielded 682 development and 174 reserved examples. Both implementations reached 93.26% within 100 m on development. Median errors were 14 m here and 15 m for Addok. House-level return rates were 91.50% and 91.64% respectively. The 1 km tail was worse here (1.17% versus 0.88%).
+
+Across 25 development parcel samples from each of 97 departments, the locality and postal changes gave 2,412 responses in 2,425 attempts. The share inside 100 m rose from 82.43% to 88.25%, with 152 gains and 11 losses. The share beyond 1 km among responses rose from 0.48% to 3.52%. In the separate 50-query exact-index ablation, removing all corresponding municipality records yielded no answers, down from four incorrect municipality responses. Local workerd with the weighted development profile (25 warm singles) reached p50 43 ms, p95 365 ms and mean process CPU 52.4 ms during other local calculations. This misses the performance target.

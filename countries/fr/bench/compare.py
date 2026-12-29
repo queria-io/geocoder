@@ -12,8 +12,10 @@ import duckdb
 
 dep = sys.argv[1]
 assert dep in {p.stem for p in Path(".cache/points").glob("*.parquet")}
-rows = json.loads(Path(".cache/dev.json").read_text())
-panel = [x for x in rows if x["dep"] == dep][:500]
+rows = json.loads(
+    Path(sys.argv[2] if len(sys.argv) > 2 else ".cache/dev.json").read_text()
+)
+panel = [x for x in rows if x["dep"] == dep][: int(os.getenv("PANEL_SIZE", "500"))]
 assert panel
 db = duckdb.connect(config={"memory_limit": "2GB", "threads": 2})
 docs = db.execute(f"""
@@ -90,7 +92,9 @@ with tempfile.TemporaryDirectory() as tmp:
                 }
                 for x in search(row["address"], limit=5)
             ]
-        Path(".cache/addok-" + dep + ".json").write_text(json.dumps(panel))
+        Path(os.getenv("OUTPUT", ".cache/addok-" + dep + ".json")).write_text(
+            json.dumps(panel)
+        )
     finally:
         redis.terminate()
         redis.wait()

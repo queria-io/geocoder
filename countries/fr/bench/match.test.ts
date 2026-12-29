@@ -35,7 +35,8 @@ test("a missing number yields a way and no point identifier", async () => {
 });
 test("a missing postal code uses the locality", async () => {
   const x = await forward(read, "12 bis Rue du Test Exemple", true, 1);
-  assert.equal(x.results[0].source.row, 1);
+  const source = x.results[0].source;
+  assert.equal("row" in source && source.row, 1);
   assert.equal(x.results[0].codes?.commune, "00001");
 });
 test("ties survive truncation as ambiguity", async () => {
@@ -47,4 +48,36 @@ test("ties survive truncation as ambiguity", async () => {
   );
   assert.equal(x.results.length, 1);
   assert.equal(x.ambiguous, true);
+});
+test("municipality conflicts suppress exact street hits", async () => {
+  assert.equal(
+    (await forward(read, "12 bis Rue du Test 00000 Autre", true, 1)).results
+      .length,
+    0,
+  );
+});
+test("localities carry no house precision", async () => {
+  const places = async () => [
+    {
+      key: "l/00000/test",
+      value: {
+        town: "Exemple",
+        z: "00000",
+        place: "Test",
+        a: 48,
+        b: 2,
+        c: "00001",
+      },
+    },
+  ];
+  const x = await forward(
+    read,
+    "123 Test 00000 Exemple",
+    true,
+    1,
+    async () => [],
+    places,
+  );
+  assert.equal(x.results[0].match_level, "locality");
+  assert.equal(x.results[0].coordinates_level, "locality");
 });

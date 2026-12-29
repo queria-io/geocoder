@@ -47,6 +47,7 @@ app.get("/v1/forward", async (c) => {
       codes,
       limit,
       reader(c.env.INDEX, "aux/"),
+      reader(c.env.INDEX, "places/"),
     ),
   );
 });
@@ -64,10 +65,11 @@ app.on(["GET", "POST"], batch, async (c) => {
   const { codes, limit } = options(data);
   const addresses: string[] = list.map(validate);
   const read = reader(c.env.INDEX),
-    directory = reader(c.env.INDEX, "aux/");
+    directory = reader(c.env.INDEX, "aux/"),
+    places = reader(c.env.INDEX, "places/");
   return c.json({
     results: await mapLimit(addresses, 4, (q) =>
-      forward(read, q, codes, limit, directory),
+      forward(read, q, codes, limit, directory, places),
     ),
   });
 });

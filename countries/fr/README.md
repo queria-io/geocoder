@@ -14,7 +14,7 @@ node_modules/.bin/tsx --test bench/match.test.ts
 node bench/local.mjs fr 0
 ```
 
-The last command starts workerd with a local object reader, exercises the routes and exits. No live bucket is needed. To run a local HTTP service, use the same harness with SERVE=1. Keep it on loopback. For a Worker bundle resolve shared imports with NODE_PATH=$PWD/node_modules and target the workerd condition. Use an INDEX binding rooted at the contents of .cache/index, with both data/ and aux/data/ from the same snapshot. Access control uses the shared KEYS binding. Never expose a keyless test server publicly.
+The last command starts workerd with a local object reader, exercises the routes and exits. No live bucket is needed. To run a local HTTP service, use the same harness with SERVE=1. Keep it on loopback. For a Worker bundle resolve shared imports with NODE_PATH=$PWD/node_modules and target the workerd condition. Use an INDEX binding rooted at the contents of .cache/index, with data/, aux/data/ and places/data/ from the same snapshot. Access control uses the shared KEYS binding. Never expose a keyless test server publicly.
 
 ```sh
 SERVE=1 node bench/local.mjs fr 0
@@ -45,3 +45,9 @@ FDL_WORKING="$PWD/.cache/catalog.sqlite" FDL_DATA_PATH="$PWD/.cache/lake" \
 ```
 
 This creates a local catalog and data files only. Registration, final identifiers, production bindings and deployment are separate operations. Do not use the residential reference files as integration fixtures. See [the evaluation protocol](BENCHMARK.md) for coverage gaps and the missing-commune failure mode.
+
+### Localities and postal references
+
+The third SDB namespace contains medians of BAN points grouped by named locality, [IGN ADMIN EXPRESS](https://geoservices.ign.fr/adminexpress) commune seats with [La Poste postal codes](https://data.laposte.fr/datasets/laposte-hexasmal) and recent same-code renames from [INSEE COG 2026](https://www.insee.fr/fr/statistiques/8740222). Credit IGN with the WFS retrieval date, La Poste (2026-12-08) and INSEE (2026). The postal and COG files are checksum-pinned. Review upstream changes before refreshing the pins. The IGN page receipts are under .cache/research. These references are available under the French Open Licence.
+
+A locality result estimates a named area. A municipality result is either the coordinate-wise median of road centers in the matched postal area and municipality or the official seat. Neither level identifies a house. A corrected postcode requires a matching municipality code, street and base number. An unresolved suffix is marked separately. A relaxed match can still be wrong, especially for similarly named roads. Use the returned levels, ambiguity and source details when accepting results.
