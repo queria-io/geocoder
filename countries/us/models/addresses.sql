@@ -1,0 +1,16 @@
+with locations as (
+ select house,street,zip,city,postal,urb,county,lat::double lat,lng::double lng,provider,placement,id
+ from '.cache/points.parquet'
+ where coalesce(upper(lifecycle),'') not in ('RETIRED','INACTIVE','DELETED')
+ qualify row_number() over(partition by house,street,zip,lat,lng,city,urb order by id)=1
+), points as (
+ select 'P:'||{{clean('house')}}||' '||name_key k,
+ to_json({kind:'address',id:id,house:house,street:street,zip:zip,city:city,postal:postal,urb:urb,county:county,
+ lat:lat,lng:lng,provider:provider,placement:placement})::varchar v
+ from locations join {{ref('streets')}} using(street)
+), sides as (
+ select 'R:'||name_key k,to_json({kind:'range',id:id,street:street,zip:zip,a:a::bigint,b:b::bigint,
+ parity:parity,line:line::json,geoid:geoid})::varchar v
+ from '.cache/roads.parquet' join {{ref('streets')}} using(street)
+)
+select * from points union all select * from sides

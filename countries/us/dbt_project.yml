@@ -1,0 +1,6 @@
+name: us_geocoder
+version: '1.0.0'
+profile: us_geocoder
+models:
+  us_geocoder:
+    +materialized: view

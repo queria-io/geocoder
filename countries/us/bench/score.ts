@@ -1,6 +1,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { chunks } from "../../../worker/bench/csv";
 import { distanceM } from "../../../worker/src/nearby";
+import { execFileSync } from "node:child_process";
 const [input, out, previous] = process.argv.slice(2);
 const answers = [];
 for (const group of chunks<any>(JSON.parse(readFileSync(input, "utf8")), 25)) {
@@ -20,12 +21,21 @@ for (const group of chunks<any>(JSON.parse(readFileSync(input, "utf8")), 25)) {
       pattern: row.pattern,
       answered: !!hit,
       number: hit?.match_level === "house_number",
-      place: row.place ? hit?.codes?.place_geoid === row.place : null,
+      lat: hit?.latitude ?? 0,
+      lng: hit?.longitude ?? 0,
+      truth: row.place,
+      place: null as boolean | null,
       error:
         hit?.latitude == null ? null : distanceM(row.lat, row.lng, hit.latitude, hit.longitude),
     });
   }
 }
+const places = JSON.parse(
+  execFileSync("python", ["bench/places.py"], { input: JSON.stringify(answers), encoding: "utf8" }),
+);
+answers.forEach((x, i) => {
+  x.place = x.truth ? x.truth === places[i] : null;
+});
 function summarize(rows: typeof answers) {
   const errors = rows.flatMap((x) => (x.error === null ? [] : [x.error])).sort((a, b) => a - b);
   const places = rows.filter((x) => x.place !== null);

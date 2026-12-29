@@ -1,0 +1,65 @@
+import aliases from "./aliases.json";
+const states = new Set(
+  "AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY PR VI GU MP AS AA AE AP".split(
+    " ",
+  ),
+);
+export const clean = (s: string) =>
+  s
+    .normalize("NFD")
+    .replace(/[\p{M}.]/gu, "")
+    .toUpperCase()
+    .trim()
+    .replace(/\s+/g, " ");
+export function street(raw: string) {
+  const parts = clean(raw)
+    .replace(/^(US|FM)[ -]+(ROUTE |HIGHWAY |HWY |RTE )?(\d)/, "$1 $3")
+    .replace(/^STATE (ROUTE|HIGHWAY|HWY|RTE) /, "SR ")
+    .replace(/^COUNTY (ROAD|RD|ROUTE) /, "CR ")
+    .replace(/^(SR|CR)-/, "$1 ")
+    .split(" ");
+  const words: Record<string, string> = aliases;
+  return parts
+    .map((x, i) =>
+      parts.length > 1 && (i === 0 || i >= parts.length - 2 || /(TH|FIRST|SECOND|THIRD)$/.test(x))
+        ? (words[x] ?? x)
+        : x,
+    )
+    .join(" ");
+}
+export function parse(raw: string) {
+  let rest = clean(raw).replace(/,?\s+(USA|UNITED STATES)$/, "");
+  const z = rest.match(/(?:^|[ ,])(\d{5})(?:-\d{4})?$/);
+  if (z) rest = rest.slice(0, z.index).trim().replace(/,$/, "");
+  const tail = rest.match(/(?:^|[ ,])([A-Z]{2})$/);
+  const st = tail && states.has(tail[1]) ? tail[1] : "";
+  if (st) rest = rest.slice(0, tail!.index).trim().replace(/,$/, "");
+  rest = rest.replace(/(?:,?\s+(?:APT|UNIT|STE|SUITE|FLOOR|FL|ROOM)\s+|\s*#\s*)[\w-]+(?=,|$)/, "");
+  const fields = rest
+    .split(",")
+    .map((x) => x.trim())
+    .filter(Boolean);
+  const urb = fields.find((x) => x.startsWith("URB "));
+  const line = fields.find((x) => /^(?:[A-Z]+\d|\d)/.test(x)) ?? fields[0] ?? "";
+  const postal =
+    /^(?:PO BOX|P O BOX|RR |RURAL ROUTE|HC |APO|FPO|DPO)/.test(line) ||
+    ["AA", "AE", "AP"].includes(st);
+  const num = postal ? null : line.match(/^((?:[A-Z]+)?\d+[A-Z\d-]*(?: \d+\/\d+)?) (.+)$/);
+  const city = fields.length > 1 || (!num && !postal) ? (fields.at(-1) ?? "") : "";
+  const ways = num ? [{ road: street(num[2]), city: city === line ? "" : city }] : [];
+  if (num && !city) {
+    const words = num[2].split(" ");
+    for (let i = 1; i < words.length; i++)
+      ways.push({ road: street(words.slice(0, i).join(" ")), city: words.slice(i).join(" ") });
+  }
+  return {
+    st,
+    zip: z?.[1] ?? "",
+    house: num?.[1] ?? "",
+    city: city === line && num ? "" : city,
+    ways,
+    postal,
+    urb,
+    line,
+  };
+}

@@ -36,7 +36,16 @@ if __name__=='__main__':
     db=duckdb.connect(config={'threads':2,'memory_limit':'4GB'})
     counts=Counter()
     missing=Counter()
-    with open(root/'unassigned.csv','w') as unknown:
+    import shapely
+    import numpy as np
+    from shapely.geometry import shape
+    polygons={}
+    ambiguous=[v for v in aliases.values() if len(v)>1]
+    with shapefile.Reader(str(root/'counties.zip')) as reader:
+        for idx,r in enumerate(reader.iterRecords()):
+            if any(r.GEOID in ids for ids in ambiguous) or len(r.NAMELSAD)>=40:
+                polygons[r.GEOID]=shape(reader.shape(idx).__geo_interface__)
+    with open(root/'unassigned.csv' ,'w') as unknown:
         out=csv.writer(unknown)
         out.writerow(['state','county','points'])
         for st,county,n in db.execute("""select st,county,count(*) from '.cache/nad/*.parquet'
@@ -45,6 +54,19 @@ if __name__=='__main__':
             if len(found)==1:
                 counts[next(iter(found))]+=n
             else:
+                if not found and county and len(county.rstrip()) in (39,40):
+                    found=set().union(*(v for (s,k),v in aliases.items() if s==st and k.startswith(norm(county))))
+                if found and all(key in polygons for key in found):
+                    x,y=db.execute("""select lng,lat from '.cache/nad/*.parquet'
+                      where st=? and county=? and lat between -90 and 90 and lng between -180 and 180""",[st,county]).fetchnumpy().values()
+                    left=np.ones(len(x),dtype=bool)
+                    for key in sorted(found):
+                        hit=shapely.contains_xy(polygons[key],x,y)&left
+                        counts[key]+=int(hit.sum())
+                        left&=~hit
+                    n=int(left.sum())
+                if not n:
+                    continue
                 missing[st]+=n
                 out.writerow([st,county,n])
     with open(root/'coverage.csv','w') as f:
