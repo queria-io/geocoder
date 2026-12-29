@@ -1,0 +1,21 @@
+create macro norm(s) as regexp_replace(
+ replace(replace(replace(replace(lower(nfc_normalize(s)), 'ä','ae'),'ö','oe'),'ü','ue'),'ß','ss'),
+ '[^a-z0-9]','','g');
+create macro cell(y,x) as 'g:'||floor(y*100)::int||':'||floor(x*100)::int;
+create table places as
+select norm(locality) city, plz, cell(lat,lon) grid,
+ json_array(state, source_row::varchar, locality, plz, lat, lon)::varchar v
+from '.cache/DE.parquet' where state is not null;
+create view homes as
+select 'h:'||norm(municipality)||':'||regexp_replace(norm(street),'str$','strasse') street_key,
+ cell(round(lat,6),round(lon,6)) grid,
+ json_array(state,oid,municipality,plz,round(lat,6),round(lon,6),street,house||coalesce(suffix,''),quality)::varchar v
+from read_parquet(['.cache/BE.parquet','.cache/BW.parquet'])
+where quality in ('A','B') and state in (select state from enabled);
+copy (
+ select unnest(['c:'||city,'p:'||plz,grid]) k,v from places
+ union all
+ select 'a:'||left(city,i::int),v from places,range(2,least(length(city),8)+1) t(i)
+ union all
+ select unnest([street_key,grid]),v from homes
+) to '.cache/entries.parquet' (format parquet, compression zstd);

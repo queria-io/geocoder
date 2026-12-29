@@ -1,0 +1,243 @@
+import {
+  apiApp,
+  reject,
+  rows,
+  type ApiBindings,
+} from "../../../worker/src/api/app";
+import { rejectUnknown } from "../../../worker/src/api/parameters";
+import { mapLimit } from "../../../worker/src/limit";
+import { distanceM } from "../../../worker/src/nearby";
+import { createClient } from "static-db-builder/client";
+import { search } from "./sdb.generated";
+import sources from "../sources.json";
+type Bucket = {
+  get(
+    path: string,
+    options?: { range: { offset: number; length: number } },
+  ): Promise<{ arrayBuffer(): Promise<ArrayBuffer> } | null>;
+};
+type Env = ApiBindings & { INDEX: Bucket };
+type Row = [
+  string,
+  string,
+  string,
+  string | null,
+  number,
+  number,
+  string?,
+  string?,
+  string?,
+];
+const memory = new WeakMap<Bucket, Map<string, unknown>>();
+function reader(bucket: Bucket) {
+  let cache = memory.get(bucket);
+  if (!cache) {
+    cache = new Map();
+    memory.set(bucket, cache);
+  }
+  const client = createClient(search, {
+    memory: cache,
+    files: async (path) => (await bucket.get(path))?.arrayBuffer() ?? null,
+    range: async (path, offset, length) => {
+      const r = await bucket.get(path, { range: { offset, length } });
+      if (!r) throw Error("Missing data");
+      return r.arrayBuffer();
+    },
+  });
+  return async (keys: string[]): Promise<Row[]> =>
+    (await (await client).entries.lookup.many(keys)).map((r) =>
+      JSON.parse(r.v),
+    );
+}
+const credit = {
+  DE: "GeoNames https://www.geonames.org/ CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ modified",
+  BW: "Datenquelle: LGL, www.lgl-bw.de, dl-de/by-2-0 https://www.govdata.de/dl-de/by-2-0 geändert",
+  BE: "Geoportal Berlin / Hauskoordinaten Berlin, DL-DE Zero 2.0",
+};
+function format(
+  [state, id, city, plz, latitude, longitude, street, number, quality]: Row,
+  codes: boolean,
+) {
+  const origin = street ? (state === "BE" ? "BE" : "BW") : "DE";
+  const meta = sources[origin];
+  return {
+    matched_address: [
+      street && street + " " + number,
+      [plz, city].filter(Boolean).join(" "),
+    ]
+      .filter(Boolean)
+      .join(", "),
+    municipality: street ? city : null,
+    latitude,
+    longitude,
+    match_level: street ? "house_number" : "postal_locality",
+    coordinates_level: street
+      ? quality === "A"
+        ? "building"
+        : "parcel"
+      : "postal_locality",
+    source_id: origin + ":" + id,
+    source: {
+      dataset: origin,
+      version: meta.sha256,
+      attribution: credit[origin] + " " + meta.url,
+    },
+    ...(codes ? { codes: { state, postal_code: plz } } : {}),
+  };
+}
+export function norm(s: string) {
+  return s
+    .normalize("NFC")
+    .toLowerCase()
+    .replaceAll("ä", "ae")
+    .replaceAll("ö", "oe")
+    .replaceAll("ü", "ue")
+    .replaceAll("ß", "ss")
+    .replace(/[^a-z0-9]/g, "");
+}
+export function parse(input: string) {
+  const s = input
+    .trim()
+    .replace(/,?\s+(?:Deutschland|Germany)$/i, "")
+    .replace(/,\s*(?:Wohnung|Whg\.|Etage)\s+.*$/i, "");
+  if (/\bpostfach\b/i.test(s)) return null;
+  const zip = s.match(/(?:^|[\s,])(?:D-)?(\d{5})(?:\s+|$)/i);
+  const tail = zip ? s.slice((zip.index ?? 0) + zip[0].length) : "";
+  const line = zip ? s.slice(0, zip.index).replace(/,\s*$/, "") : s;
+  const house = line.match(
+    /^(.+)\s+(\d+(?:\s?[a-z])?(?:[-/]\d+[a-z]?)?)(?:,\s*|\s+)(.+)$/i,
+  );
+  const end = zip
+    ? line.match(/^(.+)\s+(\d+(?:\s?[a-z])?(?:[-/]\d+[a-z]?)?)$/i)
+    : house;
+  const city = norm(zip ? tail : (house?.[3] ?? s));
+  return {
+    city,
+    zip: zip?.[1],
+    street: end ? norm(end[1]).replace(/str$/, "strasse") : null,
+    number: end?.[2].replace(/\s/g, "").toLowerCase(),
+    hasLine: zip ? !!line : !!house,
+  };
+}
+function checked(s: unknown) {
+  if (typeof s !== "string" || !s.trim() || s.length > 250)
+    return reject("invalid_request", "Pass 1 to 250 characters");
+  return s;
+}
+function engine(env: Env, p: Record<string, unknown>) {
+  const limit = Number(p.limit ?? 1);
+  if (
+    !Number.isInteger(limit) ||
+    limit < 1 ||
+    limit > 20 ||
+    (p.include !== undefined && p.include !== "codes") ||
+    (p.fallback !== undefined && p.fallback !== "area")
+  )
+    return reject("invalid_request", "Invalid options");
+  const read = reader(env.INDEX);
+  const result = (list: Row[]) => ({
+    ambiguous: list.length > 1,
+    candidate_count: list.length,
+    results: list.slice(0, limit).map((x) => format(x, p.include === "codes")),
+  });
+  return {
+    async forward(address: string) {
+      const q = parse(address);
+      if (!q) return result([]);
+      if (q.street && q.city) {
+        const points = (await read(["h:" + q.city + ":" + q.street])).filter(
+          (x) =>
+            x[7]?.replace(/\s/g, "").toLowerCase() === q.number &&
+            (!q.zip || !x[3] || x[3] === q.zip),
+        );
+        if (points.length)
+          return result(
+            points.sort(
+              (a, b) =>
+                String(a[8]).localeCompare(String(b[8])) ||
+                a[1].localeCompare(b[1]),
+            ),
+          );
+      }
+      if (q.hasLine && p.fallback !== "area") return result([]);
+      const places = await read([q.zip ? "p:" + q.zip : "c:" + q.city]);
+      return result(places.filter((x) => !q.city || norm(x[2]) === q.city));
+    },
+    async reverse(y: number, x: number) {
+      const d = [-1, 0, 1];
+      const keys = d.flatMap((i) =>
+        d.map(
+          (j) =>
+            "g:" + (Math.floor(y * 100) + i) + ":" + (Math.floor(x * 100) + j),
+        ),
+      );
+      const points = (await read(keys))
+        .map((r) => ({ r, m: distanceM(y, x, r[4], r[5]) }))
+        .filter((x) => x.m <= 600)
+        .sort((a, b) => a.m - b.m);
+      return result(points.map((x) => x.r));
+    },
+    async suggest(s: string) {
+      const k = norm(s);
+      if (k.length < 2) return result([]);
+      return result(
+        (await read(["a:" + k.slice(0, 8)]))
+          .filter((r) => norm(r[2]).startsWith(k))
+          .sort((a, b) => a[2].localeCompare(b[2])),
+      );
+    },
+  };
+}
+const batch = "/v1/forward/batch";
+const app = apiApp<{ Bindings: Env }>("geocoder", undefined, {
+  units: { [batch]: (body) => rows(body.addresses, 25) },
+});
+const common = ["include", "limit"];
+app.get("/v1/forward", async (c) => {
+  rejectUnknown(new URL(c.req.url).searchParams, [
+    "address",
+    "fallback",
+    ...common,
+  ]);
+  return c.json(
+    await engine(c.env, c.req.query()).forward(checked(c.req.query("address"))),
+  );
+});
+app.post(batch, async (c) => {
+  rejectUnknown(new URL(c.req.url).searchParams, []);
+  const p = await c.req.json().catch(() => null);
+  if (!p || !Array.isArray(p.addresses) || !rows(p.addresses, 25))
+    return reject("invalid_request", "Pass 1 to 25 addresses");
+  rejectUnknown(p, ["addresses", "fallback", ...common]);
+  return c.json({
+    results: await mapLimit<string, unknown>(
+      p.addresses.map(checked),
+      4,
+      engine(c.env, p).forward,
+    ),
+  });
+});
+app.get("/v1/reverse", async (c) => {
+  rejectUnknown(new URL(c.req.url).searchParams, [
+    "latitude",
+    "longitude",
+    ...common,
+  ]);
+  const p = c.req.query(),
+    y = Number(p.latitude),
+    x = Number(p.longitude);
+  if (
+    !p.latitude?.trim() ||
+    !p.longitude?.trim() ||
+    !(Math.abs(y) <= 90 && Math.abs(x) <= 180)
+  )
+    return reject("invalid_request", "Invalid coordinates");
+  return c.json(await engine(c.env, p).reverse(y, x));
+});
+app.get("/v1/autocomplete", async (c) => {
+  rejectUnknown(new URL(c.req.url).searchParams, ["input", ...common]);
+  return c.json(
+    await engine(c.env, c.req.query()).suggest(checked(c.req.query("input"))),
+  );
+});
+export default app;

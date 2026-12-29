@@ -33,6 +33,7 @@ for (const group of chunks<any>(data, 25)) {
     headers: { "content-type": "application/json" },
     body: JSON.stringify({
       addresses: group.map(query),
+      ...(process.env.AREA ? { fallback: "area" } : {}),
       include: "codes",
       limit: 5,
     }),

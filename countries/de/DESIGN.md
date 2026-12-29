@@ -1,0 +1,5 @@
+# Retrieval
+
+A German street line ends with a number and optional suffix. Take the postal place from the trailing line or the part after that number. Fold case, replace umlauts by ae/oe/ue and ß by ss, discard separators, expand terminal str. Preserve numbers and qualifiers. Require a municipality for cadastral retrieval. Do not overwrite mismatched PLZ or guess a range. Return A as building evidence and B as parcel evidence. Ties are visible before truncation. Only explicit area fallback permits downgrading an unmatched street.
+
+Use SDB exact strings for municipality + street, postal locality, code, locality prefix and hundredth-degree cells. Postal and cadastral rows are keyed independently. Reverse checks adjacent cells and measures point distance, without polygon containment. No range or building inference across missing states. Bound batch concurrency to four. At two projections of roughly 100 bytes each, expect about 700 MB before compression and directory overhead. A cold request needs manifest, directory and data. A 256 KiB read target does not cap cumulative response size. Measure process memory and latency separately from isolate limits.
