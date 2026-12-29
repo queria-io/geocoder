@@ -17,7 +17,9 @@ def audit(samples, results, links):
             continue
         evidence = row["results"][0]["evidence"]
         pid = evidence["address_detail_pid"]
-        if evidence["alias"]:
+        if row["results"][0].get("match_level") == "parent_site":
+            totals["parent_site"] += 1
+        elif evidence["alias"]:
             if pid not in links:
                 raise ValueError("Alias missing from relationship data")
             totals["linked" if links[pid] == sample["id"] else "other_alias"] += 1

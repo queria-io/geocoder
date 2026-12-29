@@ -13,18 +13,23 @@ if sys.argv[2:] and not aliases:
     raise ValueError("Unknown build option")
 name = "aliases" if aliases else "entries"
 root = Path(sys.argv[1]).resolve()
-receipt = (root/"receipt.json").read_bytes()
-sha = hashlib.sha256(receipt).hexdigest()
-files = json.loads(receipt)
-if len(files)!=(13 if aliases else 34) or sha!=json.loads(Path("models/release.json").read_text())["aliases" if aliases else "sha256"]:
-    raise ValueError("Unexpected national snapshot")
-paths=[]
-for row in files:
-    path=root/Path(row["url"]).name
-    with path.open("rb") as f:
-        if hashlib.file_digest(f,"sha256").hexdigest()!=row["sha256"]:
-            raise ValueError("Source digest mismatch")
-    paths.append(str(path))
+def verified(folder, count, key):
+    receipt = (folder/"receipt.json").read_bytes()
+    files = json.loads(receipt)
+    expected = json.loads(Path("models/release.json").read_text())[key]
+    if len(files) != count or hashlib.sha256(receipt).hexdigest() != expected:
+        raise ValueError("Unexpected national snapshot")
+    paths = []
+    for row in files:
+        path = folder/Path(row["url"]).name
+        with path.open("rb") as f:
+            if hashlib.file_digest(f,"sha256").hexdigest() != row["sha256"]:
+                raise ValueError("Source digest mismatch")
+        paths.append(str(path))
+    return paths
+
+paths = verified(root, 13, "aliases") if aliases else verified(root, 34, "sha256")
+params = {"paths": paths}
 if shutil.disk_usage(".").free < 19*1024**3:
     raise RuntimeError("Insufficient workspace")
 Path(".cache").mkdir(exist_ok=True)
@@ -39,8 +44,14 @@ expr="""array_to_string(list_transform(string_split(cleaned,' '),
 sql=sql.replace("/* normalized */ cleaned",expr)
 if aliases:
     sql = "select * from (" + sql + ") where starts_with(k,'P:')"
+    params["links"] = verified(root.parent/"address_secondary_lookup", 50, "parents")
+    sql += """ union all
+        select 'H:' || primary_pid, json_array(primary_pid)::varchar
+        from read_parquet($links)
+        where primary_pid is not null and primary_pid <> secondary_pid
+        group by primary_pid"""
 with duckdb.connect(config={"memory_limit":"3GB","threads":4}) as db:
     db.execute("set preserve_insertion_order=false")
-    db.execute("copy ("+sql+f") to '.cache/{name}.parquet' (compression zstd)",{"paths":paths})
+    db.execute("copy ("+sql+f") to '.cache/{name}.parquet' (compression zstd)",params)
     print(db.sql(f"select left(k,2), count(*) from '.cache/{name}.parquet' group by 1").fetchall(),flush=True)
 subprocess.run(["node_modules/.bin/sdb","build"],check=True, env={**os.environ,"AU_ALIAS_BUILD":str(int(aliases))})

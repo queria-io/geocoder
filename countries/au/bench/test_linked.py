@@ -12,6 +12,9 @@ class TestLinks(unittest.TestCase):
             ("P", False), ("Q", False), ("A", True), ("B", True), (None, False)]]
         self.assertEqual(audit(samples, rows, {"A": "P", "B": "Q"}),
                          dict(exact=1, other_principal=1, linked=1, other_alias=1, unanswered=1))
+        site = {"address": "synthetic", "results": [
+            {"match_level": "parent_site", "evidence": {"address_detail_pid": "P", "alias": False}}]}
+        self.assertEqual(audit(samples[:1], [site], {}), {"parent_site": 1})
         with self.assertRaises(ValueError):
             audit(samples, rows, {})
         with self.assertRaises(ValueError):

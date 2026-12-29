@@ -71,6 +71,28 @@ export async function forward(read, address, limit=5, codes=false, suggest=false
     const alternate = await aliases(["P:"+p.key.slice(0,12)]);
     hits.push(...alternate.filter(matches));
   }
+  // An unmatched residential unit may identify a site, never a confirmed unit.
+  // Require a unique literal primary number and a recorded primary-secondary link.
+  if (!hits.length && !suggest && aliases && p.state && p.postcode && p.unit &&
+      (!p.kind || ["UNIT","FLAT","APARTMENT"].includes(p.kind))) {
+    const site=p.key.slice(p.unit.length+1);
+    const candidates=(await read(["P:"+site.slice(0,12)])).filter(row=>
+      row.principal && row.region===p.state && row.postcode===p.postcode &&
+      parse(row.address)?.key===site);
+    if (candidates.length===1) {
+      const row=candidates[0];
+      const parent=result(row,codes,"parent_site");
+      if (parent.method==="point") {
+        const links=await aliases(["H:"+row.id]);
+        if (links.length===1 && links[0].parentId===row.id && links[0].linkDigest) {
+          return {address,ambiguous:true,unmatched_unit:p.unit,results:[{
+            ...parent,evidence:{...parent.evidence,unit_verified:false,
+              parent_links_sha256:links[0].linkDigest}
+          }]};
+        }
+      }
+    }
+  }
   // A range can be recorded as separate civic numbers. Keep endpoint
   // evidence distinct from a literal range match.
   if (!hits.length && !suggest && !p.unit && p.state) {

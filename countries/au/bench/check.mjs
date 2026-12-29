@@ -60,3 +60,25 @@ assert.equal((await forward(byKey,range.replace("12","32"))).results.length,0);
 assert.equal((await forward(byKey,"7/"+range)).results.length,0);
 const distant=async keys=>keys.length===2?[base,{...base,address:input.replace("10","12"),latitude:-31}]:[];
 assert.equal((await forward(distant,range)).results.length,0);
+
+const parentRead=async keys=>keys[0]==="H:a"?[{parentId:"a",linkDigest:"test"}]:[];
+const unitQuery="Unit 99 10 Example St Test NT 0800";
+const parent=await forward(byKey,unitQuery,1,true,false,parentRead);
+assert.equal(parent.unmatched_unit,"99");
+assert.equal(parent.ambiguous,true);
+assert.equal(parent.results[0].match_level,"parent_site");
+assert.equal(parent.results[0].evidence.unit_verified,false);
+assert.equal(parent.results[0].codes.postcode,"0800");
+assert.equal(score([{truth,results:parent.results}]).numbered.all,0);
+for(const q of [unitQuery.replace("Unit","SHOP"),unitQuery.replace("0800",""),
+  unitQuery.replace("NT","NSW"),unitQuery.replace("0800","0900")])
+  assert.equal((await forward(byKey,q,1,false,false,parentRead)).results.length,0);
+for(const bad of [[base,base],[{...base,principal:false}],[{...base,type:"GG"}]])
+  assert.equal((await forward(async()=>bad,unitQuery,1,false,false,parentRead)).results.length,0);
+assert.equal((await forward(byKey,unitQuery,1,false,false,async()=>[])).results.length,0);
+assert.equal((await forward(byKey,unitQuery,1,false,true,parentRead)).results.length,0);
+assert.equal((await forward(read,row.address,1,false,false,parentRead)).results[0].match_level,"unit");
+const aliasUnit=async ks=>keys(row).some(k=>ks.includes(k))?[{...row,principal:false}]:parentRead(ks);
+assert.equal((await forward(byKey,row.address,1,false,false,aliasUnit)).results[0].match_level,"unit");
+assert.equal((await forward(byKey,unitQuery,1,false,false,async ks=>
+  ks[0].startsWith("H:")?[{parentId:"other",linkDigest:"test"}]:[])).results.length,0);

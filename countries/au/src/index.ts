@@ -29,6 +29,12 @@ function reader(bucket: Bucket, alias=false) {
     const db = await (client ??= open());
     return (await db.entries.lookup.many(keys)).map(row => {
       if (national !== row.v.startsWith("[")) throw Error("Index distribution mismatch");
+      if (alias && keys.length===1 && keys[0].startsWith("H:")) {
+        const marker=JSON.parse(row.v);
+        if (!Array.isArray(marker) || marker.length!==1 || "H:"+marker[0]!==keys[0])
+          throw Error("Invalid parent evidence");
+        return {parentId:marker[0],linkDigest:release.parents};
+      }
       return unpack(row.v,alias ? release.aliases : release.sha256,alias);
     });
   };

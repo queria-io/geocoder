@@ -8,7 +8,7 @@ const lines=path=>readFileSync(path,"utf8").trim().split("\n").map(JSON.parse);
 const before=lines(left),after=lines(right);
 assert.equal(before.length,rows.length);
 assert.equal(after.length,rows.length);
-const changed={gained:0,lost:0,better100:0,worse100:0,changedFirst:0,alias:0,endpoint:0,prefix:0};
+const changed={gained:0,lost:0,better100:0,worse100:0,changedFirst:0,alias:0,endpoint:0,parent:0,prefix:0};
 const pair=(truth,entry)=>{
   assert.equal(truth.input,entry.address);
   return {truth,results:entry.results};
@@ -23,6 +23,7 @@ rows.forEach((truth,i)=>{
   if(x && y && x.evidence.address_detail_pid!==y.evidence.address_detail_pid) changed.changedFirst++;
   if(y?.evidence.alias) changed.alias++;
   if(y?.match_level==="range_endpoint") changed.endpoint++;
+  if(y?.match_level==="parent_site") changed.parent++;
   if(after[i].unmatched_prefix) changed.prefix++;
   const diff=score([b]).within[100].all-score([a]).within[100].all;
   if(diff>0) changed.better100++;

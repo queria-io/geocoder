@@ -4,7 +4,7 @@ Experimental national build. Local diagnostics are available. Independent accura
 
 ## National build
 
-Use Node 24 and Python 3.13 with DuckDB. Install the shared dependencies with `pnpm --dir ../../worker install --frozen-lockfile` and run `npm install` here. The national build takes the 34 principal parts and 13 alias parts of the [Minus34 November 2026 distribution](https://github.com/minus34/gnaf-loader/tree/8eb20d8#option-4---geoparquet-files-in-s3) and two checked receipts. Keep data outside Git. The release digest is over the ordered JSON array of URL, size and SHA-256 records, serialized with Python json.dumps(indent=2) without a final newline. Retain at least 19 GiB free before indexing, with a 16 GiB memory limit for the machine used here.
+Use Node 24 and Python 3.13 with DuckDB. Install the shared dependencies with `pnpm --dir ../../worker install --frozen-lockfile` and run `npm install` here. The national build takes the 34 principal parts, 13 alias parts and 50 address_secondary_lookup parts of the [Minus34 November 2026 distribution](https://github.com/minus34/gnaf-loader/tree/8eb20d8#option-4---geoparquet-files-in-s3) and three checked receipts. Keep data outside Git. The release digest is over the ordered JSON array of URL, size and SHA-256 records, serialized with Python json.dumps(indent=2) without a final newline. Retain at least 19 GiB free before indexing, with a 16 GiB memory limit for the machine used here.
 
 ```sh
 python scripts/national.py "$AU_STAGE"
@@ -16,7 +16,11 @@ node bench/run.mjs
 DELAY=100 node bench/run.mjs
 ```
 
-The benchmark needs private samples, as described in BENCHMARK.md. Serve the Worker bundle with an INDEX bucket rooted at public/sdb. No deployment is configured. Use a separate bucket binding for each snapshot. Keep data/ and aliases/ together under that root. Each directory has a separate manifest. The national bundle requires both. Put the alias source parts and their receipt in the aliases/ subdirectory of AU_STAGE.
+The benchmark needs private samples, as described in BENCHMARK.md. Serve the Worker bundle with an INDEX bucket rooted at public/sdb. No deployment is configured. Use a separate bucket binding for each snapshot. Keep data/ and aliases/ together under that root. Each directory has a separate manifest. The national bundle requires both. Put the alias source parts and their receipt in the aliases/ subdirectory of AU_STAGE. Put the 50 secondary relationship parts and their receipt in the sibling address_secondary_lookup/ directory. Rebuild the alias SDB to enable parent evidence.
+
+### Partial unit results
+
+Forward and batch responses may contain a single `parent_site` candidate when a unit cannot be verified. Require `match_level === "unit"` for a confirmed unit. A site response sets `ambiguous: true`, preserves the supplied unit number as `unmatched_unit`, and sets `evidence.unit_verified` to false. The coordinate describes the parent. The link proves that the site has children, not that the requested unit exists. The parent and relationship manifests are identified separately. Autocomplete and reverse lookup do not use the fallback.
 
 Incorporates or developed using G-NAF © [Geoscape Australia](https://geoscape.com.au/legal/data-copyright-and-disclaimer/) licensed by the Commonwealth of Australia under the Open Geo-coded National Address File (G-NAF) End User Licence Agreement linked above. Incorporates Administrative Boundaries © Geoscape Australia licensed by the Commonwealth of Australia under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changes include Minus34 locality adjustments, selection of principal and alias rows and normalization of address labels. Preserve licence, attribution, restrictions and disclaimer when sharing.
 

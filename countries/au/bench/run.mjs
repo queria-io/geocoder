@@ -47,7 +47,10 @@ async function request(path,init) {
 }
 try {
   await mf.ready;
-  if(process.argv[2]) {
+  if(process.argv[2]==="check-parent"){
+    const {checkParent}=await import("./check-parent.mjs");
+    console.log(JSON.stringify(await checkParent(request,process.argv[3])));
+  } else if(process.argv[2]) {
     console.log(JSON.stringify(await evaluate(request,process.argv[2],process.argv[3]==="omit")));
   } else {
     const samples=JSON.parse(await readFile(".cache/spelling.json","utf8"));
