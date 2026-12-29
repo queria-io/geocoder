@@ -25,6 +25,7 @@ for state in NW NI HE RP MV HH SN TH; do
 done
 if [ -n "${REGISTER_CSV:-}" ]; then
     python bench/charging.py "$REGISTER_CSV" > "$output/charging.txt"
+    python bench/gaps.py > "$output/register-gaps.json"
     "$tsx" bench/coverage.ts NW NI HE RP MV HH SN TH central > "$output/charging.json"
 fi
 for mode in plain abbr; do
@@ -39,3 +40,4 @@ fi
 for sample in dev check bb; do
     "$tsx" bench/score.ts "$sample" plain 500 > "$output/$sample-control.json"
 done
+python bench/abstain.py > "$output/abstention.json"
