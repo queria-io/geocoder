@@ -1,8 +1,5 @@
-const types = new Map(Object.entries({
-  STREET:"ST", ROAD:"RD", AVENUE:"AVE", DRIVE:"DR", COURT:"CT",
-  CRESCENT:"CRES", PLACE:"PL", PARADE:"PDE", HIGHWAY:"HWY",
-  LANE:"LANE", TERRACE:"TCE", BOULEVARD:"BVD", CLOSE:"CL"
-}));
+import names from "./types.json" with {type:"json"};
+const types=new Map(Object.entries(names));
 
 function clean(value) {
   return value.normalize("NFC").toUpperCase().replace(/[.,]/g, " ")
@@ -34,13 +31,29 @@ export async function forward(read, address, limit=5, codes=false, suggest=false
   const p = parse(address);
   const empty = {address,results:[],ambiguous:false};
   if (!p || (suggest && p.key.length < 12)) return empty;
-  const rows = await read([suggest ? "P:"+p.key.slice(0,12) : "F:"+p.key]);
+  const rows = await read(["P:"+p.key.slice(0,12)]);
   const hits = rows.filter(row => (!p.state || p.state === row.region) &&
     (!p.postcode || p.postcode === row.postcode) &&
-    (!suggest || parse(row.address)?.key.startsWith(p.key)));
+    (suggest ? parse(row.address)?.key.startsWith(p.key) : parse(row.address)?.key === p.key));
   hits.sort((a,b) => Number(b.principal)-Number(a.principal) || a.id.localeCompare(b.id));
   return {address, ambiguous:hits.length>1, results:hits.slice(0,limit).map(row =>
     result(row,codes,suggest ? "prefix" : p.unit ? "unit" : "number"))};
+}
+
+const descriptions = new Map(Object.entries({
+  "PROPERTY CENTROID":"PC", "PROPERTY CENTROID MANUAL":"PCM",
+  "PROPERTY ACCESS POINT":"PAP", "PROPERTY ACCESS POINT SETBACK":"PAPS",
+  "BUILDING CENTROID":"BC", "BUILDING CENTROID MANUAL":"BCM",
+  "FRONTAGE CENTRE SETBACK":"FCS", "STREET LOCALITY":"STL",
+  "EMERGENCY ACCESS SECONDARY":"EAS", "LOCALITY":"LOC", "GAP GEOCODE":"GG"
+}));
+
+export function unpack(value,sha) {
+  const data = JSON.parse(value);
+  if (!Array.isArray(data)) return data;
+  const [id,region,postcode,latitude,longitude,description,address] = data;
+  return {id,region,postcode,latitude,longitude,address,sha,description,
+    type:descriptions.get(description),principal:true};
 }
 
 const levels = new Map([
@@ -58,7 +71,7 @@ function result(row,codes,level) {
   return {address:row.address, latitude:row.latitude, longitude:row.longitude,
     match_level:level, coordinates_level:levelOfPoint, method,
     evidence:{address_detail_pid:row.id, address_default_geocode_pid:row.geocode,
-      geocode_type_code:row.type, source_sha256:row.sha},
+      geocode_type_code:row.type, ...(row.description ? {geocode_type:row.description,manifest_sha256:row.sha} : {source_sha256:row.sha})},
     ...(codes ? {codes:{state:row.region,postcode:row.postcode}} : {})};
 }
 

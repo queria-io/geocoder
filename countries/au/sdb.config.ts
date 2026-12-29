@@ -6,6 +6,6 @@ import { local } from "static-db-builder/host/local";
 export default defineConfig({
   source: parquet({entries: ".cache/entries.parquet"}),
   indexes: {entries: {lookup: exact("k")}},
-  host: {...local("./public/sdb/data"), maxFile: 1073741824, range: true},
-  limits: {buildMemoryBytes: 1000000000, maxReadBytes: 262144},
+  host: {...local("./public/sdb/data"), maxFile: 4294967296, range: true},
+  limits: {buildMemoryBytes: 5000000000, maxReadBytes: 262144},
 });

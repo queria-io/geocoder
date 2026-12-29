@@ -3,12 +3,15 @@ import { apiApp, reject, rows, type ApiBindings } from "../../../worker/src/api/
 import { rejectUnknown } from "../../../worker/src/api/parameters";
 import { mapLimit } from "../../../worker/src/limit";
 import { search } from "./sdb.generated";
-import { forward, reverse } from "./match.mjs";
+import release from "../models/release.json";
+import { forward, reverse, unpack } from "./match.mjs";
 
 interface Bucket {
   get(path:string, options?:{range:{offset:number,length:number}}):
     Promise<{arrayBuffer():Promise<ArrayBuffer>} | null>;
 }
+// SDB keys decoded metadata by revision and evicts older revisions.
+const memory = new Map<string,unknown>();
 function reader(bucket: Bucket) {
   const client = createClient(search, {
     files: async (path:string) => (await bucket.get(path))?.arrayBuffer() ?? null,
@@ -17,19 +20,22 @@ function reader(bucket: Bucket) {
       if (!block) throw Error("Missing address index block");
       return block.arrayBuffer();
     },
-    memory: new Map<string,unknown>(),
+    memory,
   });
   return async (keys:string[]) =>
-    (await (await client).entries.lookup.many(keys)).map(row => JSON.parse(row.v));
+    (await (await client).entries.lookup.many(keys)).map(row => unpack(row.v,release.sha256));
 }
 
 const batch = "/v1/forward/batch";
 const app = apiApp<{Bindings: ApiBindings & {INDEX:Bucket}}>("geocoder",undefined,{
   units:{[batch]:(body,query)=>rows(body.addresses ?? query.getAll("address"),25)}
 });
+declare const MINUS34: boolean;
+const national = typeof MINUS34 !== "undefined" && MINUS34;
 const source = {
-  dataset:"Open G-NAF", version:"2026-11 GDA2020",
-  attribution:"Derived from Geoscape G-NAF. Independently verify delivery before preparing mailing lists.",
+  dataset:"Open G-NAF", version:national ? "2026-11 Minus34 GeoParquet WGS84" : "2026-11 GDA2020",
+  attribution:"Incorporates or developed using G-NAF © Geoscape Australia licensed by the Commonwealth of Australia under the Open Geo-coded National Address File (G-NAF) End User Licence Agreement. Independently verify delivery before preparing mailing lists.",
+  ...(national ? {processing:"Minus34 gnaf-loader, selected principal addresses and normalized keys",url:"https://github.com/minus34/gnaf-loader/tree/8eb20d8"} : {}),
   licence:"https://data.gov.au/data/dataset/19432f89-dc3a-4ef3-b943-5326ef1dbecc/resource/09f74802-08b1-4214-a6ea-3591b2753d30/download/20160226-eula-open-g-naf.pdf"
 };
 function address(value:unknown) {
