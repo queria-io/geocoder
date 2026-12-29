@@ -31,7 +31,20 @@ export function keys(row) {
 }
 
 export async function forward(read, address, limit=5, codes=false, suggest=false) {
-  const p = parse(address);
+  let p = parse(address);
+  let skipped;
+  if (!p && !suggest) {
+    // A named building before a complete street address can be left unverified.
+    // Never discard an explicit delivery, unit, lot or floor identifier.
+    const match = clean(address).match(/^([A-Z][A-Z &'’-]*?) (\d.* [A-Z]{2,3} \d{4})$/);
+    if (match && !/\b(?:P ?O|BOX|BAG|LOT|LEVEL|FLOOR|UNIT|APT|APARTMENT|FLAT|SUITE|SHOP|ROOM|OFFICE|SITE|VILLA|CARSPACE|GARAGE|KIOSK|SHED|FACTORY|TOWNHOUSE|LOCKED|GPO|PRIVATE|RMB|RSD|RR|CNR|CORNER|REAR)\b/.test(match[1])) {
+      const rest = parse(match[2]);
+      if (rest?.state && rest.postcode && !rest.unit) {
+        p = rest;
+        skipped = match[1];
+      }
+    }
+  }
   const empty = {address,results:[],ambiguous:false};
   if (!p || (suggest && p.key.length < 12)) return empty;
   const rows = await read(["P:"+p.key.slice(0,12)]);
@@ -40,7 +53,7 @@ export async function forward(read, address, limit=5, codes=false, suggest=false
     (!p.postcode || p.postcode === row.postcode) &&
     (suggest ? parse(row.address)?.key.startsWith(p.key) : parse(row.address)?.key === p.key));
   hits.sort((a,b) => Number(b.principal)-Number(a.principal) || a.id.localeCompare(b.id));
-  return {address, ambiguous:hits.length>1, results:hits.slice(0,limit).map(row =>
+  return {address, ...(skipped && hits.length ? {unmatched_prefix:skipped} : {}), ambiguous:hits.length>1, results:hits.slice(0,limit).map(row =>
     result(row,codes,suggest ? "prefix" : p.unit ? "unit" : "number"))};
 }
 

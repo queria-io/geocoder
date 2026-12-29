@@ -32,3 +32,11 @@ const shop = async () => [{...row, unitType:"SHOP"}];
 assert.equal((await forward(shop,"Shop 7, 10 Example St Test NT")).results.length,1);
 assert.equal((await forward(shop,"Suite 7, 10 Example St Test NT")).results.length,0);
 assert.equal((await forward(shop,"7/10 Example St Test NT")).results.length,1);
+const base={...row,address:"10 EXAMPLE STREET TEST NT 0800"};
+const byKey=async ks=>keys(base).some(k=>ks.includes(k))?[base]:[];
+const named=await forward(byKey,"Example Hall 10 Example St Test NT 0800");
+assert.equal(named.unmatched_prefix,"EXAMPLE HALL");
+assert.equal(named.results[0].match_level,"number");
+for(const prefix of ["Unit","PO Box","Level","Lot","Shop","Private Bag","Rear"])
+  assert.deepEqual((await forward(byKey,prefix+" 10 Example St Test NT 0800")).results,[]);
+assert.deepEqual((await forward(byKey,"Example Hall 10 Example St Test NT")).results,[]);

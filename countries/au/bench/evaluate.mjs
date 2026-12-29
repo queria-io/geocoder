@@ -5,6 +5,9 @@ const digest = data => createHash("sha256").update(data).digest("hex");
 export async function evaluate(request, suite, omit=false) {
   const file = readFileSync(".cache/"+suite+".json");
   const rows = JSON.parse(file);
+  const split=suite==="confirmation" ? "confirmation" : "dev";
+  if(split==="confirmation" && digest(file)!==process.env.CONFIRMATION_SHA256)
+    throw Error("Expected the digest of the sealed residential panel");
   const scored=[];
   let exact=0;
   for(let i=0;i<rows.length;i+=25) {
@@ -18,7 +21,7 @@ export async function evaluate(request, suite, omit=false) {
     batch.forEach((row,j)=>{
       const results=data.results[j].results;
       if(row.suite==="spelling" && results[0]?.evidence.address_detail_pid===row.id) exact++;
-      scored.push({truth:{...row,split:"dev",postcode:omit?"absent":"present"},results});
+      scored.push({truth:{...row,split,postcode:omit?"absent":"present"},results});
     });
   }
   return {sha256:digest(file),exact:suite==="spelling"?exact:null,metrics:panels(scored)};

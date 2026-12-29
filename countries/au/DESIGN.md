@@ -13,3 +13,5 @@ G stores thousandth-degree cells. Search the surrounding nine cells together, re
 ## Runtime
 
 Use one isolated Worker and the existing request, error, authorization and batch helpers. SDB caches decoded metadata by revision. A cold lookup normally reads the manifest, block directory and one compressed block in sequence. A warm lookup usually needs one range. Dense keys may cross blocks. A batch limits outstanding lookups to four. No stored queries, server database or external geocoding calls. Bind the matching distribution and Worker together. Measure the 128 MiB isolate budget separately from process RSS.
+
+When initial parsing fails, a leading alphabetic building label may precede a numbered street address. Require both state and postcode, reject delivery and subunit markers and only accept a complete match. Return the skipped text as unmatched_prefix. It supplies no location evidence.
