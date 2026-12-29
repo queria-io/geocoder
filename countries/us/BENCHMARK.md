@@ -152,6 +152,8 @@ The earlier table used all Census Match records as a proxy for house numbers. Th
 Keep the original pilot and national sample files for exclusion. Generate the old panels with the historical commands before preparing new panels. Use a clean cache with the same source revisions. The new population replication excludes both smaller panels. Population and balanced samples of the same size class may overlap. Never sum the panels.
 
 ```sh
+python bench/sample.py independent dev VT CA DC PR
+for split in dev check; do python bench/sample.py facilities "$split"; done
 python bench/reserve.py
 for split in check dev; do python bench/sample.py fresh "$split"; done
 for split in check dev; do python bench/replicate.py "$split"; done
@@ -164,3 +166,47 @@ done
 ```
 
 The paired diagnostic uses 2,000 row bootstrap resamples with seed 20261229. Differences are percentage points except for the median in meters. Percentile intervals describe row sampling only. They do not account for state clustering, source quality, multiple comparisons or the representativeness of the facility sample. Common-answer rows are a separate conditional comparison.
+
+### Frozen second evaluation, 2026-12-29 JST
+
+Compare 30657cf with ec83aca using the same reserved IDs. The latter used all 3,226 available decimal county projections, the postal vocabulary and an additional 441,276 prefixed sides from 375 county equivalents. These comprise HI, IN, NJ, NY, RI, WA, WI, PR and Cook County in IL. A full clean rebuild will also project prefixed ranges in other states. To replicate the staged build with an existing decimal snapshot, run the following before starting workerd.
+
+```sh
+python scripts/grid.py $(find .cache/roads -name '*.parquet' -printf '%f\n' | cut -c1-5 | grep -E '^(15|18|34|36|44|53|55|72)|^17031$')
+bash scripts/grid.sh
+bash scripts/lexicon.sh
+```
+
+|Check panel|Version|Answers|Numbers|Place|Median m|Within 100 m|Over 1 km|
+|---|---|---:|---:|---:|---:|---:|---:|
+|Replication|Earlier|2970/3000|1315/3000|1395/1836|876|867/3000|1444/2970|
+|Replication|Current|1854/3000|1740/3000|1323/1836|68|1139/3000|110/1854|
+|Population|Earlier|497/500|240/500|224/301|580|141/500|229/497|
+|Population|Current|323/500|303/500|215/301|87|171/500|25/323|
+|Balanced|Earlier|494/498|133/498|168/261|2552|79/498|324/494|
+|Balanced|Current|219/498|186/498|123/261|107|103/498|27/219|
+
+The current default abstained on 1,116 additional replication rows, previously 878 postal areas, 214 streets and 24 places. This reduced overall place accuracy by 72 correct matches. On the 1,854 shared answers, median error fell from 118 m to 68 m and the count over 1 km fell from 463 to 110. The median for 1,055 returned address points was 46 m. For 685 interpolations it was 122 m. All 14 postal area responses were over 1 km away.
+
+**Geographic limitation.** The original facility holdout had 48 jurisdictions. After exclusions 30 remained in the smaller population panel and 21 in the balanced one. The separate 3,000-row replication covers only 17. NJ, IN, CO and WA account for 1,666 rows. This design cannot establish national rates. State weights do not correct for missing states or industrial sites measured far from access points.
+
+[Aggregates for this evaluation](bench/results/2026-12-29-v2.csv) report state, pattern and returned level separately.
+
+On the 3,000-row development replication the frozen version answered 1,996 with 1,893 numbers and 1,260 correct places among 1,749. The median was 107 m, 961 were within 100 m and 186 exceeded 1 km. The same aggregate groups for the smaller development samples appear in the CSV. The replication development and check panels cover 40 and 17 jurisdictions respectively, so the gap cannot isolate overfitting.
+
+### Additional geographic diagnostic
+
+After observing the state coverage of the facility holdout, we kept the implementation and indexes fixed. We selected a separate EPA sample from program observations for all states. The same measurement and reference-point restrictions apply. Join a program to a unique eligible coordinate and exclude any facility ID or normalized address already present in the full facility pool. Require a five-digit postal code or ZIP+4. Draw up to 3,000 rows with the same population weights. Treat this as a post hoc geographic diagnostic.
+
+```sh
+python bench/programs.py
+node_modules/.bin/tsx bench/score.ts .cache/program-check.json .cache/progus
+python bench/census.py .cache/program-check.json .cache/progcensus
+python bench/paired.py .cache/progus .cache/progcensus
+```
+
+On 2026-12-29 JST, 20,154 eligible sites remained. The 3,000 sampled sites represented 48 states, DC and Puerto Rico. Connecticut and Oregon had no eligible rows. The Worker answered 2,136, matched 2,030 numbers and placed 1,242 of 1,712 eligible facilities in the correct place. Median error was 119 m, 962 were within 100 m and 323 of 2,136 exceeded 1 km. This additional sample covers more states but has a different program mix. It does not measure residential accuracy.
+
+### Local cost after the second pass
+
+Repeated the local profile command above three times on 2026-12-29 JST after scoring finished. Each run included a cold request, 20 singles and a 25-address batch with a 100 ms delay per read. Cold times were 474, 531 and 499 ms. Single medians were 328.5, 330.5 and 352 ms. Mean transfers were 10.8 reads and 250,554 bytes per single. Batch workerd process CPU was 660, 590 and 630 ms. All 66 responses returned HTTP 200. The maximum sampled JS heap was 44,967,664 bytes. The separate local process high-water mark reached 194,688 KiB. Neither value establishes compliance with an isolate memory limit. No remote load test was run.
