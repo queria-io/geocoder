@@ -31,7 +31,7 @@ export const search = {
       { namespace: "streets" },
     ),
   },
-  destination: {"host":{"delivery":"bundled","maxFiles":1000000,"maxFile":1073741824,"range":true},"path":"data","manifest":"manifest.json","limits":{"maxReadBytes":131072},"pin":{"bundled":true}},
+  destination: {"host":{"delivery":"bundled","maxFiles":1000000,"maxFile":1073741824,"range":true},"path":"data","manifest":"manifest.json","limits":{"maxReadBytes":524288},"pin":{"bundled":true}},
 } as const;
 
 /** Client passed to check.expect and check.compare.answer. */

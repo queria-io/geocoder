@@ -60,14 +60,14 @@ export function parse(raw: string) {
     .map((x) => x.trim())
     .filter(Boolean);
   const urb = fields.find((x) => x.startsWith("URB "));
-  const line = fields.find((x) => /^(?:[A-Z]+\d|\d)/.test(x)) ?? fields[0] ?? "";
+  const line = fields.find((x) => /^(?:([A-Z]+|[A-Z] )\d|\d)/.test(x)) ?? fields[0] ?? "";
   const postal =
     /^(?:PO BOX|P O BOX|RR |RURAL ROUTE|HC |APO|FPO|DPO)/.test(line) ||
     ["AA", "AE", "AP"].includes(st);
   const num =
-    postal || /^(?:\d+(?:ST|ND|RD|TH)\b).*\s(?:AND|&|@)\s/.test(line)
+    postal || /^(?:[NSEW]{1,2} )?(?:\d+(?:ST|ND|RD|TH)\b).*\s(?:AND|&|@)\s/.test(line)
       ? null
-      : line.match(/^((?:[A-Z]+)?\d+[A-Z\d-]*(?: \d+\/\d+)?) (.+)$/);
+      : line.match(/^((?:[A-Z]+|[A-Z] )?\d+[A-Z\d-]*(?: \d+\/\d+)?) (.+)$/);
   const city = fields.length > 1 || (!num && !postal) ? (fields.at(-1) ?? "") : "";
   const ways = num ? [{ road: street(num[2]), city: city === line ? "" : city }] : [];
   if (num && !city) {

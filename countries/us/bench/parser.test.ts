@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { parse, street, routeNames } from "../src/parse";
 test("Preserve number forms", () => {
-  for (const house of ["12-34", "12 1/2", "W123N456", "12A"])
+  for (const house of ["12-34", "12 1/2", "W123N456", "W 123", "12A"])
     assert.equal(parse(house + " …").house, house);
 });
 test("Directions, routes, ordinals and Spanish", () => {
@@ -87,4 +87,8 @@ test("Postal delivery lines never supply a house number", () => {
     assert.equal(parse(input).house, "");
     assert.ok(parse(input).postal);
   }
+});
+test("Keep a numbered route distinct from a letter-prefixed house", () => {
+  assert.equal(parse("Highway 1").house, "");
+  assert.equal(parse("US 1 North").house, "");
 });

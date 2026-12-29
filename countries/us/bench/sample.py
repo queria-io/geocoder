@@ -8,6 +8,8 @@ from download import root, states
 
 
 def assign(rows):
+    for row in rows:
+        row["place"] = None
     for code, state in states().items():
         group = [r for r in rows if r["state"] == state]
         if not group:
