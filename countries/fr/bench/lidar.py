@@ -1,0 +1,152 @@
+"""Class-6 return occupancy in CC46. Only derivatives and download receipts persist."""
+
+import hashlib
+import json
+import re
+import shutil
+import sys
+import time
+from datetime import UTC, datetime
+from pathlib import Path
+from urllib.error import HTTPError
+from urllib.request import urlopen
+
+import laspy
+import numpy as np
+import scipy.ndimage as ndi
+import shapely
+from pyproj import Transformer
+
+root = Path(".cache/lidar")
+plan = json.loads((root / "plan.json").read_text())
+world = Transformer.from_crs(3946, 4326, always_xy=True)
+
+
+def load(tile):
+    name = tile["nom"]
+    url = tile["url"].strip()
+    if (
+        not re.fullmatch(r"[0-9]+_[0-9]+", name)
+        or url
+        != "https://data.grandlyon.com/files/grandlyon/imagerie/mnt2023/lidar/laz/"
+        + name
+        + ".laz"
+    ):
+        raise ValueError("Review tile URL")
+    dest = root / (name + ".npz")
+    meta = dest.with_suffix(".json")
+    if not dest.exists():
+        if shutil.disk_usage(root).free < 6_000_000_000:
+            raise SystemExit("Disk reserve")
+        temp = dest.with_suffix(".laz")
+        time.sleep(1.3)
+        with urlopen(url, timeout=180) as response, temp.open("wb") as f:
+            shutil.copyfileobj(response, f)
+        with temp.open("rb") as f:
+            digest = hashlib.file_digest(f, "sha256").hexdigest()
+        cells = np.zeros((1000, 1000), dtype=np.int32)
+        n = 0
+        with laspy.open(temp, laz_backend=laspy.LazBackend.Lazrs) as file:
+            for points in file.chunk_iterator(250000):
+                n += len(points)
+                p = points[points.classification == 6]
+                a = np.floor((np.asarray(p.x) - tile["x_min"]) * 2).astype(int)
+                b = np.floor((np.asarray(p.y) - tile["y_min"]) * 2).astype(int)
+                ok = (a >= 0) & (a < 1000) & (b >= 0) & (b < 1000)
+                np.add.at(cells, (a[ok], b[ok]), 1)
+            if n != file.header.point_count:
+                raise ValueError("Truncated LAZ")
+        meta.write_text(
+            json.dumps(
+                dict(
+                    url=url,
+                    date=datetime.now(UTC).isoformat(),
+                    campaign=tile["campagne_releve"],
+                    points=n,
+                    sha256=digest,
+                    buildings=int(cells.sum()),
+                )
+            )
+        )
+        with dest.with_suffix(".part").open("wb") as f:
+            np.savez_compressed(f, cells=cells)
+        dest.with_suffix(".part").replace(dest)
+        temp.unlink()
+    return np.load(dest)["cells"]
+
+
+def estimate(tile, cells, rows):
+    # Keep one contiguous building and reject shared or truncated footprints.
+    mask = ndi.binary_closing(cells >= 2, structure=np.ones((3, 3)))
+    labels, n = ndi.label(mask)
+    sizes = np.bincount(labels.ravel())
+    labels[sizes[labels] < 80] = 0
+    for row in rows:
+        plot = shapely.from_wkb(row["wkb"])
+        x, y = tile["x_min"], tile["y_min"]
+        a, b, c, d = plot.bounds
+        i, j = int((a - x) * 2), int((b - y) * 2)
+        sub = labels[i : int((c - x) * 2) + 1, j : int((d - y) * 2) + 1]
+        u, v = np.nonzero(sub)
+        xx = x + (i + u + 0.5) / 2
+        yy = y + (j + v + 0.5) / 2
+        inside = shapely.contains_xy(plot, xx, yy)
+        ids = sub[u, v]
+        codes, counts = np.unique(ids[inside], return_counts=True)
+        if sum(counts >= 80) != 1:
+            continue
+        code = codes[counts.argmax()]
+        if counts.max() < 160:
+            continue
+        isolated = bool(counts.max() >= sizes[code] * 0.95)
+        use = (ids == code) & inside
+        px, py = xx[use].mean(), yy[use].mean()
+        if (
+            not shapely.contains_xy(plot, px, py)
+            or labels[int((px - x) * 2), int((py - y) * 2)] != code
+        ):
+            continue
+        lon, lat = world.transform(px, py)
+        yield dict(
+            isolated=isolated,
+            city=row["city"],
+            dep="69",
+            address=row["address"],
+            kind=row["kind"],
+            lat=lat,
+            lon=lon,
+        )
+
+
+# Include dense pilot tiles, then prioritize detached-house density without reference to answers.
+plan = plan[:3] + sorted(
+    plan[3:], key=lambda d: -sum(r["kind"] == "Maison" for r in d["rows"])
+)
+sets = {"dev": [], "check": []}
+for index, item in enumerate(plan[: int(sys.argv[1])]):
+    tile = item["tile"]
+    if "--pilot" in sys.argv and not (root / (tile["nom"] + ".npz")).exists():
+        break
+    try:
+        cells = load(tile)
+    except (OSError, ValueError, laspy.errors.LaspyException) as e:
+        print(index, tile["nom"], getattr(e, "code", type(e).__name__), flush=True)
+        if isinstance(e, HTTPError) and e.code in [403, 429]:
+            raise SystemExit(1)
+        if index == 0:
+            raise
+        continue
+    for row in estimate(tile, cells, item["rows"]):
+        split = hashlib.sha256(("fr1/" + row["city"]).encode()).hexdigest()[0]
+        sets["check" if split < "3" else "dev"].append(row)
+    print(
+        index,
+        tile["nom"],
+        len(item["rows"]),
+        *[len(v) for v in sets.values()],
+        flush=True,
+    )
+for key, rows in sets.items():
+    out = root / (("pilot-" if "--pilot" in sys.argv else "") + key + ".json")
+    out.write_text(json.dumps(rows))
+    print(key, len(rows), hashlib.sha256(out.read_bytes()).hexdigest())

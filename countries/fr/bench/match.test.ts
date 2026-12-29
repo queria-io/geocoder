@@ -81,3 +81,42 @@ test("localities carry no house precision", async () => {
   assert.equal(x.results[0].match_level, "locality");
   assert.equal(x.results[0].coordinates_level, "locality");
 });
+test("a missing year may be restored, a different year cannot", async () => {
+  const date = { ...street, street: "Rue du 1 Mai 1900" };
+  const lookup = async (keys: string[]) =>
+    keys
+      .filter((k) => k === "s/00000/rue du 1 mai 1900")
+      .map((key) => ({ key, value: date }));
+  const directory = async () => [
+    {
+      key: "p/00000",
+      value: [
+        date.street,
+        date.c,
+        date.town,
+        date.dep,
+        date.stamp,
+        "48",
+        "2",
+        null,
+        null,
+      ],
+    },
+  ];
+  const hit = await forward(
+    lookup,
+    "12 bis Rue du 1 Mai 00000 Exemple",
+    true,
+    1,
+    directory,
+  );
+  assert.equal(hit.results[0]?.match_level, "address");
+  const miss = await forward(
+    lookup,
+    "12 bis Rue du 1 Mai 1910 00000 Exemple",
+    true,
+    1,
+    directory,
+  );
+  assert.equal(miss.results.length, 0);
+});

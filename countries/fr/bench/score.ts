@@ -122,5 +122,6 @@ console.log(
     total: metrics(sample),
     kind: by("kind"),
     department: by("dep"),
+    ...(sample[0].isolated !== undefined ? { isolated: by("isolated") } : {}),
   }),
 );

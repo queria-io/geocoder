@@ -51,3 +51,14 @@ This creates a local catalog and data files only. Registration, final identifier
 The third SDB namespace contains medians of BAN points grouped by named locality, [IGN ADMIN EXPRESS](https://geoservices.ign.fr/adminexpress) commune seats with [La Poste postal codes](https://data.laposte.fr/datasets/laposte-hexasmal) and recent same-code renames from [INSEE COG 2026](https://www.insee.fr/fr/statistiques/8740222). Credit IGN with the WFS retrieval date, La Poste (2026-12-08) and INSEE (2026). The postal and COG files are checksum-pinned. Review upstream changes before refreshing the pins. The IGN page receipts are under .cache/research. These references are available under the French Open Licence.
 
 A locality result estimates a named area. A municipality result is either the coordinate-wise median of road centers in the matched postal area and municipality or the official seat. Neither level identifies a house. A corrected postcode requires a matching municipality code, street and base number. An unresolved suffix is marked separately. A relaxed match can still be wrong, especially for similarly named roads. Use the returned levels, ambiguity and source details when accepting results.
+
+### Offline coverage checks
+
+These optional jobs run separately from the API build. Install Shapely from bench/requirements.txt for the geometry conversion.
+
+1. Run `python scripts/ways.py` after BAN ingestion. This records observed minimum and maximum numbers by parity for each exact label in a postal area and commune. These ranges can contain gaps and give no information about travel direction.
+2. Run `python scripts/buildings.py` for [RNB](https://www.data.gouv.fr/datasets/referentiel-national-des-batiments/) building IDs, status and representative coordinates. Each regional archive is checked against its publisher digest. The projection excludes address links and building outlines.
+3. Run `python scripts/roads.py 48` for all numbered sections in one department or use `--sample` for first pages nationwide. With no arguments it requests all pages. The [IGN BD TOPO](https://geoservices.ign.fr/bdtopo) WFS is live. Inconsistent counts or duplicate identifiers invalidate the affected department. The partition uses the left municipality code. Both original sides, bounds and geometry in WGS84 WKB are preserved.
+4. Run `python scripts/sections.py` and `python scripts/inventory.py`. The inventory distinguishes missing regions, partial pages and empty responses. Candidate sides have two distinct positive numbers of equal parity and a street label. They are unverified for interpolation. The API does not use these ranges as measured points.
+
+Credit RNB and IGN BD TOPO under Licence Ouverte 2.0 with the respective dates in the receipts. Keep local copies of retrieval receipts alongside each release. No survey queries or measurements are used by these jobs.

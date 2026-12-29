@@ -3,6 +3,7 @@
 import csv
 import hashlib
 import json
+import os
 import time
 from pathlib import Path
 from urllib.parse import urlencode
@@ -37,6 +38,13 @@ for p in sorted(Path(".cache/points").glob("*.parquet")):
       from places
     ) to '{tmp}' (format parquet)""")
     tmp.replace(dest)
+
+if os.environ.get("PRE_SURVEY") == "1":
+    db.execute(
+        "copy (select * from read_parquet(?)) to '.cache/places.parquet' (format parquet)",
+        [files],
+    )
+    raise SystemExit(0)
 
 cache = Path(".cache/research")
 cache.mkdir(exist_ok=True)
