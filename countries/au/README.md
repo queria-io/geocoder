@@ -1,8 +1,27 @@
 # Australian geocoder prototype
 
-Unreleased and unverified on real data. See [research](RESEARCH.md), [design](DESIGN.md) and [evaluation](BENCHMARK.md). No production bindings. Never use output to generate mailing addresses without independent verification of delivery. Keep original notices and review the [licence](https://data.gov.au/data/dataset/19432f89-dc3a-4ef3-b943-5326ef1dbecc/resource/09f74802-08b1-4214-a6ea-3591b2753d30/download/20160226-eula-open-g-naf.pdf) before redistribution.
+Experimental national build. Local diagnostics are available. Independent accuracy remains unverified. See [research](RESEARCH.md), [design](DESIGN.md) and [evaluation](BENCHMARK.md). No production bindings. Never use output to generate mailing addresses without independent verification of delivery. Keep original notices and review the [licence](https://data.gov.au/data/dataset/19432f89-dc3a-4ef3-b943-5326ef1dbecc/resource/09f74802-08b1-4214-a6ea-3591b2753d30/download/20160226-eula-open-g-naf.pdf) before redistribution.
 
-From countries/au with Node 24 and Python 3.13 in a virtual environment:
+## National build
+
+Use Node 24 and Python 3.13 with DuckDB. Install the shared dependencies with `pnpm --dir ../../worker install --frozen-lockfile` and run `npm install` here. The national build takes the 34 principal parts of the [Minus34 November 2026 distribution](https://github.com/minus34/gnaf-loader/tree/8eb20d8#option-4---geoparquet-files-in-s3) and its checked receipt. Keep data outside Git. The release digest is over the ordered JSON array of URL, size and SHA-256 records, serialized with Python json.dumps(indent=2) without a final newline. Retain at least 19 GiB free before indexing, with a 16 GiB memory limit for the machine used here.
+
+```sh
+python scripts/national.py "$AU_STAGE"
+npm run bundle
+npm test
+npm run bench:bundle
+node bench/run.mjs
+DELAY=100 node bench/run.mjs
+```
+
+The benchmark needs private samples, as described in BENCHMARK.md. Serve the Worker bundle with an INDEX bucket rooted at public/sdb. No deployment is configured. Use a separate bucket binding for each snapshot. The bundle assumes the matching release receipt.
+
+Incorporates or developed using G-NAF © [Geoscape Australia](https://geoscape.com.au/legal/data-copyright-and-disclaimer/) licensed by the Commonwealth of Australia under the Open Geo-coded National Address File (G-NAF) End User Licence Agreement linked above. Incorporates Administrative Boundaries © Geoscape Australia licensed by the Commonwealth of Australia under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changes include Minus34 locality adjustments, selection of principal rows and normalization of address labels. Preserve licence, attribution, restrictions and disclaimer when sharing.
+
+## Alternative raw GDA2020 pipeline
+
+This path needs a separate checkout and has not been validated on the source archive.
 
 ```sh
 node bench/check.mjs
@@ -14,6 +33,6 @@ python scripts/build.py /absolute/path/to/projections ACT
 node_modules/.bin/esbuild src/index.ts --bundle --format=esm --platform=browser --outfile=.cache/worker.mjs
 ```
 
-Use a fresh checkout per snapshot. Omit ACT to require all nine region files. Each REGION.parquet must have a sibling REGION.json with region, sha256 and source_sha256. See models/points.sql for required columns. Preflight disk and memory before a full build. The first SDB build must generate src/sdb.generated.ts. Use public/sdb as the root of the local INDEX bucket, with data/ below it. No deployment is configured.
+Use a fresh checkout per snapshot. Omit ACT to require all nine region files. Each REGION.parquet must have a sibling REGION.json with region, sha256 and source_sha256. See models/points.sql for required columns. Preflight disk and memory before a full build. SDB checks the generated column contract during the build. Use public/sdb as the root of the local INDEX bucket, with data/ below it. No deployment is configured.
 
 GET /v1/forward takes address, optional limit (1–20) and include=codes. GET /v1/forward/batch takes repeated address parameters. POST accepts a JSON object with addresses (1–25), limit and include. GET /v1/autocomplete needs at least twelve normalised address characters. GET /v1/reverse accepts latitude and longitude and returns the closest indexed numbered record within 50 m. It does not resolve boundaries. All four routes are experimental. Inspect ambiguous and the evidence fields before use.
