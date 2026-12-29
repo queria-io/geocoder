@@ -13,3 +13,7 @@ if [[ ! -f .cache/complete ]]; then
 fi
 if (($#)); then python scripts/roads.py "$@"; else python scripts/roads.py all; fi
 python scripts/national.py
+bash scripts/geo.sh
+python scripts/save_index.py geo
+bash scripts/suggest.sh
+python scripts/save_index.py suggest

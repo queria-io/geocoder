@@ -8,6 +8,6 @@ if [[ $REGION == US ]]; then
   dbt run --profiles-dir . --no-partial-parse --select areas entries
 else
   python scripts/region.py "$REGION"
-  dbt run --profiles-dir . --no-partial-parse
+  dbt run --profiles-dir . --no-partial-parse --select streets addresses entries
 fi
 node_modules/.bin/sdb build

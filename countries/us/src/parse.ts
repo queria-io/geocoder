@@ -1,3 +1,4 @@
+import regions from "./states.json";
 import aliases from "./aliases.json";
 const states = new Set(
   "AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY PR VI GU MP AS AA AE AP".split(
@@ -31,8 +32,18 @@ export function parse(raw: string) {
   let rest = clean(raw).replace(/,?\s+(USA|UNITED STATES)$/, "");
   const z = rest.match(/(?:^|[ ,])(\d{5})(?:-?\d{4})?$/);
   if (z) rest = rest.slice(0, z.index).trim().replace(/,$/, "");
+  for (const [name, code] of Object.entries(regions)) {
+    if (rest.endsWith(" " + name) || rest.endsWith("," + name)) {
+      rest = rest.slice(0, -name.length) + code;
+      break;
+    }
+  }
   const tail = rest.match(/(?:^|[ ,])([A-Z]{2})$/);
-  const st = tail && states.has(tail[1]) ? tail[1] : "";
+  const direction =
+    tail &&
+    / (ST|STREET|AVENUE|AVE|RD|ROAD|BLVD) (N|S|E|W|NE|NW|SE|SW)$/.test(rest) &&
+    !rest.includes(",");
+  const st = tail && !direction && states.has(tail[1]) ? tail[1] : "";
   if (st) rest = rest.slice(0, tail!.index).trim().replace(/,$/, "");
   rest = rest.replace(/(?:,?\s+(?:APT|UNIT|STE|SUITE|FLOOR|FL|ROOM)\s+|\s*#\s*)[\w-]+(?=,|$)/, "");
   const fields = rest

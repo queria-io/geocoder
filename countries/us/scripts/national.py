@@ -1,62 +1,99 @@
 """Build in sequence. Save immutable SDB files and a per-region receipt last."""
-from pathlib import Path
-import hashlib,json,os,subprocess,sys,time,shutil
-from storage import connect,save
-from download import root,states
 
-def build(st,code,client):
-    receipt=root/'receipt'/f'{st}.json'
+from pathlib import Path
+import hashlib, json, os, subprocess, sys, time, shutil
+from storage import connect, save
+from download import root, states
+
+
+def build(st, code, client):
+    receipt = root / "receipt" / f"{st}.json"
     receipt.parent.mkdir(exist_ok=True)
-    roads=sorted(p.stem for p in (root/'roads').glob(code+'???.parquet'))
-    if not roads and not (root/'points'/('st='+st)).exists() and st!='US':
-        print('No rows',st,flush=True)
+    roads = sorted(p.stem for p in (root / "roads").glob(code + "???.parquet"))
+    if not roads and not (root / "points" / ("st=" + st)).exists() and st != "US":
+        print("No rows", st, flush=True)
         return
-    source=[Path('sdb.config.ts'),*sorted(Path('models').glob('*.sql')),*sorted(Path('macros').glob('*.sql')),Path('src/aliases.json'),Path('scripts/region.py')]
-    version=hashlib.sha256(b''.join(p.read_bytes() for p in source)+json.dumps(roads).encode()).hexdigest()
-    folder=Path('public/sdb')/st/'data'
-    if receipt.exists() and (folder/'manifest.json').exists() and json.loads(receipt.read_text())['version']==version:
+    source = [
+        Path("sdb.config.ts"),
+        *sorted(Path("models").glob("*.sql")),
+        *sorted(Path("macros").glob("*.sql")),
+        Path("src/aliases.json"),
+        Path("scripts/region.py"),
+    ]
+    version = hashlib.sha256(
+        b"".join(p.read_bytes() for p in source) + json.dumps(roads).encode()
+    ).hexdigest()
+    folder = Path("public/sdb") / st / "data"
+    if (
+        receipt.exists()
+        and (folder / "manifest.json").exists()
+        and json.loads(receipt.read_text())["version"] == version
+    ):
         return
-    available=shutil.disk_usage(root).free
-    if available<9*2**30:
-        raise RuntimeError('Insufficient disk for another build')
-    start=time.monotonic()
-    print('Building',st,len(roads),flush=True)
-    env=dict(os.environ,ROAD_CODES=','.join(roads))
-    with (root/f'{st}.log').open('w') as out:
-        proc=subprocess.Popen(['bash','scripts/index.sh',st],stdout=out,stderr=out,env=env,start_new_session=True)
+    available = shutil.disk_usage(root).free
+    if available < 9 * 2**30:
+        raise RuntimeError("Insufficient disk for another build")
+    start = time.monotonic()
+    print("Building", st, len(roads), flush=True)
+    env = dict(os.environ, ROAD_CODES=",".join(roads))
+    with (root / f"{st}.log").open("w") as out:
+        proc = subprocess.Popen(
+            ["bash", "scripts/index.sh", st],
+            stdout=out,
+            stderr=out,
+            env=env,
+            start_new_session=True,
+        )
         while proc.poll() is None:
-            if shutil.disk_usage(root).free<6*2**30:
+            if shutil.disk_usage(root).free < 6 * 2**30:
                 import signal
-                os.killpg(proc.pid,signal.SIGTERM)
-                raise RuntimeError('Disk reserve')
-            time.sleep(.5)
+
+                os.killpg(proc.pid, signal.SIGTERM)
+                raise RuntimeError("Disk reserve")
+            time.sleep(0.5)
         if proc.returncode:
-            raise RuntimeError(f'Index failed for {st}')
-    files=[p for p in folder.rglob('*') if p.is_file()]
-    total=sum(p.stat().st_size for p in files)
-    elapsed=time.monotonic()-start
-    print(st,total,round(elapsed,2),flush=True)
-    manifest=json.loads((folder/'manifest.json').read_text())
-    prefix='indexes/'+manifest['revision']+'/'+st+'/'
+            raise RuntimeError(f"Index failed for {st}")
+    files = [p for p in folder.rglob("*") if p.is_file()]
+    total = sum(p.stat().st_size for p in files)
+    elapsed = time.monotonic() - start
+    print(st, total, round(elapsed, 2), flush=True)
+    manifest = json.loads((folder / "manifest.json").read_text())
+    prefix = "indexes/" + manifest["revision"] + "/" + st + "/"
     if client:
-        for path in sorted(files,key=lambda p:p.name=='manifest.json'):
-            save(client,path,prefix+str(path.relative_to(folder.parent)))
-    meta=dict(version=version,region=st,roads=roads,seconds=elapsed,bytes=total,objectPrefix=prefix)
+        for path in sorted(files, key=lambda p: p.name == "manifest.json"):
+            save(client, path, prefix + str(path.relative_to(folder.parent)))
+    meta = dict(
+        version=version,
+        region=st,
+        roads=roads,
+        seconds=elapsed,
+        bytes=total,
+        objectPrefix=prefix,
+    )
     receipt.write_text(json.dumps(meta))
     if client:
-        save(client,receipt,'receipts/'+st+'.json')
+        save(client, receipt, "receipts/" + st + ".json")
     # SDB snapshots are rebuildable from the projected sources.
-    snapshots=Path('.sdb/sources')
+    snapshots = Path(".sdb/sources")
     if snapshots.is_dir():
         shutil.rmtree(snapshots)
 
-if __name__=='__main__':
-    codes={**states(),'78':'VI','66':'GU','69':'MP','00':'US'}
-    client=connect()
-    order=sys.argv[1:] or list(codes.values())
+
+if __name__ == "__main__":
+    codes = {**states(), "78": "VI", "66": "GU", "69": "MP", "00": "US"}
+    client = connect()
+    order = sys.argv[1:] or list(codes.values())
     for st in order:
         try:
-            build(st,next(k for k,v in codes.items() if v==st),client)
+            build(st, next(k for k, v in codes.items() if v == st), client)
         except Exception as e:
-            print('Stopped',st,type(e).__name__,getattr(e,'response',{}).get('ResponseMetadata',{}).get('HTTPStatusCode'),flush=True)
+            print(
+                "Stopped",
+                st,
+                type(e).__name__,
+                getattr(e, "response", {})
+                .get("ResponseMetadata", {})
+                .get("HTTPStatusCode"),
+                flush=True,
+            )
             sys.exit(1)

@@ -19,3 +19,12 @@ test("A public office with a delivery suffix", () => {
     ["1200", "NEW JERSEY AVE SE", "WASHINGTON", "DC", "20590"],
   );
 });
+test("Recognize compact ZIP+4 and full state names", () => {
+  const parsed = parse("1200 New Jersey Avenue SE, Washington, District of Columbia 205900001");
+  assert.equal(parsed.st, "DC");
+  assert.equal(parsed.zip, "20590");
+  assert.equal(parsed.city, "WASHINGTON");
+});
+test("Retain the directional suffix of an unqualified street", () => {
+  assert.equal(parse("New York Avenue NE").line, "NEW YORK AVENUE NE");
+});

@@ -1,39 +1,65 @@
 """Compare the same public facility sample in a single Census batch."""
-import csv,io,json,subprocess,sys,tempfile,time
+
+import csv, json, subprocess, sys, tempfile, time
 from pathlib import Path
 from sample import root
-rows=json.loads(Path(sys.argv[1]).read_text())
-if not 1<=len(rows)<=10000:
-    sys.exit('Batch size must be 1 to 10000')
-if (root/'stop-geocoding.geo.census.gov').exists():
-    sys.exit('Source paused')
+
+rows = json.loads(Path(sys.argv[1]).read_text())
+if not 1 <= len(rows) <= 10000:
+    sys.exit("Batch size must be 1 to 10000")
+if (root / "stop-geocoding.geo.census.gov").exists():
+    sys.exit("Source paused")
 with tempfile.TemporaryDirectory() as d:
-    upload=Path(d)/'upload.csv'
-    result=Path(d)/'result.csv'
-    with upload.open('w',newline='') as f:
-        out=csv.writer(f)
-        for i,row in enumerate(rows):
-            road,city,tail=row['address'].rsplit(', ',2)
-            out.writerow([i,road,city,row['state'],tail[3:]])
+    upload = Path(d) / "upload.csv"
+    result = Path(d) / "result.csv"
+    with upload.open("w", newline="") as f:
+        out = csv.writer(f)
+        for i, row in enumerate(rows):
+            road, city, tail = row["address"].rsplit(", ", 2)
+            out.writerow([i, road, city, row["state"], tail[3:]])
     time.sleep(1.1)
-    code=subprocess.check_output(['curl','-s','--max-time','300','-o',str(result),'-w','%{http_code}',
-        '-F','addressFile=@'+str(upload),'-F','benchmark=Public_AR_Current',
-        'https://geocoding.geo.census.gov/geocoder/locations/addressbatch']).decode()
-    print('HTTP',code)
-    if code in ('403','429'):
-        (root/'stop-geocoding.geo.census.gov').touch()
-    if code!='200':
+    code = subprocess.check_output(
+        [
+            "curl",
+            "-s",
+            "--max-time",
+            "300",
+            "-o",
+            str(result),
+            "-w",
+            "%{http_code}",
+            "-F",
+            "addressFile=@" + str(upload),
+            "-F",
+            "benchmark=Public_AR_Current",
+            "https://geocoding.geo.census.gov/geocoder/locations/addressbatch",
+        ]
+    ).decode()
+    print("HTTP", code)
+    if code in ("403", "429"):
+        (root / "stop-geocoding.geo.census.gov").touch()
+    if code != "200":
         sys.exit(1)
-    answers=[None]*len(rows)
-    seen=set()
+    answers = [None] * len(rows)
+    seen = set()
     for fields in csv.reader(result.open()):
-        i=int(fields[0])
+        i = int(fields[0])
         seen.add(i)
-        if fields[2]=='Match':
-            lng,lat=map(float,fields[5].split(','))
-            answers[i]=dict(latitude=lat,longitude=lng,match_level='house_number')
-    if len(seen)!=len(rows):
-        sys.exit('Incomplete batch')
-    tmp=Path(d)/'answers.json'
+        if fields[2] == "Match":
+            lng, lat = map(float, fields[5].split(","))
+            answers[i] = dict(latitude=lat, longitude=lng, match_level="house_number")
+    if len(seen) != len(rows):
+        sys.exit("Incomplete batch")
+    tmp = Path(d) / "answers.json"
     tmp.write_text(json.dumps(answers))
-    subprocess.run(['node_modules/.bin/tsx','bench/score.ts',sys.argv[1],sys.argv[2],'',str(tmp)],check=True)
+    subprocess.run(
+        [
+            "node_modules/.bin/tsx",
+            "bench/score.ts",
+            sys.argv[1],
+            sys.argv[2],
+            "",
+            str(tmp),
+        ],
+        check=True,
+    )

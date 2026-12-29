@@ -1,27 +1,46 @@
 import { createClient } from "static-db-builder/client";
-import { search } from "./sdb.generated";
-import type { Database } from "./sdb.generated";
+import { search, type Database } from "./sdb.generated";
 export type Bucket = {
   get(
     path: string,
     options?: { range: { offset: number; length: number } },
   ): Promise<{ arrayBuffer(): Promise<ArrayBuffer> } | null>;
 };
-export function store(bucket: Bucket) {
+
+// Each region has its own manifest. Reuse completed SDB reads only within
+// that region. Do not keep clients, request bodies or active I/O across requests.
+const pools = new WeakMap<Bucket, Map<string, Map<string, unknown>>>();
+export function io(bucket: Bucket, region: string) {
+  const pool = pools.get(bucket) ?? new Map<string, Map<string, unknown>>();
+  pools.set(bucket, pool);
+  const memory = pool.get(region) ?? new Map<string, unknown>();
+  pool.delete(region);
+  pool.set(region, memory);
+  // Keep the national catalog and the last few regional directories.
+  if (pool.size > 4)
+    for (const k of pool.keys())
+      if (k !== "US" && k !== "geo") {
+        pool.delete(k);
+        break;
+      }
+  const files = async (path: string) =>
+    (await bucket.get(region + "/" + path))?.arrayBuffer() ?? null;
+  const range = async (path: string, offset: number, length: number) => {
+    const value = await bucket.get(region + "/" + path, { range: { offset, length } });
+    if (!value) throw Error("Missing index block");
+    return value.arrayBuffer();
+  };
+  return { files, range, memory };
+}
+export function store(bucket: Bucket, regions?: string) {
   const clients = new Map<string, Promise<Database>>();
+  const active = regions ? new Set(regions.split(",")) : null;
   return async (region: string, keys: string[]) => {
-    if (!keys.length) return [];
+    if (!keys.length || (region !== "US" && active && !active.has(region))) return [];
     if (!/^[A-Z]{2}$/.test(region)) throw Error("Invalid region");
     let client = clients.get(region);
     if (!client) {
-      const files = async (path: string) =>
-        (await bucket.get(region + "/" + path))?.arrayBuffer() ?? null;
-      const range = async (path: string, offset: number, length: number) => {
-        const value = await bucket.get(region + "/" + path, { range: { offset, length } });
-        if (!value) throw Error("Missing index block");
-        return value.arrayBuffer();
-      };
-      client = createClient(search, { files, range });
+      client = createClient(search, io(bucket, region));
       clients.set(region, client);
     }
     return (await (await client).entries.lookup.many([...new Set(keys)])).map(({ k, v }) => ({

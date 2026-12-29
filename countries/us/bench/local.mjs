@@ -19,7 +19,7 @@ export default {fetch(req,env,ctx){
  const res=await env.STORE.fetch("https://local/"+path,{headers:range?{offset:String(range.offset),length:String(range.length)}:{}})
  return res.status===404?null:res
  }}
- return worker.fetch(req,{INDEX:bucket},ctx)
+ return worker.fetch(req,{INDEX:bucket,REGIONS:${JSON.stringify(process.env.REGIONS)}},ctx)
 }}`,
   },
   conditions: ["workerd", "worker"],
@@ -32,6 +32,7 @@ let reads = 0,
   bytes = 0;
 const mf = new Miniflare(
   convertV4MiniflareOptions({
+    inspectorPort: process.env.PROFILE ? 0 : undefined,
     port: Number(process.env.PORT ?? 8799),
     workers: [
       {
@@ -90,13 +91,63 @@ const mf = new Miniflare(
   }),
 );
 await mf.ready;
-for (let i = 0; i < 21; i++) {
-  reads = bytes = 0;
-  const start = performance.now();
-  const res = await mf.dispatchFetch("http://localhost/v1/forward?address=Washington%2C%20DC");
-  const body = await res.json();
-  if (!res.ok || !(jp ? body.n === 2 : body.results.length))
-    throw Error("Probe failed " + res.status);
-  console.log(i, Math.round(performance.now() - start), reads, bytes);
-}
+if (process.env.PROFILE) {
+  const url = await mf.getInspectorURL();
+  url.protocol = "http:";
+  const targets = await (await fetch(new URL("/json/list", url))).json();
+  const target = targets.find((t) => t.title.includes("local")) ?? targets.at(-1);
+  const ws = new WebSocket(target.webSocketDebuggerUrl);
+  await new Promise((resolve, reject) => {
+    ws.onopen = resolve;
+    ws.onerror = reject;
+  });
+  let id = 0;
+  const heap = () =>
+    new Promise((resolve) => {
+      ws.onmessage = (e) => {
+        const msg = JSON.parse(e.data);
+        if (msg.id === id) resolve(msg.result?.usedSize ?? null);
+      };
+      ws.send(JSON.stringify({ method: "Runtime.getHeapUsage", id: ++id }));
+    });
+  const inputs = JSON.parse(readFileSync(process.env.PROFILE, "utf8")).map((x) => x.address);
+  const timings = [];
+  for (let i = 0; i < 22; i++) {
+    reads = bytes = 0;
+    const start = performance.now();
+    const batch = i === 21;
+    const res = await mf.dispatchFetch(
+      "http://localhost/v1/forward" +
+        (batch ? "/batch" : "?" + new URLSearchParams({ address: inputs[Math.max(0, i - 1)] })),
+      batch
+        ? {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ addresses: inputs.slice(0, 25) }),
+          }
+        : undefined,
+    );
+    await res.arrayBuffer();
+    timings.push({
+      i,
+      ms: Math.round(performance.now() - start),
+      status: res.status,
+      reads,
+      bytes,
+      heap: await heap(),
+    });
+  }
+  console.log(JSON.stringify(timings));
+  ws.close();
+  await mf.dispose();
+} else
+  for (let i = 0; i < 21; i++) {
+    reads = bytes = 0;
+    const start = performance.now();
+    const res = await mf.dispatchFetch("http://localhost/v1/forward?address=Washington%2C%20DC");
+    const body = await res.json();
+    if (!res.ok || !(jp ? body.n === 2 : body.results.length))
+      throw Error("Probe failed " + res.status);
+    console.log(i, Math.round(performance.now() - start), reads, bytes);
+  }
 if (jp || process.env.ONCE) await mf.dispose();

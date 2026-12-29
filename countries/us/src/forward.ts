@@ -1,3 +1,4 @@
+import { crossings } from "./intersection";
 import { distanceM } from "../../../worker/src/nearby";
 import { clean, parse } from "./parse";
 import type { store } from "./store";
@@ -56,7 +57,7 @@ export function result(r: Row, codes: boolean) {
         ? r.id.startsWith("LA:")
           ? "LA County eGIS"
           : "NAD"
-        : range
+        : range || r.kind === "intersection"
           ? "ADDRFEAT"
           : "Gazetteer",
       id: r.id,
@@ -76,8 +77,23 @@ export function result(r: Row, codes: boolean) {
       : {}),
   };
 }
-export async function forward(read: Read, address: string, codes: boolean, limit: number) {
+export async function forward(
+  read: Read,
+  address: string,
+  codes: boolean,
+  limit: number,
+  areaAt?: (lat: number, lng: number) => Promise<{ state?: string; place?: string }>,
+) {
   const q = parse(address);
+  if (!q.house && !q.postal && q.line) {
+    const nodes = await crossings(read, q.line, q.st, q.zip);
+    if (nodes.length)
+      return {
+        address,
+        ambiguous: nodes.length > 1,
+        results: nodes.slice(0, limit).map((r) => result(r, codes)),
+      };
+  }
   const areaKeys = [
     ...new Set([q.city, ...q.ways.map((w) => w.city)].filter(Boolean).map((x) => "C:" + x)),
   ];
@@ -89,17 +105,22 @@ export async function forward(read: Read, address: string, codes: boolean, limit
   ]);
   const cities = areas.filter((r) => r.kind === "place" && (!q.st || r.st === q.st));
   const regions = [...new Set(cities.map((r) => r.st!))];
+  const postalArea = areas.find((r) => r.kind === "zcta");
+  if (!q.st && areaAt && postalArea && keys.length) {
+    const state = (await areaAt(postalArea.lat, postalArea.lng)).state;
+    if (state && !regions.includes(state)) regions.push(state);
+  }
   const candidates: Row[] = q.st
     ? local
     : (await Promise.all(regions.map((s) => read(s, keys)))).flat();
-  const scored = [];
+  const scored: { r: Row; score: number }[] = [];
   for (const r of candidates) {
     const point = r.kind === "address";
     const way = q.ways.find((w) => r.key === (point ? "P:" + q.house + " " : "R:") + w.road);
     if (!way) continue;
     const byZip = q.zip && q.zip === r.zip;
     const byCity = way.city && [r.city, r.postal].some((x) => x && clean(x) === way.city);
-    if ((q.zip || way.city) && !byZip && !byCity) continue;
+    if (point && (q.zip || way.city) && !byZip && !byCity) continue;
     if (q.urb && r.urb && clean(r.urb) !== q.urb) continue;
     if (!point) {
       const n = Number(q.house);
@@ -112,6 +133,12 @@ export async function forward(read: Read, address: string, codes: boolean, limit
       )
         continue;
       Object.assign(r, interpolate(r, n), { house: q.house });
+      if ((q.zip || way.city) && !byZip) {
+        if (!areaAt || !way.city) continue;
+        const area = await areaAt(r.lat, r.lng);
+        if (!area.place || clean(area.place) !== way.city) continue;
+        r.city = area.place;
+      }
     }
     scored.push({ r, score: (byZip ? 4 : 0) + (byCity ? 2 : 0) + (point ? 1 : 0) });
   }
