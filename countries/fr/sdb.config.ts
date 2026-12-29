@@ -2,9 +2,19 @@ import { defineConfig } from "static-db-builder/config";
 import { exact } from "static-db-builder/engine/sstable";
 import { parquet } from "static-db-builder/source/parquet";
 import { local } from "static-db-builder/host/local";
+const aux = process.env.AUXILIARY === "1";
 export default defineConfig({
-  source: parquet({ entries: ".cache/entries.parquet" }),
+  source: parquet({
+    entries: aux ? ".cache/aux.parquet" : ".cache/entries.parquet",
+  }),
   indexes: { entries: { lookup: exact("k") } },
-  host: { ...local(".cache/index/data"), range: true, maxFile: 1073741824 },
-  limits: { buildMemoryBytes: 2_000_000_000, maxReadBytes: 524288 },
+  host: {
+    ...local(aux ? ".cache/index/aux/data" : ".cache/index/data"),
+    range: true,
+    maxFile: 1073741824,
+  },
+  limits: {
+    buildMemoryBytes: aux ? 6_000_000_000 : 2_000_000_000,
+    maxReadBytes: 524288,
+  },
 });

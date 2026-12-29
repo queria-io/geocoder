@@ -1,17 +1,24 @@
 """Project BAN into SDB input, one department at a time."""
+
 from pathlib import Path
-import duckdb,sys
-db=duckdb.connect(config={'memory_limit':'4GB','threads':3})
-db.execute(Path('macros/keys.sql').read_text())
-folder=Path('.cache/entries')
+import duckdb
+import sys
+
+db = duckdb.connect(config={"memory_limit": "4GB", "threads": 3})
+db.execute(Path("macros/keys.sql").read_text())
+folder = Path(".cache/entries")
 folder.mkdir(exist_ok=True)
-files=[]
-for p in sorted(Path('.cache/points').glob('*.parquet')):
-    if sys.argv[1:] and p.stem not in sys.argv[1:]:continue
-    dest=folder/p.name
+files = []
+for p in sorted(Path(".cache/points").glob("*.parquet")):
+    if sys.argv[1:] and p.stem not in sys.argv[1:]:
+        continue
+    dest = folder / p.name
     files.append(str(dest))
-    if dest.exists() and dest.stat().st_mtime>max(q.stat().st_mtime for q in [p,Path(__file__),Path('macros/keys.sql')]):continue
-    tmp=dest.with_suffix('.part')
+    if dest.exists() and dest.stat().st_mtime > max(
+        q.stat().st_mtime for q in [p, Path(__file__), Path("macros/keys.sql")]
+    ):
+        continue
+    tmp = dest.with_suffix(".part")
     db.execute(f"""create or replace temp view pts as select *, norm(nom_voie) as way
       from read_parquet('{p}') where code_postal is not null and nom_voie is not null""")
     db.execute(f"""copy (
@@ -29,6 +36,10 @@ for p in sorted(Path('.cache/points').glob('*.parquet')):
     where label is not null
     ) to '{tmp}' (format parquet,compression zstd)""")
     tmp.replace(dest)
-    print(p.stem,flush=True)
-if not files:raise ValueError('Unknown department')
-db.execute("copy (select * from read_parquet(?)) to '.cache/entries.parquet' (format parquet,compression zstd)",[files])
+    print(p.stem, flush=True)
+if not files:
+    raise ValueError("Unknown department")
+db.execute(
+    "copy (select * from read_parquet(?)) to '.cache/entries.parquet' (format parquet,compression zstd)",
+    [files],
+)

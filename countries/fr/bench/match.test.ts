@@ -1,0 +1,50 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { norm, parse, expand, forward } from "../src/match";
+test("ligatures, accents and punctuation", () => {
+  assert.equal(norm("L’Œuvre-du-Pré"), "l oeuvre du pre");
+  assert.equal(expand("rte de st exemple"), "route de saint exemple");
+  assert.equal(parse("BP 123"), null);
+  assert.equal(
+    parse("Appartement 5, 12bis avenue du Test 00000 Exemple")?.number,
+    "12 bis",
+  );
+});
+const street = {
+  z: "00000",
+  town: "Exemple",
+  c: "00001",
+  dep: "00",
+  stamp: "2026-01-01",
+  street: "Rue du Test",
+  pts: [["12 bis", "48", "2", "test", "1", "entrée"]],
+};
+const read = async (keys: string[]) =>
+  keys.flatMap((key): { key: string; value: any }[] =>
+    key === "c/exemple"
+      ? [{ key, value: "00000" }]
+      : key === "s/00000/rue du test"
+        ? [{ key, value: street }]
+        : [],
+  );
+test("a missing number yields a way and no point identifier", async () => {
+  const x = await forward(read, "14 rue du Test 00000 Exemple", false, 1);
+  assert.equal(x.results[0].coordinates_level, "street");
+  assert.equal(x.results[0].source.id, undefined);
+  assert.equal(x.results[0].codes, undefined);
+});
+test("a missing postal code uses the locality", async () => {
+  const x = await forward(read, "12 bis Rue du Test Exemple", true, 1);
+  assert.equal(x.results[0].source.row, 1);
+  assert.equal(x.results[0].codes?.commune, "00001");
+});
+test("ties survive truncation as ambiguity", async () => {
+  const x = await forward(
+    async (keys) => [...(await read(keys)), ...(await read(keys))],
+    "12bis Rue du Test 00000",
+    false,
+    1,
+  );
+  assert.equal(x.results.length, 1);
+  assert.equal(x.ambiguous, true);
+});

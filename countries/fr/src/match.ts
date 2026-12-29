@@ -6,24 +6,32 @@ export type Bucket = {
     options?: { range: { offset: number; length: number } },
   ): Promise<{ arrayBuffer(): Promise<ArrayBuffer> } | null>;
 };
+const directories = new WeakMap<Bucket, Map<string, unknown>>();
 const caches = new WeakMap<Bucket, Map<string, unknown>>();
-export function reader(bucket: Bucket) {
-  const memory = caches.get(bucket) ?? new Map();
-  caches.set(bucket, memory);
-  const client = createClient(search, {
-    memory,
-    files: async (p) => (await bucket.get(p))?.arrayBuffer() ?? null,
-    range: async (p, offset, length) => {
-      const block = await bucket.get(p, { range: { offset, length } });
-      if (!block) throw Error("Missing SDB block");
-      return block.arrayBuffer();
-    },
-  });
+export function reader(bucket: Bucket, prefix: "" | "aux/" = "") {
+  const pool = prefix ? directories : caches;
+  const memory = pool.get(bucket) ?? new Map();
+  pool.set(bucket, memory);
+  const init = () =>
+    createClient(search, {
+      memory,
+      files: async (p) => (await bucket.get(prefix + p))?.arrayBuffer() ?? null,
+      range: async (p, offset, length) => {
+        const block = await bucket.get(prefix + p, {
+          range: { offset, length },
+        });
+        if (!block) throw Error("Missing SDB block");
+        return block.arrayBuffer();
+      },
+    });
+  let client: ReturnType<typeof init> | undefined;
   return async (keys: string[]) =>
     keys.length
-      ? (await (await client).entries.lookup.many([...new Set(keys)])).map(
-          ({ k, v }) => ({ key: k, value: JSON.parse(v) }),
-        )
+      ? (
+          await (
+            await (client ??= init())
+          ).entries.lookup.many([...new Set(keys)])
+        ).map(({ k, v }) => ({ key: k, value: JSON.parse(v) }))
       : [];
 }
 export type Read = ReturnType<typeof reader>;
@@ -75,7 +83,9 @@ export function result(s: Street, p: string[] | undefined, codes: boolean) {
   };
 }
 export function parse(input: string) {
-  const q = norm(input).replace(/ france$/, "");
+  const q = norm(
+    input.replace(/^(?:appt|appartement|batiment|etage)\s+[\w-]+[,\n]\s*/i, ""),
+  ).replace(/ france$/, "");
   if (/\b(bp|cedex|boite postale)\b/.test(q)) return null;
   const m = q.match(/^(\d{1,4})(?: ?(bis|ter|quater|[a-z]))? (.+)$/);
   const rest = m?.[3] ?? q;
@@ -87,11 +97,50 @@ export function parse(input: string) {
     city: zip ? rest.slice(zip.index! + zip[0].length) : "",
   };
 }
+const types: Record<string, string> = {
+  av: "avenue",
+  ave: "avenue",
+  bd: "boulevard",
+  bld: "boulevard",
+  rte: "route",
+  r: "rue",
+  che: "chemin",
+  ch: "chemin",
+  imp: "impasse",
+  pl: "place",
+  all: "allee",
+  lot: "lotissement",
+  res: "residence",
+  sq: "square",
+  fg: "faubourg",
+  qu: "quai",
+  crs: "cours",
+  pas: "passage",
+  pro: "promenade",
+  rpt: "rond point",
+  ham: "hameau",
+  ld: "lieu dit",
+  vla: "villa",
+  sen: "sentier",
+  mte: "montee",
+  tsse: "terrasse",
+  esp: "esplanade",
+  rle: "ruelle",
+  car: "carrefour",
+  qua: "quartier",
+};
+export function expand(way: string) {
+  return way
+    .replace(/^\w+(?= )/, (t) => (Object.hasOwn(types, t) ? types[t] : t))
+    .replace(/\bst\b/g, "saint")
+    .replace(/\bste\b/g, "sainte");
+}
 export async function forward(
   read: Read,
   input: string,
   codes: boolean,
   limit: number,
+  directory?: Read,
 ) {
   const empty = { results: [], ambiguous: false };
   const q = parse(input);
@@ -116,7 +165,13 @@ export async function forward(
     }
   }
   const keys = new Map(
-    plans.slice(0, 32).map((p) => ["s/" + p.zip + "/" + p.way, p.city]),
+    plans
+      .slice(0, 32)
+      .flatMap((p) =>
+        [p.way, expand(p.way)].map(
+          (way) => ["s/" + p.zip + "/" + way, p.city] as const,
+        ),
+      ),
   );
   const candidates = [];
   for (const { key, value } of await read([...keys.keys()])) {
@@ -124,14 +179,26 @@ export async function forward(
     const city = keys.get(key);
     const ok =
       !city || [s.town, s.delivery, s.old].some((t) => t && norm(t) === city);
-    const points = q.number ? s.pts.filter((p) => norm(p[0]) === q.number) : [];
+    const points = q.number
+      ? s.pts.filter(
+          (p) =>
+            norm(p[0]) === q.number ||
+            norm(p[0]) ===
+              q.number.replace(/ b$/, " bis").replace(/ t$/, " ter"),
+        )
+      : [];
     for (const point of points.length ? points : [undefined]) {
       candidates.push({
-        rank: Number(ok) * 2 + Number(!!point),
+        rank:
+          Number(ok) * 4 +
+          Number(!!point) * 2 +
+          Number(!!point && norm(point[0]) === q.number),
         item: result(s, point, codes),
       });
     }
   }
+  if (!candidates.length && directory && q.zip)
+    return retry(read, directory, q, codes, limit);
   candidates.sort(
     (a, b) =>
       b.rank - a.rank ||
@@ -142,4 +209,64 @@ export async function forward(
     ambiguous:
       candidates.length > 1 && candidates[0].rank === candidates[1].rank,
   };
+}
+function signature(label: string) {
+  return expand(norm(label))
+    .split(" ")
+    .filter(
+      (t) => !["de", "la", "du", "des", "le", "les", "d", "l"].includes(t),
+    )
+    .join(" ");
+}
+// One insertion, deletion or substitution. Keep dates and route numbers intact.
+function near(a: string, b: string) {
+  if (a === b) return true;
+  if (
+    Math.min(a.length, b.length) < 7 ||
+    Math.abs(a.length - b.length) > 1 ||
+    a.replace(/\D/g, "") !== b.replace(/\D/g, "")
+  )
+    return false;
+  if (a.length > b.length) return near(b, a);
+  let i = 0;
+  while (i < a.length && a[i] === b[i]) i++;
+  return a.slice(i + Number(a.length === b.length)) === b.slice(i + 1);
+}
+async function retry(
+  read: Read,
+  directory: Read,
+  q: NonNullable<ReturnType<typeof parse>>,
+  codes: boolean,
+  limit: number,
+) {
+  const zip = q.zip!;
+  const target = signature(q.way);
+  const keys = new Set<string>();
+  for (const { value } of await directory(["p/" + zip])) {
+    const [street, , town, , , , , afnor, old] = value;
+    if (
+      q.city &&
+      ![town, old].some((t) => t && expand(norm(t)) === expand(q.city))
+    )
+      continue;
+    if ([street, afnor].some((v) => v && near(signature(v), target)))
+      keys.add("s/" + zip + "/" + norm(street));
+  }
+  if (!keys.size || keys.size > 5) return { results: [], ambiguous: false };
+  const hits = [];
+  for (const { value: s } of await read([...keys])) {
+    if (
+      q.city &&
+      ![s.town, s.old].some((t) => t && expand(norm(t)) === expand(q.city))
+    )
+      continue;
+    const pts = s.pts.filter((p: string[]) => norm(p[0]) === q.number);
+    for (const point of pts.length ? pts : [undefined])
+      hits.push({ ...result(s, point, codes), relaxed: true });
+  }
+  hits.sort(
+    (a, b) =>
+      Number(b.match_level === "address") - Number(a.match_level === "address"),
+  );
+  return { results: hits.slice(0, limit), ambiguous: hits.length > 1 };
 }

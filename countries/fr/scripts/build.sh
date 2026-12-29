@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+mkdir -p .cache
+exec 9>.cache/build.lock
+flock 9
+export DBT_SEND_ANONYMOUS_USAGE_STATS=false
+npm ci
+python scripts/ban.py --refresh
+dbt build --profiles-dir . --no-version-check
+python scripts/entries.py
+node_modules/.bin/sdb build
+python scripts/aux.py
+AUXILIARY=1 node_modules/.bin/sdb build

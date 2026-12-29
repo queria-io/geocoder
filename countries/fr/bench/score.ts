@@ -15,7 +15,7 @@ if (!sample.length) throw Error("Empty sample");
 if (mode !== "external") {
   const { reader, forward } = await import("../src/match");
   const { open } = await import("node:fs/promises");
-  const read = reader({
+  const bucket = {
     async get(path: string, opt: any) {
       const f = await open(".cache/index/" + path);
       try {
@@ -31,14 +31,24 @@ if (mode !== "external") {
         await f.close();
       }
     },
-  });
+  };
+  const read = reader(bucket),
+    directory = reader(bucket, "aux/");
   for (const group of chunks<any>(sample, 8))
     await Promise.all(
       group.map(async (x) => {
         let q = x.address;
         if (mode === "nozip") q = q.replace(/ \d{5} /, " ");
         if (mode === "unit") q = "Appartement 12, " + q;
-        x.answers = (await forward(read, q, true, 5)).results;
+        x.answers = (
+          await forward(
+            read,
+            q,
+            true,
+            5,
+            process.env.STRICT ? undefined : directory,
+          )
+        ).results;
       }),
     );
   if (process.env.OUT) writeFileSync(process.env.OUT, JSON.stringify(sample));

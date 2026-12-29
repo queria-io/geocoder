@@ -28,6 +28,14 @@ app.get("/v1/forward", async (c) => {
   const p = c.req.query(),
     { limit, codes } = options(p);
   const q = validate(p.address);
-  return c.json(await forward(reader(c.env.INDEX), q, codes, limit));
+  return c.json(
+    await forward(
+      reader(c.env.INDEX),
+      q,
+      codes,
+      limit,
+      reader(c.env.INDEX, "aux/"),
+    ),
+  );
 });
 export default app;
