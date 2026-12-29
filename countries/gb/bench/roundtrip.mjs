@@ -15,7 +15,7 @@ for await (const line of createInterface({
   const hits = (await db.premises.lookup(r.k)).filter((x) => x.locality === r.locality);
   if (hits.length === 1) samples.set(r.country, r);
 }
-assert.equal(samples.size, 3);
+assert.equal(samples.size, 4);
 const bucket = {
   get: async (key, { range } = {}) => {
     const path = "public/" + key.slice(3);
@@ -43,6 +43,6 @@ for (const [country, r] of samples) {
   assert(results[0].source.record === r.ref);
   assert.equal(results[0].codes.postcode, null);
   assert.equal(results[0].match_level, "house_number");
-  assert.equal(results[0].coordinates_level, "building");
+  assert.equal(results[0].coordinates_level, country === "England" ? "property" : "building");
 }
 console.log({ countries: samples.size });

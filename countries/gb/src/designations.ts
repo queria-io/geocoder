@@ -39,6 +39,7 @@ export function building(
   multiple: boolean,
 ) {
   const country = row.country;
+  const register = row.reference.startsWith("LLPG/");
   if (
     country !== "England" &&
     country !== "Wales" &&
@@ -52,12 +53,22 @@ export function building(
     latitude: row.latitude,
     longitude: row.longitude,
     match_level: "house_number",
-    coordinates_level: "building",
+    coordinates_level: register ? "property" : "building",
     ambiguity: multiple
-      ? "Multiple designations match this number and street"
-      : "Listed feature point. A designation can include multiple premises.",
+      ? "Multiple records match this number and street"
+      : register
+        ? "Council property point from 2023. Current occupancy and entrance are unknown."
+        : "Listed feature point. A designation can include multiple premises.",
     evidence: postal ? "number_street_near_postcode" : "number_street_locality",
-    source: { ...sources[country], version: "2026-12-29", record: row.reference },
+    source: register
+      ? {
+          dataset: "Copeland Borough Council LLPG Addresses",
+          archive_sha256: "21a243338a50b71e8aa1ed2f940be99faf8815ec0d82bced71804ad54a41e2d8",
+          attribution: "Contains public sector information licensed under the Open Government Licence v3.0. Copeland Borough Council.",
+          version: "2023-04-13",
+          record: row.reference,
+        }
+      : { ...sources[country], version: "2026-12-29", record: row.reference },
     postcode_source: postal?.source ?? null,
     ...(codes
       ? { codes: { postcode: postal?.matched_address ?? null, admin_district_code: null } }

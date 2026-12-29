@@ -21,7 +21,13 @@ try {
     const file = "public/data/" + path;
     if (statSync(file).isFile()) await bucket.put("gb/data/" + path, readFileSync(file));
   }
-  const panel = JSON.parse(readFileSync(".cache/panel.json", "utf8"));
+  // Optional private performance panel. Do not print queries or responses.
+  const privatePanel = process.env.GB_DEV_PANEL;
+  const panel = privatePanel
+    ? readFileSync(privatePanel, "utf8").trim().split("\n").slice(0, 3000)
+        .map((line) => ({ pc: JSON.parse(line).address }))
+    : JSON.parse(readFileSync(".cache/panel.json", "utf8"));
+  assert(panel.length === 3000);
   const child = execFileSync("ps", ["--ppid", String(process.pid), "-o", "pid=,comm="], {
     encoding: "utf8",
   }).match(/(\d+)\s+workerd\b/)[1];
@@ -38,7 +44,7 @@ try {
       const gold = Array.from({ length: size }, (_, j) => panel[((size * i + j) * 1009) % 3000]);
       const start = performance.now();
       const r = await mf.dispatchFetch(
-        "http://localhost/v1/forward" + (size === 1 ? "?address=" + gold[0].pc : "/batch"),
+        "http://localhost/v1/forward" + (size === 1 ? "?address=" + encodeURIComponent(gold[0].pc) : "/batch"),
         size === 1
           ? {}
           : {
@@ -53,6 +59,10 @@ try {
       t.push(performance.now() - start);
       assert.equal(rows.length, size);
       for (const [j, row] of rows.entries()) {
+        if (privatePanel) {
+          assert(row.address === gold[j].pc && Array.isArray(row.results));
+          continue;
+        }
         const point = row.results[0];
         assert.equal(point.source.record, gold[j].record);
         assert.equal(point.longitude, gold[j].longitude);
