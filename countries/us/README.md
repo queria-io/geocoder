@@ -78,3 +78,5 @@ This excludes one county archive and retains national address points. The same v
 3. Bundle src/index.ts as a separate module Worker with the dependencies above. Bind the delivery bucket as INDEX and the authorization service as KEYS. Set REGIONS to the audited list. Without KEYS the development middleware allows unchecked requests.
 4. Check unauthenticated denial, authenticated GET and POST behavior, batch metering and Range support on the isolated deployment. Compare identical workloads from both coasts, including cold requests, 25-address batches and concurrent traffic. Check the actual CPU and memory limits before any release.
 5. Keep the previous Worker and complete index version together for rollback. Change traffic only after the deployment and release decisions have been approved.
+
+For lists of residential addresses, preserve the ZIP or ZIP+4 when available. Route `ambiguous: true` results to review before using a single point. You can request additional candidates with `limit`. A parity-specific range estimates a position 26 m to the indicated side of the road. It remains an interpolation. See [residential evaluation and limitations](RESIDENTIAL.md).

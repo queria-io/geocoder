@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { interpolate, type Row } from "../src/forward";
+import { forward, interpolate, type Read, type Row } from "../src/forward";
 import { civicVariants, ordinalStreet } from "../src/parse";
 
 test("Ordinal spelling preserves road identity", () => {
@@ -37,4 +37,32 @@ test("Two-character suffixes and padded ordinals combine without changing route 
   assert.ok(civicVariants("03RD AV").has("3 AVE"));
   assert.equal(civicVariants("CR 3").size, 0);
   assert.equal(civicVariants("US 01").size, 0);
+});
+
+test("A city alone can verify a short type through a containing polygon", async () => {
+  // A symbolic road allows the fixture to avoid real residence inputs.
+  const read: Read = async (region, keys) =>
+    region === "CA" && keys.includes("R:… AVE")
+      ? [
+          {
+            region,
+            kind: "range",
+            key: "R:… AVE",
+            id: "fixtureL",
+            street: "… Avenue",
+            a: 2,
+            b: 20,
+            parity: "E",
+            line: [
+              [0, 0],
+              [1, 0],
+            ],
+          },
+        ]
+      : [];
+  const lookup = (place: string) =>
+    forward(read, "10 … AV, San Francisco, CA", false, 1, async () => ({ place }));
+  assert.equal((await lookup("San Francisco")).results[0].evidence.strategy, "civic_variant");
+  assert.deepEqual((await lookup("Oakland")).results, []);
+  assert.deepEqual((await forward(read, "10 … AV, CA", false, 1)).results, []);
 });

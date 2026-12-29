@@ -1,5 +1,7 @@
 # US evaluation
 
+See the [independent residential evaluation](RESIDENTIAL.md) for single-family results, source limitations and separate diagnostic panels.
+
 All scores are first-result scores. An area-only response counts toward coverage. Count a primary address point or a parity-compatible interpolated number as a house number. Count place accuracy only for reference points in one Census place. A miss counts as incorrect in that denominator. Resolve both points with the same polygon vintage. Places include CDPs and are not equivalent to incorporated municipalities. Distances use the shared Worker distance function. Divide the number within 100 m by the full sample size, including misses. Use coordinate answers for the lower median and the fraction over 1 km. Keep the sample size and the number answered alongside conditional distances.
 
 ## Independent reference
