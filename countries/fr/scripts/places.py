@@ -134,6 +134,6 @@ create temp table historical as
 """)
 print(len(seats), len(seen), db.execute("from historical select count(*)").fetchone())
 db.execute(
-    "copy (select * from read_parquet(?) union all select * from read_csv('.cache/research/municipalities.csv',all_varchar=true) union all from historical) to '.cache/places.parquet' (format parquet)",
+    "copy (select * from read_parquet(?) union all select * from read_csv('.cache/research/municipalities.csv',all_varchar=true) union all from historical union all from read_parquet('.cache/aliases.parquet')) to '.cache/places.parquet' (format parquet)",
     [files],
 )

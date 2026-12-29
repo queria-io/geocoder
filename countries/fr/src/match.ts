@@ -63,10 +63,14 @@ function numbers(s: Street, n: string) {
   if (!n) return [];
   const suffix = (x: string) =>
     x.replace(/ b$/, " bis").replace(/ t$/, " ter").replace(/ q$/, " quater");
-  const exact = s.pts.filter((p) => suffix(norm(p[0])) === suffix(n));
+  const target = suffix(n);
+  const exact = s.pts.filter(
+    (p) => p[0] === n || (p[0].includes(" ") && suffix(norm(p[0])) === target),
+  );
   if (exact.length) return exact;
+  if (!n.includes(" ")) return [];
   const base = n.split(" ")[0];
-  return s.pts.filter((p) => norm(p[0]) === base);
+  return s.pts.filter((p) => p[0] === base);
 }
 export function result(
   s: Street,
@@ -267,6 +271,7 @@ export async function forward(
       ? await places([
           "l/" + q.zip + "/" + q.way,
           "m/" + q.zip,
+          "t/" + q.zip + "/" + q.way,
           ...(q.city && !names.size ? ["h/" + q.zip + "/" + q.city] : []),
         ])
       : [];
@@ -290,6 +295,30 @@ export async function forward(
           }));
         if (results.length) return { results, ambiguous: resolved.ambiguous };
       }
+    }
+    const fiscal = records.filter(
+      (r) => r.key.startsWith("t/") && names.has(r.value.c),
+    );
+    if (fiscal.length === 1) {
+      const { c, way, id, stamp, row_number } = fiscal[0].value;
+      const hits = [];
+      for (const { value: s } of await read(["s/" + q.zip + "/" + way])) {
+        if (s.c !== c) continue;
+        const pts = numbers(s, q.number);
+        for (const point of pts.length ? pts : [undefined])
+          hits.push({
+            ...result(s, point, codes, q.number),
+            alias_source: {
+              dataset: "DGFiP TOPO",
+              version: stamp,
+              commune: c,
+              road: id,
+              row: row_number,
+            },
+          });
+      }
+      if (hits.length)
+        return { results: hits.slice(0, limit), ambiguous: hits.length > 1 };
     }
     const retryResult = await retry(read, rows, q, codes, limit);
     if (retryResult.results.length || !places)
@@ -437,11 +466,44 @@ function similarity(a: string, b: string) {
     s.replace(/^\w+ /, (t) => (streetTypes.has(t.trim()) ? "" : t));
   const x = body(a),
     y = body(b);
+  if (x.length >= 5 && (y === "a " + x || y === "u " + x)) return 0.91;
   // Civil dates can omit the year. Never override an explicit conflicting year.
   const date =
     /^([0-9]{1,2} (?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)) (?:18|19|20)?[0-9]{2}$/;
   if (y.match(date)?.[1] === x) return 0.94;
-  if (!x || !y || x.replace(/\D/g, "") !== y.replace(/\D/g, "")) return 0;
+  // A subdivision label can follow an internal lane or building designation.
+  let partial = 0;
+  if (
+    x &&
+    y &&
+    x !== y &&
+    !/\d/.test(y) &&
+    !/\b(?:rue|route|avenue|boulevard) \d/.test(a)
+  ) {
+    const parts = x.split(" "),
+      words = y.split(" ");
+    if (
+      parts.length >= 2 &&
+      words.length === 1 &&
+      y.length >= 6 &&
+      parts.includes(y)
+    )
+      partial = 0.521;
+    if (
+      words.length >= 2 &&
+      parts.length === 1 &&
+      x.length >= 6 &&
+      words.includes(x)
+    )
+      partial = 0.521;
+    if (
+      words.length >= 2 &&
+      y.length >= 8 &&
+      (" " + x + " ").includes(" " + y + " ")
+    )
+      partial = 0.521;
+  }
+  if (!x || !y || x.replace(/\D/g, "") !== y.replace(/\D/g, "")) return partial;
   if (x === y) return 0.97;
   if (a.length >= 9 && y.endsWith(" " + a)) return 0.93;
   const last = x.split(" ").at(-1)!;
@@ -468,7 +530,7 @@ function similarity(a: string, b: string) {
     bb = grams(y);
   let common = 0;
   for (const v of aa) if (bb.has(v)) common++;
-  return (2 * common) / (aa.size + bb.size || 1);
+  return Math.max(partial, (2 * common) / (aa.size + bb.size || 1));
 }
 const numerals: Record<string, string> = {
   un: "1",

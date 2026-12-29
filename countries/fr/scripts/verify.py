@@ -39,7 +39,7 @@ def verify():
             f"select sum({expr}) from read_parquet('.cache/{name}.parquet') where k like '{key}'"
         ).fetchone()[0]
         if name == "places":
-            for prefix in ("l/", "m/", "h/"):
+            for prefix in ("l/", "m/", "h/", "t/"):
                 if not db.execute(
                     "select count(*) from '.cache/places.parquet' where starts_with(k,?) and json_valid(v)",
                     [prefix],

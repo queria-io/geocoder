@@ -8,10 +8,15 @@ from pathlib import Path
 
 
 def meters(x, a):
-    return 111194.927 * math.hypot(
-        x["lat"] - a["latitude"],
-        (x["lon"] - a["longitude"])
-        * math.cos(math.radians((x["lat"] + a["latitude"]) / 2)),
+    scale = 6371000 * math.pi / 180
+    return math.floor(
+        0.5
+        + scale
+        * math.hypot(
+            x["lat"] - a["latitude"],
+            (x["lon"] - a["longitude"])
+            * math.cos(math.radians((x["lat"] + a["latitude"]) / 2)),
+        )
     )
 
 

@@ -120,3 +120,56 @@ test("a missing year may be restored, a different year cannot", async () => {
   );
   assert.equal(miss.results.length, 0);
 });
+test("fiscal labels require a matching municipality and preserve both sources", async () => {
+  const directory = async () => [
+    {
+      key: "p/00000",
+      value: [
+        street.street,
+        street.c,
+        street.town,
+        street.dep,
+        street.stamp,
+        "48",
+        "2",
+        null,
+        null,
+      ],
+    },
+  ];
+  const places = async () => [
+    {
+      key: "t/00000/nom court",
+      value: {
+        c: street.c,
+        way: "rue du test",
+        id: "0002",
+        stamp: "2026-12-09",
+        row_number: 11,
+      },
+    },
+  ];
+  const hit = await forward(
+    read,
+    "12 bis Nom Court 00000 Exemple",
+    true,
+    1,
+    directory,
+    places,
+  );
+  const first = hit.results[0];
+  assert.equal(first.source.id, "test");
+  assert.equal(
+    "alias_source" in first && (first.alias_source as { road: string }).road,
+    "0002",
+  );
+  const wrong = await forward(
+    read,
+    "12 bis Nom Court 00000 Autre",
+    true,
+    1,
+    directory,
+    places,
+  );
+  assert.equal(wrong.results.length, 0);
+});
