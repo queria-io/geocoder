@@ -131,3 +131,81 @@ python bench/charging.py /path/to/register.csv
 node_modules/.bin/tsx bench/coverage.ts NW NI HE RP MV HH SN central
 CENTRAL=1 COMPARE=nominatim node_modules/.bin/tsx bench/coverage.ts central
 ```
+
+## State releases, 29 December 2026 UTC
+
+At ca1399c the full index replaced the city pilots with North Rhine-Westphalia and Hesse releases and added Thuringia. Of 4,514,112 distinct NRW IDs, 4,464,387 had eligible quality codes. The Thuringia join retained 557,442 of 623,802 features. Hesse supplied 1,630,801 house references without postal attributes. In all, 16,774,934 eligible points represent 16,753,277 distinct within-state tuples of locality, street, number, suffix and postal code. Neither figure counts households.
+
+### Indexed controls
+
+500 inputs per state from pinned sources, using supplied postal attributes where available. The original three panels use the first 500 from bench/sample.py. The other eight select A, G or P by salted ID hash. These measure retrieval of known inputs. A different ID can land within the distance threshold.
+
+|State|Points|Answers|Same ID at 1 / 3 / 5|Within 100 m|Over 1 km|State warnings|
+|---|---:|---:|---|---:|---:|---:|
+|NW|4,464,387|500|500 / 500 / 500|500|0|55|
+|BW|3,093,287|500|498 / 500 / 500|498|1|45|
+|NI|2,568,494|496|496 / 496 / 496|496|0|17|
+|HE|1,630,801|500|500 / 500 / 500|500|0|23|
+|RP|1,405,908|500|499 / 500 / 500|499|1|16|
+|SN|991,191|500|499 / 500 / 500|499|1|0|
+|BE|395,153|500|500 / 500 / 500|500|0|0|
+|BB|866,631|500|499 / 500 / 500|499|1|0|
+|TH|557,442|500|499 / 500 / 500|499|1|31|
+|HH|285,001|500|500 / 500 / 500|500|0|0|
+|MV|516,639|500|498 / 500 / 500|498|2|46|
+
+Across 5,500 controls, 5,496 answers recovered 5,488 original IDs at rank one. One answer was in the wrong state and 233 answers carried a state warning. These counts can overlap.
+
+### Independent positions
+
+The final draw includes 893 sites in 12 municipalities, separate from the 504 sites above. The abbreviation check pairs only the 553 inputs ending the street name in Straße. It changes that suffix to Str. The no-code test uses all 893. All variants use the same first-answer distance test. Nominatim uses the local Saarland import described above.
+
+|Panel and mode|Inputs|Answers|Number|Municipality|Median / p90 / p95 m|Within 100 m|Over 1 km|Known wrong state|
+|---|---:|---:|---:|---:|---|---:|---:|---:|
+|Earlier area|504|470|0|0|2069 / 6190 / 6769|2|357|0|
+|Earlier Nominatim|504|444|369|364|4 / 87 / 211|403|1|0|
+|Strict|893|0|0|0|—|0|0|0|
+|Area|893|787|0|0|2170 / 6438 / 6737|4|587|0|
+|Nominatim|893|826|758|655|4 / 26 / 74|795|3|0|
+|Area without code|893|531|10|0|2165 / 5896 / 8010|2|381|10|
+|Nominatim without code|893|830|760|657|4 / 30 / 92|790|10|0|
+|Area before abbreviation|553|498|0|0|1746 / 6241 / 6500|4|350|0|
+|Area after abbreviation|553|498|0|0|1746 / 6241 / 6500|4|350|0|
+|Nominatim before abbreviation|553|508|474|403|4 / 14 / 44|493|2|0|
+|Nominatim after abbreviation|553|508|474|403|4 / 14 / 44|493|2|0|
+
+In the earlier 1,000-site check without postal codes, wrong states rose from 17 to 24 after incorporating the state releases. The 504-site draw went from one to two. The 893-site draw had ten. Every one of those wrong states was flagged. A blanket refusal would also drop 232 correct first IDs among 233 warnings on the indexed controls. The counts come from bench/abstain.py, which reconstructs the warning from the saved first IDs and postal names. This build retains the warning and the candidate. Do not rely on an unqualified number match without a verified postal code.
+
+### Register addresses
+
+Same Bundesnetzagentur.de selection as above, with Erfurt added. These are counts of returned house numbers. Positions are unverified.
+
+|City|Inputs|Previous numbers|State release numbers|Multiple results|
+|---|---:|---:|---:|---:|
+|Wesel|41|24|24|0|
+|Hannover|657|310|310|0|
+|Frankfurt am Main|291|252|257|0|
+|Mainz|167|139|139|0|
+|Rostock|133|124|124|1|
+|Hamburg|1864|1617|1617|0|
+|Dresden|241|174|174|0|
+|Erfurt|124|—|100|0|
+|Frankfurt subset|26|21|22|0|
+
+The five original cities gave 854 number answers out of 1,289, up from 849. Frankfurt accounts for the five additional responses. The state file lacks postal codes, so code checks are weaker. In the 26-address central subset the new file gave 22 number answers, versus 17 matching number tags from the clipped Nominatim import. The subset is included in Frankfurt and excluded from totals.
+
+Across the eight cities, 2,745 of 3,518 inputs returned numbers. Before checking postal constraints, bench/gaps.py found 2,775 full keys, 660 with the street but a different set of numbers, and 83 with no matching town and street key. Of 347 unanswered Hannover inputs, 318 lacked the number on a known street. These are tests of normalized keys. They cannot distinguish a missing building from an equipment location, different notation or an incorrect register entry. The register coordinates were excluded.
+
+### Local run
+
+A rebuild from cached projections took 498.447 seconds and wrote 583,823,673 bytes, including the manifest. The build budget was 5,000,000,000 bytes. This changed alongside the data, so the timing does not isolate either effect.
+
+|Run|Requests|First / next ms|p50 / p95 / p99 ms|CPU ms/request|Reads/request|Bytes/request|Process high water KiB|
+|---|---:|---|---|---:|---:|---:|---:|
+|state-single|60|194.33 / 27.6|16.43 / 41.85 / 292.71|25.0|2.03|61461|137496|
+|state-delay|20|512.22 / 141.73|138.4 / 418.16 / 512.22|50.5|2.1|71289|123008|
+|state-batch|10|429.14 / 326.75|205.06 / 440.67 / 440.67|285.0|48.7|1367777|150524|
+
+The 640 postal controls recovered all original IDs at rank one. No dispatch failed in these timing runs. The five additional inspector batches sampled up to 17,676,832 bytes of used heap after dispatch. These measurements cannot establish peak isolate memory or remote latency.
+
+Run the build and the comparison setup above first. For a local repeat, set REGISTER_CSV to the pinned register path and LOCAL_NOMINATIM=1 with the local Saarland service running, then run `bash bench/repeat.sh /tmp/de-results` in a fresh output directory. The Frankfurt subset needs the separate city import and CENTRAL command above. The comparative run uses fixed input panels and reuses the same comparator outputs across index revisions. No individual results belong in the repository.
