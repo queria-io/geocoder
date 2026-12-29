@@ -1,3 +1,4 @@
+import { expand } from "./relax";
 import { crossings } from "./intersection";
 import { distanceM } from "../../../worker/src/nearby";
 import { clean, parse, routeNames, street } from "./parse";
@@ -20,6 +21,7 @@ export type Row = {
   house?: string;
   provider?: string;
   placement?: string;
+  strategy?: string;
   urb?: string;
   a: number;
   b: number;
@@ -63,6 +65,7 @@ export function result(r: Row, codes: boolean) {
       id: r.id,
       provider: r.provider,
       placement: r.placement,
+      strategy: r.strategy,
     },
     ...(codes
       ? {
@@ -124,39 +127,50 @@ export async function forward(
   const alternatives: Row[] = [];
   const scored: { r: Row; score: number }[] = [];
   const verify: { r: Row; city: string }[] = [];
-  for (const r of candidates) {
-    const point = r.kind === "address";
-    const way = ways.find((w) => r.key === (point ? "P:" + q.house + " " : "R:") + w.road);
-    if (!way) continue;
-    const byZip = q.zip && q.zip === r.zip;
-    if (way.alternate && !byZip) continue;
-    const byCity = way.city && [r.city, r.postal].some((x) => x && clean(x) === way.city);
-    if (point && (q.zip || way.city) && !byZip && !byCity) continue;
-    if (q.urb && r.urb && clean(r.urb) !== q.urb) continue;
-    if (!point) {
-      if (byZip) (way.alternate ? alternatives : streets).push(r);
-      if (!q.house) continue;
-      const n = Number(q.house);
-      if (
-        !Number.isInteger(n) ||
-        n < Math.min(r.a, r.b) ||
-        n > Math.max(r.a, r.b) ||
-        (r.parity === "O" && n % 2 === 0) ||
-        (r.parity === "E" && n % 2 !== 0)
-      )
-        continue;
-      Object.assign(r, interpolate(r, n), { house: q.house });
-      if ((q.zip || way.city) && !byZip) {
-        if (!areaAt || !way.city) continue;
-        verify.push({ r, city: way.city });
-        continue;
+  const rank = (rows: Row[], penalty?: Map<string, number>) => {
+    for (const r of rows) {
+      const point = r.kind === "address";
+      const key = r.key.slice(point ? 3 + q.house.length : 2);
+      const way = penalty
+        ? { alternate: true, city: q.city, road: key }
+        : ways.find((w) => r.key === (point ? "P:" + q.house + " " : "R:") + w.road);
+      if (!way) continue;
+      const byZip = q.zip && q.zip === r.zip;
+      if (way.alternate && !byZip) continue;
+      const byCity = way.city && [r.city, r.postal].some((x) => x && clean(x) === way.city);
+      if (point && (q.zip || way.city) && !byZip && !byCity) continue;
+      if (q.urb && r.urb && clean(r.urb) !== q.urb) continue;
+      if (!point) {
+        if (byZip && !penalty) (way.alternate ? alternatives : streets).push(r);
+        if (!q.house) continue;
+        const n = Number(q.house);
+        if (
+          !Number.isInteger(n) ||
+          n < Math.min(r.a, r.b) ||
+          n > Math.max(r.a, r.b) ||
+          (r.parity === "O" && n % 2 === 0) ||
+          (r.parity === "E" && n % 2 !== 0)
+        )
+          continue;
+        Object.assign(r, interpolate(r, n), { house: q.house });
+        if ((q.zip || way.city) && !byZip) {
+          if (!areaAt || !way.city) continue;
+          verify.push({ r, city: way.city });
+          continue;
+        }
       }
+      if (penalty) r.strategy = "zip_street_variant";
+      scored.push({
+        r,
+        score:
+          (penalty ? -8 * (1 + (penalty.get(key) ?? 0)) : way.alternate ? 0 : 8) +
+          (byZip ? 4 : 0) +
+          (byCity ? 2 : 0) +
+          (point ? 1 : 0),
+      });
     }
-    scored.push({
-      r,
-      score: (way.alternate ? 0 : 8) + (byZip ? 4 : 0) + (byCity ? 2 : 0) + (point ? 1 : 0),
-    });
-  }
+  };
+  rank(candidates);
   // A city-only range can score at most eight. Avoid a spatial lookup
   // for every unrelated side if a stronger match already exists.
   if (areaAt && !scored.some((x) => x.score > 8)) {
@@ -166,6 +180,17 @@ export async function forward(
         r.city = area.place;
         scored.push({ r, score: 8 });
       }
+    }
+  }
+  if (!scored.length && q.st && q.zip && q.house && q.ways.length) {
+    const [lex] = await read("LX", ["L:" + q.zip]);
+    if (lex?.names) {
+      const penalties = new Map(expand(q.ways[0].road, lex.names));
+      const more = [...penalties.keys()].flatMap((road) => [
+        "P:" + q.house + " " + road,
+        "R:" + road,
+      ]);
+      if (more.length) rank(await read(q.st, more), penalties);
     }
   }
   scored.sort((a, b) => b.score - a.score || a.r.id.localeCompare(b.r.id));

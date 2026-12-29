@@ -1,0 +1,104 @@
+import { street } from "./parse";
+const directions = /^(?:N|S|E|W|NE|NW|SE|SW)$/;
+const suffix =
+  /^(?:ALY|AVE|BLVD|CIR|CT|DR|EXPY|FWY|HWY|LN|LOOP|PKWY|PL|PLZ|RD|SQ|ST|TER|TRCE|TRL|TPKE|WAY|PIKE|PATH|XING|WALK|CV|RUN|PT|BND|HL|RDG)$/;
+const forms: Record<string, string> = {
+  AV: "AVE",
+  STR: "ST",
+  BOUL: "BLVD",
+  BLV: "BLVD",
+  PKY: "PKWY",
+  PKWAY: "PKWY",
+  PLAZA: "PLZ",
+  ALLEY: "ALY",
+  FREEWAY: "FWY",
+  EXPRESSWAY: "EXPY",
+  TURNPIKE: "TPKE",
+  TRAIL: "TRL",
+  CROSSING: "XING",
+  MOUNT: "MT",
+  SAINT: "ST",
+  HIGHWY: "HWY",
+  HGHWY: "HWY",
+  HY: "HWY",
+  DRIV: "DR",
+  LA: "LN",
+};
+function split(name: string) {
+  const parts = name
+    .replace(/['’]/g, "")
+    .replace(/[.,]/g, " ")
+    .trim()
+    .split(/\s+/)
+    .map((w) => forms[w] ?? w);
+  let dir = "",
+    type = "";
+  if (parts.length > 1 && directions.test(parts[0])) dir = parts.shift()!;
+  if (parts.length > 1 && directions.test(parts.at(-1)!)) dir += parts.pop()!;
+  let body = parts.join(" ");
+  const route = body.match(
+    /^(?:(?:US|STATE|ST|CO|COUNTY|FM|SR|CR|RT|RTE|SH|HWY|ROUTE|I|INTERSTATE)[ -]+)+(\d+[A-Z]?)\b/,
+  );
+  if (route) {
+    const authority = body.split(/[ -]/)[0];
+    type =
+      (
+        {
+          CO: "CR",
+          COUNTY: "CR",
+          STATE: "SR",
+          SH: "SR",
+          ST: "SR",
+          INTERSTATE: "I",
+          RTE: "HWY",
+          ROUTE: "HWY",
+          RT: "HWY",
+        } as Record<string, string>
+      )[authority] ?? authority;
+    body = route[1];
+  } else {
+    if (parts.length > 1 && suffix.test(parts.at(-1)!)) type = parts.pop()!;
+    body = parts.join("").replace(/-/g, "");
+  }
+  return { body, dir, type, route: !!route };
+}
+type Parts = ReturnType<typeof split>;
+function edits(a: string, b: string, cap: number) {
+  if (a === b) return 0;
+  if (Math.abs(a.length - b.length) > cap) return Infinity;
+  let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const row = [i];
+    let min = i;
+    for (let j = 1; j <= b.length; j++) {
+      row[j] = Math.min(prev[j] + 1, row[j - 1] + 1, prev[j - 1] + Number(a[i - 1] !== b[j - 1]));
+      min = Math.min(min, row[j]);
+    }
+    if (min > cap) return Infinity;
+    prev = row;
+  }
+  return prev[b.length];
+}
+function cost(a: Parts, b: Parts) {
+  if (!a.body || a.route !== b.route) return Infinity;
+  // Changing a route or numbered street would change its identity.
+  if (a.body.replace(/\D/g, "") !== b.body.replace(/\D/g, "")) return Infinity;
+  const budget = Math.min(2, Math.floor(Math.min(a.body.length, b.body.length) / 4));
+  const diff = edits(a.body, b.body, budget);
+  if (diff > budget) return Infinity;
+  const modifier = (x: string, y: string) => (x === y ? 0 : x && y ? 2 : 1);
+  if (a.route && a.type !== b.type && a.type !== "HWY" && b.type !== "HWY") return Infinity;
+  return diff * 3 + modifier(a.dir, b.dir) + modifier(a.type, b.type);
+}
+export function expand(name: string, names: string[]) {
+  const a = split(name);
+  const candidates = new Map<string, number>();
+  for (const raw of names) {
+    const key = street(raw);
+    if (key === name) continue;
+    const score = cost(a, split(key));
+    if (Number.isFinite(score)) candidates.set(key, score);
+  }
+  // Bound extra SDB keys for common short names.
+  return [...candidates].sort((a, b) => a[1] - b[1] || a[0].localeCompare(b[0])).slice(0, 12);
+}
