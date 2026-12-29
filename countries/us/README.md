@@ -94,3 +94,17 @@ PYTHONPATH=scripts python bench/rural_test.py
 Use only with `RURAL_REGION` set to a state with a complete pilot index. A dwelling is not proof of a particular street number. The response retains the road ID and the `interpolated` coordinate level. For adjusted estimates, preserve `evidence.support` with the result when redistributing it.
 
 Building data adapted from [USA Structures](https://www.arcgis.com/home/item.html?id=0ec8512ad21e4bb987d7e848d14e7e24), September 13, 2026, Oak Ridge National Laboratory and FEMA Geospatial Response Office, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The pilot filters residential locations, associates them with road sides and averages coordinates. The support record identifies the building, image, license and modification. Rural classification uses [Census TIGER/Line 2025 tabulation blocks](https://www2.census.gov/geo/tiger/TIGER2025/TABBLOCK20/).
+
+### Oakland County parcel pilot
+
+With the Michigan inputs prepared as above, run this in a fresh working cache for a new vintage.
+
+```sh
+OAKLAND_PARCELS=1 bash scripts/rural.sh MI 26093 26099 26115 26125 26147 26161 26163
+PYTHONPATH=scripts python bench/oakland_test.py
+RURAL_REGION=MI node bench/local.mjs us 100
+```
+
+This replaces the **pilot** output. To compare two builds, move the first `public/rural/MI` to `public/preparcel/MI` before building the second. Set `RURAL_ROOT=public/preparcel` with `RURAL_REGION=MI` for the first build in the local or direct benchmark.
+
+[Oakland County, Michigan, OC Site Address](https://www.arcgis.com/home/item.html?id=32a0c4826b8f44bd9a33712320626ef3) supplies approximate parcel centers under its Open Data Terms of Use Agreement. Check the terms on refresh. A numbered address can have `match_level: "house_number"` with `coordinates_level: "parcel"`. The point may be far from the dwelling, especially on a large lot. Preserve the source and the snapshot-specific `OC:` record ID.

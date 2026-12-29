@@ -264,3 +264,32 @@ BASE_TAG=final TRIAL_TAG=pilot python bench/regional_report.py check rural lakes
 ```
 
 For a single-state control with the same road inputs and no dwellings, use `HOLDOUT=trial bash scripts/index.sh MI` in a clean workspace. This keeps MI points and routes the output to the separate test directory. Use `HOLDOUT=MI` for the control reader and `RURAL_REGION=MI` for the pilot reader with `PROFILE=.cache/rural-dev.json ONCE=1 node bench/local.mjs us 100`. Single-state output grew from 43,313,906 to 48,585,311 bytes. In one local workerd run each, 20 warm singles averaged 1.5 reads in both builds, 30,893 → 33,931 bytes and median latency 127 → 143.5 ms. One batch of 25 read 720,491 → 796,709 bytes in 34 reads, with process CPU 490 → 350 ms. All 44 calls returned HTTP 200. These timings are noisy and do not establish production performance.
+
+### Oakland County, Michigan parcel centers (2026-12-30 JST)
+
+Compared the seven-county dwelling pilot to the same statewide SDB build with 559,808 county site records projected from 560,049 rows. The reference is a point derived from a SEMCOG 2024 building polygon, not an entrance. The new panel draws from 16,000 previously unsampled record IDs. We excluded earlier addresses, geometry attributed to Oakland, non-rural blocks, and buildings other than single-unit houses. The resulting 235 addresses include state and ZIP. The building geometry has a separate source, but address labels may share county inputs. We froze the resolver and index recipe at e5ddac0 before scoring this panel. The other panels are regression checks. Do not pool the panels or extrapolate to the state.
+
+Copyright © 2024 SEMCOG. All Rights Reserved. Reproduction or Use Without Permission is Prohibited.
+
+|Panel|N|Answers|House number|Place correct after / eligible|Median m|Within 100 m|Over 1 km|Gained / lost within 100 m|Farther|
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+|Rural development|780|728 → 734|724 → 731|40/40|56 → 45|489 → 544|6 → 6|56 / 1|16|
+|New Oakland rural|235|226 → 233|226 → 233|6/6|49 → 27|149 → 204|3 → 1|70 / 15|63|
+|Rural regression|1186|1128 → 1133|1121 → 1127|73/73|53 → 41|770 → 829|11 → 9|67 / 8|45|
+|Previous fresh rural|1006|953 → 961|950 → 959|75/75|58 → 46|645 → 697|9 → 9|59 / 7|36|
+|Earlier Michigan houses|2963|2900 → 2916|2890 → 2909|1890/1906|30 → 21|2594 → 2671|6 → 6|80 / 3|74|
+
+Medians use the lower middle answer. On the new panel 231 top hits were parcel centers. All 204 hits within 100 m were from this group. Across all 235 inputs the share within 100 m rose from 63.4% to 86.8%. Only six had a scorable place. In the mixed Michigan panel one new error over 1 km offset one recovery. The pilot remains optional.
+
+Build the two snapshots as described in the README. With private samples staged locally, run the following for each split (replace `check oakval rural fresh lakes` with `dev rural lakes` for development).
+
+```sh
+export RURAL_REGION=MI
+RURAL_ROOT=public/preparcel node_modules/.bin/tsx bench/direct.ts pilot check oakval rural fresh lakes
+node_modules/.bin/tsx bench/direct.ts parcels check oakval rural fresh lakes
+BASE_TAG=pilot TRIAL_TAG=parcels python bench/regional_report.py check oakval rural fresh lakes
+```
+
+For 239 answered rural development inputs beyond 100 m before adding parcels, the selected road geometry passed within 100 m of the building in 114 cases. For nine others, a different segment with the same street name and ZIP ran within 100 m but conflicted with the number range or parity. In 112 cases there was no equally named segment that close in the indexed ranges. Four cases had no resolved side. This diagnostic uses exact source street names and approximate local distances. It cannot establish which driveway is correct. The county's [road layer](https://www.arcgis.com/home/item.html?id=807f4e145e1946af8f7b26af8a5cab31) supported both Oakland conflicts, and parcel centers recovered both without changing ranking.
+
+The other six regression panels (`program county bay apt borough nozip`, 20,590 inputs) had identical recorded candidate lists and scores. The Michigan pilot SDB grew from 48,585,311 to 69,657,225 bytes. With `PROFILE=.cache/rural-dev.json ONCE=1 RURAL_REGION=MI node bench/local.mjs us 100` and the two roots above, 20 warm singles averaged 1.50 → 2.65 reads and 33,931 → 50,013 bytes. Median latency rose from 132 to 149 ms. One batch of 25 used 34 → 62 reads, 796,709 → 1,188,374 bytes and 350 → 940 ms of process CPU. All 44 requests returned HTTP 200. These are local workerd observations with 100 ms delay per read. One batch is insufficient to estimate median CPU or establish compliance with the deployed memory limit.
