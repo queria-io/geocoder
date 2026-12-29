@@ -1,12 +1,31 @@
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import { build } from "esbuild";
-import { readFileSync, statSync, openSync, readSync, closeSync, readdirSync, existsSync } from "node:fs";
+import {
+  readFileSync,
+  statSync,
+  openSync,
+  readSync,
+  closeSync,
+  readdirSync,
+  existsSync,
+} from "node:fs";
+import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 const jp = process.argv[2] === "jp";
 const lag = Number(process.argv[3] ?? 100);
 const root = jp ? "../../worker/test/fixture-index" : "public/sdb";
-const regions = jp ? undefined : process.env.REGIONS ?? readdirSync(root).filter((r) => /^R?[A-Z]{2}$/.test(r) && existsSync(join(root, r, "data/manifest.json")) && r !== "R" + process.env.HOLDOUT).join(",");
+const regions = jp
+  ? undefined
+  : (process.env.REGIONS ??
+    readdirSync(root)
+      .filter(
+        (r) =>
+          /^R?[A-Z]{2}$/.test(r) &&
+          existsSync(join(root, r, "data/manifest.json")) &&
+          r !== "R" + process.env.HOLDOUT,
+      )
+      .join(","));
 const bundle = await build({
   nodePaths: ["../../worker/node_modules"],
   stdin: {
@@ -93,6 +112,24 @@ const mf = new Miniflare(
 );
 await mf.ready;
 if (process.env.PROFILE) {
+  // Linux process counters include workerd runtime and inspector overhead.
+  // They do not measure billed Worker CPU or isolate memory.
+  const ticks = process.platform === "linux" ? Number(execFileSync("getconf", ["CLK_TCK"])) : 0;
+  const child =
+    ticks &&
+    execFileSync("ps", ["--ppid", String(process.pid), "-o", "pid=,comm="], {
+      encoding: "utf8",
+    }).match(/(\d+)\s+workerd\b/)?.[1];
+  function counters() {
+    if (!child) return {};
+    const fields = readFileSync(`/proc/${child}/stat`, "utf8").split(" ");
+    return {
+      cpu: ((Number(fields[13]) + Number(fields[14])) * 1000) / ticks,
+      processHwmKiB: Number(
+        readFileSync(`/proc/${child}/status`, "utf8").match(/VmHWM:\s+(\d+)/)?.[1],
+      ),
+    };
+  }
   const url = await mf.getInspectorURL();
   url.protocol = "http:";
   const targets = await (await fetch(new URL("/json/list", url))).json();
@@ -107,16 +144,24 @@ if (process.env.PROFILE) {
     new Promise((resolve) => {
       ws.onmessage = (e) => {
         const msg = JSON.parse(e.data);
-        if (msg.id === id) resolve(msg.result?.usedSize ?? null);
+        if (msg.id === id)
+          resolve({
+            heap: msg.result?.usedSize ?? null,
+            backing: msg.result?.backingStorageSize ?? null,
+          });
       };
       ws.send(JSON.stringify({ method: "Runtime.getHeapUsage", id: ++id }));
     });
   const inputs = JSON.parse(readFileSync(process.env.PROFILE, "utf8")).map((x) => x.address);
   const timings = [];
-  for (let i = 0; i < 22; i++) {
+  const n = Number(process.env.SINGLES ?? 20);
+  if (!Number.isInteger(n) || n < 1 || n > inputs.length || inputs.length < 25)
+    throw Error("Invalid profile sample");
+  for (let i = 0; i < n + 2; i++) {
     reads = bytes = 0;
     const start = performance.now();
-    const batch = i === 21;
+    const batch = i === n + 1;
+    const before = counters();
     const res = await mf.dispatchFetch(
       "http://localhost/v1/forward" +
         (batch ? "/batch" : "?" + new URLSearchParams({ address: inputs[Math.max(0, i - 1)] })),
@@ -129,13 +174,16 @@ if (process.env.PROFILE) {
         : undefined,
     );
     await res.arrayBuffer();
+    const after = counters();
     timings.push({
       i,
       ms: Math.round(performance.now() - start),
       status: res.status,
       reads,
       bytes,
-      heap: await heap(),
+      ...(await heap()),
+      workerdCpuMs: child ? after.cpu - before.cpu : null,
+      processHwmKiB: after.processHwmKiB,
     });
   }
   console.log(JSON.stringify(timings));

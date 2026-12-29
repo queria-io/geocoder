@@ -41,3 +41,7 @@ The regional directories under public/sdb are the root expected by the INDEX bin
 ## Known error modes
 
 A postal city may differ from a Census place. A valid ZIP can refer to a post office with no corresponding ZCTA. A state inferred from the internal point of a ZCTA can be wrong near boundaries. ZIP alone supplies insufficient evidence for street-number accuracy. Repeated unit locations can skew the housing coverage proxy. Nonstandard road aliases and nonnumeric range endpoints remain possible misses. Coverage in an index always depends on its snapshot.
+
+## Numbered roads and coarse locations
+
+When the route authority is unspecified, consider equivalent state and US route forms only with a matching ZIP. A literal street key takes priority. A number outside all supported ranges can select a representative segment sharing the street and ZIP. Minimize the gap to the range first, breaking ties by proximity to the center of the matching side midpoints, then by source ID. Never return the unsupported number as matched. Return street precision for both levels in this case. Do not use this fallback for an inferred route alias.

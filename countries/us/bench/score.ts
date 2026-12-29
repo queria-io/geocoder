@@ -26,6 +26,7 @@ for (const group of chunks<any>(JSON.parse(readFileSync(input, "utf8")), 25)) {
       state: row.state,
       pattern: row.pattern,
       answered: !!hit,
+      level: hit?.coordinates_level ?? (hit ? "external" : "none"),
       number: hit?.match_level === "house_number",
       lat: hit?.latitude ?? 0,
       lng: hit?.longitude ?? 0,
@@ -57,11 +58,16 @@ function summarize(rows: typeof answers) {
     over1000: errors.filter((x) => x > 1000).length,
   };
 }
-const by = (key: "state" | "pattern") =>
+const by = (key: "state" | "pattern" | "level") =>
   Object.fromEntries(
     Object.entries(Object.groupBy(answers, (x) => x[key])).map(([k, v]) => [k, summarize(v!)]),
   );
-const summary = { all: summarize(answers), state: by("state"), pattern: by("pattern") };
+const summary = {
+  all: summarize(answers),
+  state: by("state"),
+  pattern: by("pattern"),
+  level: by("level"),
+};
 console.log(summary.all);
 if (previous) {
   const prev = JSON.parse(readFileSync(previous, "utf8"));

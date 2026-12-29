@@ -28,11 +28,20 @@ export function street(raw: string) {
     )
     .join(" ");
 }
+// Unqualified numbered routes can be recorded under either jurisdiction.
+// The original name always wins and alternatives require the same ZIP.
+export function routeNames(name: string) {
+  const route = name.match(/^(?:(?:STATE|ST) )?(?:HWY|HIGHWAY|RT|ROUTE|RTE)[ -]+(\d+.*)$/);
+  if (route)
+    return /^(?:STATE|ST) /.test(name) ? ["SR " + route[1]] : ["SR " + route[1], "US " + route[1]];
+  const county = name.match(/^(?:CO|COUNTY) (?:ROAD|RD|ROUTE|RT|RTE|HWY)[ -]+(\d+.*)$/);
+  return county ? ["CR " + county[1]] : [];
+}
 export function parse(raw: string) {
   let rest = clean(raw).replace(/,?\s+(USA|UNITED STATES)$/, "");
   const z = rest.match(/(?:^|[ ,])(\d{5})(?:-?\d{4})?$/);
   if (z) rest = rest.slice(0, z.index).trim().replace(/,$/, "");
-  for (const [name, code] of Object.entries(regions)) {
+  for (const [name, code] of Object.entries(regions).sort(([a], [b]) => b.length - a.length)) {
     if (rest.endsWith(" " + name) || rest.endsWith("," + name)) {
       rest = rest.slice(0, -name.length) + code;
       break;
@@ -55,7 +64,10 @@ export function parse(raw: string) {
   const postal =
     /^(?:PO BOX|P O BOX|RR |RURAL ROUTE|HC |APO|FPO|DPO)/.test(line) ||
     ["AA", "AE", "AP"].includes(st);
-  const num = postal ? null : line.match(/^((?:[A-Z]+)?\d+[A-Z\d-]*(?: \d+\/\d+)?) (.+)$/);
+  const num =
+    postal || /^(?:\d+(?:ST|ND|RD|TH)\b).*\s(?:AND|&|@)\s/.test(line)
+      ? null
+      : line.match(/^((?:[A-Z]+)?\d+[A-Z\d-]*(?: \d+\/\d+)?) (.+)$/);
   const city = fields.length > 1 || (!num && !postal) ? (fields.at(-1) ?? "") : "";
   const ways = num ? [{ road: street(num[2]), city: city === line ? "" : city }] : [];
   if (num && !city) {

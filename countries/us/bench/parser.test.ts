@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parse, street } from "../src/parse";
+import { parse, street, routeNames } from "../src/parse";
 test("Preserve number forms", () => {
   for (const house of ["12-34", "12 1/2", "W123N456", "12A"])
     assert.equal(parse(house + " …").house, house);
@@ -27,4 +27,64 @@ test("Recognize compact ZIP+4 and full state names", () => {
 });
 test("Retain the directional suffix of an unqualified street", () => {
   assert.equal(parse("New York Avenue NE").line, "NEW YORK AVENUE NE");
+});
+test("Unqualified routes and county roads", () => {
+  assert.deepEqual(routeNames("HWY 1"), ["SR 1", "US 1"]);
+  assert.deepEqual(routeNames("CO RD 4"), ["CR 4"]);
+  assert.deepEqual(routeNames("US 1"), []);
+});
+test("A suffix can itself be a state name", () => {
+  assert.equal(parse("Charleston, West Virginia").st, "WV");
+  assert.equal(parse("Charleston, West Virginia").city, "CHARLESTON");
+});
+test("Do not read an ordinal cross street as a building", () => {
+  assert.equal(parse("5th Avenue & 42nd Street, New York, NY").house, "");
+});
+
+import { forward, interpolate, type Row } from "../src/forward";
+test("Interpolate a descending range by distance", () => {
+  const r = {
+    a: 10,
+    b: 2,
+    line: [
+      [0, 0],
+      [1, 0],
+      [4, 0],
+    ],
+  } as Row;
+  assert.deepEqual(interpolate(r, 6), { lat: 0, lng: 2 });
+});
+test("A known road without a supporting range is a street match", async () => {
+  const road = "NEW JERSEY AVE SE";
+  const read = async (region: string, keys: string[]) =>
+    region === "DC" && keys.includes("R:" + road)
+      ? [
+          {
+            region,
+            key: "R:" + road,
+            kind: "range",
+            id: "example",
+            a: 1000,
+            b: 1100,
+            parity: "E",
+            zip: "20590",
+            street: road,
+            line: [
+              [-77.0033, 38.8759],
+              [-77.0033, 38.876],
+            ],
+          },
+        ]
+      : [];
+  const answer = await forward(read, "1200 New Jersey Avenue SE, Washington, DC 20590", true, 1);
+  assert.equal(answer.results[0].match_level, "street");
+  assert.equal(answer.results[0].coordinates_level, "street");
+  assert.equal(answer.results[0].evidence.source, "ADDRFEAT");
+  assert.ok(!answer.results[0].matched_address.includes("1200"));
+});
+test("Postal delivery lines never supply a house number", () => {
+  for (const input of ["APO AE", "FPO AP", "PO BOX", "RURAL ROUTE", "RR 2", "HC 1"]) {
+    assert.equal(parse(input).house, "");
+    assert.ok(parse(input).postal);
+  }
 });

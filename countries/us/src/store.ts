@@ -35,7 +35,7 @@ export function io(bucket: Bucket, region: string) {
 export function store(bucket: Bucket, regions?: string) {
   const clients = new Map<string, Promise<Database>>();
   const active = regions ? new Set(regions.split(",")) : null;
-  const lookup=async (region:string,keys:string[])=>{
+  const lookup = async (region: string, keys: string[]) => {
     if (!keys.length || (region !== "US" && active && !active.has(region))) return [];
     if (!/^R?[A-Z]{2}$/.test(region)) throw Error("Invalid region");
     let client = clients.get(region);
@@ -49,11 +49,17 @@ export function store(bucket: Bucket, regions?: string) {
       region,
     }));
   };
-  return async(region:string,keys:string[])=>{
-    const extra="R"+region
-    if(!active?.has(extra))return lookup(region,keys)
-    const [base,more]=await Promise.all([lookup(region,keys),lookup(extra,keys.filter(k=>k.startsWith("R:")))])
-    const present=new Set(base.filter(r=>r.kind==="range").map(r=>r.id))
-    return [...base,...more.filter(r=>!present.has(r.id)).map(r=>({...r,region}))]
-  }
+  return async (region: string, keys: string[]) => {
+    const extra = "R" + region;
+    if (!active?.has(extra)) return lookup(region, keys);
+    const [base, more] = await Promise.all([
+      lookup(region, keys),
+      lookup(
+        extra,
+        keys.filter((k) => k.startsWith("R:")),
+      ),
+    ]);
+    const present = new Set(base.filter((r) => r.kind === "range").map((r) => r.id));
+    return [...base, ...more.filter((r) => !present.has(r.id)).map((r) => ({ ...r, region }))];
+  };
 }

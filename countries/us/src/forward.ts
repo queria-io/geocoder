@@ -1,6 +1,6 @@
 import { crossings } from "./intersection";
 import { distanceM } from "../../../worker/src/nearby";
-import { clean, parse } from "./parse";
+import { clean, parse, routeNames, street } from "./parse";
 import type { store } from "./store";
 export type Read = ReturnType<typeof store>;
 export type Row = {
@@ -57,7 +57,7 @@ export function result(r: Row, codes: boolean) {
         ? r.id.startsWith("LA:")
           ? "LA County eGIS"
           : "NAD"
-        : range || r.kind === "intersection"
+        : range || r.kind === "street" || r.kind === "intersection"
           ? "ADDRFEAT"
           : "Gazetteer",
       id: r.id,
@@ -98,7 +98,14 @@ export async function forward(
     ...new Set([q.city, ...q.ways.map((w) => w.city)].filter(Boolean).map((x) => "C:" + x)),
   ];
   if (q.zip) areaKeys.push("Z:" + q.zip);
-  const keys = q.ways.flatMap((w) => ["P:" + q.house + " " + w.road, "R:" + w.road]);
+  // A named street with a postal hint can still identify a road without a number.
+  if (!q.postal && !q.house && q.zip && q.line && q.line !== q.city)
+    q.ways.push({ road: street(q.line), city: q.city });
+  const ways = q.ways.flatMap((w) => [
+    { ...w, alternate: false },
+    ...(q.zip ? routeNames(w.road).map((road) => ({ ...w, road, alternate: true })) : []),
+  ]);
+  const keys = ways.flatMap((w) => ["P:" + q.house + " " + w.road, "R:" + w.road]);
   const [areas, local]: [Row[], Row[]] = await Promise.all([
     read("US", areaKeys),
     q.st ? read(q.st, keys) : [],
@@ -113,16 +120,20 @@ export async function forward(
   const candidates: Row[] = q.st
     ? local
     : (await Promise.all(regions.map((s) => read(s, keys)))).flat();
+  const streets: Row[] = [];
   const scored: { r: Row; score: number }[] = [];
   for (const r of candidates) {
     const point = r.kind === "address";
-    const way = q.ways.find((w) => r.key === (point ? "P:" + q.house + " " : "R:") + w.road);
+    const way = ways.find((w) => r.key === (point ? "P:" + q.house + " " : "R:") + w.road);
     if (!way) continue;
     const byZip = q.zip && q.zip === r.zip;
+    if (way.alternate && !byZip) continue;
     const byCity = way.city && [r.city, r.postal].some((x) => x && clean(x) === way.city);
     if (point && (q.zip || way.city) && !byZip && !byCity) continue;
     if (q.urb && r.urb && clean(r.urb) !== q.urb) continue;
     if (!point) {
+      if (byZip && !way.alternate) streets.push(r);
+      if (!q.house) continue;
       const n = Number(q.house);
       if (
         !Number.isInteger(n) ||
@@ -140,10 +151,33 @@ export async function forward(
         r.city = area.place;
       }
     }
-    scored.push({ r, score: (byZip ? 4 : 0) + (byCity ? 2 : 0) + (point ? 1 : 0) });
+    scored.push({
+      r,
+      score: (way.alternate ? 0 : 8) + (byZip ? 4 : 0) + (byCity ? 2 : 0) + (point ? 1 : 0),
+    });
   }
   scored.sort((a, b) => b.score - a.score || a.r.id.localeCompare(b.r.id));
   const best = scored.filter((x) => x.score === scored[0].score).map((x) => x.r);
+  // Use a representative side within the ZIP, preserving its source identifier.
+  if (!best.length && streets.length) {
+    const mids = streets.map((r) => ({
+      ...r,
+      ...interpolate(r, (r.a + r.b) / 2),
+      kind: "street",
+      house: undefined,
+    }));
+    const lat = mids.reduce((a, m) => a + m.lat, 0) / mids.length;
+    const lng = mids.reduce((a, m) => a + m.lng, 0) / mids.length;
+    const d = (r: Row) => distanceM(lat, lng, r.lat, r.lng);
+    // A nearby number selects a street segment without implying an exact match.
+    const n = Number(q.house);
+    const gap = (r: Row) =>
+      q.house && Number.isSafeInteger(n)
+        ? Math.max(0, Math.min(r.a, r.b) - n, n - Math.max(r.a, r.b))
+        : 0;
+    mids.sort((a, b) => gap(a) - gap(b) || d(a) - d(b) || a.id.localeCompare(b.id));
+    best.push(mids[0]);
+  }
   const fallback = areas.filter((r) => r.kind === "zcta");
   const hits = best.length
     ? best
