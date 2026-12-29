@@ -1,6 +1,6 @@
 """Compare the same public facility sample in a single Census batch."""
 
-import csv, json, subprocess, sys, tempfile, time
+import csv, re, json, subprocess, sys, tempfile, time
 from pathlib import Path
 from sample import root
 
@@ -47,7 +47,19 @@ with tempfile.TemporaryDirectory() as d:
         seen.add(i)
         if fields[2] == "Match":
             lng, lat = map(float, fields[5].split(","))
-            answers[i] = dict(latitude=lat, longitude=lng, match_level="house_number")
+            # Match can describe a junction. Keep it in coverage, but do
+            # not count a pair of roads as a verified house number.
+            line = fields[4].split(",")[0].upper()
+            kind = (
+                "intersection"
+                if re.search(r"\s(?:&|AND)\s", line)
+                else "house_number"
+                if re.match(r"^\d", line)
+                else "other"
+            )
+            answers[i] = dict(
+                latitude=lat, longitude=lng, match_level=kind, coordinates_level=kind
+            )
     if len(seen) != len(rows):
         sys.exit("Incomplete batch")
     tmp = Path(d) / "answers.json"

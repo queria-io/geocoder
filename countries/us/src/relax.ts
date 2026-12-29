@@ -35,7 +35,13 @@ function split(name: string) {
     type = "";
   if (parts.length > 1 && directions.test(parts[0])) dir = parts.shift()!;
   if (parts.length > 1 && directions.test(parts.at(-1)!)) dir += parts.pop()!;
-  let body = parts.join(" ");
+  let body = parts.join(" ").replace(/^(CO|COUNTY|STATE|ST) (?:RD|ROAD) /, "$1 ");
+  body = body
+    .replace(/^(?:FARM (?:TO )?MARKET|FARM TO MARKET ROAD) /, "FM ")
+    .replace(/^(?:[A-Z]+ )+(HWY|RTE) (\d+[A-Z]?)$/, "$1 $2");
+  if (/^(US|STATE|CO|ST|COUNTY) /.test(parts.join(" ")))
+    body = parts.join(" ").replace(/^(CO|COUNTY|STATE|ST) (?:RD|ROAD) /, "$1 ");
+
   const route = body.match(
     /^(?:(?:US|STATE|ST|CO|COUNTY|FM|SR|CR|RT|RTE|SH|HWY|ROUTE|I|INTERSTATE)[ -]+)+(\d+[A-Z]?)\b/,
   );
@@ -58,7 +64,10 @@ function split(name: string) {
     body = route[1];
   } else {
     if (parts.length > 1 && suffix.test(parts.at(-1)!)) type = parts.pop()!;
-    body = parts.join("").replace(/-/g, "");
+    body = parts
+      .join("")
+      .replace(/-/g, "")
+      .replace(/^(\d+)(?:ST|ND|RD|TH)$/, "$1");
   }
   return { body, dir, type, route: !!route };
 }
@@ -91,12 +100,23 @@ function cost(a: Parts, b: Parts) {
   return diff * 3 + modifier(a.dir, b.dir) + modifier(a.type, b.type);
 }
 export function expand(name: string, names: string[]) {
-  const a = split(name);
+  const queries = [name];
+  // Keep the original as well as the span up to a secondary description.
+  const primary = name.split(
+    / (?:\(|\/ |#|BLDG |BUILDING |LOT |STE |SUITE |APT |UNIT |ROOM |PO BOX )/,
+  )[0];
+  if (primary !== name) queries.push(primary);
+  const words = primary.split(" ");
+  const end = words.findIndex((w, i) => i > 0 && suffix.test(w));
+  if (end > 0 && end < words.length - 1 && !/^\d/.test(words[end + 1]))
+    queries.push(words.slice(0, end + 1).join(" "));
+  const parsed = queries.map(split);
   const candidates = new Map<string, number>();
   for (const raw of names) {
     const key = street(raw);
     if (key === name) continue;
-    const score = cost(a, split(key));
+    const b = split(key);
+    const score = Math.min(...parsed.map((a, i) => cost(a, b) + (i ? 2 : 0)));
     if (Number.isFinite(score)) candidates.set(key, score);
   }
   // Bound extra SDB keys for common short names.

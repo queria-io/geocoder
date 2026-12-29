@@ -86,9 +86,10 @@ export async function forward(
   codes: boolean,
   limit: number,
   areaAt?: (lat: number, lng: number) => Promise<{ state?: string; place?: string }>,
+  coarse = false,
 ) {
   const q = parse(address);
-  if (!q.house && !q.postal && q.line) {
+  if (!q.postal && q.line && (!q.house || /\s(AND|&|@)\s/.test(q.line))) {
     const nodes = await crossings(read, q.line, q.st, q.zip);
     if (nodes.length)
       return {
@@ -127,13 +128,13 @@ export async function forward(
   const alternatives: Row[] = [];
   const scored: { r: Row; score: number }[] = [];
   const verify: { r: Row; city: string }[] = [];
-  const rank = (rows: Row[], penalty?: Map<string, number>) => {
+  const rank = (rows: Row[], penalty?: Map<string, number>, house = q.house) => {
     for (const r of rows) {
       const point = r.kind === "address";
-      const key = r.key.slice(point ? 3 + q.house.length : 2);
+      const key = r.key.slice(point ? 3 + house.length : 2);
       const way = penalty
         ? { alternate: true, city: q.city, road: key }
-        : ways.find((w) => r.key === (point ? "P:" + q.house + " " : "R:") + w.road);
+        : ways.find((w) => r.key === (point ? "P:" + house + " " : "R:") + w.road);
       if (!way) continue;
       const byZip = q.zip && q.zip === r.zip;
       if (way.alternate && !byZip) continue;
@@ -142,8 +143,8 @@ export async function forward(
       if (q.urb && r.urb && clean(r.urb) !== q.urb) continue;
       if (!point) {
         if (byZip && !penalty) (way.alternate ? alternatives : streets).push(r);
-        if (!q.house) continue;
-        const n = Number(q.house);
+        if (!house) continue;
+        const n = Number(house);
         if (
           !Number.isInteger(n) ||
           n < Math.min(r.a, r.b) ||
@@ -152,14 +153,14 @@ export async function forward(
           (r.parity === "E" && n % 2 !== 0)
         )
           continue;
-        Object.assign(r, interpolate(r, n), { house: q.house });
+        Object.assign(r, interpolate(r, n), { house });
         if ((q.zip || way.city) && !byZip) {
           if (!areaAt || !way.city) continue;
           verify.push({ r, city: way.city });
           continue;
         }
       }
-      if (penalty) r.strategy = "zip_street_variant";
+      if (penalty) r.strategy = house === q.house ? "zip_street_variant" : "primary_number";
       scored.push({
         r,
         score:
@@ -191,6 +192,17 @@ export async function forward(
         "R:" + road,
       ]);
       if (more.length) rank(await read(q.st, more), penalties);
+      // A letter or fractional suffix can designate a unit under a primary
+      // number. Never shorten a hyphenated numeric grid address.
+      const primary = q.house.match(/^(\d+)(?:-?[A-Z]| \d+\/\d+)$/)?.[1];
+      if (!scored.length && primary) {
+        penalties.set(q.ways[0].road, 0);
+        const keys = [...penalties.keys()].flatMap((road) => [
+          "P:" + primary + " " + road,
+          "R:" + road,
+        ]);
+        rank(await read(q.st, keys), penalties, primary);
+      }
     }
   }
   scored.sort((a, b) => b.score - a.score || a.r.id.localeCompare(b.r.id));
@@ -216,14 +228,27 @@ export async function forward(
         ? Math.max(0, Math.min(r.a, r.b) - n, n - Math.max(r.a, r.b))
         : 0;
     mids.sort((a, b) => gap(a) - gap(b) || d(a) - d(b) || a.id.localeCompare(b.id));
-    best.push(mids[0]);
+    // A street spanning more than the coarse-error budget is not a
+    // local substitute for a missing primary number.
+    const center = mids[0];
+    if (
+      coarse ||
+      streets.every((r) =>
+        r.line.every(([x, y]) => distanceM(center.lat, center.lng, y, x) <= 1000),
+      )
+    )
+      best.push(center);
   }
   const fallback = areas.filter((r) => r.kind === "zcta");
+  // Area centroids remain useful for locality and mail-only requests.
+  const allowArea = coarse || q.postal || (!q.house && (!q.line || q.line === q.city));
   const hits = best.length
     ? best
-    : fallback.length
-      ? fallback
-      : cities.sort((a, b) => a.id.localeCompare(b.id));
+    : !allowArea
+      ? []
+      : fallback.length
+        ? fallback
+        : cities.sort((a, b) => a.id.localeCompare(b.id));
   return {
     address,
     ambiguous: hits.length > 1,

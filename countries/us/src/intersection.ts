@@ -1,34 +1,70 @@
-import { street } from "./parse";
+import { street, routeNames } from "./parse";
+import { expand } from "./relax";
 import type { Read, Row } from "./forward";
 
-/** A shared endpoint distinguishes an intersection from a grade separation. */
+/** Require a shared endpoint, not a projected crossing of two polylines. */
 export async function crossings(read: Read, line: string, state: string, zip: string) {
-  const roads = line.split(/\s+(?:&|AND|@)\s+/).map((x) => "R:" + street(x));
-  if (!state || roads.length !== 2 || roads[0] === roads[1]) return [];
-  const sides: Row[] = await read(state, roads);
-  const nodes = new Map<string, Row>();
-  const found = new Map<string, Row>();
-  for (const road of roads) {
+  const parts = line
+    .replace(
+      /^(?:(?:NE|NW|SE|SW|N|E|S|W) (?:CORNER )?OF )?(?:INTERSECTION|JUNCTION|CORNER|INT)(?: OF)? /,
+      "",
+    )
+    .split(/\s+(?:&|AND|@|AT|\/)\s+/)
+    .map(street);
+  if (!state || parts.length !== 2 || parts[0] === parts[1] || parts.some((x) => !x)) return [];
+  const vocabulary = zip ? (await read("LX", ["L:" + zip]))[0]?.names : undefined;
+  const forms = parts.map((name) => {
+    const ranked = new Map<string, number>();
+    ranked.set("R:" + name, 0);
+    if (vocabulary) {
+      for (const alias of routeNames(name)) ranked.set("R:" + alias, 1);
+      for (const [key, cost] of expand(name, vocabulary)) {
+        if (cost <= 3 && !ranked.has("R:" + key)) ranked.set("R:" + key, 1 + cost);
+      }
+    }
+    return ranked;
+  });
+  const sides: Row[] = await read(
+    state,
+    forms.flatMap((f) => [...f.keys()]),
+  );
+  const nodes = new Map<string, Row[]>();
+  const found = new Map<string, { row: Row; cost: number }>();
+  for (const [i, form] of forms.entries()) {
     for (const side of sides) {
-      if (side.key !== road) continue;
-      for (const [lng, lat] of [side.line[0], side.line[side.line.length - 1]]) {
+      if (!form.has(side.key)) continue;
+      for (const [lng, lat] of [side.line[0], side.line.at(-1)!]) {
         const key = lng + "," + lat;
-        if (road === roads[0]) {
-          nodes.set(key, side);
+        if (!i) {
+          const bucket = nodes.get(key) ?? [];
+          bucket.push(side);
+          nodes.set(key, bucket);
           continue;
         }
-        const first = nodes.get(key);
-        if (!first || (zip && first.zip !== zip && side.zip !== zip)) continue;
-        found.set(key, {
-          ...first,
-          kind: "intersection",
-          lat,
-          lng,
-          street: first.street + " & " + side.street,
-          id: first.id + "/" + side.id,
-        });
+        for (const first of nodes.get(key) ?? []) {
+          if (first.key === side.key || first.id.slice(0, -1) === side.id.slice(0, -1)) continue;
+          if (zip && first.zip !== zip && side.zip !== zip) continue;
+          const cost = forms[0].get(first.key)! + form.get(side.key)!;
+          if ((found.get(key)?.cost ?? Infinity) <= cost) continue;
+          found.set(key, {
+            cost,
+            row: {
+              ...first,
+              kind: "intersection",
+              lat,
+              lng,
+              zip: zip || first.zip,
+              street: first.street + " & " + side.street,
+              id: first.id + "/" + side.id,
+              strategy: cost ? "shared_node_variant" : "shared_node",
+            },
+          });
+        }
       }
     }
   }
-  return [...found.values()];
+  const sorted = [...found.values()].sort(
+    (a, b) => a.cost - b.cost || a.row.id.localeCompare(b.row.id),
+  );
+  return sorted.filter((x) => x.cost === sorted[0].cost).map((x) => x.row);
 }

@@ -6,14 +6,21 @@ import { forward } from "./forward";
 import { suggestions } from "./suggest";
 import { openAreas, locate } from "./geography";
 type Env = ApiBindings & { INDEX: Bucket; REGIONS?: string };
-function requestForward(env: Env, codes: boolean, limit: number) {
+function requestForward(env: Env, codes: boolean, limit: number, coarse: boolean) {
   const read = store(env.INDEX, env.REGIONS);
   let areas: ReturnType<typeof openAreas> | undefined;
   return async (address: string) => {
-    const item = await forward(read, address, codes, limit, async (lat, lng) => {
-      areas ??= openAreas(env.INDEX);
-      return locate(await areas, lat, lng);
-    });
+    const item = await forward(
+      read,
+      address,
+      codes,
+      limit,
+      async (lat, lng) => {
+        areas ??= openAreas(env.INDEX);
+        return locate(await areas, lat, lng);
+      },
+      coarse,
+    );
     if (codes && item.results.length) {
       areas ??= openAreas(env.INDEX);
       const db = await areas;
@@ -51,28 +58,33 @@ function options(params: Record<string, unknown>) {
     reject("invalid_request", "Use limit 1 to 20 and include=codes");
   return { limit, codes: params.include === "codes" };
 }
+function coarse(params: Record<string, unknown>) {
+  if (params.fallback !== undefined && params.fallback !== "area")
+    return reject("invalid_request", "Use fallback=area to allow coarse matches");
+  return params.fallback === "area";
+}
 app.get("/v1/forward", async (c) => {
   const params = c.req.query();
-  rejectUnknown(new URL(c.req.url).searchParams, ["address", "include", "limit"]);
+  rejectUnknown(new URL(c.req.url).searchParams, ["address", "include", "limit", "fallback"]);
   const { limit, codes } = options(params);
   return c.json({
-    ...(await requestForward(c.env, codes, limit)(validate(params.address))),
+    ...(await requestForward(c.env, codes, limit, coarse(params))(validate(params.address))),
     source,
   });
 });
 app.on(["POST", "GET"], batch, async (c) => {
   const post = c.req.method === "POST",
     query = new URL(c.req.url).searchParams;
-  rejectUnknown(query, post ? [] : ["address", "include", "limit"]);
+  rejectUnknown(query, post ? [] : ["address", "include", "limit", "fallback"]);
   const data = post ? await c.req.json().catch(() => null) : c.req.query();
   if (!data || typeof data !== "object" || Array.isArray(data))
     return reject("invalid_request", "Expected a JSON object");
-  if (post) rejectUnknown(data, ["addresses", "limit", "include"]);
+  if (post) rejectUnknown(data, ["addresses", "limit", "include", "fallback"]);
   const list = post ? data.addresses : query.getAll("address");
   if (!Array.isArray(list) || !rows(list, 25))
     return reject("invalid_request", "Pass 1 to 25 addresses");
   const { limit, codes } = options(data),
-    lookup = requestForward(c.env, codes, limit);
+    lookup = requestForward(c.env, codes, limit, coarse(data));
   const results = await mapLimit(list.map(validate), 4, lookup);
   return c.json({ results, source });
 });
