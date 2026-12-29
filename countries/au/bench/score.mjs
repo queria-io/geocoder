@@ -10,7 +10,7 @@ export function score(rows) {
   const n = rows.length;
   if (!n) throw Error("Empty evaluation");
   const errors = [];
-  let known = 0, correct = 0, wrong = 0, numbered = 0, points = 0, ranges = 0;
+  let known = 0, correct = 0, wrong = 0, numbered = 0, points = 0, ranges = 0, sourceRanges = 0;
   const hits = {1: 0, 3: 0, 5: 0};
   for (const {truth, results} of rows) {
     for (const p of [truth, ...results]) {
@@ -29,6 +29,7 @@ export function score(rows) {
     if (["number", "unit"].includes(first.match_level)) numbered++;
     if (first.method === "point") points++;
     if (first.method === "interpolation") ranges++;
+    if (first.method === "source_interpolation") sourceRanges++;
     for (const k of [1, 3, 5])
       if (results.slice(0, k).some(p => distance(truth, p) <= 100)) hits[k]++;
   }
@@ -42,7 +43,7 @@ export function score(rows) {
   const rates = count => ({all: count/n, answered: m ? count/m : null});
   return {
     n, answered: m, response: m/n, numbered: rates(numbered),
-    points: rates(points), interpolation: rates(ranges),
+    points: rates(points), interpolation: rates(ranges), sourceInterpolation: rates(sourceRanges),
     lgaKnown: known, lgaCorrect: known ? correct/known : null,
     lgaWrong: known ? wrong/known : null,
     metres: [0.5,0.9,0.95].map(percentile),

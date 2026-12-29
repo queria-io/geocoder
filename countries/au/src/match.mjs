@@ -43,9 +43,20 @@ export async function forward(read, address, limit=5, codes=false, suggest=false
     result(row,codes,suggest ? "prefix" : p.unit ? "unit" : "number"))};
 }
 
+const levels = new Map([
+  ["unit", "UC UCM"], ["building", "BC BCM"], ["building_access", "FDA BAP"],
+  ["property", "PC PCM"], ["property_access", "PAP PAPS DF"],
+  ["frontage", "FC FCS"], ["road", "CDF"], ["interpolated", "GG"],
+  ["street_locality", "STL"], ["locality", "LOC"], ["letterbox", "LB"],
+  ["emergency_access", "EA EAS"]
+].flatMap(([level,codes])=>codes.split(" ").map(code=>[code,level])));
+
 function result(row,codes,level) {
+  const levelOfPoint = levels.get(row.type) ?? "unknown";
+  const method = row.type==="GG" ? "source_interpolation" :
+    ["unknown","street_locality","locality"].includes(levelOfPoint) ? "other" : "point";
   return {address:row.address, latitude:row.latitude, longitude:row.longitude,
-    match_level:level, coordinates_level:"gnaf_default", method:"point",
+    match_level:level, coordinates_level:levelOfPoint, method,
     evidence:{address_detail_pid:row.id, address_default_geocode_pid:row.geocode,
       geocode_type_code:row.type, source_sha256:row.sha},
     ...(codes ? {codes:{state:row.region,postcode:row.postcode}} : {})};
@@ -58,7 +69,7 @@ export async function reverse(read, latitude, longitude, codes=false) {
   const rows = await read(cells);
   const d = row => Math.hypot(latitude-row.latitude,
     (longitude-row.longitude)*Math.cos(latitude*Math.PI/180))*111195;
-  const close = rows.filter(row => d(row)<=50).sort((a,b)=>d(a)-d(b)||a.id.localeCompare(b.id));
+  const close = rows.filter(row => result(row,false,"nearest").method==="point" && d(row)<=50).sort((a,b)=>d(a)-d(b)||a.id.localeCompare(b.id));
   return {latitude,longitude,ambiguous:close.length>1,
     results:close.slice(0,1).map(row=>({...result(row,codes,"nearest"),distance_m:d(row)}))};
 }

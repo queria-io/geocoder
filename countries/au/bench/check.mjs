@@ -3,7 +3,7 @@ import {keys,forward,reverse} from "../src/match.mjs";
 import {score} from "./score.mjs";
 
 const row = {address:"7/10 EXAMPLE STREET TEST NT 0800",region:"NT",postcode:"0800",
-  latitude:-30,longitude:140,id:"a",principal:true};
+  latitude:-30,longitude:140,id:"a",principal:true,type:"PC"};
 const read = async ks => [row].filter(r=>keys(r).some(k=>ks.includes(k)));
 for (const [s,want] of [
   ["UNIT 7 10 EXAMPLE ST TEST NT 0800",1],["7/10 EXAMPLE STREET TEST",1],
@@ -20,3 +20,10 @@ assert.equal(report.response,2/3);
 assert.equal(report.within[100].answered,0.5);
 assert.equal(report.topWithin100[3].all,2/3);
 assert.equal(score([{truth,results:[]}]).metres[0],null);
+
+const gap = async () => [{...row,type:"GG"}];
+const hit = (await forward(gap,row.address)).results[0];
+assert.equal(hit.coordinates_level,"interpolated");
+assert.equal(hit.method,"source_interpolation");
+assert.equal((await reverse(gap,-30,140)).results.length,0);
+assert.equal((await forward(read,row.address)).results[0].coordinates_level,"property");
