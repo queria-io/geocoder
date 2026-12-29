@@ -20,7 +20,7 @@ for panel in sl-extension sl-check-paired sl-reserve sl-confirm; do
         COMPARE=nominatim "$tsx" bench/score.ts "$panel" > "$output/$panel-nominatim.json"
     fi
 done
-for state in NW NI HE RP MV HH SN TH; do
+for state in NW NI HE RP MV HH SN TH BY; do
     "$tsx" bench/score.ts "$state-control" > "$output/$state-control.json"
 done
 if [ -n "${REGISTER_CSV:-}" ]; then

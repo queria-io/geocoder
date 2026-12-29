@@ -112,6 +112,7 @@ test("regional levels and source notices", async () => {
     MV: "address_point",
     HH: "address_point",
     TH: "building",
+    BY: "address_point",
     SN: "building",
   })) {
     const records = JSON.parse(

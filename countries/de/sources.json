@@ -98,7 +98,15 @@
     "sha256": "61f7514547e96a5ad9599ce94b8f6e96e75f8efc961d8597dc3880d2c79c2476",
     "rows": 285001,
     "license": "DL-DE-BY-2.0",
-    "attribution": "Freie und Hansestadt Hamburg, Landesbetrieb Geoinformation und Vermessung (LGV), dl-de/by-2-0, Daten geändert. https://www.govdata.de/dl-de/by-2-0"
+    "attribution": "Freie und Hansestadt Hamburg, Landesbetrieb Geoinformation und Vermessung (LGV), dl-de/by-2-0, Daten geändert. https://www.govdata.de/dl-de/by-2-0",
+    "boundaries": {
+      "url": "https://www.daten-hamburg.de/geographie_geologie_geobasisdaten/ALKIS_Verwaltungsgrenzen/ALKISVerwaltungsgrenzen_HH_2017-01-24.zip",
+      "sha256": "de6bc094618558181c8dc1cd5849f43edde9182a30c8897eaa65f4e1543f6655",
+      "license": "DL-DE-BY-2.0",
+      "epsg": 25832,
+      "rows": 104,
+      "attribution": "Freie und Hansestadt Hamburg, Landesbetrieb Geoinformation und Vermessung (LGV), dl-de/by-2-0, Daten geändert. https://www.govdata.de/dl-de/by-2-0 Stadtteile 2017. https://www.daten-hamburg.de/geographie_geologie_geobasisdaten/ALKIS_Verwaltungsgrenzen/ALKISVerwaltungsgrenzen_HH_2017-01-24.zip"
+    }
   },
   "TH": {
     "url": "https://www.geoproxy.geoportal-th.de/download-service/inspire/annex1/ad/ad_25832.zip",
@@ -111,5 +119,17 @@
     "attribution": "© GDI-Th, CC BY 4.0, Daten geändert. https://creativecommons.org/licenses/by/4.0/",
     "archive_rows": 623802,
     "joined_sha256": "3af7aad967e814ff194a76634e502485c9fb8b9d580229f852102c40becbb9ff"
+  },
+  "BY": {
+    "url": "https://www.stadt-haar.de/ceasy/resource/?id=5146&download=1",
+    "provider": "https://open.bydata.de/api/hub/search/datasets/hausnummernverzeichnis-haar",
+    "member": null,
+    "sha256": "6ff5d50ac591448b796cf40a2c40374f1eee2981e850087e4012b501383bc42f",
+    "license": "CC-BY-4.0",
+    "epsg": 25832,
+    "crs_note": "Inferred UTM zone 32N, datum unconfirmed",
+    "rows": 3476,
+    "archive_rows": 3489,
+    "attribution": "Stadt Haar, Hausnummernverzeichnis, Beispiel 01.03.2024, CC BY 4.0, Daten geändert. https://creativecommons.org/licenses/by/4.0/"
   }
 }

@@ -83,6 +83,15 @@ if __name__ == "__main__":
         if op != "probe":
             Path(".cache").mkdir(exist_ok=True)
             for region, meta in json.loads(Path("sources.json").read_text()).items():
+                if "boundaries" in meta:
+                    boundary = meta["boundaries"]["sha256"]
+                    transfer(
+                        client,
+                        op,
+                        Path(".cache", region + "-boundaries.zip"),
+                        f"raw/{region}/{boundary}.zip",
+                        boundary,
+                    )
                 digest = meta["sha256"]
                 ext = ".zip" if meta["member"] else ".csv"
                 transfer(

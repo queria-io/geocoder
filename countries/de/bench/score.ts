@@ -137,7 +137,10 @@ console.log(
     wrongFlagged: rate(wrongFlagged),
     within100Top135: near.map(rate),
     top135:
-      panel.startsWith("sl-") || panel.startsWith("front-") || system
+      panel.startsWith("sl-") ||
+      panel.startsWith("front-") ||
+      panel === "schools-ni" ||
+      system
         ? null
         : ranks.map(rate),
     p509095: [0.5, 0.9, 0.95].map((f) => errors[Math.ceil(f * a) - 1] ?? null),

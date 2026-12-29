@@ -92,6 +92,13 @@ function format(
       dataset: origin,
       version: meta.sha256,
       attribution: notice + " " + meta.url,
+      ...("boundaries" in meta
+        ? {
+            boundary_version: meta.boundaries.sha256,
+            boundary_attribution: meta.boundaries.attribution,
+          }
+        : {}),
+      ...("crs_note" in meta ? { coordinate_note: meta.crs_note } : {}),
     },
     ...(codes ? { codes: { state, postal_code: plz } } : {}),
   };

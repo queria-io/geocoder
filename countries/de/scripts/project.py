@@ -50,6 +50,18 @@ def hamburg(source, target):
 def regional_sql(region):
     # Missing upstream IDs use a one-based data row within the locked file.
     layouts = {
+        "BY": (
+            "ID",
+            "'P'",
+            "Gemeinde",
+            "Ortsteil",
+            "Strasse",
+            "Hausnummer",
+            "NULL",
+            "NULL",
+            "X",
+            "Y",
+        ),
         "HH": (
             "oid",
             "'P'",
@@ -238,8 +250,11 @@ def project(region):
         {region}1(column18::double,column19::double) as lat
         from read_csv('.cache/input.txt', delim=';', header=false, skip={int(region != "BE")},
         quote='', all_varchar=true)"""
-        if region in ("NW", "NI", "HE", "RP", "MV", "HH", "TH"):
+        if region in ("NW", "NI", "HE", "RP", "MV", "HH", "TH", "BY"):
             sql = regional_sql(region)
+            if region == "BY":
+                sql += " where Gemeinde='Haar' and Strasse is not null and Hausnummer is not null and X is not null and Y is not null"
+                sql = f"select * from ({sql}) where lon between 11.68 and 11.77 and lat between 48.09 and 48.15"
     tmp = dest.with_suffix(".tmp.parquet")
     db.execute(
         f"copy (select *, '{digest}' as sha256 from ({sql})) to '{tmp}' (format parquet, compression zstd)"

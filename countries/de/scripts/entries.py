@@ -3,6 +3,7 @@ import os
 from project import Path, db, sources
 
 states = {
+    "supplement": ["HH", "BY"],
     "area": [],
     "pilot": ["BE"],
     "nw-he": ["NW", "HE"],
@@ -10,6 +11,11 @@ states = {
     "full": [key for key in sources if key != "DE"],
 }[os.getenv("PANEL", "full")]
 files = [f".cache/{state}.parquet" for state in (states or ["BE"])]
+if "HH" in states:
+    from neighborhoods import aliases
+
+    aliases(db)
+    files[states.index("HH")] = ".cache/HH-search.parquet"
 db.read_parquet(files).create_view("address_points")
 db.execute("create table enabled(state varchar)")
 for state in states:
