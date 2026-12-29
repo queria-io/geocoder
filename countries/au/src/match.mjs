@@ -1,0 +1,64 @@
+const types = new Map(Object.entries({
+  STREET:"ST", ROAD:"RD", AVENUE:"AVE", DRIVE:"DR", COURT:"CT",
+  CRESCENT:"CRES", PLACE:"PL", PARADE:"PDE", HIGHWAY:"HWY",
+  LANE:"LANE", TERRACE:"TCE", BOULEVARD:"BVD", CLOSE:"CL"
+}));
+
+function clean(value) {
+  return value.normalize("NFC").toUpperCase().replace(/[.,]/g, " ")
+    .replace(/[’']/g, "").replace(/\s*([/-])\s*/g, "$1")
+    .trim().replace(/\s+/g, " ").replace(/ AUSTRALIA$/, "");
+}
+
+export function parse(value) {
+  const input = clean(value).replace(/^(?:UNIT|FLAT|APT|APARTMENT) ([A-Z0-9]+) (?=\d)/, "$1/");
+  const m = input.match(/^(?:([A-Z0-9]+)\/)?([A-Z]?\d+[A-Z]?(?:-[A-Z]?\d+[A-Z]?)?) (.+)$/u);
+  if (!m) return null;
+  const words = m[3].split(" ");
+  const postcode = /^\d{4}$/.test(words.at(-1)) ? words.pop() : null;
+  const state = /^(ACT|NSW|NT|QLD|SA|TAS|VIC|WA|OT)$/.test(words.at(-1)) ? words.pop() : null;
+  if (!words.length) return null;
+  const key = (m[1] ? m[1]+"/" : "") + m[2] + " " +
+    words.map((word,i) => i ? types.get(word) ?? word : word).join(" ");
+  return {key, postcode, state, unit: m[1]};
+}
+
+export function keys(row) {
+  const p = parse(row.address);
+  if (!p) return [];
+  return ["F:"+p.key, "P:"+p.key.slice(0,12),
+    "G:"+Math.floor(row.latitude*1000)+":"+Math.floor(row.longitude*1000)];
+}
+
+export async function forward(read, address, limit=5, codes=false, suggest=false) {
+  const p = parse(address);
+  const empty = {address,results:[],ambiguous:false};
+  if (!p || (suggest && p.key.length < 12)) return empty;
+  const rows = await read([suggest ? "P:"+p.key.slice(0,12) : "F:"+p.key]);
+  const hits = rows.filter(row => (!p.state || p.state === row.region) &&
+    (!p.postcode || p.postcode === row.postcode) &&
+    (!suggest || parse(row.address)?.key.startsWith(p.key)));
+  hits.sort((a,b) => Number(b.principal)-Number(a.principal) || a.id.localeCompare(b.id));
+  return {address, ambiguous:hits.length>1, results:hits.slice(0,limit).map(row =>
+    result(row,codes,suggest ? "prefix" : p.unit ? "unit" : "number"))};
+}
+
+function result(row,codes,level) {
+  return {address:row.address, latitude:row.latitude, longitude:row.longitude,
+    match_level:level, coordinates_level:"gnaf_default", method:"point",
+    evidence:{address_detail_pid:row.id, address_default_geocode_pid:row.geocode,
+      geocode_type_code:row.type, source_sha256:row.sha},
+    ...(codes ? {codes:{state:row.region,postcode:row.postcode}} : {})};
+}
+
+export async function reverse(read, latitude, longitude, codes=false) {
+  const cells = [];
+  for (const i of [-1,0,1]) for (const j of [-1,0,1])
+    cells.push("G:"+(Math.floor(latitude*1000)+i)+":"+(Math.floor(longitude*1000)+j));
+  const rows = await read(cells);
+  const d = row => Math.hypot(latitude-row.latitude,
+    (longitude-row.longitude)*Math.cos(latitude*Math.PI/180))*111195;
+  const close = rows.filter(row => d(row)<=50).sort((a,b)=>d(a)-d(b)||a.id.localeCompare(b.id));
+  return {latitude,longitude,ambiguous:close.length>1,
+    results:close.slice(0,1).map(row=>({...result(row,codes,"nearest"),distance_m:d(row)}))};
+}

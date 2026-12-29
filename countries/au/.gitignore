@@ -1,0 +1,8 @@
+.cache/
+.sdb/
+public/
+node_modules/
+*.parquet
+*.zip
+.venv/
+.env*

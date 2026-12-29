@@ -1,0 +1,5 @@
+{
+  "name": "au-geocoder-local", "private": true, "type": "module",
+  "dependencies": {"static-db-builder":"0.19.0"},
+  "devDependencies": {"esbuild":"0.28.2"}
+}
