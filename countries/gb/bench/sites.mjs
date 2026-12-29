@@ -1,0 +1,42 @@
+import { readFileSync, openSync, readSync, closeSync } from "node:fs";
+import { createInterface } from "node:readline";
+import { createReadStream } from "node:fs";
+import assert from "node:assert/strict";
+import app from "../src/index.ts";
+
+const INDEX = {
+  async get(key, {range}={}) {
+    assert(key.startsWith("gb/data/"));
+    const path = "public/"+key.slice(3);
+    if (!range) return new Response(readFileSync(path));
+    const fd = openSync(path,"r");
+    try {
+      const bytes = Buffer.alloc(range.length);
+      assert.equal(readSync(fd,bytes,0,range.length,range.offset),range.length);
+      return new Response(bytes);
+    } finally { closeSync(fd); }
+  }
+};
+const batch=[];
+async function run() {
+  const addresses=batch.map(r=>r.address);
+  const response=await app.request("/v1/forward/batch",{
+    method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({addresses})
+  },{INDEX});
+  assert.equal(response.status,200);
+  const data=await response.json();
+  assert.equal(data.results.length,batch.length);
+  for(const [i,{address,results}] of data.results.entries()){
+    assert(address===addresses[i]);
+    console.log(JSON.stringify({id:batch[i].id,results:results.map(r=>({
+      latitude:r.latitude,longitude:r.longitude,numberMatched:r.match_level==="house_number",
+      method:r.coordinates_level==="building"?"point":r.coordinates_level
+    }))}));
+  }
+  batch.length=0;
+}
+for await(const line of createInterface({input:createReadStream(process.argv[2])})){
+  batch.push(JSON.parse(line));
+  if(batch.length===25)await run();
+}
+if(batch.length)await run();
