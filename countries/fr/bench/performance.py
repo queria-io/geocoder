@@ -1,12 +1,16 @@
-import json, sys, statistics, math
+import json
+import math
+import statistics
+import sys
+from pathlib import Path
 
 for p in sys.argv[1:]:
     try:
-        data = json.load(open(p))
-    except:
+        data = json.loads(Path(p).read_text())
+    except (OSError, json.JSONDecodeError):
         continue
     first, *xs, batch = data
-    pct = lambda f: sorted(d["ms"] for d in xs)[math.ceil(len(xs) * f) - 1]
+    pct = lambda f, xs=xs: sorted(d["ms"] for d in xs)[math.ceil(len(xs) * f) - 1]
     print(
         p.split("/")[-1],
         first["ms"],

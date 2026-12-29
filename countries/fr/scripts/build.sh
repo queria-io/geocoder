@@ -12,3 +12,4 @@ python scripts/entries.py
 node_modules/.bin/sdb build
 python scripts/aux.py
 AUXILIARY=1 node_modules/.bin/sdb build
+python scripts/verify.py

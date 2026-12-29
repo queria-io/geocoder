@@ -1,7 +1,8 @@
+import collections
 import json
 import math
 import sys
-import collections
+from pathlib import Path
 
 
 def label(x):
@@ -31,8 +32,8 @@ def dist(x):
     )
 
 
-first = json.load(open(sys.argv[1]))
-second = json.load(open(sys.argv[2]))
+first = json.loads(Path(sys.argv[1]).read_text())
+second = json.loads(Path(sys.argv[2]).read_text())
 assert len(first) == len(second)
 changes = collections.Counter()
 for a, b in zip(first, second):

@@ -3,6 +3,7 @@
 import hashlib
 from pathlib import Path
 from urllib.request import urlretrieve
+
 import duckdb
 
 path = Path(".cache/dvf.csv.gz")

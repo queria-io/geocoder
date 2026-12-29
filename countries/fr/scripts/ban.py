@@ -7,9 +7,10 @@ import re
 import shutil
 import sys
 import time
+from datetime import UTC, datetime
 from pathlib import Path
-from datetime import datetime, timezone
 from urllib.request import urlopen
+
 import duckdb
 
 root = Path(".cache")
@@ -56,7 +57,7 @@ for item in items:
     if not raw.exists() and "--offline" in sys.argv:
         continue
 
-    def valid():
+    def valid(raw=raw, meta=meta):
         return (
             raw.exists()
             and raw.stat().st_size == meta["size"]
@@ -79,18 +80,18 @@ for item in items:
         if gzip.decompress(raw.read_bytes()):
             raise ValueError(dep)
         rows.append(
-            dict(
-                department=dep,
-                url=url + name,
-                updated=date,
-                downloaded=datetime.fromtimestamp(
-                    raw.stat().st_mtime, timezone.utc
+            {
+                "department": dep,
+                "url": url + name,
+                "updated": date,
+                "downloaded": datetime.fromtimestamp(
+                    raw.stat().st_mtime, UTC
                 ).isoformat(),
-                sha256=digest,
-                parquet=None,
-                points=0,
-                addresses=0,
-            )
+                "sha256": digest,
+                "parquet": None,
+                "points": 0,
+                "addresses": 0,
+            }
         )
         continue
     old = json.loads(receipt.read_text()) if receipt.exists() else {}
@@ -121,18 +122,16 @@ for item in items:
     if bad:
         raise ValueError((dep, bad))
     tmp.replace(dest)
-    row = dict(
-        department=dep,
-        url=url + name,
-        updated=date,
-        downloaded=datetime.fromtimestamp(
-            raw.stat().st_mtime, timezone.utc
-        ).isoformat(),
-        sha256=digest,
-        parquet=sha(dest),
-        points=n,
-        addresses=u,
-    )
+    row = {
+        "department": dep,
+        "url": url + name,
+        "updated": date,
+        "downloaded": datetime.fromtimestamp(raw.stat().st_mtime, UTC).isoformat(),
+        "sha256": digest,
+        "parquet": sha(dest),
+        "points": n,
+        "addresses": u,
+    }
     receipt.write_text(json.dumps(row))
     rows.append(row)
     print(dep, n, flush=True)

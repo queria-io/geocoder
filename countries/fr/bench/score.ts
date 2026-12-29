@@ -17,7 +17,10 @@ if (mode !== "external") {
   const { open } = await import("node:fs/promises");
   const bucket = {
     async get(path: string, opt: any) {
-      const f = await open(".cache/index/" + path);
+      const f = await open(
+        (process.env.WITHHELD === "1" ? ".cache/without/" : ".cache/index/") +
+          path,
+      );
       try {
         const b = opt ? Buffer.alloc(opt.range.length) : await f.readFile();
         if (

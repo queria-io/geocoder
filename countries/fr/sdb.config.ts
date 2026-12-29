@@ -2,14 +2,25 @@ import { defineConfig } from "static-db-builder/config";
 import { exact } from "static-db-builder/engine/sstable";
 import { parquet } from "static-db-builder/source/parquet";
 import { local } from "static-db-builder/host/local";
+const withheld = process.env.WITHHELD === "1";
 const aux = process.env.AUXILIARY === "1";
 export default defineConfig({
   source: parquet({
-    entries: aux ? ".cache/aux.parquet" : ".cache/entries.parquet",
+    entries: withheld
+      ? ".cache/withheld.parquet"
+      : aux
+        ? ".cache/aux.parquet"
+        : ".cache/entries.parquet",
   }),
   indexes: { entries: { lookup: exact("k") } },
   host: {
-    ...local(aux ? ".cache/index/aux/data" : ".cache/index/data"),
+    ...local(
+      withheld
+        ? ".cache/without/data"
+        : aux
+          ? ".cache/index/aux/data"
+          : ".cache/index/data",
+    ),
     range: true,
     maxFile: 1073741824,
   },

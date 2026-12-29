@@ -1,0 +1,47 @@
+# France (FR)
+
+Experimental standalone Worker. See [address evidence](RESEARCH.md), [design](DESIGN.md) and [measurements](BENCHMARK.md). No keys or endpoint are issued here.
+
+## Build
+
+Use Linux, Python 3.12, Node 24, npm and flock. Allow at least 20 GB free for a new local build including temporary sorts. The pipeline processes departments sequentially. The optional scripts/stage.py requires boto3 and work credentials. It probes a unique object before staging any files. Run from this folder in a fresh virtual environment.
+
+```sh
+python -m pip install -r requirements.txt
+./scripts/build.sh
+node_modules/.bin/tsc
+node_modules/.bin/tsx --test bench/match.test.ts
+node bench/local.mjs fr 0
+```
+
+The last command starts workerd with a local object reader, exercises the routes and exits. No live bucket is needed. To run a local HTTP service, use the same harness with SERVE=1. Keep it on loopback. For a Worker bundle resolve shared imports with NODE_PATH=$PWD/node_modules and target the workerd condition. Use an INDEX binding rooted at the contents of .cache/index, with both data/ and aux/data/ from the same snapshot. Access control uses the shared KEYS binding. Never expose a keyless test server publicly.
+
+```sh
+SERVE=1 node bench/local.mjs fr 0
+curl -G http://127.0.0.1:8799/v1/forward --data-urlencode 'address=1 Place de la Concorde 75008 Paris' -d include=codes
+curl http://127.0.0.1:8799/v1/forward/batch -H 'Content-Type: application/json' -d '{"addresses":["Place de la Concorde 75008 Paris"]}'
+curl 'http://127.0.0.1:8799/v1/reverse?latitude=48.8655&longitude=2.3211'
+curl -G http://127.0.0.1:8799/v1/autocomplete --data-urlencode 'address=Place de la Con 75008'
+```
+
+Forward search accepts 1–250 characters. Use limit=1 through 20. Batch accepts 1–25 addresses in order, including repeated address parameters on GET. Results contain coordinates, formatted_address, match_level, coordinates_level and source. An ambiguous response has tied leading evidence or multiple relaxed candidates. Ask for include=codes to obtain postal_code and commune. An empty results list means no supported match. Reverse returns nearby address points within 250 m, without boundary containment. Autocomplete needs a way prefix and five-digit postal code.
+
+## Updates and reuse
+
+The build refreshes the [BAN CSV catalog](https://adresse.data.gouv.fr/data/ban/adresses/latest/csv/), checks publisher sizes and digests, and records SHA-256 hashes in .cache/sources.csv. Preserve .cache/catalog, raw/, receipts/ and points/ together. Use python scripts/ban.py --offline only for an existing pinned cache. Rebuild in a separate directory for a new release. Never switch a live reader between the two builds. The daily catalog is mutable and cannot recover a deleted historical snapshot.
+
+The dbt table ban.adresses keeps a row per observation. Use source_sha256 and source_row to trace duplicate id values. The local database is .cache/fr_ban.duckdb. The optional fdl profile expects FDL_WORKING and FDL_DATA_PATH from a prepared DuckLake workspace. No publication is performed. The geocoder consumes the same intermediate Parquet and never reads benchmark data.
+
+Credit **Base Adresse Nationale, communes, IGN** and the update date in each response when republishing. [Licence Ouverte 2.0](https://github.com/etalab/licence-ouverte/blob/master/LO.md) permits commercial use, transformation, redistribution and indefinite reuse subject to attribution. Respect personal data obligations. Separate diagnostics have their own conditions.
+
+## Preflight
+
+Run `python scripts/verify.py` to compare the declared export counts and source hashes against the local projections, count way and grid members and check manifest file sizes. Run `dbt test --profiles-dir . --no-partial-parse` against the local table. The .dbtignore rule separates FDL metadata from dbt source declarations. For an isolated local DuckLake check, use empty dedicated paths.
+
+```sh
+mkdir -p .cache/lake
+FDL_WORKING="$PWD/.cache/catalog.sqlite" FDL_DATA_PATH="$PWD/.cache/lake" \
+  dbt build --profiles-dir . --target fdl --no-partial-parse
+```
+
+This creates a local catalog and data files only. Registration, final identifiers, production bindings and deployment are separate operations. Do not use the residential reference files as integration fixtures. See [the evaluation protocol](BENCHMARK.md) for coverage gaps and the missing-commune failure mode.

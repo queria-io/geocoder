@@ -36,6 +36,7 @@ let reads = 0,
 const mf = new Miniflare(
   convertV4MiniflareOptions({
     inspectorPort: process.env.PROFILE ? 0 : undefined,
+    host: "127.0.0.1",
     port: Number(process.env.PORT ?? 8799),
     workers: [
       {
@@ -96,7 +97,9 @@ const mf = new Miniflare(
   }),
 );
 await mf.ready;
-if (process.env.PROFILE) {
+if (process.env.SERVE) {
+  console.log("Listening on loopback", await mf.ready);
+} else if (process.env.PROFILE) {
   // Linux process counters include workerd runtime and inspector overhead.
   // They do not measure billed Worker CPU or isolate memory.
   const ticks =

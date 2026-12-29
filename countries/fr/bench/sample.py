@@ -4,16 +4,17 @@ import csv
 import json
 import random
 from collections import defaultdict
-import duckdb
 from pathlib import Path
+
+import duckdb
 
 rng = random.Random(20261229)
 groups = defaultdict(list)
-for r in json.load(open(".cache/dev.json")):
+for r in json.loads(Path(".cache/dev.json").read_text()):
     groups[r["dep"]].append(r)
 population = {
     r["department"]: float(r["population"])
-    for r in csv.DictReader(open(".cache/coverage.csv"))
+    for r in csv.DictReader(Path(".cache/coverage.csv").read_text().splitlines())
     if r["population"] and r["department"] in groups
 }
 weighted = []
@@ -22,7 +23,7 @@ for _ in range(2500):
     weighted.append(groups[code].pop())
     if not groups[code]:
         del population[code]
-json.dump(weighted, open(".cache/weighted.json", "w"))
+Path(".cache/weighted.json").write_text(json.dumps(weighted))
 db = duckdb.connect(config={"memory_limit": "4GB", "threads": 2})
 data = []
 for p in sorted(Path(".cache/points").glob("*.parquet")):
@@ -38,4 +39,4 @@ for p in sorted(Path(".cache/points").glob("*.parquet")):
             or "[]"
         )
     )
-json.dump(data, open(".cache/variant.json", "w"))
+Path(".cache/variant.json").write_text(json.dumps(data))

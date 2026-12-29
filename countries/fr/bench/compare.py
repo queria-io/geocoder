@@ -3,15 +3,16 @@
 import json
 import os
 import subprocess
+import sys
 import tempfile
 import time
-import sys
 from pathlib import Path
+
 import duckdb
 
 dep = sys.argv[1]
 assert dep in {p.stem for p in Path(".cache/points").glob("*.parquet")}
-rows = json.load(open(".cache/dev.json"))
+rows = json.loads(Path(".cache/dev.json").read_text())
 panel = [x for x in rows if x["dep"] == dep][:500]
 assert panel
 db = duckdb.connect(config={"memory_limit": "2GB", "threads": 2})
@@ -52,20 +53,20 @@ with tempfile.TemporaryDirectory() as tmp:
             time.sleep(0.05)
         with open(tmp + "/ban.ndjson", "w") as f:
             for code, city, name, postcode, lat, lon, pts in docs.fetchall():
-                ns = {n: dict(lat=float(a), lon=float(b)) for n, a, b in pts if n}
+                ns = {n: {"lat": float(a), "lon": float(b)} for n, a, b in pts if n}
                 print(
                     json.dumps(
-                        dict(
-                            type="street",
-                            citycode=code,
-                            city=city,
-                            name=name,
-                            postcode=postcode,
-                            lat=lat,
-                            lon=lon,
-                            housenumbers=ns,
-                            importance=0.5,
-                        )
+                        {
+                            "type": "street",
+                            "citycode": code,
+                            "city": city,
+                            "name": name,
+                            "postcode": postcode,
+                            "lat": lat,
+                            "lon": lon,
+                            "housenumbers": ns,
+                            "importance": 0.5,
+                        }
                     ),
                     file=f,
                 )
@@ -78,18 +79,18 @@ with tempfile.TemporaryDirectory() as tmp:
 
         for row in panel:
             row["answers"] = [
-                dict(
-                    latitude=float(x.lat),
-                    longitude=float(x.lon),
-                    codes=dict(commune=x.citycode),
-                    coordinates_level="address"
+                {
+                    "latitude": float(x.lat),
+                    "longitude": float(x.lon),
+                    "codes": {"commune": x.citycode},
+                    "coordinates_level": "address"
                     if x.type == "housenumber"
                     else "street",
-                    match_level="address" if x.type == "housenumber" else "street",
-                )
+                    "match_level": "address" if x.type == "housenumber" else "street",
+                }
                 for x in search(row["address"], limit=5)
             ]
-        json.dump(panel, open(".cache/addok-" + dep + ".json", "w"))
+        Path(".cache/addok-" + dep + ".json").write_text(json.dumps(panel))
     finally:
         redis.terminate()
         redis.wait()

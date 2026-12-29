@@ -1,8 +1,9 @@
 """Project BAN into SDB input, one department at a time."""
 
-from pathlib import Path
-import duckdb
 import sys
+from pathlib import Path
+
+import duckdb
 
 db = duckdb.connect(config={"memory_limit": "4GB", "threads": 3})
 db.execute(Path("macros/keys.sql").read_text())

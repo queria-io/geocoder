@@ -1,6 +1,6 @@
 import csv
-import zipfile
 import io
+import zipfile
 from pathlib import Path
 from urllib.request import urlretrieve
 
@@ -31,7 +31,7 @@ with open(".cache/coverage.csv", "w") as f:
             "points_per_dwelling",
         ]
     )
-    for r in csv.DictReader(open(".cache/sources.csv")):
+    for r in csv.DictReader(Path(".cache/sources.csv").read_text().splitlines()):
         dep = r["department"]
         v = values.get(dep, {})
         w.writerow(

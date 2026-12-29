@@ -1,7 +1,8 @@
 """Auxiliary SDB records for nearby points and way labels."""
 
-import duckdb
 from pathlib import Path
+
+import duckdb
 
 db = duckdb.connect(config={"threads": 3, "memory_limit": "4GB"})
 db.execute(Path("macros/keys.sql").read_text())
