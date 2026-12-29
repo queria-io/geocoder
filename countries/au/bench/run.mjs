@@ -49,7 +49,11 @@ try {
   await mf.ready;
   if(process.argv[2]==="check-parent"){
     const {checkParent}=await import("./check-parent.mjs");
-    console.log(JSON.stringify(await checkParent(request,process.argv[3])));
+    const startCPU=usage(),start=performance.now();
+    const {checked}=await checkParent(request,process.argv[3]);
+    const elapsedMs=performance.now()-start,endCPU=usage();
+    console.log(JSON.stringify({checked,wait,reads,bytes,elapsedMs,peakKiB:endCPU?.peakKiB,
+      cpuMs:startCPU && endCPU ? (endCPU.ticks-startCPU.ticks)*1000/hz : null}));
   } else if(process.argv[2]) {
     console.log(JSON.stringify(await evaluate(request,process.argv[2],process.argv[3]==="omit")));
   } else {

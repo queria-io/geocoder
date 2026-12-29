@@ -74,3 +74,24 @@ python bench/linked.py .cache/spelling.json .cache/spelling.after "$AU_STAGE/add
 ```
 
 Of 8,945 spelling queries, 8,792 matched the exact PID. Of 97 first-ranked aliases, 96 mapped back to the intended principal and one mapped elsewhere. Eight other principal IDs and 48 misses account for the rest. Keep the combined 8,888 linked or exact identities separate from exact PID accuracy and from independent coordinates. Lookup rows are used only for scoring.
+
+## Parent sites and two search components, 2026-12-29 UTC
+
+Worker e256407 uses 569,928 unique primary IDs from 4,992,655 relationships. Adding existence markers to the alias SDB increases its size from 32,008,582 to 35,031,767 bytes. An exact unit or alias still wins. A partial parent result requires state, postcode, one matching principal with a point and a verified marker. It proves no particular unit exists.
+
+On 3,523 Brisbane unit inputs, responses rose from 3,381 to 3,435 (95.97% to 97.50%) and first hits within 100 m from 3,375 to 3,426. All 54 additional responses were partial property points, three beyond 100 m and none beyond 1 km. The number of unit matches stayed at 3,381. There were no lost answers or changed first IDs on the previous four development panels. Spelling gained 20 parent sites, with exact PID matches unchanged. Omitting postcodes disables this fallback.
+
+| Development sample and engine | Responses | Within 100 m | Over 1 km |
+|---|---:|---:|---:|
+| Brisbane 10,000 • Worker | 9,803 | 9,769 | 3 |
+| Brisbane • Addressr adapter | 9,803 | 9,766 | 5 |
+| Brisbane • Data61 adapter | 10,000 | 9,824 | 20 |
+| Melbourne structures 1,314 • Worker | 1,259 | 1,254 | 0 |
+| Melbourne • Addressr adapter | 1,245 | 1,240 | 0 |
+| Melbourne • Data61 adapter | 1,313 | 1,286 | 5 |
+
+[Addressr 9eec5fb](https://github.com/mountain-pass/addressr/tree/9eec5fb) ran locally on OpenSearch 2.19.5 using its index configuration, indexed document builder and single-line query builder. An adapter derived the long and slash forms from eligible labels and used the Worker street-type dictionary instead of complete authority tables. It did not reproduce the full loader, range expansion or HTTP service. Addressr searched one index per region. The Data61 adapter searched separate postcode partitions. The regional candidate labels and coordinates matched as multisets (824,694 QLD and 251,863 VIC). The Worker used national indexes. This compares configurations, not full services.
+
+On Brisbane units alone the 100 m totals were 3,426, 3,410 and 3,422 respectively. Across Brisbane, 34 Worker-only and 31 Addressr-only 100 m hits give a two-sided exact McNemar p-value of 0.804. No overall lead is established. Melbourne uses 2014 municipal address labels and centroids of overlapping 2023 structures, excluding earlier residential sites. The selected structures favour stable buildings and municipal address sources may overlap G-NAF. No national or independent accuracy inference is warranted.
+
+Replay the partial responses with `node bench/run.mjs check-parent .cache/practical.parent` after logging the practical panel with PAIR_LOG to that fresh path. Local workerd verified all 54 in three batches, reading 6,549,500 bytes in 220 requests. The replay took 925 ms, rising to 8,656 ms with DELAY=100. These batch totals include test harness overhead.
