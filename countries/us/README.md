@@ -122,3 +122,28 @@ HOLDOUT=PR node bench/local.mjs us 0
 For direct evaluation, `ROADS_ONLY=1` removes address point lookups and the mixed ZIP vocabulary. Add `ROAD_LEXICON=1` to load the road-only vocabulary. These switches apply to the benchmark reader.
 
 The Puerto Rico experiment requires the trial index and `fallback=area`. It accepts a numbered PR route, a kilometer measure in whole kilometers or tenths and a matching municipio. Results expose a street match, interpolated coordinates and `evidence.strategy = "route_measure"`. [FHWA HPMS 2024](https://www.arcgis.com/home/item.html?id=5e6a977c2d7c4ec1bdc82e684d3384f2) measures are distances on a road inventory. Physical markers can have a different origin. Do not use them to identify a building or entrance.
+
+### Reusing source projections
+
+Run from this directory with the same Python environment as the index build.
+Use one clean working directory per source vintage. Run producers serially.
+
+- Address inputs are the existing NAD r24 partitions under
+  `.cache/points/st=XX/` and the archive receipt `.cache/TXT.zip.json`.
+- Run `python scripts/features.py streets 48301 15005` before
+  `python scripts/roads.py 48301 15005` to share the same TIGER/Line
+  ADDRFEAT archives. The first projection retains both ranges, including
+  nonnumeric endpoints, and the source line in NAD83. The second consumes
+  the cache and may remove the ZIP after checkpointing.
+- Run `python scripts/features.py structures 48301 15005` to retain attributed
+  ORNL footprints (USA Structures, ORNL and FEMA Geospatial Response Office,
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). Records include
+  BUILD_ID and IMAGE_NAME. Geometry is converted to WKT in longitude/latitude
+  order (WGS84). Filter geometry_valid before spatial operations.
+  Set USE_FOOTPRINTS=1 when running scripts/rural.py to reuse these files.
+  The default requests just residential attributes.
+- County Parquet files and JSON receipts live under `.cache/features/`.
+  A new vintage requires a fresh cache. The service is live. A count check
+  and ordered IDs cannot guarantee a transactional snapshot across pages.
+  Run `python scripts/check_features.py 48301 15005` after building both
+  projections to compare dwelling inputs and numeric range attributes.

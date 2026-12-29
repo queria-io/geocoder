@@ -1,6 +1,7 @@
 """Project attributed, unaddressed dwelling locations onto rural road sides."""
 
 import hashlib
+import os
 import json
 import math
 import re
@@ -13,9 +14,9 @@ import numpy as np
 import shapefile
 import shapely as sh
 from download import get, root, states
+from features import build, layer, verified
 from storage import connect, save
 
-layer = "https://services2.arcgis.com/FiaPA4ga0iQKduv3/arcgis/rest/services/USA_Structures_View/FeatureServer/0"
 folder = root / "rural"
 
 
@@ -45,14 +46,8 @@ def dwellings(county, receipts):
                 args["resultOffset"] = 0
             url = layer + "/query?" + urlencode(args)
             path = get(name, url)
-            receipt = json.loads(path.with_suffix(".json").read_text())
-            data = path.read_bytes()
-            if (
-                receipt["url"] != url
-                or hashlib.sha256(data).hexdigest() != receipt["sha256"]
-            ):
-                raise ValueError("Page metadata changed")
-            obj = json.loads(data)
+            receipt = verified(path, url)
+            obj = json.loads(path.read_bytes())
             if "error" not in obj:
                 break
             if obj["error"]["code"] != 400 or not offset or mode == "cursor":
@@ -104,9 +99,24 @@ def assign(roads, roofs):
     return sides
 
 
+def footprint_dwellings(db, county, receipts):
+    path = build("structures", county)
+    receipts.extend(json.loads(path.with_suffix(".json").read_text())["sources"])
+    return db.execute(
+        """select longitude::double, latitude::double, build_id::bigint, image_name
+      from read_parquet(?) where occ_cls='Residential'
+      and prim_occ='Single Family Dwelling' and longitude is not null and latitude is not null
+      order by objectid::bigint""",
+        [str(path)],
+    ).fetchall()
+
+
 def project(db, county, rural, client, block_meta):
     receipts = []
-    roofs = list(dwellings(county, receipts))
+    if os.getenv("USE_FOOTPRINTS") == "1":
+        roofs = footprint_dwellings(db, county, receipts)
+    else:
+        roofs = list(dwellings(county, receipts))
     inside = []
     if roofs and rural:
         points = sh.points([r[:2] for r in roofs])
