@@ -35,6 +35,7 @@ function query(r: any) {
 let stateAmbiguous = 0,
   wrongFlagged = 0;
 const ids = [];
+const close: number[] = [];
 const near = [0, 0, 0];
 const system = process.env.COMPARE;
 const other = system ? comparison(system, panel) : null;
@@ -73,6 +74,11 @@ for (const group of chunks<any>(data, 25)) {
       );
     }
     const hit = list[0];
+    close.push(
+      Number(
+        !!hit && distanceM(r.lat, r.lon, hit.latitude, hit.longitude) <= 100,
+      ),
+    );
     ids.push(hit?.source_id ?? null);
     if (!hit) continue;
     errors.push(distanceM(r.lat, r.lon, hit.latitude, hit.longitude));
@@ -96,6 +102,12 @@ for (const group of chunks<any>(data, 25)) {
           .some((p: any) => p.source_id === r.state + ":" + r.oid),
       );
   }
+}
+if (panel.startsWith("front-")) {
+  writeFileSync(
+    ".cache/" + panel + "-" + mode + "-" + (system ?? "de") + ".hits",
+    JSON.stringify(close),
+  );
 }
 if (!system)
   writeFileSync(".cache/" + panel + "-" + mode + ".ids", JSON.stringify(ids));
