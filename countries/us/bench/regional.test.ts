@@ -169,3 +169,24 @@ test("Puerto Rico road measures require a municipality and explicit coarse fallb
     assert.equal((await forward(read, address, true, 1, undefined, true)).results.length, 0);
   }
 });
+
+test("only one unincorporated side remains after checking both boundaries", async () => {
+  const response = await forward(
+    reader([side("inside"), side("outside", 2, 20, 3)]),
+    "10 … ST, Unincorporated County, NY",
+    true,
+    1,
+    async (_, lng) => ({ state: "NY", place: lng < 2 ? "City" : undefined }),
+  );
+  assert.equal(response.results[0].evidence.id, "outside");
+  assert.equal(response.results[0].evidence.strategy, "unincorporated_unique_range");
+});
+
+test("a missing street type requires one point and an exact city without ZIP", async () => {
+  const point = { ...side("a"), kind: "address", key: "P:10 … ST", postal: "Albany" };
+  const query = (rows: Row[]) => forward(reader(rows), "10 …, Albany, NY", true, 1);
+  assert.equal((await query([point])).results[0].evidence.strategy, "unique_city_street_type");
+  assert.equal((await query([{ ...point, postal: "Troy" }])).results.length, 0);
+  assert.equal((await query([point, { ...point, key: "P:10 … RD" }])).results.length, 0);
+  assert.equal((await query([side("a")])).results.length, 0);
+});

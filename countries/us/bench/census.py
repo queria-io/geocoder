@@ -1,8 +1,9 @@
-"""Compare the same public facility sample in a single Census batch."""
+"""Compare the same public reference sample in a single Census batch."""
 
 import csv, re, json, subprocess, sys, tempfile, time
 from pathlib import Path
 from sample import root
+from census_fields import fields as input_fields
 
 rows = json.loads(Path(sys.argv[1]).read_text())
 if not 1 <= len(rows) <= 10000:
@@ -15,8 +16,7 @@ with tempfile.TemporaryDirectory() as d:
     with upload.open("w", newline="") as f:
         out = csv.writer(f)
         for i, row in enumerate(rows):
-            road, city, tail = row["address"].rsplit(", ", 2)
-            out.writerow([i, road, city, row["state"], tail[3:]])
+            out.writerow(input_fields(i, row))
     time.sleep(1.1)
     code = subprocess.check_output(
         [
@@ -44,6 +44,8 @@ with tempfile.TemporaryDirectory() as d:
     seen = set()
     for fields in csv.reader(result.open()):
         i = int(fields[0])
+        if i in seen or not 0 <= i < len(rows):
+            sys.exit("Invalid Census batch ID")
         seen.add(i)
         if fields[2] == "Match":
             lng, lat = map(float, fields[5].split(","))

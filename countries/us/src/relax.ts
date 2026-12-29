@@ -1,7 +1,12 @@
 import { street } from "./parse";
 const directions = /^(?:N|S|E|W|NE|NW|SE|SW)$/;
-const suffix =
-  /^(?:ALY|AVE|BLVD|CIR|CT|DR|EXPY|FWY|HWY|LN|LOOP|PKWY|PL|PLZ|RD|SQ|ST|TER|TRCE|TRL|TPKE|WAY|PIKE|PATH|XING|WALK|CV|RUN|PT|BND|HL|RDG)$/;
+const suffix = new Set(
+  "ALY AVE BLVD CIR CT DR EXPY FWY HWY LN LOOP PKWY PL PLZ RD SQ ST TER TRCE TRL TPKE WAY PIKE PATH XING WALK CV RUN PT BND HL RDG".split(" "),
+);
+export function missingTypes(road: string) {
+  const parts = split(road);
+  return parts.route || parts.type || directions.test(road.split(" ").at(-1)!) ? [] : [...suffix];
+}
 const forms: Record<string, string> = {
   AV: "AVE",
   STR: "ST",
@@ -63,7 +68,7 @@ function split(name: string) {
       )[authority] ?? authority;
     body = route[1];
   } else {
-    if (parts.length > 1 && suffix.test(parts.at(-1)!)) type = parts.pop()!;
+    if (parts.length > 1 && suffix.has(parts.at(-1)!)) type = parts.pop()!;
     body = parts
       .join("")
       .replace(/-/g, "")
@@ -117,7 +122,7 @@ export function expand(name: string, names: string[], state?: string) {
   )[0];
   if (primary !== name) queries.push(primary);
   const words = primary.split(" ");
-  const end = words.findIndex((w, i) => i > 0 && suffix.test(w));
+  const end = words.findIndex((w, i) => i > 0 && suffix.has(w));
   if (end > 0 && end < words.length - 1 && !/^\d/.test(words[end + 1]))
     queries.push(words.slice(0, end + 1).join(" "));
   const parsed = queries.map(split);

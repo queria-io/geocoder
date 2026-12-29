@@ -1,4 +1,4 @@
-import { expand } from "./relax";
+import { expand, missingTypes } from "./relax";
 import { crossings } from "./intersection";
 import { distanceM } from "../../../worker/src/nearby";
 import { clean, parse, civicVariants, routeNames, street } from "./parse";
@@ -281,10 +281,10 @@ export async function forward(
   // A city-only range can score at most eight. Avoid a spatial lookup
   // for every unrelated side if a stronger match already exists.
   if (areaAt && !scored.some((x) => x.score > 8)) {
+    // Only one side may survive the boundary check for a generic locality.
+    const outside: typeof scored = [];
     for (const { r, city, score } of verify) {
-      // A jurisdiction label by itself cannot disambiguate same-number roads.
-      if (unincorporated && (verify.length !== 1 || candidates.some((x) => x.kind === "address")))
-        continue;
+      if (unincorporated && candidates.some((x) => x.kind === "address")) break;
       if (
         !q.zip &&
         q.st &&
@@ -310,12 +310,31 @@ export async function forward(
           ))
       ) {
         r.strategy = "unincorporated_unique_range";
-        scored.push({ r, score });
+        outside.push({ r, score });
+        if (outside.length > 1) break;
         continue;
       }
       if (area.place && clean(area.place) === city) {
         r.city = area.place;
         scored.push({ r, score });
+      }
+    }
+    if (outside.length === 1) scored.push(outside[0]);
+  }
+  // With no ZIP, accept an omitted street type only for a unique address
+  // point with the exact house, street stem and postal or municipal name.
+  if (
+    !scored.length && q.st && !q.zip && q.city && !unincorporated && q.house && q.ways.length === 1
+  ) {
+    const road = q.ways[0].road;
+    const keys = missingTypes(road).map((type) => "P:" + q.house + " " + road + " " + type);
+    if (keys.length) {
+      const matches = (await read(q.st, keys)).filter((r: Row) =>
+        r.kind === "address" && [r.city, r.postal].some((x) => x && clean(x) === q.city),
+      );
+      if (matches.length === 1) {
+        matches[0].strategy = "unique_city_street_type";
+        scored.push({ r: matches[0], score: 1 });
       }
     }
   }
