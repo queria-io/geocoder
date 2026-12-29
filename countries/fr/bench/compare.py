@@ -1,0 +1,40 @@
+"""Compare a single department locally with a disposable Redis socket."""
+import json,os,subprocess,tempfile,time,sys
+from pathlib import Path
+import duckdb
+
+dep=sys.argv[1]
+assert dep in {p.stem for p in Path('.cache/points').glob('*.parquet')}
+rows=json.load(open('.cache/dev.json'))
+panel=[x for x in rows if x['dep']==dep][:500]
+assert panel
+db=duckdb.connect(config={'memory_limit':'2GB','threads':2})
+docs=db.execute(f"""
+select code_insee,nom_commune,nom_voie,code_postal,avg(latitude),avg(longitude),
+list([concat_ws(' ',numero,rep),latitude::varchar,longitude::varchar] order by source_row)
+from read_parquet('.cache/points/{dep}.parquet') where nom_voie is not null
+group by all order by 1,2,3,4""")
+with tempfile.TemporaryDirectory() as tmp:
+    socket=tmp+'/redis.sock'
+    os.environ.update(REDIS_SOCKET=socket,ADDOK_LOG_DIR=tmp,ADDOK_BATCH_WORKERS='2',ADDOK_CONFIG_MODULE=tmp+'/config.py')
+    Path(tmp+'/config.py').write_text('from addok.config.default import PROCESSORS_PYPATHS\nPROCESSORS_PYPATHS=PROCESSORS_PYPATHS+["addok_fr.phonemicize"]\n')
+    redis=subprocess.Popen(['redis-server','--port','0','--unixsocket',socket,'--save','','--dir',tmp],stdout=subprocess.DEVNULL)
+    try:
+        for i in range(100):
+            if Path(socket).exists(): break
+            time.sleep(.05)
+        with open(tmp+'/ban.ndjson','w') as f:
+            for code,city,name,postcode,lat,lon,pts in docs.fetchall():
+                ns={n:dict(lat=float(a),lon=float(b)) for n,a,b in pts if n}
+                print(json.dumps(dict(type='street',citycode=code,city=city,name=name,postcode=postcode,lat=lat,lon=lon,housenumbers=ns,importance=0.5)),file=f)
+        for args in [['batch',tmp+'/ban.ndjson'],['ngrams']]:
+            subprocess.run(['addok',*args],check=True)
+        from addok.config import config
+        config.load()
+        from addok.core import search
+        for row in panel:
+            row['answers']=[dict(latitude=float(x.lat),longitude=float(x.lon),codes=dict(commune=x.citycode),coordinates_level='address' if x.type=='housenumber' else 'street',match_level='address' if x.type=='housenumber' else 'street') for x in search(row['address'],limit=5)]
+        json.dump(panel,open('.cache/addok-'+dep+'.json','w'))
+    finally:
+        redis.terminate()
+        redis.wait()

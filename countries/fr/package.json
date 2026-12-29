@@ -1,1 +1,16 @@
-{"name":"fr-geocoder","private":true,"type":"module","dependencies":{"@hono/zod-openapi":"1.7.3","esbuild":"0.28.2","hono":"5.0.6","miniflare":"5.20261217.1","prettier":"3.10.3","static-db-builder":"0.21.0","tsx":"4.23.18","zod":"4.6.7"}}
+{
+  "name": "fr-geocoder",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@hono/zod-openapi": "1.7.3",
+    "@queria-io/fdl": "0.35.0",
+    "esbuild": "0.28.2",
+    "hono": "5.0.6",
+    "miniflare": "5.20261217.1",
+    "prettier": "3.10.3",
+    "static-db-builder": "0.21.0",
+    "tsx": "4.23.18",
+    "zod": "4.6.7"
+  }
+}

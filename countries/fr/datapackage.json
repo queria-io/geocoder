@@ -1,12 +1,40 @@
 {
-  "$schema":"https://fdl.queria.io/schemas/dataset/v1.json",
-  "name":"fr_ban",
-  "title":{"ja":"フランス全国住所データベース","en":"France, Base Adresse Nationale"},
-  "description":{"ja":"フランスのコミューン別に番地、通り名、郵便番号、位置の種類と座標を収録。出典は各自治体とIGNのBase Adresse Nationale。更新日はupdated列を参照。","en":"House numbers, ways, postal codes and WGS84 positions by commune. Credit the communes and IGN, Base Adresse Nationale, with the updated date on each row."},
-  "topics":{"ja":["フランス","住所"],"en":["France","addresses"]},
-  "licenses":[{"id":"etalab-2.0","title":"Licence Ouverte 2.0","url":"https://github.com/etalab/licence-ouverte/blob/master/LO.md","commercial_use":true,"share_alike":false,"attribution_required":true}],
-  "sources":[{"id":"ban","title":"Base Adresse Nationale","url":"https://adresse.data.gouv.fr/data/ban/adresses/latest/csv/"}],
-  "contributors":[{"id":"ign","title":"IGN","url":"https://www.ign.fr/","roles":["publisher"]}],
-  "update_frequency":"daily",
-  "fdl:dbt":{"manifest":"target/manifest.json","sql":true}
+  "$schema": "https://fdl.queria.io/schemas/dataset/v1.json",
+  "name": "fr_ban",
+  "title": {
+    "ja": "フランス全国住所データベース",
+    "en": "France, Base Adresse Nationale"
+  },
+  "description": {
+    "ja": "フランスのコミューン別に番地、通り名、郵便番号、位置の種類と座標を収録。出典は各自治体とIGNのBase Adresse Nationale。更新日はupdated列を参照。",
+    "en": "House numbers, ways, postal codes and WGS84 positions by commune. Credit the communes and IGN, Base Adresse Nationale, with the updated date on each row."
+  },
+  "topics": { "ja": ["フランス", "住所"], "en": ["France", "addresses"] },
+  "licenses": [
+    {
+      "id": "etalab-2.0",
+      "title": "Licence Ouverte 2.0",
+      "url": "https://github.com/etalab/licence-ouverte/blob/master/LO.md",
+      "commercial_use": true,
+      "share_alike": false,
+      "attribution_required": true
+    }
+  ],
+  "sources": [
+    {
+      "id": "ban",
+      "title": "Base Adresse Nationale",
+      "url": "https://adresse.data.gouv.fr/data/ban/adresses/latest/csv/"
+    }
+  ],
+  "contributors": [
+    {
+      "id": "ign",
+      "title": "IGN",
+      "url": "https://www.ign.fr/",
+      "roles": ["publisher"]
+    }
+  ],
+  "update_frequency": "daily",
+  "fdl:dbt": { "manifest": "target/manifest.json", "sql": true }
 }
