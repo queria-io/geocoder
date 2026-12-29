@@ -6,10 +6,19 @@ from storage import connect, save
 from download import root, states
 
 
-def build(st, code, client):
-    receipt = root / "receipt" / f"{st}.json"
+def build(st, code, client, supplement=False):
+    name = "R" + st if supplement else st
+    receipt = root / "receipt" / f"{name}.json"
     receipt.parent.mkdir(exist_ok=True)
     roads = sorted(p.stem for p in (root / "roads").glob(code + "???.parquet"))
+    if supplement:
+        base = root / "receipt" / f"{st}.json"
+        if not base.exists():
+            raise ValueError("Base index missing")
+        primary = set(json.loads(base.read_text()).get("roads", []))
+        roads = [c for c in roads if c not in primary]
+        if not roads:
+            return
     if not roads and not (root / "points" / ("st=" + st)).exists() and st != "US":
         print("No rows", st, flush=True)
         return
@@ -23,7 +32,7 @@ def build(st, code, client):
     version = hashlib.sha256(
         b"".join(p.read_bytes() for p in source) + json.dumps(roads).encode()
     ).hexdigest()
-    folder = Path("public/sdb") / st / "data"
+    folder = Path("public/sdb") / name / "data"
     if (
         receipt.exists()
         and (folder / "manifest.json").exists()
@@ -35,7 +44,9 @@ def build(st, code, client):
         raise RuntimeError("Insufficient disk for another build")
     start = time.monotonic()
     print("Building", st, len(roads), flush=True)
-    env = dict(os.environ, ROAD_CODES=",".join(roads))
+    env = dict(os.environ, ROAD_CODES=",".join(roads), OUTPUT_REGION=name)
+    if supplement:
+        env["OMIT_POINTS"] = "1"
     with (root / f"{st}.log").open("w") as out:
         proc = subprocess.Popen(
             ["bash", "scripts/index.sh", st],
@@ -58,7 +69,7 @@ def build(st, code, client):
     elapsed = time.monotonic() - start
     print(st, total, round(elapsed, 2), flush=True)
     manifest = json.loads((folder / "manifest.json").read_text())
-    prefix = "indexes/" + manifest["revision"] + "/" + st + "/"
+    prefix = "indexes/" + manifest["revision"] + "/" + name + "/"
     if client:
         for path in sorted(files, key=lambda p: p.name == "manifest.json"):
             save(client, path, prefix + str(path.relative_to(folder.parent)))
@@ -72,11 +83,7 @@ def build(st, code, client):
     )
     receipt.write_text(json.dumps(meta))
     if client:
-        save(client, receipt, "receipts/" + st + ".json")
-    # SDB snapshots are rebuildable from the projected sources.
-    snapshots = Path(".sdb/sources")
-    if snapshots.is_dir():
-        shutil.rmtree(snapshots)
+        save(client, receipt, "receipts/" + name + ".json")
 
 
 if __name__ == "__main__":

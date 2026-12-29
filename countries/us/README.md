@@ -1,0 +1,61 @@
+# US geocoder
+
+This experimental Worker runs separately from the Japanese Worker. It accepts US street addresses and returns coordinates, match depth and row-level evidence. Check the [benchmark](BENCHMARK.md) before relying on it. A successful response can contain only a statistical area or no results.
+
+## Run locally
+
+Use Node 24, pnpm, Python 3.13, Bash and flock. From this directory run the following commands.
+
+```sh
+pnpm --dir ../../worker install --frozen-lockfile
+npm ci
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r requirements.txt
+bash scripts/build.sh
+node bench/local.mjs us 0
+```
+
+The build downloads public data, streams the national ZIP into projected Parquet, processes one county at a time and compiles regional dbt models into SDB indexes. It can run for hours. Use a fresh workspace for a full refresh. A rerun in the same workspace resumes from existing files. The archive, model schema and URLs are version-specific. Review source terms and update pins before changing vintages. Provide the private staging variables only if you intend to write checkpoints. Unset them for a disk-only build. See [DESIGN.md](DESIGN.md) for resource limits.
+
+Use the same server with `100` as the last argument to add 100 ms to each local object read. It runs workerd through Miniflare and uses the local index directory. It neither provisions storage nor deploys a Worker.
+
+## API
+
+```sh
+curl -G http://127.0.0.1:8799/v1/forward \
+  --data-urlencode 'address=1200 New Jersey Avenue SE, Washington, DC 20590' \
+  --data-urlencode 'include=codes'
+curl http://127.0.0.1:8799/v1/forward/batch \
+  -H 'Content-Type: application/json' \
+  -d '{"addresses":["Washington, DC","San Juan, PR"]}'
+curl 'http://127.0.0.1:8799/v1/reverse?latitude=38.8759&longitude=-77.0033&include=codes'
+curl -G http://127.0.0.1:8799/v1/autocomplete --data-urlencode 'address=New Jersey Ave, DC'
+```
+
+- Forward accepts `address`, `limit` (1–20, default 1) and optional `include=codes`. It returns `address`, `results`, `ambiguous` and `source`. Batch preserves order and accepts 1–25 addresses per request. GET batch accepts repeated `address` parameters. POST accepts `addresses` in JSON.
+- Each forward candidate includes `matched_address`, `latitude`, `longitude`, `match_level`, `coordinates_level` and `evidence`. A house number can resolve to an address point or an interpolated street position. Unit text alone cannot identify a particular suite. Range evidence uses the TIGER TLID plus side. Intersection evidence lists both sides. A place or ZCTA ID refers to a Gazetteer row.
+- Reverse resolves county and place boundaries at the input coordinates. An offshore point may have no match. Codes describe the returned position. They can include state, county and place GEOIDs, a recorded ZIP or a statistical ZCTA. Unavailable fields are omitted.
+- Autocomplete defaults to 10 items and accepts up to 20. Street suggestions require three characters of street text to bound prefix reads. A street suggestion can echo an unverified house number. Check `match_level` and use forward to confirm the number.
+- Treat ambiguity as a request for additional locality information. Search can only expose candidates in the available sources. Rural delivery, military mail and PO boxes do not locate buildings. The service does not validate deliverability.
+
+## Verification
+
+```sh
+../../worker/node_modules/.bin/tsc -p tsconfig.json
+node_modules/.bin/tsx --test bench/parser.test.ts
+node bench/smoke.mjs
+```
+
+## Data and attribution
+
+Display the response attribution when redistributing results. Respect state statutes restricting use as a mailing list. Do not imply government endorsement.
+
+- U.S. Department of Transportation, [National Address Database](https://www.transportation.gov/mission/open/gis/national-address-database/national-address-database-nad-disclaimer), release 24. Evidence includes the source row and contributing provider where available.
+- U.S. Census Bureau, [TIGER/Line 2026](https://www2.census.gov/geo/tiger/TIGER2026/) and [2025 Gazetteer](https://www2.census.gov/geo/docs/maps-data/data/gazetteer/2025_Gazetteer/). ZIP Code Tabulation Areas are statistical geography.
+- County of Los Angeles. 2026. [Address Points](https://www.arcgis.com/home/item.html?id=ed1937ab15214b5d937ef4fe4cb55f44) [dataset]. Enterprise GIS Repository. Accessed December 29, 2026. [Terms of use](https://egis-lacounty.hub.arcgis.com/pages/terms-of-use). IDs use the LA prefix.
+- EPA facility records are evaluation inputs only. Raw records, address lists and generated indexes stay outside version control.
+
+## Recover a staged build
+
+With access to the private work bucket, use `python scripts/resume.py --data` to recover projected address and road inputs. Use `python scripts/resume.py` to restore compiled manifests and blocks into a fresh directory. Supply region names to select a subset. Run `python scripts/inputs.py --places` and `python scripts/prepare.py` to restore reference inputs after recovering projections. To audit a full staged build, restore the county listing using `python scripts/roads.py all` and run `python scripts/audit.py`. It checks the distribution listing against county inputs and index receipts and verifies local manifest revisions and sizes. Use the resulting .cache/regions.txt for REGIONS. A full distribution listing does not imply address ranges exist on every street.

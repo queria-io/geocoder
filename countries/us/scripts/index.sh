@@ -11,3 +11,5 @@ else
   dbt run --profiles-dir . --no-partial-parse --select streets addresses entries
 fi
 node_modules/.bin/sdb build
+# Raw inputs and projection receipts live outside this rebuildable snapshot.
+python -c 'from pathlib import Path; import shutil; p=Path(".sdb/sources"); p.is_dir() and shutil.rmtree(p)'

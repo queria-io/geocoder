@@ -29,3 +29,15 @@ At 100 million points and an assumed compressed 60–120 bytes per point, one co
 ## Explanation and validation
 
 Report the deepest supported token in match_level and the geometry source in coordinates_level. Keep layer and row identifiers so each answer can be joined to its input snapshot. Measure coverage separately from distance conditional on returning coordinates. Check independent facilities, reformatted source rows and regions with points withheld separately. Use the existing Worker API middleware, concurrency limiter, benchmark CSV utilities and distance function. Run a separate Worker until a combined deployment has measured startup and memory results.
+
+## Storage and recovery
+
+Compile US place and ZCTA entries once. Every state or territory has an independent SDB manifest with identical column contracts. Physical keys are P for a primary address, R for a road, C for a place and Z for a ZCTA. SDB reads all equal keys and the Worker applies locality and side constraints. Separate SDB covers and prefix indexes support boundaries and suggestions. In overlapping builds, additional road-only SDB folders can be selected through the region list. The Worker removes duplicate side IDs before scoring. A clean sequential build needs only its primary regional indexes.
+
+Keep one DuckDB build active using a lock. dbt limits DuckDB to 4 GB, and the SDB builds use 2–3 GB limits. Keep a disk reserve and run large builds separately. The compressed national address archive exceeds 8 GB. Its projected columns are much smaller than the full CSV. Record checksums before deleting disposable source copies. Complete a checkpoint by writing its receipt after the files. Promote a consistent set of snapshots together. A newly compiled Worker must have a compatible generated client.
+
+The regional directories under public/sdb are the root expected by the INDEX binding. Use immutable paths and switch entire versions together. Bind KEYS for public authentication and restrict development listeners to the local machine. REGIONS can list available two-letter regions and supplemental directories for a partial build. The local performance harness adds latency per object and measures JS heap after requests. That sampling cannot establish the process high-water mark.
+
+## Known error modes
+
+A postal city may differ from a Census place. A valid ZIP can refer to a post office with no corresponding ZCTA. A state inferred from the internal point of a ZCTA can be wrong near boundaries. ZIP alone supplies insufficient evidence for street-number accuracy. Repeated unit locations can skew the housing coverage proxy. Nonstandard road aliases and nonnumeric range endpoints remain possible misses. Coverage in an index always depends on its snapshot.

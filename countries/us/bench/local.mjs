@@ -1,11 +1,12 @@
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import { build } from "esbuild";
-import { readFileSync, statSync, openSync, readSync, closeSync } from "node:fs";
+import { readFileSync, statSync, openSync, readSync, closeSync, readdirSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 const jp = process.argv[2] === "jp";
 const lag = Number(process.argv[3] ?? 100);
 const root = jp ? "../../worker/test/fixture-index" : "public/sdb";
+const regions = jp ? undefined : process.env.REGIONS ?? readdirSync(root).filter((r) => /^R?[A-Z]{2}$/.test(r) && existsSync(join(root, r, "data/manifest.json")) && r !== "R" + process.env.HOLDOUT).join(",");
 const bundle = await build({
   nodePaths: ["../../worker/node_modules"],
   stdin: {
@@ -19,7 +20,7 @@ export default {fetch(req,env,ctx){
  const res=await env.STORE.fetch("https://local/"+path,{headers:range?{offset:String(range.offset),length:String(range.length)}:{}})
  return res.status===404?null:res
  }}
- return worker.fetch(req,{INDEX:bucket,REGIONS:${JSON.stringify(process.env.REGIONS)}},ctx)
+ return worker.fetch(req,{INDEX:bucket,REGIONS:${JSON.stringify(regions)}},ctx)
 }}`,
   },
   conditions: ["workerd", "worker"],

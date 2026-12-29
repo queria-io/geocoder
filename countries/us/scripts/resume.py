@@ -23,7 +23,7 @@ def fetch(client, key, path):
 
 def resume(client, regions):
     for key in keys(client, "receipts/"):
-        if not re.fullmatch("receipts/([A-Z]{2}|geo|suggest).json", key):
+        if not re.fullmatch("receipts/(R?[A-Z]{2}|geo|suggest).json", key):
             continue
         st = Path(key).stem
         if regions and st not in regions:

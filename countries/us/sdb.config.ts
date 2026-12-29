@@ -8,7 +8,7 @@ export default defineConfig({
   host: {
     ...local(
       (process.env.HOLDOUT ? "./public/withheld/" : "./public/sdb/") +
-        (process.env.REGION ?? "US") +
+        (process.env.OUTPUT_REGION ?? process.env.REGION ?? "US") +
         "/data",
     ),
     maxFile: 1073741824,

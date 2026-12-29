@@ -10,6 +10,7 @@ if [[ ! -f .cache/complete ]]; then
  python scripts/prepare.py --partition
  python scripts/checkpoint.py
  touch .cache/complete
+ python -c 'from pathlib import Path; Path(".cache/TXT.zip").unlink(missing_ok=True)'
 fi
 if (($#)); then python scripts/roads.py "$@"; else python scripts/roads.py all; fi
 python scripts/national.py
@@ -17,3 +18,4 @@ bash scripts/geo.sh
 python scripts/save_index.py geo
 bash scripts/suggest.sh
 python scripts/save_index.py suggest
+if (($# == 0)) && [[ -n ${R2_ENDPOINT:-} ]]; then python scripts/audit.py; fi

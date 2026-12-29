@@ -17,7 +17,7 @@ if "ROAD_CODES" in os.environ:
 points = list((root / "points" / ("st=" + st)).glob("*.parquet"))
 if st == "CA" and (root / "la.parquet").exists():
     points.append(root / "la.parquet")
-if os.getenv("HOLDOUT") == st:
+if os.getenv("HOLDOUT") == st or os.getenv("OMIT_POINTS"):
     points = []
 for table, paths, schema in [
     (
