@@ -141,3 +141,15 @@ test("regional levels and source notices", async () => {
     assert.ok(found, state);
   }
 });
+test("number-first address needs an explicit street boundary", () => {
+  for (const place of ["Beispiel", "01234 Beispiel"]) {
+    assert.deepEqual(
+      parse("12b Musterweg, " + place),
+      parse("Musterweg 12b, " + place),
+    );
+  }
+  assert.equal(parse("12 Musterweg Beispiel")?.street, null);
+  assert.equal(parse("17. Juni 4, Beispiel")?.number, "4");
+  assert.equal(parse("01234 Beispiel, Deutschland")?.zip, "01234");
+  assert.equal(parse("12 Straßen 4, Beispiel")?.number, "4");
+});

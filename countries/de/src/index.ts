@@ -107,11 +107,16 @@ export function norm(s: string) {
     .replace(/[^a-z0-9]/g, "");
 }
 export function parse(input: string) {
-  const s = input
+  let s = input
     .trim()
     .replace(/,?\s+(?:Deutschland|Germany)$/i, "")
     .replace(/,\s*(?:Wohnung|Whg\.|Etage)\s+.*$/i, "");
   if (/\bpostfach\b/i.test(s)) return null;
+  // Inverted order requires a comma boundary. Keep numbered street names intact.
+  const inverted = s.match(/^(\d{1,4}[a-z]?)\s+([\p{L}][^,]*?),\s*(.+)$/iu);
+  if (inverted && !/\s\d+[a-z]?$/i.test(inverted[2])) {
+    s = inverted[2] + " " + inverted[1] + ", " + inverted[3];
+  }
   const zip = s.match(/(?:^|[\s,])(?:D-)?(\d{5})(?:\s+|$)/i);
   const tail = zip ? s.slice((zip.index ?? 0) + zip[0].length) : "";
   const line = zip ? s.slice(0, zip.index).replace(/,\s*$/, "") : s;
