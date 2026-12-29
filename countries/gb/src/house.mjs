@@ -1,0 +1,51 @@
+// Do not expand initial St, translate a name or discard a number suffix.
+const endings = new Map(
+  Object.entries({
+    RD: "ROAD",
+    ST: "STREET",
+    LN: "LANE",
+    AVE: "AVENUE",
+    SQ: "SQUARE",
+    PL: "PLACE",
+    TER: "TERRACE",
+    CRES: "CRESCENT",
+    DR: "DRIVE",
+  }),
+);
+function clean(value) {
+  return value
+    .normalize("NFKC")
+    .toUpperCase()
+    .replace(/[’']/g, "")
+    .replaceAll(".", "")
+    .trim()
+    .replace(/\s+/g, " ");
+}
+function key(number, street) {
+  return number + " " + street.replace(/\b[A-Z]+$/, (last) => endings.get(last) ?? last);
+}
+const single = /^(\d+[A-Z]?),? ([\p{L} -]+)$/u;
+export function designation(title, country, community) {
+  const parts = clean(title)
+    .replace(/^(\d+[A-Z]?),\s*/, "$1 ")
+    .split(/\s*,\s*/);
+  if (parts.length !== (country === "Scotland" ? 2 : 1)) return null;
+  const m = single.exec(parts[0]);
+  if (!m || /\b(AND|TO|INCLUDING|WITH|RAILINGS|ADJOINING|FORMERLY)\b/.test(m[2])) return null;
+  const locality = parts[1] ?? clean(community);
+  if (locality && !/^[\p{L} -]+$/u.test(locality)) return null;
+  return { k: key(m[1], m[2]), locality };
+}
+export function house(address, parsed) {
+  // Unrecognized codes, PO boxes, number ranges and multipart premises must not
+  // accidentally become a no-postcode query.
+  const prefix = parsed ? parsed.before : address;
+  const parts = clean(prefix)
+    .replace(/[, ]+$/, "")
+    .split(/\s*,\s*/);
+  const m = single.exec(parts.shift());
+  if (!m || parts.some((p) => !p || !/^[\p{L} -]+$/u.test(p))) return null;
+  const place = parts[0] ?? "";
+  if (!parsed && (!place || parts.length !== 1)) return null;
+  return { k: key(m[1], m[2]), place };
+}

@@ -5,6 +5,8 @@ import { distanceM } from "../../../worker/src/nearby";
 import { createClient } from "static-db-builder/client";
 import { search } from "./sdb.generated";
 import snapshot from "./snapshot.generated";
+import { building } from "./designations";
+import { house } from "./house.mjs";
 import { parseUnit, agrees } from "./postal.mjs";
 
 type Env = ApiBindings & { INDEX: R2Bucket };
@@ -30,7 +32,10 @@ function reader(bucket: R2Bucket) {
       return block.arrayBuffer();
     },
   });
-  return async (keys: string[]): Promise<Unit[]> => await (await db).entries.lookup.many(keys);
+  return {
+    units: async (keys: string[]): Promise<Unit[]> => (await db).entries.lookup.many(keys),
+    buildings: async (key: string) => (await db).premises.lookup(key),
+  };
 }
 
 function result(u: Unit, codes: boolean) {
@@ -75,17 +80,49 @@ function forward(env: Env, codes: boolean) {
   const pending = new Map<string, Promise<Unit[]>>();
   return async (address: string) => {
     const parsed = parseUnit(address);
-    if (!parsed) return { address, results: [] };
-    let lookup = pending.get(parsed.code);
-    if (!lookup) {
-      lookup = (read ??= reader(env.INDEX))(["P:" + parsed.code]);
-      pending.set(parsed.code, lookup);
+    const query = house(address, parsed);
+    if (!parsed && !query) return { address, results: [] };
+    const store = (read ??= reader(env.INDEX));
+    let lookup: Promise<Unit[]> | undefined;
+    if (parsed) {
+      lookup = pending.get(parsed.code);
+      if (!lookup) {
+        lookup = store.units(["P:" + parsed.code]);
+        pending.set(parsed.code, lookup);
+      }
     }
-    const hits = await lookup;
-    const units = hits.filter((u) =>
-      agrees(parsed, snapshot.dataset === "Open Postcode Geo" ? u.district : null),
+    const [units, points] = await Promise.all([
+      lookup ?? [],
+      query ? store.buildings(query.k) : [],
+    ]);
+    const unit = units.find(
+      (u) => parsed && agrees(parsed, snapshot.dataset === "Open Postcode Geo" ? u.district : null),
     );
-    return { address, results: units.map((u) => result(u, codes)) };
+    const postal = unit ? result(unit, codes) : undefined;
+    if (query && (!parsed || unit)) {
+      const nearby = points.filter((p) => {
+        if (!unit) return p.locality && p.locality === query.place;
+        if (p.country === "Northern Ireland") return false;
+        if (snapshot.dataset === "Open Postcode Geo" && unit.district !== p.country) return false;
+        return distanceM(unit.latitude, unit.longitude, p.latitude, p.longitude) <= 100;
+      });
+      if (nearby.length) {
+        nearby.sort((a, b) => {
+          if (unit) {
+            const distance = (p: typeof a) =>
+              distanceM(unit.latitude, unit.longitude, p.latitude, p.longitude);
+            const delta = distance(a) - distance(b);
+            if (delta) return delta;
+          }
+          return a.reference.localeCompare(b.reference);
+        });
+        return {
+          address,
+          results: nearby.slice(0, 5).map((p) => building(p, codes, postal, nearby.length > 1)),
+        };
+      }
+    }
+    return { address, results: postal ? [postal] : [] };
   };
 }
 
@@ -134,7 +171,7 @@ app.get("/v1/reverse", async (c) => {
   for (const i of [-1, 0, 1])
     for (const j of [-1, 0, 1])
       keys.push("G:" + (Math.floor(lat * 100) + i) + ":" + (Math.floor(lon * 100) + j));
-  const units = await reader(c.env.INDEX)(keys);
+  const units = await reader(c.env.INDEX).units(keys);
   const results = units
     .map((u) => ({ u, distance: distanceM(lat, lon, u.latitude, u.longitude) }))
     .filter((r) => r.distance <= 500)
@@ -151,7 +188,7 @@ app.get("/v1/autocomplete", async (c) => {
   const limit = Number(q.limit ?? 10);
   if (!Number.isInteger(limit) || limit < 1 || limit > 20 || !/^[A-Z][A-Z0-9]{1,6}$/.test(prefix))
     return reject("invalid_request", "Pass a postcode prefix and limit 1 to 20");
-  const units = await reader(c.env.INDEX)(["A:" + prefix]);
+  const units = await reader(c.env.INDEX).units(["A:" + prefix]);
   return c.json({
     address: q.address,
     results: units

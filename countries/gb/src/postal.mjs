@@ -21,7 +21,7 @@ export function parseUnit(address) {
     .trim()
     .replace(/(?:^| )(?:UNITED KINGDOM|UK|GB|GREAT BRITAIN)$/, "");
   if (tail && !countries.has(tail)) return null;
-  return { code, country: countries.get(tail) };
+  return { code, country: countries.get(tail), before: value.slice(0,match.index) };
 }
 
 export function postal(address) {
