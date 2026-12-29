@@ -1,5 +1,5 @@
 import { indexManifest, openIndex } from "../../../worker/src/data/indexed";
-import { r2Store } from "../../../worker/node_modules/@queria-io/fdl";
+import { r2Store } from "@queria-io/fdl";
 import { INDEX_PREFIX } from "../../../worker/src/data/index-prefix";
 export default {
   async fetch(req: Request, env: any) {

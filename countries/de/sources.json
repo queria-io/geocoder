@@ -4,7 +4,7 @@
     "member": "DE.txt",
     "epsg": 4326,
     "sha256": "405c27f5d88993b9318fe940624b93d6e73146666190bba0433e91addd2edbdf",
-    "rows": 23296
+    "archive_rows": 23296, "rows": 15054
   },
   "BE": {
     "url": "https://gdi.berlin.de/data/adressen_berlin/atom/HKO_EPSG25833.zip",

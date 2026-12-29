@@ -1,0 +1,66 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { direct } from "./direct";
+import { parse, norm } from "../src/index";
+const get = async (path: string) => {
+  const res = await direct("http://local/v1/" + path, {});
+  assert.equal(res.status, 200);
+  return res.json();
+};
+test("spelling and house suffix", () => {
+  assert.equal(norm("Ä Ö Ü ß"), "aeoeuess");
+  assert.deepEqual(
+    parse("○○str. 12 a, 01234 ○○stadt, Whg. 3"),
+    parse("○○straße 12a, 01234 ○○stadt"),
+  );
+  assert.equal(parse("Postfach 123, 01234 ○○stadt"), null);
+});
+test("postal ambiguity and codes", async () => {
+  const city = await get("forward?address=Berlin&limit=3");
+  assert.ok(city.ambiguous);
+  assert.equal(city.results.length, 3);
+  assert.ok(!city.results[0].codes);
+  const zip = await get("forward?address=10115%20Berlin&include=codes");
+  assert.equal(zip.results[0].codes.postal_code, "10115");
+  assert.equal(zip.results[0].coordinates_level, "postal_locality");
+  assert.equal(
+    (await get("forward?address=10115%20Hamburg")).results.length,
+    0,
+  );
+});
+test("batch order and validation", async () => {
+  for (const addresses of [
+    ["Berlin", "Postfach"],
+    [],
+    Array(26).fill("Berlin"),
+  ]) {
+    const res = await direct("http://local/v1/forward/batch", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ addresses }),
+    });
+    if (addresses.length !== 2) {
+      assert.equal(res.status, 400);
+      continue;
+    }
+    const { results } = await res.json();
+    assert.equal(results.length, 2);
+    assert.equal(results[1].results.length, 0);
+  }
+});
+test("nearest and prefix", async () => {
+  const nearby = await get("reverse?latitude=52.52&longitude=13.4");
+  assert.ok(nearby.results.length);
+  const names = await get("autocomplete?input=berli&limit=5");
+  assert.ok(names.results.length);
+  assert.ok(
+    names.results.every((r: any) =>
+      r.matched_address.toLowerCase().includes("berli"),
+    ),
+  );
+  assert.equal(
+    (await direct("http://local/v1/reverse?latitude=92&longitude=0", {}))
+      .status,
+    400,
+  );
+});

@@ -135,6 +135,12 @@ function engine(env: Env, p: Record<string, unknown>) {
   )
     return reject("invalid_request", "Invalid options");
   const read = reader(env.INDEX);
+  const postal = new Map<string, Promise<Row[]>>();
+  const byPlace = (key: string) => {
+    const pending = postal.get(key) ?? read([key]);
+    postal.set(key, pending);
+    return pending;
+  };
   const result = (list: Row[]) => ({
     ambiguous: list.length > 1,
     candidate_count: list.length,
@@ -160,8 +166,14 @@ function engine(env: Env, p: Record<string, unknown>) {
           );
       }
       if (q.hasLine && p.fallback !== "area") return result([]);
-      const places = await read([q.zip ? "p:" + q.zip : "c:" + q.city]);
-      return result(places.filter((x) => !q.city || norm(x[2]) === q.city));
+      const places = await byPlace(q.zip ? "p:" + q.zip : "c:" + q.city);
+      const exact = places.filter((x) => !q.city || norm(x[2]) === q.city);
+      if (exact.length || !q.zip) return result(exact);
+      // A postal code constrains the scope of the St. / Sankt expansion.
+      const expand = (s: string) => s.replace(/^sankt/, "st");
+      return result(
+        places.filter((x) => expand(norm(x[2])) === expand(q.city)),
+      );
     },
     async reverse(y: number, x: number) {
       const d = [-1, 0, 1];

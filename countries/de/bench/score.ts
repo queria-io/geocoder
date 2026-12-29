@@ -1,7 +1,10 @@
+import { comparison } from "./comparison";
+import { mapLimit } from "../../../worker/src/limit";
+import { direct } from "./direct";
 import { readFileSync, writeFileSync } from "node:fs";
 import { distanceM } from "../../../worker/src/nearby";
 import { chunks } from "../../../worker/bench/csv";
-const [panel, mode = "plain", size = "20000"] = process.argv.slice(2);
+const [panel, mode = "plain", size = "50000"] = process.argv.slice(2);
 const data = JSON.parse(
   readFileSync(".cache/" + panel + ".json", "utf8"),
 ).slice(0, Number(size));
@@ -27,22 +30,43 @@ function query(r: any) {
     .join(" ");
 }
 const ids = [];
-for (const group of chunks<any>(data, 25)) {
-  const response = await fetch("http://127.0.0.1:8799/v1/forward/batch", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({
-      addresses: group.map(query),
-      ...(process.env.AREA ? { fallback: "area" } : {}),
-      include: "codes",
-      limit: 5,
-    }),
-  });
+const near = [0, 0, 0];
+const system = process.env.COMPARE;
+const other = system ? comparison(system, panel) : null;
+async function local(group: any[]) {
+  const response = await (process.env.HTTP ? fetch : direct)(
+    "http://127.0.0.1:8799/v1/forward/batch",
+    {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        addresses: group.map(query),
+        ...(process.env.AREA ? { fallback: "area" } : {}),
+        include: "codes",
+        limit: 5,
+      }),
+    },
+  );
   if (!response.ok) throw Error("batch " + response.status);
   const { results } = await response.json();
+  return results;
+}
+for (const group of chunks<any>(data, 25)) {
+  const results = other
+    ? await mapLimit(group, 3, (x) => other(x, query(x)))
+    : await local(group);
   if (results.length !== group.length) throw Error("Incomplete batch");
   for (const [i, r] of group.entries()) {
     const list = results[i].results;
+    for (const [j, k] of [1, 3, 5].entries()) {
+      near[j] += Number(
+        list
+          .slice(0, k)
+          .some(
+            (p: any) => distanceM(r.lat, r.lon, p.latitude, p.longitude) <= 100,
+          ),
+      );
+    }
     const hit = list[0];
     ids.push(hit?.source_id ?? null);
     if (!hit) continue;
@@ -50,7 +74,7 @@ for (const group of chunks<any>(data, 25)) {
     levels[hit.coordinates_level] = (levels[hit.coordinates_level] ?? 0) + 1;
     site += Number(hit.match_level === "house_number");
     point += Number(hit.coordinates_level === "building");
-    wrong += Number(hit.codes.state !== r.state);
+    wrong += Number(Boolean(hit.codes.state) && hit.codes.state !== r.state);
     municipality += Number(
       hit.municipality === r.municipality && hit.codes.state === r.state,
     );
@@ -62,7 +86,8 @@ for (const group of chunks<any>(data, 25)) {
       );
   }
 }
-writeFileSync(".cache/" + panel + "-" + mode + ".ids", JSON.stringify(ids));
+if (!system)
+  writeFileSync(".cache/" + panel + "-" + mode + ".ids", JSON.stringify(ids));
 errors.sort((a, b) => a - b);
 const n = data.length,
   a = errors.length;
@@ -73,6 +98,7 @@ const rate = (m: number) => ({
 });
 console.log(
   JSON.stringify({
+    system: system ?? "de",
     panel,
     mode,
     n,
@@ -80,11 +106,12 @@ console.log(
     coverage: a / n,
     levels,
     house: rate(site),
-    building: rate(point),
-    interpolation: 0,
+    building: system === "nominatim" ? null : rate(point),
+    interpolation: system === "nominatim" ? null : 0,
     municipalityLabel: rate(municipality),
     wrongState: rate(wrong),
-    top135: ranks.map(rate),
+    within100Top135: near.map(rate),
+    top135: panel.startsWith("sl-") || system ? null : ranks.map(rate),
     p509095: [0.5, 0.9, 0.95].map((f) => errors[Math.ceil(f * a) - 1] ?? null),
     within: Object.fromEntries(
       [10, 25, 50, 100, 250].map((d) => [
