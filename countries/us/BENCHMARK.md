@@ -144,3 +144,23 @@ The national variant sample starts with 2,000 records per available NAD region, 
 |Vermont omitted, balanced|332/368|242/368|100/120|97|170/368|74/332|
 
 The gap between the independent and source-variant panels is substantial. Source variants primarily test recognition of known records. Omission tests interpolation in a single state. Neither diagnostic substitutes for independent facility measurements.
+
+## Second evaluation protocol
+
+The earlier table used all Census Match records as a proxy for house numbers. The updated adapter counts an initial numeric token and excludes a matched street pair separated by AND or an ampersand. This is still a proxy. Retain the full Match count as a conservative upper bound. Exclude ties in both versions.
+
+Keep the original pilot and national sample files for exclusion. Generate the old panels with the historical commands before preparing new panels. Use a clean cache with the same source revisions. The new population replication excludes both smaller panels. Population and balanced samples of the same size class may overlap. Never sum the panels.
+
+```sh
+python bench/reserve.py
+for split in check dev; do python bench/sample.py fresh "$split"; done
+for split in check dev; do python bench/replicate.py "$split"; done
+# After freezing code and data, run against a local Worker.
+for name in fresh-check-population fresh-check-balanced replicate-check; do
+  node_modules/.bin/tsx bench/score.ts ".cache/$name.json" ".cache/new-$name"
+  python bench/census.py ".cache/$name.json" ".cache/ref-$name"
+  python bench/paired.py ".cache/new-$name" ".cache/ref-$name"
+done
+```
+
+The paired diagnostic uses 2,000 row bootstrap resamples with seed 20261229. Differences are percentage points except for the median in meters. Percentile intervals describe row sampling only. They do not account for state clustering, source quality, multiple comparisons or the representativeness of the facility sample. Common-answer rows are a separate conditional comparison.

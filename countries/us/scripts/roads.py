@@ -23,7 +23,7 @@ def fetch(code):
     return get(code + ".zip", tiger + f"ADDRFEAT/tl_2026_{code}_addrfeat.zip")
 
 
-def road(code, db, path):
+def road(code, db, path, client=None):
     if not re.fullmatch("[0-9]{5}", code):
         raise ValueError("Expected a county GEOID")
     folder = root / "roads"
@@ -36,6 +36,9 @@ def road(code, db, path):
         xml = z.read(next(x for x in z.namelist() if x.endswith(".shp.iso.xml")))
         if b"free to use in a product or publication" not in xml:
             raise ValueError("Review source terms")
+    from grid import project
+
+    project(code, path, db, client)
     tmp = root / "road.csv"
     with shapefile.Reader(str(path)) as reader, tmp.open("w") as f:
         out = csv.writer(f)
@@ -105,7 +108,7 @@ if __name__ == "__main__":
                 next_code = next(batches, None)
                 if next_code:
                     task = downloader.submit(fetch, next_code)
-                dest = road(code, db, path)
+                dest = road(code, db, path, client)
                 pending.append(uploads.submit(upload, code, path, client, dest))
                 if len(pending) >= 4:
                     pending.popleft().result()

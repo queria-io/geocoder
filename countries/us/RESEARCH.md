@@ -19,3 +19,13 @@ Reviewed December 29, 2026. These are design references. No third-party index, m
 ## Evaluation design
 
 Reserve new samples with bench/reserve.py and bench/sample.py fresh check before tuning. Exclude previous sampled facility IDs and normalized addresses, including pilot and development records. Keep the original split. Evaluate the previous and new code on the same rows. Preserve the previous Census Match proxy for continuity and separately count intersection matches where the response indicates an intersection. Use the independent measured coordinates throughout. Never learn search terms from provider results.
+
+## Where the implementation lost information
+
+1. The first projection kept decimal TIGER ranges only. A prefixed civic number then had no range to match. The GX lookup preserves the prefix and interpolates only the numeric suffix of two endpoints with the same prefix. A plain decimal interval can provide street evidence only.
+2. A single normalized string cannot distinguish a missing modifier from an unrelated road. LX retrieves a ZIP vocabulary. Score the literal first, then compare primary name, directional, type and route authority separately. A candidate still needs local number evidence. Try a primary number for a letter or fractional unit only after testing the original number.
+3. A shared XY crossing does not prove the roads meet. Require different segments and a shared TIGER endpoint. Tag a directional reference separately since a corner is an approximation.
+4. Row ID order silently decided geographic ties. For up to the API maximum of 20 tied results, prefer the one inside the named Census place. Keep the ambiguity flag and alternatives because postal names differ from administrative boundaries.
+5. A failed number formerly led to a postal or place centroid. Report the area for mail-only and locality queries. Require a compact road for a street approximation or request broader recovery explicitly with fallback=area. Track lost matches as regressions and report common-answer errors in addition to the full panel.
+
+The development panels do not isolate the effect of GPS observation at a facility center versus road access. Rural routes, large sites, conflicting aliases and directional changes can all cause large errors. Validation must preserve these cases.

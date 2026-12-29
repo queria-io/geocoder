@@ -22,6 +22,7 @@ export type Row = {
   provider?: string;
   placement?: string;
   strategy?: string;
+  prefix?: string;
   urb?: string;
   a: number;
   b: number;
@@ -110,9 +111,25 @@ export async function forward(
     ...(q.zip ? routeNames(w.road).map((road) => ({ ...w, road, alternate: true })) : []),
   ]);
   const keys = ways.flatMap((w) => ["P:" + q.house + " " + w.road, "R:" + w.road]);
+  const grid = q.house.match(/^([A-Z0-9-]*[A-Z-])([0-9]+)$/);
+  const fetchRegion = async (st: string, keys: string[]) => {
+    if (!grid) return read(st, keys);
+    const prefix = "G:" + st + ":" + grid[1] + ":";
+    const [points, ranges] = await Promise.all([
+      read(st, keys),
+      read(
+        "GX",
+        keys.filter((k) => k.startsWith("R:")).map((k) => prefix + k.slice(2)),
+      ),
+    ]);
+    return [
+      ...points,
+      ...ranges.map((r) => ({ ...r, region: st, key: "R:" + r.key.slice(prefix.length) })),
+    ];
+  };
   const [areas, local]: [Row[], Row[]] = await Promise.all([
     read("US", areaKeys),
-    q.st ? read(q.st, keys) : [],
+    q.st ? fetchRegion(q.st, keys) : [],
   ]);
   const cities = areas.filter((r) => r.kind === "place" && (!q.st || r.st === q.st));
   const regions = [...new Set(cities.map((r) => r.st!))];
@@ -123,7 +140,7 @@ export async function forward(
   }
   const candidates: Row[] = q.st
     ? local
-    : (await Promise.all(regions.map((s) => read(s, keys)))).flat();
+    : (await Promise.all(regions.map((s) => fetchRegion(s, keys)))).flat();
   const streets: Row[] = [];
   const alternatives: Row[] = [];
   const scored: { r: Row; score: number }[] = [];
@@ -144,7 +161,9 @@ export async function forward(
       if (!point) {
         if (byZip && !penalty) (way.alternate ? alternatives : streets).push(r);
         if (!house) continue;
-        const n = Number(house);
+        if (r.prefix && r.prefix !== grid?.[1]) continue;
+        const n = Number(r.prefix ? grid?.[2] : house);
+
         if (
           !Number.isInteger(n) ||
           n < Math.min(r.a, r.b) ||
@@ -153,6 +172,7 @@ export async function forward(
           (r.parity === "E" && n % 2 !== 0)
         )
           continue;
+        if (r.prefix) r.strategy = "grid_range";
         Object.assign(r, interpolate(r, n), { house });
         if ((q.zip || way.city) && !byZip) {
           if (!areaAt || !way.city) continue;
@@ -184,14 +204,18 @@ export async function forward(
     }
   }
   if (!scored.length && q.st && q.zip && q.house && q.ways.length) {
-    const [lex] = await read("LX", ["L:" + q.zip]);
-    if (lex?.names) {
-      const penalties = new Map(expand(q.ways[0].road, lex.names));
+    const vocabulary = await Promise.all([
+      read("LX", ["L:" + q.zip]),
+      grid ? read("GX", ["L:" + q.zip]) : [],
+    ]);
+    const lex = { names: vocabulary.flat().flatMap((r) => r.names ?? []) };
+    if (lex.names.length) {
+      const penalties = new Map(expand(q.ways[0].road, lex.names, q.st));
       const more = [...penalties.keys()].flatMap((road) => [
         "P:" + q.house + " " + road,
         "R:" + road,
       ]);
-      if (more.length) rank(await read(q.st, more), penalties);
+      if (more.length) rank(await fetchRegion(q.st, more), penalties);
       // A letter or fractional suffix can designate a unit under a primary
       // number. Never shorten a hyphenated numeric grid address.
       const primary = q.house.match(/^(\d+)(?:-?[A-Z]| \d+\/\d+)$/)?.[1];
@@ -207,12 +231,25 @@ export async function forward(
   }
   scored.sort((a, b) => b.score - a.score || a.r.id.localeCompare(b.r.id));
   const best = scored.filter((x) => x.score === scored[0].score).map((x) => x.r);
+  // Only spend a polygon lookup on a tie. A postal name can differ
+  // from the place name, so keep candidates even if there is no hit.
+  if (areaAt && q.city && best.length > 1 && best.length <= 20) {
+    const local = new Set<Row>();
+    for (const r of best) {
+      const place = (await areaAt(r.lat, r.lng)).place;
+      if (place && clean(place) === q.city) local.add(r);
+    }
+    best.sort((a, b) => Number(local.has(b)) - Number(local.has(a)));
+  }
   // A single route type in the ZIP can identify a street even without a number.
   if (!best.length && !streets.length && new Set(alternatives.map((r) => r.key)).size === 1)
     streets.push(...alternatives);
   // Use a representative side within the ZIP, preserving its source identifier.
   if (!best.length && streets.length) {
-    const mids = streets.map((r) => ({
+    // A plain numeric range can identify the road only. A known grid
+    // prefix is stronger evidence than the rest of the road.
+    const sides = grid && streets.some((r) => r.prefix) ? streets.filter((r) => r.prefix) : streets;
+    const mids = sides.map((r) => ({
       ...r,
       ...interpolate(r, (r.a + r.b) / 2),
       kind: "street",
@@ -222,20 +259,24 @@ export async function forward(
     const lng = mids.reduce((a, m) => a + m.lng, 0) / mids.length;
     const d = (r: Row) => distanceM(lat, lng, r.lat, r.lng);
     // A nearby number selects a street segment without implying an exact match.
-    const n = Number(q.house);
+    const n = Number(grid?.[2] ?? q.house);
     const gap = (r: Row) =>
-      q.house && Number.isSafeInteger(n)
+      q.house && (!grid || r.prefix) && Number.isSafeInteger(n)
         ? Math.max(0, Math.min(r.a, r.b) - n, n - Math.max(r.a, r.b))
         : 0;
     mids.sort((a, b) => gap(a) - gap(b) || d(a) - d(b) || a.id.localeCompare(b.id));
-    // A street spanning more than the coarse-error budget is not a
-    // local substitute for a missing primary number.
+    // A 500 m radius bounds the distance between any two vertices by 1 km.
     const center = mids[0];
+    // A nonmatching number must still be within one segment's span of
+    // the closest known interval before we offer a street approximation.
+    const nearby =
+      !q.house || (Number.isSafeInteger(n) && gap(center) <= Math.abs(center.a - center.b));
     if (
       coarse ||
-      streets.every((r) =>
-        r.line.every(([x, y]) => distanceM(center.lat, center.lng, y, x) <= 1000),
-      )
+      (nearby &&
+        sides.every((r) =>
+          r.line.every(([x, y]) => distanceM(center.lat, center.lng, y, x) <= 500),
+        ))
     )
       best.push(center);
   }

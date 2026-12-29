@@ -4,11 +4,18 @@ import type { Read, Row } from "./forward";
 
 /** Require a shared endpoint, not a projected crossing of two polylines. */
 export async function crossings(read: Read, line: string, state: string, zip: string) {
-  const parts = line
+  const reference = line.replace(
+    /^(?:(?:NORTH|SOUTH|EAST|WEST|NE|NW|SE|SW|N|E|S|W) (?:CORNER |COR )?OF )/,
+    "",
+  );
+  const relative = reference !== line;
+  const parts = reference
     .replace(
       /^(?:(?:NE|NW|SE|SW|N|E|S|W) (?:CORNER )?OF )?(?:INTERSECTION|JUNCTION|CORNER|INT)(?: OF)? /,
       "",
     )
+    .replace(/[- ](?:NE|NW|SE|SW) CORNER$/, "")
+    .replace(/ \([^()]*\)$/, "")
     .split(/\s+(?:&|AND|@|AT|\/)\s+/)
     .map(street);
   if (!state || parts.length !== 2 || parts[0] === parts[1] || parts.some((x) => !x)) return [];
@@ -56,7 +63,11 @@ export async function crossings(read: Read, line: string, state: string, zip: st
               zip: zip || first.zip,
               street: first.street + " & " + side.street,
               id: first.id + "/" + side.id,
-              strategy: cost ? "shared_node_variant" : "shared_node",
+              strategy: relative
+                ? "reference_intersection"
+                : cost
+                  ? "shared_node_variant"
+                  : "shared_node",
             },
           });
         }

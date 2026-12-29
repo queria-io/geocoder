@@ -33,6 +33,7 @@ curl 'http://127.0.0.1:8799/v1/reverse?latitude=38.8759&longitude=-77.0033&inclu
 curl -G http://127.0.0.1:8799/v1/autocomplete --data-urlencode 'address=New Jersey Ave, DC'
 ```
 
+- Forward and batch accept `fallback=area` for wider street or area results after a failed physical search. By default, a street approximation requires a compact local extent. Postal-only and locality queries can still return coarse results.
 - Forward accepts `address`, `limit` (1–20, default 1) and optional `include=codes`. It returns `address`, `results`, `ambiguous` and `source`. Batch preserves order and accepts 1–25 addresses per request. GET batch accepts repeated `address` parameters. POST accepts `addresses` in JSON.
 - Each forward candidate includes `matched_address`, `latitude`, `longitude`, `match_level`, `coordinates_level` and `evidence`. A house number can resolve to an address point or an interpolated street position. Unit text alone cannot identify a particular suite. A street-only result uses a representative road side within the ZIP, preferring the closest number interval when known. It never confirms a house number. Range evidence uses the TIGER TLID plus side. Intersection evidence lists both sides. A place or ZCTA ID refers to a Gazetteer row.
 - Reverse resolves county and place boundaries at the input coordinates. An offshore point may have no match. Codes describe the returned position. They can include state, county and place GEOIDs, a recorded ZIP or a statistical ZCTA. Unavailable fields are omitted.
@@ -43,7 +44,7 @@ curl -G http://127.0.0.1:8799/v1/autocomplete --data-urlencode 'address=New Jers
 
 ```sh
 ../../worker/node_modules/.bin/tsc -p tsconfig.json
-node_modules/.bin/tsx --test bench/parser.test.ts
+node_modules/.bin/tsx --test bench/*.test.ts
 node bench/smoke.mjs
 ```
 

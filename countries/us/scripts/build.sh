@@ -16,6 +16,8 @@ if (($#)); then python scripts/roads.py "$@"; else python scripts/roads.py all; 
 python scripts/national.py
 bash scripts/lexicon.sh
 python scripts/save_index.py LX
+bash scripts/grid.sh
+python scripts/save_index.py GX
 bash scripts/geo.sh
 python scripts/save_index.py geo
 bash scripts/suggest.sh

@@ -4,7 +4,12 @@ import { parquet } from "static-db-builder/source/parquet";
 import { local } from "static-db-builder/host/local";
 export default defineConfig({
   source: parquet({
-    entries: process.env.REGION === "LX" ? ".cache/lexicon.parquet" : ".cache/entries.parquet",
+    entries:
+      process.env.REGION === "GX"
+        ? ".cache/grid.parquet"
+        : process.env.REGION === "LX"
+          ? ".cache/lexicon.parquet"
+          : ".cache/entries.parquet",
   }),
   indexes: { entries: { lookup: exact("k") } },
   host: {

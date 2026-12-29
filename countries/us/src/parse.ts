@@ -66,10 +66,16 @@ export function parse(raw: string) {
   const postal =
     /^(?:PO BOX|P O BOX|RR |RURAL ROUTE|HC |APO|FPO|DPO)/.test(line) ||
     ["AA", "AE", "AP"].includes(st);
+  // Keep the grid separator. A hyphen before a fraction joins a
+  // primary number to a fractional suffix instead.
+  const civic = line
+    .replace(/^(\d+)-(\d+\/\d+) /, "$1 $2 ")
+    .replace(/^(\d+) +[-–] +(\d+) /, "$1-$2 ")
+    .replace(/^([A-Z]) (\d+[A-Z]\d+) /, "$1$2 ");
   const num =
     postal || /^(?:[NSEW]{1,2} )?(?:\d+(?:ST|ND|RD|TH)\b).*\s(?:AND|&|@)\s/.test(line)
       ? null
-      : line.match(/^((?:[A-Z]+|[A-Z] )?\d+[A-Z\d-]*(?: \d+\/\d+)?) (.+)$/);
+      : civic.match(/^((?:[A-Z]+|[A-Z] )?\d+[A-Z\d-]*(?: \d+\/\d+)?) (.+)$/);
   const city = fields.length > 1 || (!num && !postal) ? (fields.at(-1) ?? "") : "";
   const ways = num ? [{ road: street(num[2]), city: city === line ? "" : city }] : [];
   if (num && !city) {

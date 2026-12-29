@@ -1,6 +1,10 @@
 with names as (
+ {% if env_var('REGION','US') == 'GX' %}
+ select distinct street from '.cache/grid/*.parquet'
+ {% else %}
  select street from '.cache/points.parquet'
  union select street from '.cache/roads.parquet'
+ {% endif %}
 ), routes as (
  select street,regexp_replace(regexp_replace(regexp_replace(regexp_replace({{clean('street')}},
  '^(US|FM)[ -]+(ROUTE |HIGHWAY |HWY |RTE )?([0-9])','\1 \3'),

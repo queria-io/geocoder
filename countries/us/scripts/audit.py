@@ -36,7 +36,7 @@ def audit():
         ready.append(name)
         return obj.get("roads", [])
 
-    for name in ["US", "geo", "suggest", "LX"]:
+    for name in ["US", "geo", "suggest", "LX", "GX"]:
         check(name)
     for code, st in regions.items():
         codes = set(check(st))

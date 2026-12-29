@@ -58,6 +58,11 @@ def data(client):
             fetch(client, key, root / "roads" / Path(key).name)
         elif re.fullmatch(r"tiger/2026/\d{5}\.json", key):
             fetch(client, key, root / (Path(key).stem + ".zip.json"))
+    for key in keys(client, "grid/2026/"):
+        if re.fullmatch(r"grid/2026/\d{5}\.parquet", key):
+            fetch(client, key, root / "grid" / Path(key).name)
+        elif re.fullmatch(r"grid/2026/\d{5}\.json", key):
+            fetch(client, key, root / ("grid-" + Path(key).stem + ".zip.json"))
     for name in (
         "coverage.csv",
         "unassigned.csv",

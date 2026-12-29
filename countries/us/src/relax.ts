@@ -99,8 +99,18 @@ function cost(a: Parts, b: Parts) {
   if (a.route && a.type !== b.type && a.type !== "HWY" && b.type !== "HWY") return Infinity;
   return diff * 3 + modifier(a.dir, b.dir) + modifier(a.type, b.type);
 }
-export function expand(name: string, names: string[]) {
+export function expand(name: string, names: string[], state?: string) {
   const queries = [name];
+  const compact = name.replace(/^([USCF]) ([SRM]) (?=\d)/, "$1$2 ");
+  if (compact !== name && /^(US|SR|CR|FM) /.test(compact)) queries.push(compact);
+  // State abbreviations used as highway designators only in their own state.
+  if (state && /^[A-Z]{2}$/.test(state) && name.startsWith(state) && /^[ -]\d/.test(name.slice(2)))
+    queries.push("SR " + name.slice(3));
+  if (/^\d+[A-Z]? HWY$/.test(name)) queries.push("HWY " + name.split(" ")[0]);
+
+  if (/^OLD /.test(name)) queries.push(name.slice(4));
+  else if (name.split(" ").length > 1) queries.push("OLD " + name);
+
   // Keep the original as well as the span up to a secondary description.
   const primary = name.split(
     / (?:\(|\/ |#|BLDG |BUILDING |LOT |STE |SUITE |APT |UNIT |ROOM |PO BOX )/,

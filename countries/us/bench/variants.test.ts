@@ -1,0 +1,99 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { expand } from "../src/relax";
+import { forward, type Read } from "../src/forward";
+import { parse } from "../src/parse";
+
+const office = "1200 New Jersey Avenue SE, Washington, DC 20590";
+const primary = {
+  kind: "address",
+  id: "example",
+  region: "DC",
+  house: "1200",
+  street: "New Jersey Avenue SE",
+  zip: "20590",
+  lat: 38.8759,
+  lng: -77.0033,
+};
+const target = "P:1200 NEW JERSEY AVE SE";
+function data(row = primary): Read {
+  return async (region, keys) => {
+    if (region === "US")
+      return [{ id: "20590", kind: "zcta", region, lat: 38.8759, lng: -77.0033 }];
+    if (region === "LX") return [{ names: [primary.street] }];
+    return keys.includes(target) ? [{ ...row, key: target }] : [];
+  };
+}
+test("Retain the local street when one letter is missing", async () => {
+  const result = await forward(data(), office.replace("Jersey", "Jersy"), false, 1);
+  assert.equal(result.results[0].evidence.strategy, "zip_street_variant");
+  assert.equal(result.results[0].coordinates_level, "address");
+});
+test("A variant still requires postal evidence", async () => {
+  const result = await forward(
+    data({ ...primary, zip: "" }),
+    office.replace("Jersey", "Jersy"),
+    false,
+    1,
+  );
+  assert.deepEqual(result.results, []);
+});
+test("An unresolved number never silently becomes a postal point", async () => {
+  const none: Read = async (region, keys) => (region === "US" ? data()(region, keys) : []);
+  assert.deepEqual((await forward(none, office, false, 1)).results, []);
+  assert.equal(
+    (await forward(none, office, false, 1, undefined, true)).results[0].match_level,
+    "zcta",
+  );
+  assert.equal((await forward(none, "20590", false, 1)).results[0].match_level, "zcta");
+});
+test("Do not silently change route identifiers", () => {
+  assert.deepEqual(expand("US 1", ["US Highway 11", "US Highway 2", "State Route 1"]), []);
+  assert.equal(expand("SR 1", ["State Road 1"])[0][0], "STATE RD 1");
+});
+test("Grid range matching preserves prefixes and descending parity", async () => {
+  // An abstract number fixture, not a postal address.
+  const read: Read = async (region, keys) =>
+    region === "GX" && keys.includes("G:NY:12-:…")
+      ? [
+          {
+            kind: "range",
+            prefix: "12-",
+            key: "G:NY:12-:…",
+            id: "side",
+            a: 40,
+            b: 20,
+            parity: "E",
+            line: [
+              [0, 0],
+              [2, 0],
+            ],
+          },
+        ]
+      : [];
+  const lookup = (s: string) => forward(read, s + " …, NY", false, 1);
+  const hit = (await lookup("12-30")).results[0];
+  assert.equal(hit.longitude, 1);
+  assert.equal(hit.coordinates_level, "interpolated");
+  assert.equal(hit.match_level, "house_number");
+  assert.equal((await lookup("13-30")).results.length, 0);
+  assert.equal((await lookup("12-31")).results.length, 0);
+  assert.equal(parse("W123N456 …").house, "W123N456");
+});
+test("A place boundary breaks a tie without excluding postal aliases", async () => {
+  const read: Read = async (region, keys) =>
+    region === "DC" && keys.includes(target)
+      ? ["a", "b"].map((id, i) => ({ ...primary, id, key: target, lat: primary.lat + i / 1000 }))
+      : [];
+  const result = await forward(read, office, false, 2, async (lat) => ({
+    place: lat > primary.lat ? "Washington" : undefined,
+  }));
+  assert.equal(result.results[0].evidence.id, "b");
+  assert.equal(result.ambiguous, true);
+});
+test("Keep grid separators distinct from fractions and highway initials", () => {
+  assert.equal(parse("12-1/2 …").house, "12 1/2");
+  assert.equal(parse("12 - 34 …").house, "12-34");
+  assert.equal(parse("W 123N456 …").house, "W123N456");
+  assert.equal(expand("U S 1", ["US Highway 1"])[0][0], "US 1");
+});
