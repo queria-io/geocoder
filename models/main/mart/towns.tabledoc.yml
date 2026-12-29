@@ -20,6 +20,7 @@ topics:
   - 町字
   - ジオコーディング
   - 小地域
+primary_key: [local_government_code, street_address_id]
 sources: [dataset, gis, isj, download]
 columns:
   - name: local_government_code
