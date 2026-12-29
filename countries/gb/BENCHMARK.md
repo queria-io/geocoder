@@ -38,3 +38,21 @@ The local Miniflare test uses a file service and three civic postcodes in rotati
 |100 ms, warm|12|107.04 / 109.86|109.86 / 121.57 / 121.57|1 / 22,043|6.67|
 
 All 102 requests succeeded. A 25-row batch with three distinct units took 25.74 ms. Ten more batches averaged 10 ms of process CPU. Process peak reached 150,752 KiB after dense reverse probes. The 128 MB isolate limit is unverified. Distinct addresses, cold storage and production throughput require separate tests.
+
+## Local R2 binding
+
+After generating the panel, run these commands on Linux.
+
+```sh
+node_modules/.bin/esbuild src/index.ts --bundle --format=esm --platform=browser --outfile=.cache/worker.mjs
+node bench/r2.mjs .cache/worker.mjs
+```
+
+Miniflare stores the three index files in a private local R2 simulation. No remote bucket or credentials are used. A coprime stride interleaves the countries. Check every returned source record and both coordinates against the original panel.
+
+|Rows per request|Requests|First / second ms|p50 / p95 / p99 ms|Mean process CPU ms|
+|---|---:|---|---|---:|
+|1|300|37.80 / 9.03|6.42 / 15.90 / 32.00|6.87|
+|25|120|57.09 / 68.13|90.37 / 178.70 / 258.16|102.42|
+
+All 3,300 responses at row level matched, including the 300 units repeated across runs. Process CPU includes storage emulation. Uploading the entire local index into that process makes its resident memory unsuitable for measuring isolate memory. No network delay was injected in this run.
