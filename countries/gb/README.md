@@ -1,17 +1,28 @@
-# UK experimental postcode Worker
+# Experimental UK postcode Worker
 
-Unverified development code. Great Britain postcode points only. No Northern Ireland data, house-level matches or national evaluation. See [research](RESEARCH.md), [design](DESIGN.md) and [evaluation](BENCHMARK.md).
+Run a local Great Britain postcode lookup. A unit can represent several addresses. There is no street or premise search. Northern Ireland is outside the source. See [evidence](RESEARCH.md), [design](DESIGN.md) and [evaluation](BENCHMARK.md).
 
-Use Node 24, pnpm and Python 3.12 on Linux. Run from this directory:
+Use Node 24 and Python 3.12 on Linux. Install the shared Worker dependencies with its frozen pnpm lockfile. From this directory run
 
 ```sh
-pnpm --dir ../../worker install --frozen-lockfile
-npm install
+npm ci
+python -m pip install duckdb==2.0.1
+bash scripts/snapshot.sh
 npm test
-python -m pip install duckdb
-npm run build -- /path/to/reviewed/partitions
+../../worker/node_modules/.bin/tsc -p .
+python bench/panel.py
+node --import tsx bench/panel.mjs
+node bench/worker.mjs
 ```
 
-Input is a single reviewed Code-Point Open release. Supply uppercase area Parquet files with matching .sha256 sidecars and receipt.json (release, sha256, members and rows keyed by Parquet filename). Required columns include postcode, pqi, district, latitude, longitude, release, archive_sha256, member and record. Use WGS84 for derived positions. The build checks manifest consistency, not national completeness. Inspect .cache/coverage.csv before using the generated client. Bind INDEX to an isolated test bucket with public/data mirrored under gb/data. Never use production bindings.
+The snapshot command accepts a local ZIP path. Otherwise it downloads [Open Postcode Geo](https://www.getthedata.com/open-postcode-geo) and checks its SHA-256. A changed download requires reviewing the license, schema, hash, version and counts before updating the pins. Keep the original ZIP. The distributor does not promise a historical URL. The version is the CSV member date. The page mentions an older directory vintage. Confirm the original vintage before release.
 
-GET /v1/forward takes address. GET /v1/forward/batch takes repeated address parameters and POST accepts an addresses array (1–25). GET /v1/reverse takes latitude and longitude. GET /v1/autocomplete takes address and an optional limit of 1–20. Pass include=codes for the unit and its assigned district. Forward returns an empty list for missing codes. Each returned point includes attribution, source record and quality. Preserve all [required acknowledgements](https://www.ordnancesurvey.co.uk/products/product-support) and check the copyright year against the release.
+Keep .cache private. Each area has a Parquet and digest. UNASSIGNED holds missing area labels. The source table retains terminated records. Verify the live counts in .cache/coverage.csv. Rebuild the generated client and metadata with the index. Use an isolated INDEX binding with public/data mirrored at gb/data. Never point at another snapshot.
+
+Use GET /v1/forward with address, POST /v1/forward/batch with a JSON addresses array (1–25), GET /v1/reverse with latitude and longitude, or GET /v1/autocomplete with a postcode prefix in address and optional limit (1–20). Pass include=codes for the unit. The source has no council code. A missing postcode yields an empty list.
+
+Derived from the ONS Postcode Directory under the [published terms](https://www.ons.gov.uk/methodology/geography/licences). Include these acknowledgments with results for the 2026 snapshot.
+
+- Contains OS data © Crown copyright and database right 2026
+- Contains Royal Mail data © Royal Mail copyright and database right 2026
+- Contains National Statistics data © Crown copyright and database right 2026

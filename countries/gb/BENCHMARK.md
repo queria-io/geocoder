@@ -9,3 +9,7 @@ Run node --import tsx bench/report.mjs .cache/split/dev.jsonl .cache/predictions
 Use separate independent, index perturbation, geographic holdout and practical panels. Repeat with and without postcodes. Stratify residential type and settlement. Report population-proportional, region-balanced and pattern-balanced samples separately. Retain all misses in coverage, number, method and top-k denominators. Top-k is proximity within 100 metres, not identity. Use lower median and nearest ranks for answered distances. Report both denominators for distance thresholds. Missing council predictions count against accuracy but are not a wrong code. Reject empty panels and incomplete prediction files.
 
 For paired local comparisons record binary revision, import vintage, country filter, resources and command. Run identical rows in the same order. Keep source-restricted comparator outputs separate. No external queries.
+
+## Snapshot integrity
+
+Run the panel commands in README after a full build. Every indexed unit is tested for text extraction. The country probe appends Scotland even outside Scotland to isolate syntax. A matched token does not imply a valid address. Separately retrieve 1,000 units per country ordered by a seeded SHA-256 hash and compare the record, country and coordinates with the input to SDB. Both checks use index data. Neither measures positional accuracy.

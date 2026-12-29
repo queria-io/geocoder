@@ -1,6 +1,6 @@
 # UK postcode baseline
 
-Use unit postcodes as the first measurable level. Preserve raw units and quality indicators outside the index. Select PQI 10 and 20 only as an initial conservative filter. Confirm the release codebook before use. Never infer a dwelling from a unit. Unmatched premise text has no influence on the point. Even contradictory locality text can produce the unit's point. Postal evidence alone cannot establish a street, a council for a premise or a door. No verified ranges are available for interpolation.
+Use unit postcodes as the first measurable level. Preserve raw units and quality indicators outside the index. Use quality 1 through 3 for Open Postcode Geo. The alternate Code-Point input uses PQI 10 and 20. Never infer a dwelling from a unit. Unmatched premise text has no influence on the point. Even contradictory locality text can produce the unit's point. Postal evidence alone cannot establish a street, a council for a premise or a door. No verified ranges are available for interpolation.
 
 Normalize Unicode width, case and postcode whitespace. Require a single terminal unit with optional country suffix. Reject common non-physical routing forms. A missing code yields no result. Do not silently substitute a nearby spelling. Consult [research](RESEARCH.md) for address types outside this baseline.
 

@@ -33,3 +33,9 @@ These are code observations. No comparator was run. Keep comparator data, caches
 |[libpostal](https://github.com/openvenues/libpostal/blob/25099c506612b34b23b1bfe286ca6321fcf06f35/src/address_parser.c) MIT|Sequence labelling and phrase handling. Parser only. Evaluate offline before considering added runtime cost.|
 
 Compare on identical inputs, including postcode deletion, with local services and no external address submission. Measure import footprint and peak resources on the target machine. No resource or accuracy estimates from these projects are treated as local measurements.
+
+## Source selection for the first build
+
+[Open Postcode Geo](https://www.getthedata.com/open-postcode-geo) redistributes ONS directory fields with postal components. Its ZIP includes a license file. Northern Ireland requires separate commercial rights. Restrict ingestion to the three named countries in Great Britain. The directory quality scale differs from Code-Point Open. Values 1 and 2 locate the building nearest the mean of matched addresses, with visual assessment for 2. Value 3 is approximate to 50 m. Lower quality, sector means and expired entries cannot support this lookup. Do not use the directory as independent truth for Code-Point Open or vice versa.
+
+The MIT [postcode](https://www.npmjs.com/package/postcode/v/5.1.0) library searches free text with a case-insensitive pattern. Its match function can extract multiple hits and accepts arbitrary final letters. Evaluate first-hit extraction separately from the decision to return a coordinate.

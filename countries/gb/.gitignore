@@ -4,3 +4,5 @@ public/
 src/sdb.generated.ts
 .venv/
 __pycache__/
+.sdb/
+src/snapshot.generated.ts
