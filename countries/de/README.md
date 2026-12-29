@@ -1,6 +1,6 @@
 # German geocoder (experimental)
 
-Standalone Worker. Postal locality lookup spans all 16 Länder. House numbers cover Berlin, Brandenburg, Baden-Württemberg, Lower Saxony, Rhineland-Palatinate, Mecklenburg-Western Pomerania, Saxony and Hamburg, plus Wesel and Frankfurt am Main. A response can be empty. The [benchmark](BENCHMARK.md) separates postal lookup, indexed spelling tests and independent positions.
+Standalone Worker. Postal locality lookup spans all 16 Länder. House numbers cover Berlin, Brandenburg, Baden-Württemberg, Lower Saxony, Rhineland-Palatinate, Mecklenburg-Western Pomerania, Saxony, Hamburg, North Rhine-Westphalia, Hesse and Thuringia. A response can be empty. The [benchmark](BENCHMARK.md) separates postal lookup, indexed spelling tests and independent positions.
 
 ## Build locally
 
@@ -21,7 +21,13 @@ node bench/local.mjs full
 
 The local workerd harness listens on 127.0.0.1:8799. It emulates R2 using range reads from public/full/data. The standalone entry is src/index.ts. Bind INDEX to an R2 bucket with data/ at its root. Use immutable builds and replace the binding with the matching Worker. Supply KEYS before exposing an authenticated service. No deployment is part of the build.
 
-The publisher URLs can change in place. Keep .cache/{DE,BE,BW,BB}.zip or provide the matching original files there. A hash mismatch stops the build. Check metadata, rights, schema, counts and region bounds before revising sources.json. Recreate affected projections when changing the transform. Never retry a blocked publisher. Use PANEL=area or PANEL=pilot on the build command for postal-only or postal plus Berlin. The build uses the same projections for every panel. Regenerate all panels when changing keys.
+The publisher URLs can change in place. Keep the locked .cache/<code>.zip or .csv inputs or provide the matching original files there. A hash mismatch stops the build. Check metadata, rights, schema, counts and region bounds before revising sources.json. Recreate affected projections when changing the transform. Never retry a blocked publisher. Use PANEL=area or PANEL=pilot on the build command for postal-only or postal plus Berlin. The build uses the same projections for every panel. Regenerate all panels when changing keys.
+
+### State snapshots
+
+The full panel has 16,774,934 eligible house points in 11 states. There is no house layer for Bavaria, Bremen, Saarland, Saxony-Anhalt or Schleswig-Holstein. See [measurements](BENCHMARK.md) for what was tested. Localities, building references and postal records differ in precision and coverage.
+
+On a cache miss for NW, scripts/project.py calls scripts/nrw.py. This keeps 452 JSON pages under .cache/nrw, along with receipts for the response timestamps and hashes. Cached pages can also be stored as <offset>.json.gz after verifying the original bytes. It creates a deterministic ZIP of selected columns in page order. Retain the ZIP for offline builds. A change in count, order or values can invalidate the lock. After HTTP 403 or 429 the collector writes a stop marker. Check publisher access before resuming. Never mix snapshots when revising the lock. For TH the projection resolves component identifiers after streaming the GML. Run the ingestion tests with `python -m unittest discover -s scripts`.
 
 ## HTTP
 
@@ -30,11 +36,11 @@ The publisher URLs can change in place. Keep .cache/{DE,BE,BW,BB}.zip or provide
 - GET /v1/reverse?latitude=52.52&longitude=13.4 returns nearby indexed points within 600 m. It cannot establish an administrative boundary.
 - GET /v1/autocomplete?input=Ber&limit=5 searches locality prefixes of at least two normalized characters.
 
-Supply limit (1–20, default 1) and include=codes to get state and available postal code. Enter a street, number, comma, optional five-digit postal code and town. Use fallback=area on forward or in the batch body only if a postal locality point is useful when the number fails. Even an exact postal lookup may be kilometres from the site. The BW source has no postal codes. For such points an input code must support the state, but the code itself remains unverified. Without a code, even a matching street and number may be in another state. With area fallback, a unique postal entry can return match_level=postal_code and locality_matched=false. Ambiguous cross-state localities after a failed street search can return alternatives with no selected result. The service does not match people, units or PO boxes. Check ambiguous and candidate_count before accepting the first result.
+Supply limit (1–20, default 1) and include=codes to get state and available postal code. Enter a street, number, comma, optional five-digit postal code and town. Use fallback=area on forward or in the batch body only if a postal locality point is useful when the number fails. Even an exact postal lookup may be kilometres from the site. BW, NW, HE, TH, NI, RP and MV lack point-level postal codes. For such points an input code must support the state, but the code itself remains unverified. Without a code, even a matching street and number may be in another state. With area fallback, a unique postal entry can return match_level=postal_code and locality_matched=false. Ambiguous cross-state localities after a failed street search can return alternatives with no selected result. The service does not match people, units or PO boxes. Check ambiguous and candidate_count before accepting the first result.
 
 ## Source notices
 
-Keep the attribution and URI in each result. Modified projections use WGS84. [Release lock](sources.json) gives archive hashes and original member names. A source_id ends in the cadastral OID or the 1-based postal file row.
+Keep the attribution and URI in each result. Modified projections use WGS84. [Release lock](sources.json) gives archive hashes and original member names. A source_id combines a region with an upstream ID or a version-specific row number.
 
 - GeoNames, https://www.geonames.org/ — [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Only rated postal records assigned to a state.
 - Geoportal Berlin / Hauskoordinaten Berlin — [DL-DE Zero 2.0](https://www.govdata.de/dl-de/zero-2-0).
@@ -43,12 +49,13 @@ Keep the attribution and URI in each result. Modified projections use WGS84. [Re
 
 Additional attribution for the regional releases is recorded in [sources.json](sources.json). The coordinates are transformed, filtered and indexed. Keep the original URI, attribution and indication of changes with redistributed results.
 
-- Stadt Wesel, Adressverzeichnis, DL-DE Zero 2.0.
-- Stadtvermessungsamt Frankfurt am Main, dl-de/by-2-0, Daten geändert.
+- Geobasis NRW, Gebäudereferenzen NW, DL-DE Zero 2.0, Daten geändert.
+- Hessische Verwaltung für Bodenmanagement und Geoinformation, DL-DE Zero 2.0, Daten geändert.
+- © GDI-Th, CC BY 4.0, Daten geändert.
 - Quelle: Auszug aus den Geodaten des Landesamtes für Geoinformation und Landesvermessung Niedersachsen, ©2026, CC BY 4.0, Daten geändert. OpenAddresses.
 - ©GeoBasis-DE / LVermGeoRP 2026, dl-de/by-2-0, www.lvermgeo.rlp.de [Daten bearbeitet].
 - GeoSN, dl-de/by-2-0, Daten geändert.
 - Freie und Hansestadt Hamburg, Landesbetrieb Geoinformation und Vermessung (LGV), dl-de/by-2-0, Daten geändert.
 - ©GeoBasis-DE/MV/CC BY 4.0 (Quelle verändert). OpenAddresses.
 
-The extra address_point level indicates an official point without a confirmed position inside a building. NI uses representative points of building geometries. In MV, a cadastral district can be returned with no verified municipality. NW, NI and MV extracts without a persistent identifier use the one-based data row in the pinned source version. Check state_ambiguous on no-code inputs. A single indexed street can still have a namesake elsewhere.
+The extra address_point level indicates an official point without a confirmed position inside a building. NI uses representative points of building geometries. In MV, a cadastral district can be returned with no verified municipality. NI and MV extracts without a persistent identifier use the one-based data row in the pinned source version. Check state_ambiguous on no-code inputs. A single indexed street can still have a namesake elsewhere.

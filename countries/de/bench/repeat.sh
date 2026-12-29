@@ -36,3 +36,6 @@ done
 if [ "${LOCAL_NOMINATIM:-}" = 1 ]; then
     COMPARE=nominatim "$tsx" bench/score.ts sl-confirm nozip > "$output/sl-confirm-nominatim-nozip.json"
 fi
+for sample in dev check bb; do
+    "$tsx" bench/score.ts "$sample" plain 500 > "$output/$sample-control.json"
+done

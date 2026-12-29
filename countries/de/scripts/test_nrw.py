@@ -1,6 +1,7 @@
 """Test page validation and reproducibility without contacting the publisher."""
 
 import csv
+import gzip
 import io
 import json
 import tempfile
@@ -49,6 +50,9 @@ class NRWTest(unittest.TestCase):
         path = self.root / "test.zip"
         nrw.collect(path)
         before = path.read_bytes()
+        first = self.root / "0000000.json"
+        first.with_suffix(".json.gz").write_bytes(gzip.compress(first.read_bytes()))
+        first.unlink()
         self.page(2, ["third"], stamp="b")
         nrw.collect(path)
         self.assertEqual(before, path.read_bytes())

@@ -1,6 +1,7 @@
 """Fetch NRW building references and freeze the ordered features without response timestamps."""
 
 import csv
+import gzip
 import hashlib
 import io
 import json
@@ -23,7 +24,12 @@ def pages():
         for offset in range(0, EXPECTED, LIMIT):
             path = ROOT / f"{offset:07d}.json"
             url = BASE + f"?f=json&limit={LIMIT}&offset={offset}"
-            if not path.exists():
+            compressed = path.with_suffix(".json.gz")
+            if path.exists():
+                raw = path.read_bytes()
+            elif compressed.exists():
+                raw = gzip.decompress(compressed.read_bytes())
+            else:
                 if (ROOT / "stop").exists() or shutil.disk_usage(
                     ROOT
                 ).free < 8_000_000_000:
@@ -35,15 +41,13 @@ def pages():
                 if response.status_code != 200:
                     raise RuntimeError(f"HTTP {response.status_code} at {offset}")
                 raw = response.content
-            else:
-                raw = path.read_bytes()
             data = json.loads(raw)
             n = len(data["features"])
             if data["numberMatched"] != EXPECTED or n != min(LIMIT, EXPECTED - offset):
                 raise ValueError("The NRW release or page size changed")
             if len({x["id"] for x in data["features"]}) != n:
                 raise ValueError("Repeated feature ID in NRW page")
-            if not path.exists():
+            if not path.exists() and not compressed.exists():
                 tmp = path.with_suffix(".part")
                 tmp.write_bytes(raw)
                 tmp.replace(path)
