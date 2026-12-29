@@ -103,3 +103,31 @@ The same workerd scoring command on facilities-dev-population (500) returned 327
 ### Ambiguity audit
 
 On the frozen San Francisco check panel, `node_modules/.bin/tsx bench/ambiguity.ts .cache/bay-check.json .cache/bay-new-check` requested up to 20 candidates per input and verified that every top error was unchanged. Thirteen rows carried the ambiguity flag. All 12 errors over 1 km were flagged, and for all 12 a different candidate was within 100 m. One flagged top result was already close. This post hoc diagnostic does not select a winner. A client routing these 13 rows to review would have 2,952 unflagged answers with 2,935 within 100 m, plus 35 misses. Do not assume the absence of a flag guarantees the correct location elsewhere. The primary table retains all first results.
+
+## Regional follow-up on 2026-12-29 JST
+
+The previous sections describe the earlier fixed 26 m offset. See [the current rules](DESIGN.md#regional-checks-and-ranking). The new rural sample uses the same SEMCOG source and notice as above. We sampled 24,000 distinct IDs with seed 2026122909 and applied the same one-unit building checks. We excluded prior IDs and addresses and required the representative point to be inside exactly one rural block (UR20=R, Census 2025 Michigan TABBLOCK20). The first 20 batches of 500 IDs yielded 780 development cases. The remaining 28 yielded 1,186 reserved cases. These represent southeastern Michigan only.
+
+Local SDB forward scoring compared d6fbd96 with 71568ec. The prior urban and mixed panels are repeated regression checks. The two Florida rows use the same properties. Near counts include unanswered inputs in the denominator. Far counts and median errors use answered inputs. Place counts require a unique reference place. See the paired CSV for gains and losses.
+
+| Panel | Inputs | Responses | Within 100 m before → after | Median m | Over 1 km before → after | Place |
+|---|---:|---:|---:|---:|---:|---:|
+| Rural Michigan | 1186 | 1128 | 716 → 729 | 63 | 11 → 11 | 73/73 |
+| Miami-Dade without ZIP | 3975 | 3573 | 1810 → 3486 | 23 | 0 → 0 | 3169/3507 |
+| San Francisco | 3000 | 2965 | 2936 → 2948 | 11 | 12 → 0 | 2965/3000 |
+| Miami-Dade with ZIP | 3975 | 3942 | 3837 → 3834 | 23 | 0 → 0 | 3475/3507 |
+| Southeast Michigan | 2963 | 2900 | 2587 → 2589 | 30 | 6 → 6 | 1886/1906 |
+
+On rural development inputs 52 had no result and 261 were farther than 100 m. One of those had a near alternative. Among the rest, 103 had a selected road side farther than 137 m, beyond the reach of a 37 m perpendicular correction. The other 157 had a side close enough in principle. This does not establish where the number belongs along that line. In the Florida development panel without ZIP one new response missed by over 1 km. Keep ZIP information when available.
+
+Run with authorized local panels and the appropriate catalog for each revision. Use the same direct scoring harness for both revisions. Keep individual files under .cache. The harness calls the resolver without HTTP and does not measure service latency.
+
+```sh
+# Run old on the earlier revision and final on the updated revision.
+node_modules/.bin/tsx bench/direct.ts old check rural nozip bay county lakes
+node_modules/.bin/tsx bench/direct.ts final check rural nozip bay county lakes
+python bench/regional_report.py check rural nozip bay county lakes
+node_modules/.bin/tsx bench/direct.ts v1 dev rural
+python bench/rural_errors.py
+python bench/road_errors.py --rural
+```

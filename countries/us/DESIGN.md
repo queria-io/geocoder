@@ -57,3 +57,13 @@ A street-only point requires all vertices within 500 m of the selected midpoint,
 ## Residential lookup
 
 A civic street variant exchanges an ordinal or short terminal suffix while retaining direction and the street's numeric identity. Look up these keys alongside the literal keys using the same SDB indexes. For a variant, require a locality or ZIP hint. Give its otherwise equivalent result a one-point penalty. Evidence identifies this route as `civic_variant`. The returned position for a parity-specific range uses the signed perpendicular offset estimated in [RESIDENTIAL.md](RESIDENTIAL.md). The position remains interpolated. Street midpoints and intersections stay on the road. Direct points retain their source coordinates.
+
+### Regional checks and ranking
+
+The US catalog includes Census Gazetteer county subdivisions. A subdivision that is the only one in its county, has an active or consolidated government status and a recognized municipal suffix can corroborate a range using its county GEOID. This allows a borough name even when the containing Census place has a different name. The subdivision never supplies coordinates. Rebuild the US catalog before updating the Worker.
+
+With a state and no ZIP, a generic unincorporated label supplies no unique locality. Require just one compatible range across retrieved roads, no competing address points and a polygon in the same state outside incorporated places. The SDB catalog stores 2025 Census designated place identifiers by state under D:state, fetched with the initial locality read. A missing road elsewhere can still cause false uniqueness. The strategy is exposed as `unincorporated_unique_range` or `county_subdivision` where applicable.
+
+For tied ranges count the ends where a different segment of the same normalized street, state, number prefix and parity continues the sequence at the same vertex. Prefer more such ends, then a narrower interval, preserving the ambiguity flag. A containing place can still break a tie. This rule handles overly broad source intervals without deleting possible alternatives.
+
+For parity-specific sides we use the median signed rooftop distance in doubling length bands starting at 100 m. Doubling separates block-scale streets and long roads while retaining observations at the sparse end. Run `python bench/setback.py --length` on the indexed projections. A deterministic 1/32 sample excluded the four evaluation states and yielded 1,885, 3,404, 3,557, 1,512 and 319 unique rooftop matches. Rounded offsets were 23, 25, 26, 30 and 37 m. The interpolation still assumes uniform numbering along a segment.

@@ -6,6 +6,7 @@ import type { store } from "./store";
 export type Read = ReturnType<typeof store>;
 export type Row = {
   kind: string;
+  placeIds?: string[];
   id: string;
   st?: string;
   region: string;
@@ -119,6 +120,8 @@ export async function forward(
   const areaKeys = [
     ...new Set([q.city, ...q.ways.map((w) => w.city)].filter(Boolean).map((x) => "C:" + x)),
   ];
+  const unincorporated = q.st && !q.zip && /^UNINCORPORATED(?: COUNTY)?$/.test(q.city);
+  if (unincorporated) areaKeys.push("D:" + q.st);
   if (q.zip) areaKeys.push("Z:" + q.zip);
   // A named street with a postal hint can still identify a road without a number.
   if (!q.postal && !q.house && q.zip && q.line && q.line !== q.city)
@@ -169,7 +172,6 @@ export async function forward(
   const alternatives: Row[] = [];
   const scored: { r: Row; score: number }[] = [];
   const verify: { r: Row; city: string; score: number }[] = [];
-  const unincorporated = q.st && !q.zip && /^UNINCORPORATED(?: COUNTY)?$/.test(q.city);
   const rank = (rows: Row[], penalty?: Map<string, number>, house = q.house) => {
     for (const r of rows) {
       const point = r.kind === "address";
@@ -247,8 +249,9 @@ export async function forward(
         unincorporated &&
         area.state === q.st &&
         (!area.place ||
-          (area.codes?.place_geoid &&
-            (await read("US", ["D:" + area.codes.place_geoid])).some((x) => x.kind === "cdp")))
+          areas.some(
+            (x) => x.kind === "cdp" && x.placeIds?.includes(area.codes?.place_geoid ?? ""),
+          ))
       ) {
         r.strategy = "unincorporated_unique_range";
         scored.push({ r, score });

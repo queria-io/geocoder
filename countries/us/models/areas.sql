@@ -19,5 +19,5 @@ from (
 )
 where FUNCSTAT in ('A','B','C','G') and regexp_matches(NAME,' (borough|township|town|city|municipality)$')
 union all
-select 'D:'||GEOID, to_json({kind:'cdp',id:GEOID})::varchar
-from read_csv('.cache/gaz.txt',delim='|',all_varchar=true) where LSAD='57'
+select 'D:'||USPS, to_json({kind:'cdp',placeIds:list(GEOID order by GEOID)})::varchar
+from read_csv('.cache/gaz.txt',delim='|',all_varchar=true) where LSAD='57' group by USPS

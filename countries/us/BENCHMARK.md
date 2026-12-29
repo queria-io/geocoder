@@ -212,3 +212,17 @@ On 2026-12-29 JST, 20,154 eligible sites remained. The 3,000 sampled sites repre
 ### Local cost after the second pass
 
 Repeated the local profile command above three times on 2026-12-29 JST after scoring finished. Each run included a cold request, 20 singles and a 25-address batch with a 100 ms delay per read. Cold times were 474, 531 and 499 ms. Single medians were 328.5, 330.5 and 352 ms. Mean transfers were 10.8 reads and 250,554 bytes per single. Batch workerd process CPU was 660, 590 and 630 ms. All 66 responses returned HTTP 200. The maximum sampled JS heap was 44,967,664 bytes. The separate local process high-water mark reached 194,688 KiB. Neither value establishes compliance with an isolate memory limit. No remote load test was run.
+
+### Regional evaluation and catalog layout, December 29, 2026 JST
+
+See [residential results](RESIDENTIAL.md#regional-follow-up-on-2026-12-29-jst) and [paired counts](bench/results/2026-12-29-regional.csv). On the existing facility development panels, the population sample (500) retained 136 within 100 m and the pattern sample (498) went from 116 to 117. The population median fell from 121 to 118 m. Run `bench/score.ts` against facilities-dev-population.json and facilities-dev-balanced.json with local workerd.
+
+Local Linux workerd with 100 ms per read, one cold call, 20 singles and one batch of 25 per version, using `PROFILE=.cache/nozip-dev.json ONCE=1 node bench/local.mjs us 100`. All 66 requests returned HTTP 200. These single runs do not establish production performance or isolate memory use.
+
+|Catalog|Cold ms|Single median ms|Mean reads|Mean bytes|Batch process CPU ms|Peak sampled JS heap bytes|
+|---|---:|---:|---:|---:|---:|---:|
+|Previous|897|222.5|5.7|208969|450|11264396|
+|Separate place check|382|326.5|5.65|167628|550|11304564|
+|State CDP list|371|225.5|6.0|187354|480|12863124|
+
+The last two versions returned identical local score files for all 3,975 no-ZIP checks including candidate IDs, coordinates and ordering. The new US catalog was 1,471,086 bytes. Run `python scripts/inputs.py`, `python scripts/prepare.py` and `python scripts/national.py US` on a complete snapshot before switching versions.

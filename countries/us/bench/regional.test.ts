@@ -39,7 +39,7 @@ test("a subdivision name must agree with the source county and state", async () 
 test("a generic unincorporated label requires a unique range and a compatible polygon", async () => {
   const lookup = (roads: Row[], place?: string, cdp = false) =>
     forward(
-      reader(roads, cdp ? [{ kind: "cdp", key: "D:fixture" }] : []),
+      reader(roads, cdp ? [{ kind: "cdp", key: "D:NY", placeIds: ["fixture"] }] : []),
       "10 … ST, Unincorporated County, NY",
       true,
       1,
