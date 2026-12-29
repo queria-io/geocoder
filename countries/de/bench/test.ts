@@ -64,3 +64,16 @@ test("nearest and prefix", async () => {
     400,
   );
 });
+test("strict precision and rejection of unknown parameters", async () => {
+  const missing = "○○straße 23, 10115 Berlin";
+  const endpoint = "forward?address=" + encodeURIComponent(missing);
+  assert.equal((await get(endpoint)).results.length, 0);
+  assert.equal(
+    (await get(endpoint + "&fallback=area")).results[0].match_level,
+    "postal_locality",
+  );
+  assert.equal(
+    (await direct("http://local/v1/forward?address=Berlin&extra=1", {})).status,
+    400,
+  );
+});

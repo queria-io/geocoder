@@ -66,6 +66,7 @@ function store(req) {
 }
 const mf = new Miniflare(
   convertV4MiniflareOptions({
+    inspectorPort: process.env.HEAP ? 0 : undefined,
     host: "127.0.0.1",
     port: 8799,
     workers: [
@@ -108,6 +109,33 @@ if (+runs) {
       ((+r[13] + +r[14]) * 1000) / Number(execFileSync("getconf", ["CLK_TCK"]))
     );
   }
+  let ws, heap;
+  if (process.env.HEAP) {
+    const url = await mf.getInspectorURL();
+    url.protocol = "http:";
+    const targets = await (await fetch(new URL("/json/list", url))).json();
+    const target =
+      targets.find((t) => t.title.includes("local")) ?? targets.at(-1);
+    ws = new WebSocket(target.webSocketDebuggerUrl);
+    await new Promise((ok, fail) => {
+      ws.onopen = ok;
+      ws.onerror = fail;
+    });
+    let id = 0;
+    heap = () =>
+      new Promise((ok, fail) => {
+        ws.onmessage = (e) => {
+          const msg = JSON.parse(e.data);
+          if (msg.id !== id) return;
+          if (!msg.result) return fail(Error("Heap unavailable"));
+          const { usedSize, backingStorageSize } = msg.result;
+          ok({ usedSize, backingStorageSize });
+        };
+        ws.send(JSON.stringify({ method: "Runtime.getHeapUsage", id: ++id }));
+      });
+  }
+  const heapSamples = [],
+    requests = [];
   const sample = jp
     ? []
     : JSON.parse(readFileSync(".cache/dev.json")).map(
@@ -118,6 +146,8 @@ if (+runs) {
     times = [];
   let failed = 0;
   for (let i = 0; i < +runs; i++) {
+    const prev = reads,
+      volume = bytes;
     const t = performance.now();
     const r = batch
       ? await mf.dispatchFetch("http://localhost/v1/forward/batch", {
@@ -134,6 +164,8 @@ if (+runs) {
     const body = await r.json();
     if (!r.ok || (jp ? body.n !== 2 : !body.results?.length)) failed++;
     times.push(performance.now() - t);
+    requests.push([reads - prev, bytes - volume]);
+    if (heap) heapSamples.push(await heap());
   }
   console.log(
     JSON.stringify({
@@ -148,7 +180,10 @@ if (+runs) {
         /VmHWM:\s+(\d+)/,
       )[1],
       times,
+      requests,
+      heapSamples,
     }),
   );
+  ws?.close();
   await mf.dispose();
 }

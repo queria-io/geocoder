@@ -7,7 +7,7 @@ select norm(locality) city, plz, cell(lat,lon) grid,
  json_array(state, source_row::varchar, locality, plz, lat, lon)::varchar v
 from '.cache/DE.parquet' where state is not null;
 create view homes as
-select 'h:'||norm(municipality)||':'||regexp_replace(norm(street),'str$','strasse') street_key,
+select 'h:'||norm(municipality)||':'||regexp_replace(norm(street),'str$','strasse')||':'||lower(replace(house||coalesce(suffix,''),' ','')) street_key,
  cell(round(lat,6),round(lon,6)) grid,
  json_array(state,oid,municipality,plz,round(lat,6),round(lon,6),street,house||coalesce(suffix,''),quality)::varchar v
 from read_parquet(['.cache/BE.parquet','.cache/BW.parquet'])

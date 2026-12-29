@@ -151,7 +151,9 @@ function engine(env: Env, p: Record<string, unknown>) {
       const q = parse(address);
       if (!q) return result([]);
       if (q.street && q.city) {
-        const points = (await read(["h:" + q.city + ":" + q.street])).filter(
+        const points = (
+          await read(["h:" + q.city + ":" + q.street + ":" + q.number])
+        ).filter(
           (x) =>
             x[7]?.replace(/\s/g, "").toLowerCase() === q.number &&
             (!q.zip || !x[3] || x[3] === q.zip),
