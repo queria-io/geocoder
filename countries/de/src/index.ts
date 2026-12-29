@@ -159,13 +159,20 @@ function engine(env: Env, p: Record<string, unknown>) {
       const q = parse(address);
       if (!q) return result([]);
       if (q.street && q.city) {
-        const points = (
+        let points = (
           await read(["h:" + q.city + ":" + q.street + ":" + q.number])
         ).filter(
           (x) =>
             x[7]?.replace(/\s/g, "").toLowerCase() === q.number &&
             (!q.zip || !x[3] || x[3] === q.zip),
         );
+        if (q.zip && points.some((x) => !x[3])) {
+          // A candidate without a postal code needs independent state support.
+          const areas = await byPlace("p:" + q.zip);
+          points = points.filter(
+            (x) => x[3] === q.zip || areas.some((a) => a[0] === x[0]),
+          );
+        }
         if (points.length)
           return result(
             points.sort(
@@ -178,12 +185,38 @@ function engine(env: Env, p: Record<string, unknown>) {
       if (q.hasLine && p.fallback !== "area") return result([]);
       const places = await byPlace(q.zip ? "p:" + q.zip : "c:" + q.city);
       const exact = places.filter((x) => !q.city || norm(x[2]) === q.city);
+      if (q.hasLine && !q.zip && new Set(exact.map((x) => x[0])).size > 1) {
+        // Do not assign an arbitrary state to a failed street search.
+        const alternatives = result(exact);
+        return {
+          ...alternatives,
+          alternatives: alternatives.results,
+          results: [],
+        };
+      }
       if (exact.length || !q.zip) return result(exact);
       // A postal code constrains the scope of the St. / Sankt expansion.
       const expand = (s: string) => s.replace(/^sankt/, "st");
-      return result(
-        places.filter((x) => expand(norm(x[2])) === expand(q.city)),
+      const variants = places.filter(
+        (x) => expand(norm(x[2])) === expand(q.city),
       );
+      if (
+        !variants.length &&
+        q.hasLine &&
+        p.fallback === "area" &&
+        places.length === 1
+      ) {
+        const coarse = result(places);
+        return {
+          ...coarse,
+          locality_matched: false,
+          results: coarse.results.map((r) => ({
+            ...r,
+            match_level: "postal_code",
+          })),
+        };
+      }
+      return result(variants);
     },
     async reverse(y: number, x: number) {
       const d = [-1, 0, 1];

@@ -77,3 +77,22 @@ test("strict precision and rejection of unknown parameters", async () => {
     400,
   );
 });
+test("cross-state postal conflicts cannot return a number", async () => {
+  const zip = "10115";
+  const sample = JSON.parse(
+    (await import("node:fs")).readFileSync(".cache/dev.json", "utf8"),
+  )[0];
+  const line =
+    sample.street +
+    " " +
+    sample.number +
+    ", " +
+    zip +
+    " " +
+    sample.municipality;
+  const q = "forward?address=" + encodeURIComponent(line);
+  assert.equal((await get(q)).results.length, 0);
+  const area = await get(q + "&fallback=area");
+  assert.equal(area.results[0]?.match_level, "postal_code");
+  assert.equal(area.locality_matched, false);
+});

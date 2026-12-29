@@ -13,6 +13,7 @@ python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 bash scripts/build.sh
+python bench/sample.py
 node_modules/.bin/tsx --test bench/test.ts
 node bench/local.mjs full
 ```
