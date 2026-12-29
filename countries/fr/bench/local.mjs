@@ -1,14 +1,6 @@
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import { build } from "esbuild";
-import {
-  readFileSync,
-  statSync,
-  openSync,
-  readSync,
-  closeSync,
-  readdirSync,
-  existsSync,
-} from "node:fs";
+import { readFileSync, statSync, openSync, readSync, closeSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -37,6 +29,8 @@ export default {fetch(req,env,ctx){
   format: "esm",
   write: false,
 });
+let active = 0,
+  waves = 0;
 let reads = 0,
   bytes = 0;
 const mf = new Miniflare(
@@ -91,7 +85,9 @@ const mf = new Miniflare(
             }
             reads++;
             bytes += buf.length;
+            if (active++ === 0) waves++;
             await delay(lag);
+            active--;
             return new Response(buf);
           },
         },
@@ -155,7 +151,7 @@ if (process.env.PROFILE) {
   if (!Number.isInteger(n) || n < 1 || n > inputs.length || inputs.length < 25)
     throw Error("Invalid profile sample");
   for (let i = 0; i < n + 2; i++) {
-    reads = bytes = 0;
+    reads = bytes = waves = 0;
     const start = performance.now();
     const batch = i === n + 1;
     const before = counters();
@@ -178,6 +174,7 @@ if (process.env.PROFILE) {
       i,
       ms: Math.round(performance.now() - start),
       status: res.status,
+      waves,
       reads,
       bytes,
       ...(await heap()),
@@ -189,9 +186,27 @@ if (process.env.PROFILE) {
   ws.close();
   await mf.dispose();
 } else {
-  const res = await mf.dispatchFetch(
-    "http://localhost/v1/forward?address=1%20Place%20de%20la%20Concorde%2075008%20Paris",
-  );
-  console.log(res.status, reads, bytes, (await res.json()).results?.length);
-  await mf.dispose();
+  try {
+    const query = encodeURIComponent("1 Place de la Concorde 75008 Paris");
+    for (const [route, status] of [
+      ["/forward?address=" + query + "&include=codes", 200],
+      ["/forward/batch?address=" + query + "&address=" + query, 200],
+      ["/reverse?latitude=48.8655&longitude=2.3211", 200],
+      ["/autocomplete?address=place%20de%20la%20con%2075008", 200],
+      ["/forward", 400],
+      ["/reverse?latitude=91&longitude=0", 400],
+      ["/forward?address=x&limit=0", 400],
+    ]) {
+      const response = await mf.dispatchFetch("http://localhost/v1" + route);
+      const body = await response.json();
+      console.log(route.split("?")[0], response.status, body.results?.length);
+      if (
+        response.status !== status ||
+        (status === 200 && !body.results?.length)
+      )
+        throw Error("Route check failed");
+    }
+  } finally {
+    await mf.dispose();
+  }
 }

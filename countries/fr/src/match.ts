@@ -1,3 +1,4 @@
+import { distanceM } from "../../../worker/src/nearby";
 import { createClient } from "static-db-builder/client";
 import { search } from "./sdb.generated";
 export type Bucket = {
@@ -269,4 +270,84 @@ async function retry(
       Number(b.match_level === "address") - Number(a.match_level === "address"),
   );
   return { results: hits.slice(0, limit), ambiguous: hits.length > 1 };
+}
+
+export async function reverse(
+  read: Read,
+  ways: Read,
+  lat: number,
+  lon: number,
+  codes: boolean,
+  limit: number,
+) {
+  const keys = [];
+  for (let y = -1; y <= 1; y++)
+    for (let x = -1; x <= 1; x++)
+      keys.push(
+        "g/" + (Math.floor(lat * 200) + y) + "/" + (Math.floor(lon * 200) + x),
+      );
+  const hits = [];
+  for (const { value } of await read(keys))
+    for (const [a, b, z, street, dep, row] of value) {
+      const distance = distanceM(lat, lon, +a, +b);
+      if (distance <= 250)
+        hits.push({ distance, key: "s/" + z + "/" + norm(street), dep, row });
+    }
+  hits.sort(
+    (a, b) =>
+      a.distance - b.distance || a.dep.localeCompare(b.dep) || +a.row - +b.row,
+  );
+  const best = hits.slice(0, limit);
+  const candidates = await ways(best.map((x) => x.key));
+  const results = best.map(({ key, distance, dep, row }) => {
+    for (const candidate of candidates) {
+      if (candidate.key !== key || candidate.value.dep !== dep) continue;
+      const street: Street = candidate.value;
+      const point = street.pts.find((p) => p[4] === row);
+      if (point) return { ...result(street, point, codes), distance };
+    }
+    throw Error("Inconsistent address indexes");
+  });
+  return {
+    results,
+    ambiguous: hits.length > 1 && hits[0].distance === hits[1].distance,
+  };
+}
+export async function suggest(
+  read: Read,
+  input: string,
+  codes: boolean,
+  limit: number,
+) {
+  const q = parse(input);
+  if (!q?.zip || !q.way) return { results: [], ambiguous: false };
+  const prefix = expand(q.way);
+  const results = [];
+  for (const { value } of await read(["p/" + q.zip])) {
+    const [street, c, town, dep, stamp, a, b, afnor, old] = value;
+    if (q.city && ![town, old].some((v) => v && norm(v).startsWith(q.city)))
+      continue;
+    if (![street, afnor].some((v) => v && norm(v).startsWith(prefix))) continue;
+    results.push(
+      result(
+        {
+          z: q.zip,
+          c,
+          town,
+          street,
+          dep,
+          stamp,
+          old,
+          delivery: null,
+          pts: [["", a, b]],
+        },
+        undefined,
+        codes,
+      ),
+    );
+  }
+  results.sort((a, b) =>
+    a.formatted_address.localeCompare(b.formatted_address),
+  );
+  return { results: results.slice(0, limit), ambiguous: results.length > 1 };
 }
