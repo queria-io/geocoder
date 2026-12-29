@@ -239,3 +239,28 @@ On 2026-12-29 JST, ran `PROFILE=.cache/county-dev.json ONCE=1 node bench/local.m
 All 44 local workerd requests returned HTTP 200. Each run includes one cold call, 20 singles and one batch of 25 addresses. The 100 ms delay applies to each read. Parallel reads explain why removing two reads does not save 200 ms. The timing sample is too small to establish a production speedup or a CPU budget.
 
 Ran `node_modules/.bin/tsx bench/direct.ts compact check county lakes rural program bay apt borough nozip` on the same date. Comparing each `.cache/<panel>-check-compact` with the saved `.cache/<panel>-check-final` using `cmp` found identical outputs across 24,739 inputs, including candidate order, IDs, coordinates, strategies and ambiguity. Some panels use different forms of the same address. This is a regression check on existing data.
+
+### Rural dwelling pilot, 2026-12-29 JST
+
+Kept the normal SDB as the baseline. Built a separate Michigan snapshot using the README command with 213,160 rural dwelling locations grouped on 35,349 road sides in seven counties. Froze the method at d2d0d27 before drawing a fresh sample of 12,000 SEMCOG building IDs excluding previous draws. After filtering, 1,006 previously unused rural single-family buildings with a street number and ZIP remained. The target is the building centroid or an interior point. The index uses ORNL coordinates without address labels. The two publishers may share imagery. The sample covers the same region, so it cannot establish accuracy elsewhere.
+
+Copyright © 2024 SEMCOG. All Rights Reserved. Reproduction or Use Without Permission is Prohibited.
+
+|Panel|Inputs|Answers|Number|Correct place / eligible|Median m before → after|Within 100 m before → after|Over 1 km|Gained / lost within 100 m|
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+|Rural development|780|728|724|40/40|70 → 56|467 → 489|6|36 / 14|
+|Rural regression|1186|1128|1121|73/73|63 → 53|729 → 770|11|54 / 13|
+|Fresh rural|1006|953|950|75/75|67 → 58|612 → 645|9|42 / 9|
+|Earlier Michigan houses|2963|2900|2890|1886/1906|30 → 30|2589 → 2594|6|9 / 4|
+
+The fresh sample improved by 3.28 percentage points across all inputs. Of 953 answers, 580 were closer and 213 were farther away. No new errors over 1 km appeared. There were still 53 unanswered inputs. The adjustment happens after ranking, so it cannot resolve a missing road. The other six regression panels produced identical stored candidate files.
+
+With the private inputs in the ignored cache, run the following from this directory. Score medians use the lower middle observation among answers.
+
+```sh
+node_modules/.bin/tsx bench/direct.ts final check fresh
+RURAL_REGION=MI node_modules/.bin/tsx bench/direct.ts pilot check rural lakes program county bay apt borough nozip fresh
+BASE_TAG=final TRIAL_TAG=pilot python bench/regional_report.py check rural lakes fresh
+```
+
+For a single-state control with the same road inputs and no dwellings, use `HOLDOUT=trial bash scripts/index.sh MI` in a clean workspace. This keeps MI points and routes the output to the separate test directory. Use `HOLDOUT=MI` for the control reader and `RURAL_REGION=MI` for the pilot reader with `PROFILE=.cache/rural-dev.json ONCE=1 node bench/local.mjs us 100`. Single-state output grew from 43,313,906 to 48,585,311 bytes. In one local workerd run each, 20 warm singles averaged 1.5 reads in both builds, 30,893 → 33,931 bytes and median latency 127 → 143.5 ms. One batch of 25 read 720,491 → 796,709 bytes in 34 reads, with process CPU 490 → 350 ms. All 44 calls returned HTTP 200. These timings are noisy and do not establish production performance.

@@ -1,6 +1,6 @@
 """Paired scoring. Save only aggregates outside the ignored cache."""
 
-import csv, json, sys
+import csv, json, os, sys
 from statistics import median_low
 from sample import assign, root
 from collections import defaultdict
@@ -65,6 +65,8 @@ for p in panels:
         if split == "check"
         else ("base" if p in ("apt", "borough") else "v0", "v1")
     )
+    old = os.getenv("BASE_TAG", old)
+    new = os.getenv("TRIAL_TAG", new)
     original = load(f"{p}-{split}.json")
     a, b = [load(f"{p}-{split}-{v}") for v in [old, new]]
     groups = defaultdict(list)
