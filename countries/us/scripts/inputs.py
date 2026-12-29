@@ -7,6 +7,7 @@ gaz = base + "geo/docs/maps-data/data/gazetteer/2025_Gazetteer/2025_Gaz_"
 pop = base + "programs-surveys/popest/"
 sources = {
     "gaz.zip": gaz + "place_national.zip",
+    "subdivisions.zip": gaz + "cousubs_national.zip",
     "zcta.zip": gaz + "zcta_national.zip",
     "counties.zip": tiger + "COUNTY/tl_2026_us_county.zip",
     "prblock.zip": base + "geo/tiger/TIGER2025/TABBLOCK20/tl_2025_72_tabblock20.zip",

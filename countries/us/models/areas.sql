@@ -8,3 +8,16 @@ select 'C:'||upper(strip_accents(replace(city,'.',''))) k,
 union all
 select 'Z:'||GEOID,to_json({kind:'zcta',id:GEOID,lat:INTPTLAT::double,lng:INTPTLONG::double})::varchar
 from read_csv('.cache/zcta.txt',delim='|',all_varchar=true)
+union all
+-- A sole active subdivision spans its county. Use it to verify road sides,
+-- never as a place centroid or as a postal ZIP.
+select 'C:'||upper(strip_accents(replace(regexp_replace(NAME,' (borough|township|town|city|municipality)$',''),'.',''))),
+ to_json({kind:'subdivision',st:USPS,id:GEOID,geoid:left(GEOID,5)})::varchar
+from (
+ select * from read_csv('.cache/subdivisions.txt',delim='|',all_varchar=true)
+ qualify count(*) over(partition by left(GEOID,5))=1
+)
+where FUNCSTAT in ('A','B','C','G') and regexp_matches(NAME,' (borough|township|town|city|municipality)$')
+union all
+select 'D:'||GEOID, to_json({kind:'cdp',id:GEOID})::varchar
+from read_csv('.cache/gaz.txt',delim='|',all_varchar=true) where LSAD='57'

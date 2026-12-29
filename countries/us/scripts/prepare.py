@@ -13,7 +13,7 @@ with open(root / "states.csv", "w") as f:
     w = csv.writer(f)
     w.writerow(["state_code", "st"])
     w.writerows(codes.items())
-for name in ("gaz", "zcta"):
+for name in ("gaz", "zcta", "subdivisions"):
     with zipfile.ZipFile(root / (name + ".zip")) as z:
         (root / (name + ".txt")).write_bytes(z.read(z.namelist()[0]))
 if "--partition" in sys.argv:

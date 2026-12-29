@@ -1,5 +1,6 @@
 """Diagnostic lower bounds on development failures using indexed road geometry."""
 
+import sys
 import collections
 import json
 import math
@@ -18,6 +19,8 @@ areas = {
         ["26093", "26099", "26115", "26125", "26147", "26161", "26163"],
     ),
 }
+if "--rural" in sys.argv:
+    areas = {"rural": ("rural-dev-v1", areas["lakes"][1])}
 db = duckdb.connect(config={"memory_limit": "512MB", "threads": 1})
 
 # Loose latitude/longitude boxes are used only to avoid testing distant lines.
@@ -28,6 +31,9 @@ for panel, (label, counties) in areas.items():
     for x, y in zip(rows, results, strict=True):
         if x["id"] != y["id"]:
             raise ValueError("Sample order changed")
+        if "hits" in y:
+            y["answered"] = bool(y["hits"])
+            y["error"] = y["hits"][0]["error"] if y["hits"] else None
         if y["error"] is not None and y["error"] <= 100:
             continue
         match = re.match(r"^(\d+) ", x["address"])
@@ -76,7 +82,9 @@ for panel, (label, counties) in areas.items():
                                     for x, y in pts
                                 ]
                             )
-                            if local.distance(shapely.Point(0, 0)) > 126:
+                            if local.distance(shapely.Point(0, 0)) > (
+                                137 if panel == "rural" else 126
+                            ):
                                 continue
                             r[4] = True
                             if (

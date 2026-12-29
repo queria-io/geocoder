@@ -1,0 +1,82 @@
+// Run the same forward resolver against local SDB files without HTTP overhead.
+import {
+  readFileSync,
+  openSync,
+  readSync,
+  existsSync,
+  readdirSync,
+  closeSync,
+  writeFileSync,
+} from "node:fs";
+import { store, type Bucket } from "../src/store";
+import { openAreas, locate } from "../src/geography";
+import { forward } from "../src/forward";
+import { distanceM } from "../../../worker/src/nearby";
+const root = "public/sdb/";
+const bucket: Bucket = {
+  async get(path, options) {
+    const file =
+      process.env.CATALOG && path.startsWith("US/")
+        ? process.env.CATALOG + "/" + path
+        : root + path;
+    if (!existsSync(file)) return null;
+    return {
+      async arrayBuffer() {
+        if (!options) return new Uint8Array(readFileSync(file)).buffer;
+        const { offset, length } = options.range;
+        const bytes = new Uint8Array(length);
+        const fd = openSync(file, "r");
+        try {
+          if (readSync(fd, bytes, 0, length, offset) !== length) throw Error("Short read");
+        } finally {
+          closeSync(fd);
+        }
+        return bytes.buffer;
+      },
+    };
+  },
+};
+const [version, split, ...panels] = process.argv.slice(2);
+const db = await openAreas(bucket);
+for (const panel of panels) {
+  const regions = readdirSync(root).filter((r) => existsSync(root + r + "/data/manifest.json"));
+  const lookup = store(bucket, regions.join(","));
+  const read: typeof lookup = ["apt", "borough"].includes(panel)
+    ? (region, keys) =>
+        lookup(
+          region,
+          keys.filter((k) => !k.startsWith("P:")),
+        )
+    : lookup;
+  const out = [];
+  const rows = JSON.parse(readFileSync(".cache/" + panel + "-" + split + ".json", "utf8"));
+  for (const row of rows) {
+    const res = await forward(read, row.address, true, 20, (x, y) => locate(db, x, y));
+    if (
+      ["apt", "borough"].includes(panel) &&
+      res.results.some((r) => r.coordinates_level === "address")
+    )
+      throw Error("Point leakage");
+    const hits = res.results.map((r) => ({
+      lat: r.latitude,
+      lng: r.longitude,
+      error: distanceM(row.lat, row.lng, r.latitude, r.longitude),
+      id: r.evidence.id,
+      strategy: r.evidence.strategy,
+      level: r.coordinates_level,
+      number: r.match_level === "house_number",
+    }));
+    out.push({ id: row.id, pattern: row.pattern, hits, ambiguous: res.ambiguous });
+  }
+  writeFileSync(".cache/" + panel + "-" + split + "-" + version, JSON.stringify(out));
+  const errs = out.flatMap((r) => r.hits.slice(0, 1).map((h) => h.error)).sort((a, b) => a - b);
+  console.log(
+    panel,
+    rows.length,
+    errs.length,
+    errs.filter((x) => x <= 100).length,
+    errs.filter((x) => x > 1000).length,
+    Math.round(errs[Math.floor((errs.length - 1) / 2)]),
+    out.filter((r) => r.ambiguous).length,
+  );
+}

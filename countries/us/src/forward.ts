@@ -29,11 +29,16 @@ export type Row = {
   parity: string;
   line: [number, number][];
 };
-export function interpolate(row: Row, n: number, setback = 0) {
+export function interpolate(row: Row, n: number, setback: number | "roof" = 0) {
   const { a, b, line } = row;
   const t = a === b ? 0.5 : (n - a) / (b - a);
   const parts = line.slice(1).map(([x, y], i) => distanceM(line[i][1], line[i][0], y, x));
-  let d = t * parts.reduce((a, b) => a + b, 0);
+  const lengthM = parts.reduce((a, b) => a + b, 0);
+  // Rounded signed medians by road length from bench/setback.py --length.
+  if (setback === "roof")
+    setback =
+      lengthM < 100 ? 23 : lengthM < 200 ? 25 : lengthM < 400 ? 26 : lengthM < 800 ? 30 : 37;
+  let d = t * lengthM;
   for (const [i, length] of parts.entries()) {
     if (d <= length) {
       const [x, y] = line[i],
@@ -95,7 +100,10 @@ export async function forward(
   address: string,
   codes: boolean,
   limit: number,
-  areaAt?: (lat: number, lng: number) => Promise<{ state?: string; place?: string }>,
+  areaAt?: (
+    lat: number,
+    lng: number,
+  ) => Promise<{ state?: string; place?: string; codes?: { place_geoid?: string } }>,
   coarse = false,
 ) {
   const q = parse(address);
@@ -161,6 +169,7 @@ export async function forward(
   const alternatives: Row[] = [];
   const scored: { r: Row; score: number }[] = [];
   const verify: { r: Row; city: string; score: number }[] = [];
+  const unincorporated = q.st && !q.zip && /^UNINCORPORATED(?: COUNTY)?$/.test(q.city);
   const rank = (rows: Row[], penalty?: Map<string, number>, house = q.house) => {
     for (const r of rows) {
       const point = r.kind === "address";
@@ -191,8 +200,7 @@ export async function forward(
         )
           continue;
         if (r.prefix) r.strategy = "grid_range";
-        // Rounded median signed rooftop distance from bench/setback.py.
-        Object.assign(r, interpolate(r, n, 26), { house });
+        Object.assign(r, interpolate(r, n, "roof"), { house });
         if ((q.zip || way.city) && !byZip) {
           if (!areaAt || !way.city) continue;
           verify.push({ r, city: way.city, score: variant ? 7 : 8 });
@@ -216,7 +224,36 @@ export async function forward(
   // for every unrelated side if a stronger match already exists.
   if (areaAt && !scored.some((x) => x.score > 8)) {
     for (const { r, city, score } of verify) {
+      // A jurisdiction label by itself cannot disambiguate same-number roads.
+      if (unincorporated && (verify.length !== 1 || candidates.some((x) => x.kind === "address")))
+        continue;
+      if (
+        !q.zip &&
+        q.st &&
+        areas.some(
+          (x) =>
+            x.kind === "subdivision" &&
+            x.st === q.st &&
+            x.geoid === r.geoid &&
+            x.key === "C:" + city,
+        )
+      ) {
+        r.strategy = "county_subdivision";
+        scored.push({ r, score });
+        continue;
+      }
       const area = await areaAt(r.lat, r.lng);
+      if (
+        unincorporated &&
+        area.state === q.st &&
+        (!area.place ||
+          (area.codes?.place_geoid &&
+            (await read("US", ["D:" + area.codes.place_geoid])).some((x) => x.kind === "cdp")))
+      ) {
+        r.strategy = "unincorporated_unique_range";
+        scored.push({ r, score });
+        continue;
+      }
       if (area.place && clean(area.place) === city) {
         r.city = area.place;
         scored.push({ r, score });
@@ -251,6 +288,12 @@ export async function forward(
   }
   scored.sort((a, b) => b.score - a.score || a.r.id.localeCompare(b.r.id));
   const best = scored.filter((x) => x.score === scored[0].score).map((x) => x.r);
+  if (best.length > 1 && best.every((r) => r.kind === "range")) {
+    const support = new Map(best.map((r) => [r, continuity(r, candidates)]));
+    best.sort(
+      (a, b) => support.get(b)! - support.get(a)! || Math.abs(a.a - a.b) - Math.abs(b.a - b.b),
+    );
+  }
   // Only spend a polygon lookup on a tie. A postal name can differ
   // from the place name, so keep candidates even if there is no hit.
   if (areaAt && q.city && best.length > 1 && best.length <= 20) {
@@ -315,4 +358,26 @@ export async function forward(
     ambiguous: hits.length > 1,
     results: hits.slice(0, limit).map((r) => result(r, codes)),
   };
+}
+
+// Count connected ends where the same road continues the numbering sequence.
+export function continuity(r: Row, rows: Row[]) {
+  const step = r.parity === "O" || r.parity === "E" ? 2 : 1;
+  const ends = (x: Row) =>
+    [
+      [x.line[0], x.a],
+      [x.line.at(-1)!, x.b],
+    ] as const;
+  return ends(r).filter(([p, n]) =>
+    rows.some(
+      (x) =>
+        x.kind === "range" &&
+        x.id !== r.id &&
+        x.key === r.key &&
+        x.region === r.region &&
+        x.prefix === r.prefix &&
+        x.parity === r.parity &&
+        ends(x).some(([q, m]) => p[0] === q[0] && p[1] === q[1] && Math.abs(n - m) === step),
+    ),
+  ).length;
 }

@@ -1,0 +1,72 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { forward, continuity, type Read, type Row } from "../src/forward";
+function side(id: string, a = 2, b = 20, x = 0): Row {
+  return {
+    id,
+    kind: "range",
+    key: "R:… ST",
+    region: "NY",
+    geoid: "36047",
+    parity: "E",
+    street: "… ST",
+    a,
+    b,
+    lat: 0,
+    lng: x,
+    line: [
+      [x, 0],
+      [x + 1, 0],
+    ],
+  };
+}
+function reader(roads: Row[], catalog: Partial<Row>[] = []): Read {
+  return async (st, keys) => (st === "US" ? catalog : roads).filter((x) => keys.includes(x.key!));
+}
+test("a subdivision name must agree with the source county and state", async () => {
+  const lookup = (geoid: string, st = "NY") =>
+    forward(
+      reader([side("a")], [{ kind: "subdivision", st, geoid, key: "C:BROOKLYN" }]),
+      "10 … ST, Brooklyn, NY",
+      true,
+      1,
+      async () => ({ place: "New York" }),
+    );
+  assert.equal((await lookup("36047")).results[0].evidence.strategy, "county_subdivision");
+  assert.equal((await lookup("36081")).results.length, 0);
+  assert.equal((await lookup("36047", "CA")).results.length, 0);
+});
+test("a generic unincorporated label requires a unique range and a compatible polygon", async () => {
+  const lookup = (roads: Row[], place?: string, cdp = false) =>
+    forward(
+      reader(roads, cdp ? [{ kind: "cdp", key: "D:fixture" }] : []),
+      "10 … ST, Unincorporated County, NY",
+      true,
+      1,
+      async () => ({ state: "NY", place, codes: { place_geoid: "fixture" } }),
+    );
+  assert.equal((await lookup([side("a")])).results.length, 1);
+  assert.equal((await lookup([side("a")], "City")).results.length, 0);
+  assert.equal((await lookup([side("a")], "Village", true)).results.length, 1);
+  assert.equal((await lookup([side("a"), side("b")])).results.length, 0);
+});
+test("consecutive numbers on a shared end beat an arbitrary ID without suppressing the tie", async () => {
+  const winner = side("b", 2, 20),
+    next = side("c", 22, 30, 1),
+    other = side("a", 8, 12, 3);
+  assert.equal(continuity(winner, [next]), 1);
+  assert.equal(continuity(winner, [{ ...next, key: "R:… AVE" }]), 0);
+  assert.equal(continuity(winner, [{ ...next, a: 26 }]), 0);
+  const response = await forward(
+    reader([other, winner, next]),
+    "10 … ST, Brooklyn, NY",
+    false,
+    2,
+    async () => ({ place: "Brooklyn" }),
+  );
+  assert.equal(response.ambiguous, true);
+  assert.deepEqual(
+    response.results.map((r) => r.evidence.id),
+    ["b", "a"],
+  );
+});
