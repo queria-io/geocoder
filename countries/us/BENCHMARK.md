@@ -293,3 +293,35 @@ BASE_TAG=pilot TRIAL_TAG=parcels python bench/regional_report.py check oakval ru
 For 239 answered rural development inputs beyond 100 m before adding parcels, the selected road geometry passed within 100 m of the building in 114 cases. For nine others, a different segment with the same street name and ZIP ran within 100 m but conflicted with the number range or parity. In 112 cases there was no equally named segment that close in the indexed ranges. Four cases had no resolved side. This diagnostic uses exact source street names and approximate local distances. It cannot establish which driveway is correct. The county's [road layer](https://www.arcgis.com/home/item.html?id=807f4e145e1946af8f7b26af8a5cab31) supported both Oakland conflicts, and parcel centers recovered both without changing ranking.
 
 The other six regression panels (`program county bay apt borough nozip`, 20,590 inputs) had identical recorded candidate lists and scores. The Michigan pilot SDB grew from 48,585,311 to 69,657,225 bytes. With `PROFILE=.cache/rural-dev.json ONCE=1 RURAL_REGION=MI node bench/local.mjs us 100` and the two roots above, 20 warm singles averaged 1.50 → 2.65 reads and 33,931 → 50,013 bytes. Median latency rose from 132 to 149 ms. One batch of 25 used 34 → 62 reads, 796,709 → 1,188,374 bytes and 350 → 940 ms of process CPU. All 44 requests returned HTTP 200. These are local workerd observations with 100 ms delay per read. One batch is insufficient to estimate median CPU or establish compliance with the deployed memory limit.
+
+### Regional validation, 2026-12-30 JST
+
+Methods frozen at b124f0f. Keep these four experiments separate. These are paired first-result measurements on new check samples. The denominator for distance bands is all inputs. Median is the lower middle distance among answers. Place counts are over eligible references and show the trial only.
+
+|Sample|N|Answers|Number|Place|Median m|Within 100 m|Beyond 1 km|Gained / lost within 100 m|
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+|Southern houses, roads only|513|468 → 486|463 → 481|395/414|43 → 44|397 → 406|0 → 1|9 / 0|
+|Eastern multi-family, roads only|583|499 → 505|493 → 501|441/519|32 → 32|458 → 466|1 → 1|8 / 0|
+|Rural Michigan, ordinary → existing parcel and dwelling pilot|509|490 → 493|489 → 492|28/28|67 → 51|317 → 359|6 → 6|52 / 10|
+|Puerto Rico facilities, area fallback enabled|52|51 → 51|0 → 0|14/28|3,085 → 2,297|0 → 0|48 → 39|0 / 0|
+
+- Southern and eastern samples use [USA Structures](https://www.arcgis.com/home/item.html?id=0ec8512ad21e4bb987d7e848d14e7e24) imagery polygons, restricted to ORNL with an image ID and a valid footprint in its reported county. Derived interior points and occupancy subsets, Oak Ridge National Laboratory and FEMA Geospatial Response Office, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Sampling used at most 75 per split per county from the first 1,200 qualifying features by object ID. Labels can originate in NAD. Both readers mask point keys and exclude the mixed vocabulary. The second adds a Census-only vocabulary. This isolates the road experiment, not a gain over the default service. The default service returned 458/513 and 511/583 within 100 m respectively, a separate consistency check subject to label overlap. In Queens, 69/75 development inputs went unanswered. Missing grid prefixes cannot be reliably inferred from the remaining number.
+- Michigan uses previously unsampled SEMCOG building polygons for single-unit houses in rural census blocks. Geometry attributed to Oakland was excluded. The pilot uses the earlier ORNL and Oakland sources. Shared address labels remain possible. The pilot moved 121 answers farther from their references. This is a new validation of the existing pilot.
+- Puerto Rico uses EPA FRS facilities located by GPS or imagery, with site, building or entrance reference types. These are not homes. Strict mode answered zero. In the coarse experiment the HPMS estimate replaced the area result 15 times. All 15 were closer, but the median was still 641 m and six exceeded 1 km. The trial remains off by default.
+
+Copyright © 2024 SEMCOG. All Rights Reserved. Reproduction or Use Without Permission is Prohibited.
+
+For authorized local copies in the ignored cache, build the trial indexes as described in the README and run:
+
+```sh
+score() { node_modules/.bin/tsx bench/direct.ts "$@"; }
+ROADS_ONLY=1 score none11 check reg11south reg11east
+ROADS_ONLY=1 ROAD_LEXICON=1 score roads11 check reg11south reg11east
+score orig11 check reg11mi reg11pr
+RURAL_REGION=MI score pilot11 check reg11mi
+ALLOW_AREA=1 score area11 check reg11pr
+ALLOW_AREA=1 RURAL_REGION=PR RURAL_ROOT=public/withheld score km11 check reg11pr
+BASE_TAG=none11 TRIAL_TAG=roads11 python bench/regional_report.py check reg11south reg11east
+BASE_TAG=orig11 TRIAL_TAG=pilot11 python bench/regional_report.py check reg11mi
+BASE_TAG=area11 TRIAL_TAG=km11 python bench/regional_report.py check reg11pr
+```

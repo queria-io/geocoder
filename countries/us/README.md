@@ -108,3 +108,17 @@ RURAL_REGION=MI node bench/local.mjs us 100
 This replaces the **pilot** output. To compare two builds, move the first `public/rural/MI` to `public/preparcel/MI` before building the second. Set `RURAL_ROOT=public/preparcel` with `RURAL_REGION=MI` for the first build in the local or direct benchmark.
 
 [Oakland County, Michigan, OC Site Address](https://www.arcgis.com/home/item.html?id=32a0c4826b8f44bd9a33712320626ef3) supplies approximate parcel centers under its Open Data Terms of Use Agreement. Check the terms on refresh. A numbered address can have `match_level: "house_number"` with `coordinates_level: "parcel"`. The point may be far from the dwelling, especially on a large lot. Preserve the source and the snapshot-specific `OC:` record ID.
+
+### Road-only evaluation and Puerto Rico section measures
+
+Use a working copy with the usual regional builds and Census inputs. Both commands below write separate SDB releases under `public/withheld`. The PR projection also needs GDAL's `ogr2ogr` with OpenFileGDB, pyshp and Shapely 2. The archive ranges and SHA-256 values pin the 2024 release. Review the offsets, units and source terms when changing vintages.
+
+```sh
+ROADS_ONLY=1 bash scripts/lexicon.sh
+HPMS_TRIAL=1 bash scripts/index.sh PR
+HOLDOUT=PR node bench/local.mjs us 0
+```
+
+For direct evaluation, `ROADS_ONLY=1` removes address point lookups and the mixed ZIP vocabulary. Add `ROAD_LEXICON=1` to load the road-only vocabulary. These switches apply to the benchmark reader.
+
+The Puerto Rico experiment requires the trial index and `fallback=area`. It accepts a numbered PR route, a kilometer measure in whole kilometers or tenths and a matching municipio. Results expose a street match, interpolated coordinates and `evidence.strategy = "route_measure"`. [FHWA HPMS 2024](https://www.arcgis.com/home/item.html?id=5e6a977c2d7c4ec1bdc82e684d3384f2) measures are distances on a road inventory. Physical markers can have a different origin. Do not use them to identify a building or entrance.
