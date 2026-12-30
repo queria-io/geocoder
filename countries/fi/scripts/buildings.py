@@ -64,6 +64,7 @@ def project():
     db.execute(r"""copy (
        select building_key,municipality_number,main_purpose,apartment_count::integer apartment_count,
               floor_area::double floor_area,modified_timestamp_utc,
+              point_location_srid, point_location_geometry_data,
               regexp_extract(filename,'[0-9]{3}\.csv$') source_file,
               'Syke Ryhti open_building' as source
        from read_csv('.cache/buildings/*.csv',all_varchar=true,filename=true)
