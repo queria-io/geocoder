@@ -1,0 +1,5 @@
+.cache/
+node_modules/
+public/
+__pycache__/
+.sdb/
