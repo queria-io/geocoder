@@ -678,3 +678,20 @@ checks the first street match on inputs starting at 5000. It groups
 streets by maximum distance from their previous representative point
 (up to 100 m, up to 250 m, or farther). A nearby BAN point indicates
 spatial coverage only. Its number may differ from the requested one.
+
+For each miss with no point on the selected street within 100 m, the
+audit also checks neighbouring grid cells for other BAN records within
+100 m. Counts are mutually exclusive, preferring another raw street
+label in the same commune, then the same label under another postcode,
+an unnamed point, a different commune, and finally no point. Different
+spellings can describe the same physical road. These diagnostics use
+reference coordinates only after scoring and never affect the reader.
+
+Run `python bench/shift_report.py OLD NEW` to count top-coordinate
+movements, including changes that do not cross a distance threshold.
+The files must have identical inputs and top-result metadata. Compare
+commit 7c41898 with experimental commit 28c9ad2 on the same BAN index.
+The latter moved a street estimate toward a nearby concentration of
+addresses for unresolved numbers of at least 5000. It improved the
+national development count at 100 m but worsened distances on the
+airborne checks. The default reader retains the previous estimate.

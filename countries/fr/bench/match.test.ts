@@ -386,8 +386,7 @@ test("unresolved house locations limit the influence of an outlying point", asyn
   const near = [2, 2.001, 2.005];
   const hit = await locate(near);
   assert.equal(hit.coordinates_level, "street");
-  assert.ok(hit.longitude > 2 && hit.longitude < 2.0015);
-  assert.ok(Math.abs((await locate(near, "4999")).longitude - 2.0015) < 1e-8);
+  assert.ok(Math.abs(hit.longitude - 2.0015) < 1e-8);
   assert.equal((await locate(near, "3")).longitude, 2.005);
   assert.ok(
     Math.abs((await locate([2, 2.001, 2.059])).longitude - 2.02) < 1e-8,
@@ -991,39 +990,4 @@ test("missing postcodes require a single plan and an unambiguous house on retry"
     ).results,
     [],
   );
-});
-
-test("high fiscal numbers can shift a street estimate toward nearby homes", async () => {
-  async function query(number: string, offsets: number[]) {
-    const pts = offsets.map((m, i) => [
-      String(2 * i + 2),
-      String(48 + m / 111195),
-      "2",
-      "test",
-      String(i),
-      "entrée",
-    ]);
-    const lookup = async () => [
-      { key: "s/00000/rue du test", value: { ...street, pts } },
-    ];
-    return (
-      await forward(lookup, number + " rue du test 00000 Exemple", true, 1)
-    ).results[0];
-  }
-  const offsets = [0, 1, 2, 900];
-  const fiscal = await query("5000", offsets);
-  assert.equal(fiscal.coordinates_level, "street");
-  assert.ok(Math.abs(fiscal.latitude - 48) * 111195 < 15);
-  assert.ok(((await query("4999", offsets)).latitude - 48) * 111195 > 100);
-  const distant = [0, 1, 2, 1300];
-  assert.equal(
-    (await query("5000", distant)).latitude,
-    (await query("4999", distant)).latitude,
-  );
-  const long = Array.from({ length: 65 }, (_, i) => (i < 49 ? 0 : 900));
-  assert.equal(
-    (await query("5000", long)).latitude,
-    (await query("4999", long)).latitude,
-  );
-  assert.equal((await query("2", offsets)).coordinates_level, "address");
 });

@@ -41,14 +41,14 @@ if not cases:
 db.executemany("insert into cases values (?,?,?,?,?,?,?,?,?,?)", cases)
 db.execute("""create macro metres(x,y,u,v) as
   round(6371000 * sqrt(radians(y-v)**2 + (cos(radians((v+y)/2))*radians(x-u))**2))""")
-report = db.execute("""
-with roads as (
+db.execute("""create temp table roads as
  select i, metres(x,y,old_x,old_y) d0, metres(x,y,new_x,new_y) d1,
     count(*) n, min(metres(x,y,longitude,latitude)) nearest,
     max(metres(old_x,old_y,longitude,latitude)) radius
  from cases join read_parquet('.cache/points/*.parquet',union_by_name=true)
  on code_insee=c and code_postal=z and nom_voie=street group by all
-)
+""")
+report = db.execute("""
 select case when radius<=100 then 'compact' when radius<=250 then 'medium' else 'wide' end as extent,
  count(*) as cases, countif(n>64) as over_cap, countif(d0>100) as missed_before,
  countif(d1>100) as missed_after, countif(d1>100 and nearest<=100) as missed_near_point,
@@ -60,4 +60,31 @@ cols = [x[0] for x in report.description]
 groups = [dict(zip(cols, r, strict=True)) for r in report.fetchall()]
 if sum(r["cases"] for r in groups) != len(cases):
     raise ValueError("Unmatched street")
-print(json.dumps(groups))
+# Search neighbouring cells only for previously uncovered misses. In
+# French DVF territory 0.005 degrees exceeds 100 m on either axis.
+neighbours = db.execute("""
+with cells as (
+ select i,c,z,street,x,y, floor(x*200)+dx gx, floor(y*200)+dy gy
+ from cases join roads using(i), range(-1,2) u(dx), range(-1,2) v(dy)
+ where nearest>100 and d1>100
+), hits as (
+ select i, min(case when c=code_insee and nom_voie<>street then 1
+                    when c=code_insee and nom_voie=street then 2
+                    when c=code_insee then 3 else 4 end) kind
+ from cells join read_parquet('.cache/points/*.parquet',union_by_name=true)
+ on floor(longitude*200)=gx and floor(latitude*200)=gy
+ where metres(x,y,longitude,latitude)<=100 group by i
+)
+select coalesce(kind,5),count(*) from roads left join hits using(i)
+where nearest>100 and d1>100 group by all
+""").fetchall()
+names = [
+    "different_label",
+    "same_label_other_postcode",
+    "unnamed",
+    "other_commune_only",
+    "none",
+]
+print(
+    json.dumps({"groups": groups, "nearby": {names[k - 1]: n for k, n in neighbours}})
+)

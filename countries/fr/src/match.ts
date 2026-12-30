@@ -227,54 +227,6 @@ function adjacent(s: Street, requested?: string) {
   if (nearby.some((p) => distanceM(lat, lon, +p[1], +p[2]) > 60)) return;
   return { lat, lon, rows: nearby.map((p) => +p[4]) };
 }
-// High fiscal numbers need not follow house order. Estimate a nearby
-// concentration of BAN points, keeping the original street precision.
-function fiscalCenter(s: Street, center: { lat: number; lon: number }) {
-  // Bound the pairwise kernel to at most 4096 weights.
-  if (s.pts.length < 3 || s.pts.length > 64) return center;
-  const scale = 111195;
-  const east = scale * Math.cos((center.lat * Math.PI) / 180);
-  const points = s.pts.map((p) => ({
-    x: (+p[2] - center.lon) * east,
-    y: (+p[1] - center.lat) * scale,
-  }));
-  type Point = (typeof points)[number];
-  const squared = (a: Point, b: Point) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
-  const weight = (a: Point, b: Point) => 1 / (1 + squared(a, b) / 10000);
-  const origin = { x: 0, y: 0 };
-  let best = 0,
-    peak = origin;
-  for (const p of points) {
-    let sum = 0;
-    for (const other of points) sum += weight(p, other);
-    if (sum > best) {
-      best = sum;
-      peak = p;
-    }
-  }
-  let x = 0,
-    y = 0;
-  for (const p of points) {
-    const w = weight(peak, p);
-    x += w * p.x;
-    y += w * p.y;
-  }
-  const shift = { x: x / best, y: y / best };
-  if (squared(shift, origin) >= 150 ** 2) return center;
-  // A shift must cover more points within 100 m and lose none in
-  // aggregate at 250 m.
-  let near = 0,
-    wide = 0;
-  for (const p of points) {
-    const before = squared(p, origin),
-      after = squared(p, shift);
-    near += Number(after <= 100 ** 2) - Number(before <= 100 ** 2);
-    wide += Number(after <= 250 ** 2) - Number(before <= 250 ** 2);
-  }
-  return near > 0 && wide >= 0
-    ? { lat: center.lat + shift.y / scale, lon: center.lon + shift.x / east }
-    : center;
-}
 export function result(
   s: Street,
   p: string[] | undefined,
@@ -303,13 +255,8 @@ export function result(
     if (xs.length < 3) return { lat, lon };
     const a = median(ys),
       b = median(xs);
-    const center =
-      distanceM(lat, lon, a, b) > 250
-        ? { lat, lon }
-        : { lat: (lat + a) / 2, lon: (lon + b) / 2 };
-    return Number(requested?.split(" ")[0]) >= 5000
-      ? fiscalCenter(s, center)
-      : center;
+    if (distanceM(lat, lon, a, b) > 250) return { lat, lon };
+    return { lat: (lat + a) / 2, lon: (lon + b) / 2 };
   }
   const position = p
     ? { lat: +p[1], lon: +p[2] }
