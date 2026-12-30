@@ -25,3 +25,24 @@ for ref in "$sample" "$sample-roofs"; do
   "$NZ/node_modules/.bin/tsx" "$NZ/bench/score.ts" "$ref.json" "nz-$ref.json" >"nz-$ref-score.json"
 done
 ```
+
+## Local comparison
+
+Photon 1.3.0, Java 21, [New Zealand dump](https://download1.graphhopper.com/public/australia-oceania/new-zealand/index.html) dated 2026-12-27. © OpenStreetMap contributors, ODbL. No comparator records are used for the reference or index. Start in a new isolated directory. A predefined rectangle around the outline service covers longitudes 171.9 to 172.8 and latitudes −43.5 to −42.9. Regional import reduces competing matches outside this rectangle. The Worker uses the full national index.
+
+```sh
+bash "$NZ/bench/waimakariri.sh" "$DUMP" "$JAR"
+java -XX:TieredStopAtLevel=1 -XX:+UseSerialGC -Xmx3g -jar "$JAR" serve -listen-ip 127.0.0.1
+```
+
+From the evaluation directory set COMP to the absolute isolated comparator directory. Start with no prior predictions. Both services receive just the same text and the top-five limit.
+
+```sh
+python "$NZ/bench/photon.py" check.json "$COMP/wai-check.jsonl"
+python "$NZ/bench/waimakariri_score.py" check "$COMP/wai"
+for ref in check check-roofs; do
+  "$NZ/node_modules/.bin/tsx" "$NZ/bench/score.ts" "$ref.json" "$COMP/wai-$ref.json" >"photon-$ref-score.json"
+done
+```
+
+The paired engine comparison uses all confirmation inputs. Do not tune against this partition. Distances use the common Worker benchmark function. An absent match contributes to the all-input denominator for proximity and never to the count of distant replies. Photon authority labels require a district name in the district, county or city field. Returning a number does not verify that number.

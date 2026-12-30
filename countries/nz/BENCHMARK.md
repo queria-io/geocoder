@@ -109,3 +109,40 @@ The same regional Photon configuration was evaluated on two deterministic 200-si
 |North|Photon|200|198|7 / 44|195|2|
 
 The systems tied on the all-input 100 m count. The Worker missed six more inputs across the panels. No panel prediction changed after enabling the ambiguous parent fallback.
+
+## Waimakariri District, South Island
+
+[Protocol, attribution and commands](bench/WAIMAKARIRI.md). Contains data sourced from Canterbury Maps and partners licensed for reuse under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Waimakariri District Council orthophoto outlines, CC BY 4.0. Plot and roof centroids computed here.
+
+On 30 December 2026 UTC the input comprised 30,649 council rating polygons and 70,560 orthophoto features. After land use, label and geometry filters, the spatial split retained 14,612 development and 4,615 confirmation records. We compared the national Worker with a local regional Photon 1.3.0 import of 99,935 documents. All confirmation centroids fell inside the import window. Every query includes the district. The district assigns numbers reported to LINZ, so **these are regional supplemental results with shared numbering provenance**.
+
+### Development
+
+Version 237469f left 548 unanswered. Of these 405 carried a PVT annotation and 97 a state highway annotation. Requiring a unique place-qualified register hit after removing a recognized road annotation added 460 answers, 453 within 100 m. Previously returned answers were unchanged. Counts over 1 km remained at 20. Of these, 19 had competing points. A separate experiment allowing abbreviated district names in northern Taranaki introduced two distant results and was rejected.
+
+### Confirmation, frozen at b2440b1
+
+|Reference and engine|Inputs|Answered|Correct district|Numbered|Median / p90 / p95 m|Within 100 m|Over 1 km|
+|---|---:|---:|---:|---:|---:|---:|---:|
+|Plot, NZ|4,615|4,587|4,587|4,577|12 / 88 / 120|4,220|2|
+|Plot, Photon|4,615|4,598|4,598|4,573|13 / 85 / 119|4,241|9|
+|Roof, NZ|1,565|1,555|1,555|1,551|10 / 15 / 18|1,546|1|
+|Roof, Photon|1,565|1,565|1,565|1,553|10 / 16 / 18|1,554|0|
+
+|Reference and engine|≤10 m|≤25 m|≤50 m|≤250 m|Top 3 / 5 within 100 m|Within 100 m, all / answered|
+|---|---:|---:|---:|---:|---:|---:|
+|Plot, NZ|1,695|3,660|3,867|4,569|4,221 / 4,221|91.44% / 92.00%|
+|Plot, Photon|1,672|3,662|3,885|4,567|4,244 / 4,244|91.90% / 92.24%|
+|Roof, NZ|943|1,528|1,540|1,554|1,547 / 1,547|98.79% / 99.42%|
+|Roof, Photon|934|1,532|1,546|1,565|1,554 / 1,554|99.30% / 99.30%|
+
+The Worker used 4,577 register points and ten interpolated locations on the plot cohort. Photon geometry provenance remains unknown. All-input proximity by land use follows. Each cell gives NZ / Photon counts within 100 m.
+
+|Actual use|Plot inputs|Plot hits|Roof inputs|Roof hits|
+|---|---:|---:|---:|---:|
+|Residential single|3,681|3,658 / 3,657|1,530|1,519 / 1,527|
+|Residential multi|55|54 / 55|7|7 / 7|
+|Lifestyle single|803|458 / 476|27|19 / 19|
+|Lifestyle multi|76|50 / 53|1|1 / 1|
+
+Residential plot hits tied at 3,712 of 3,736. The net 21-hit deficit came from lifestyle plots. In that stratum Photon alone was within 100 m on 31 inputs, the Worker alone on ten. Only 28 of the 879 lifestyle plots passed the single-roof filter. The data cannot distinguish many driveway, roof and plot-centre differences. A direct entrance or dwelling reference is needed. On roofs eight additional Photon successes corresponded to missing Worker answers. The remaining disagreements at 100 m cancelled in the aggregate. These two reference cohorts overlap and must not be added.
