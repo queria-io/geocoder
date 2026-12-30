@@ -1,4 +1,5 @@
 // Run the same forward resolver against local SDB files without HTTP overhead.
+import { roadBands } from "./bands.mjs";
 import {
   readFileSync,
   openSync,
@@ -13,14 +14,16 @@ import { openAreas, locate } from "../src/geography";
 import { forward } from "../src/forward";
 import { distanceM } from "../../../worker/src/nearby";
 const root = "public/sdb/";
+const bands = roadBands(root);
 const roadsOnly = process.env.ROADS_ONLY === "1";
 const roadLexicon = roadsOnly && process.env.ROAD_LEXICON === "1";
 if (roadLexicon && !existsSync("public/withheld/LX/data/manifest.json"))
   throw Error("Build the road vocabulary first");
 const bucket: Bucket = {
   async get(path, options) {
-    const file =
-      roadLexicon && path.startsWith("LX/")
+    const file = bands && path.startsWith(bands.region + "/")
+      ? bands.base + "/" + path
+      : roadLexicon && path.startsWith("LX/")
         ? "public/withheld/" + path
         : process.env.RURAL_REGION && path.startsWith(process.env.RURAL_REGION + "/")
           ? (process.env.RURAL_ROOT ?? "public/rural") + "/" + path
@@ -48,9 +51,13 @@ const [version, split, ...panels] = process.argv.slice(2);
 const db = await openAreas(bucket);
 for (const panel of panels) {
   const regions = readdirSync(root).filter((r) => existsSync(root + r + "/data/manifest.json"));
+  if (bands && !regions.includes(bands.region)) regions.push(bands.region);
   const lookup = store(
     bucket,
-    regions.filter((r) => r !== "R" + process.env.RURAL_REGION && (!/^B[A-Z]{2}$/.test(r) || process.env.BAND_REGION === r.slice(1))).join(","),
+    regions
+      .filter((r) => r !== "R" + process.env.RURAL_REGION &&
+        (!/^B[A-Z]{2}$/.test(r) || bands?.region === r))
+      .join(","),
   );
   const withhold = ["apt", "borough"].includes(panel) || roadsOnly;
   const read: typeof lookup = withhold

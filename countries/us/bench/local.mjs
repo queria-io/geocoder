@@ -1,3 +1,4 @@
+import { roadBands } from "./bands.mjs";
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import { build } from "esbuild";
 import {
@@ -17,7 +18,8 @@ const lag = Number(process.argv[3] ?? 100);
 const root = jp ? "../../worker/test/fixture-index" : "public/sdb";
 const override = jp ? undefined : (process.env.RURAL_REGION ?? process.env.HOLDOUT);
 const overrideRoot = process.env.RURAL_REGION ? (process.env.RURAL_ROOT ?? "public/rural") : "public/withheld";
-const regions = jp
+const bands = jp ? undefined : roadBands(root);
+const selected = jp
   ? undefined
   : (process.env.REGIONS ??
     readdirSync(root)
@@ -28,6 +30,9 @@ const regions = jp
           r !== "R" + override,
       )
       .join(","));
+const regions = bands && !selected.split(",").includes(bands.region)
+  ? [selected, bands.region].filter(Boolean).join(",")
+  : selected;
 const bundle = await build({
   nodePaths: ["../../worker/node_modules"],
   stdin: {
@@ -52,6 +57,8 @@ export default {fetch(req,env,ctx){
 });
 let reads = 0,
   bytes = 0;
+const breakdown = !jp && process.env.PROFILE_REGIONS === "1";
+let regional = Object.create(null);
 const mf = new Miniflare(
   convertV4MiniflareOptions({
     inspectorPort: process.env.PROFILE ? 0 : undefined,
@@ -83,7 +90,11 @@ const mf = new Miniflare(
               const file = join(
                 override && path.startsWith("/" + override + "/")
                   ? overrideRoot
-                  : root,
+                  : bands && path.startsWith("/" + bands.region + "/")
+                    ? bands.base
+                    : !jp && process.env.CATALOG && path.startsWith("/US/")
+                      ? process.env.CATALOG
+                      : root,
                 jp ? path.replace(/^.*\/builds\/[^/]+\//, "") : path,
               );
               let size;
@@ -104,6 +115,12 @@ const mf = new Miniflare(
             }
             reads++;
             bytes += buf.length;
+            if (breakdown) {
+              const region = path.split("/")[1];
+              const total = regional[region] ??= { reads: 0, bytes: 0 };
+              total.reads++;
+              total.bytes += buf.length;
+            }
             await delay(lag);
             return new Response(buf);
           },
@@ -161,6 +178,7 @@ if (process.env.PROFILE) {
     throw Error("Invalid profile sample");
   for (let i = 0; i < n + 2; i++) {
     reads = bytes = 0;
+    if (breakdown) regional = Object.create(null);
     const start = performance.now();
     const batch = i === n + 1;
     const before = counters();
@@ -183,6 +201,7 @@ if (process.env.PROFILE) {
       status: res.status,
       reads,
       bytes,
+      ...(breakdown ? { regional } : {}),
       ...(await heap()),
       workerdCpuMs: child ? after.cpu - before.cpu : null,
       processHwmKiB: after.processHwmKiB,

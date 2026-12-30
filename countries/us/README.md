@@ -493,3 +493,27 @@ label cannot match. Points on or inside a box still require polygon
 verification. The resolver also retains polygon verification for missing
 boxes and unincorporated queries. The optional catalog does not change
 reverse lookup or the source of administrative codes.
+
+### Measuring an isolated regional index
+
+Both `bench/direct.ts` and `bench/local.mjs` accept `CATALOG` for a
+directory containing `US/data/manifest.json`. Set `BAND_REGION` to the
+two-letter state code to include a road band index. With a regional
+override, supply `BAND_ROOT` explicitly. For example, to compare a local
+Wisconsin snapshot, run the following from this directory with your own
+profile of at least 25 queries.
+
+```bash
+export RURAL_REGION=WI RURAL_ROOT=public/withheld/primary
+export CATALOG=public/withheld/catalog
+export PROFILE=.cache/profile.json PROFILE_REGIONS=1 SINGLES=1 ONCE=1
+node bench/local.mjs us 100
+BAND_REGION=WI BAND_ROOT=public/withheld/companion node bench/local.mjs us 100
+```
+
+The second command expects `companion/BWI/data/manifest.json`. Build
+the companion from the same road snapshot and any matching enrichment
+used by the primary. The benchmark checks the state and the presence of
+the manifest. It cannot establish that two releases have identical inputs.
+The `regional` field reports read counts and bytes by SDB directory for
+each request. Check both the regional totals and the full response time.
