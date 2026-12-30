@@ -124,3 +124,16 @@ java -Xmx3g -jar "$P/photon-1.3.0.jar" serve -data-dir "$P/osmmb" -listen-ip 127
 Run compare.ts with test 500 osm-test, extension 2000 osm-fresh and dev 5000 osm-dev on the local service. The adapter only infers coordinate types for the custom import. Do not interpret a zero point count for the OSM control as evidence of a particular coordinate type.
 
 With both local .rows files from the same ordered queries run `python bench/paired.py test localityRepeat photon-blocks-repeat`. The inputs must be the full test split in identical order. The code checks cohort metadata, which cannot detect a permutation inside a cohort. Pairs 10 and 01 count hits by only the first and only the second system respectively. The common-answer summaries restrict both systems to their shared answer population. The percentile interval resamples whole assessment municipalities with replacement 2,000 times (Python Random seed 122) and recomputes the percentage-point difference. It describes sensitivity to municipality mix within the observed sample. It does not account for data lineage or national sampling bias.
+
+### Assessment geometry sensitivity
+
+From the same private assessment download and unmodified 5debdb2 result rows, run
+
+```sh
+python bench/extent.py .cache/mb test 35918 localityRepeat photon-blocks-repeat
+python bench/proximity.py "$STATCAN_GEO"
+```
+
+The first script checks the assessment digest and representative points. The maximum great-circle distance from the reference to any polygon vertex is a size diagnostic. Each numbered band ends at that many metres and excludes smaller bands. Compact means at most 100 m, matching the benchmark threshold. The groups may contain multipart parcels. This is neither the true building position nor a confidence interval.
+
+The second script measures sensitivity to coordinate reuse. Use the four external check splits and the Manitoba test split with their original run tags. Count each reference once if any staged ODA point, NAR building point or fallback blockface is within 0.2, 1 or 5 m. Source counts can overlap. The test deliberately includes possible neighbors, without requiring an address match. The retained subset is biased against close answers. Coincidence does not establish a shared source and exclusion cannot establish independence. No parcel features or flags are available at search time.
