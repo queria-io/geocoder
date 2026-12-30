@@ -75,7 +75,9 @@ export async function forward(
   codes = true,
   limit = 10,
 ) {
+  // A comma after a leading civic number distinguishes reversed input from numeric street names.
   const text = address
+    .replace(/^\s*(\d+[a-z+_0-9/-]*)\s*,\s*([^,]+),/i, "$2 $1,")
     .trim()
     .replace(/[,;\s]+/g, " ")
     .replace(/\s+(belgium|belgië|belgique|belgien)$/iu, "")
@@ -84,12 +86,10 @@ export async function forward(
     return { results: [] };
   const postal = text.match(/\s(?:B-)?([1-9]\d{3})(?:\s+(.+))?$/i);
   const body = (postal ? text.slice(0, postal.index) : text).replace(
-    /\s+(?:bus|bo[iî]te|bte|box)\s*\S+$/iu,
+    /\s+(?:bus|bo[iî]te|bte|box)\s+.+$/iu,
     "",
   );
-  const match = body.match(
-    /^(.+)\s+(\d+[a-z]?(?:[-/]\d+[a-z]?)?)(?:\s+(.+))?$/i,
-  );
+  const match = body.match(/^(.+)\s+(\d+[a-z+_0-9/-]*)(?:\s+(.+))?$/i);
   const street = match?.[1] ?? body;
   const city = fold(postal?.[2] ?? match?.[3] ?? "");
   const house = match?.[2]?.toLowerCase();
