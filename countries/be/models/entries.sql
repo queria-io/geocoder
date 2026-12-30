@@ -23,10 +23,14 @@ municipality_name_fr,municipality_name_nl,municipality_name_de,postname_fr,postn
 from raw where status='current' and street_id is not null and postcode is not null
 and municipality_id is not null and not coalesce(latitude between 49 and 52 and longitude between 2 and 7,false);
 create temp table names as
-select distinct unnest([fold(sf),fold(sn),fold(sd)]) as s, * from catalog;
+select distinct unnest([fold(sf),fold(sn),fold(sd)]) as s, *,
+ id in (select id from estimates) as road from catalog;
 copy (
-select 'n'||s as k, to_json(list(struct_pack(id,r,m,z,sf,sn,sd,cf,cn,cd,pf,pn) order by id,sf,sn,sd,cf,cn,cd,pf,pn))::varchar as v
+select 'n'||s as k, to_json(list(struct_pack(id,r,m,z,sf,sn,sd,cf,cn,cd,pf,pn,road) order by id,sf,sn,sd,cf,cn,cd,pf,pn))::varchar as v
 from names where s!='' group by s
+union all
+select 'r'||id, to_json(list(struct_pack(h,a,y,x,source_row,source_sha256,side,fallback) order by h,a))::varchar
+from estimates group by id
 union all
 select 'p'||id, to_json(list(struct_pack(h,a,y,x) order by h,a))::varchar from points group by id
 union all

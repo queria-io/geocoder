@@ -1,6 +1,13 @@
 import { createClient } from "static-db-builder/client";
 import { search } from "./sdb.generated";
+type RoadEstimate = Point & {
+  source_row: number;
+  source_sha256: string;
+  side: "left" | "right";
+  fallback: boolean;
+};
 type Street = {
+  road?: boolean;
   id: string;
   r: string;
   m: string;
@@ -172,7 +179,7 @@ export async function forward(
     await Promise.all(
       candidates.map(async (s) => {
         const points = await lookup<Point>(["p" + s.id]);
-        if (!points.length) return null;
+
         const exact = points.find((p) => p.h.toLowerCase() === house);
         if (!exact && house && groups.length === 1 && (postal || city)) {
           const estimate = bracket(points, house);
@@ -186,7 +193,32 @@ export async function forward(
               source: provenance(s.r, anchor_address_ids, true),
             };
           }
+          if (s.road && /^[1-9]\d*$/.test(house)) {
+            const section = (await lookup<RoadEstimate>(["r" + s.id])).find(
+              (p) => p.h === house,
+            );
+            if (section) {
+              const { source_row, source_sha256, side, fallback } = section;
+              return {
+                ...result(s, section, codes, false),
+                coordinates_level: fallback ? "street" : "interpolation",
+                source: {
+                  name: "BeSt",
+                  region: s.r,
+                  address_id: section.a,
+                  road_section: {
+                    name: "Ville de Namur",
+                    source_row,
+                    source_sha256,
+                    side,
+                    method: fallback ? "midpoint" : "range",
+                  },
+                },
+              };
+            }
+          }
         }
+        if (!points.length) return null;
         return result(
           s,
           exact ??

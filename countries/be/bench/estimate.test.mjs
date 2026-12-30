@@ -123,3 +123,29 @@ for (const h of ["2", "4"]) {
   if (h === "2") assert.equal(source.address_id, "left");
   else assert.deepEqual(source.anchor_address_ids, ["left", "right"]);
 }
+for (const fallback of [true, false]) {
+  const section = {
+    ...points[0],
+    a: "registered",
+    source_sha256: hash,
+    source_row: 23,
+    side: "left",
+    fallback,
+  };
+  const fake = async ([key]) =>
+    key[0] === "n"
+      ? [{ ...street, road: true }]
+      : key[0] === "r"
+        ? [section]
+        : [];
+  const response = await forward(fake, "Rue Fictive 2, 9999 Testville");
+  const hit = response.results[0];
+  assert.equal(hit.match_level, "street");
+  assert.equal(hit.coordinates_level, fallback ? "street" : "interpolation");
+  assert.equal(hit.source.road_section.source_row, 23);
+  assert.equal((await forward(fake, "Rue Fictive 2")).results.length, 0);
+  assert.equal(
+    (await forward(fake, "Rue Fictive 3, 9999 Testville")).results.length,
+    0,
+  );
+}

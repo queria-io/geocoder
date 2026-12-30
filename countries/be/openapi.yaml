@@ -107,6 +107,15 @@ components:
                   name: {const: BeSt}
                   region: {type: string}
                   address_id: {type: string}
+                  road_section:
+                    type: object
+                    required: [name, source_row, source_sha256, side, method]
+                    properties:
+                      name: {type: string}
+                      source_row: {type: integer, minimum: 1}
+                      source_sha256: {type: string, pattern: '^[a-f0-9]{64}$'}
+                      side: {enum: [left, right]}
+                      method: {enum: [midpoint, range]}
                   coordinate_sources:
                     type: array
                     description: Municipal positions keyed by BeSt record, including interpolation anchors.

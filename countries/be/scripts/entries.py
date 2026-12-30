@@ -1,4 +1,5 @@
 from pathlib import Path
+import roads
 import duckdb, os, sys
 
 db = duckdb.connect(config={"memory_limit": "4GB", "threads": 3})
@@ -20,6 +21,8 @@ if os.getenv("VERVIERS_DATA") and "wal" in regions:
     sql = sql.replace(
         "-- Supplemental sites", "insert into points by name select * from additions;"
     )
+
+roads.build(db)
 db.execute(sql)
 print(
     db.execute(

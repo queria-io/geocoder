@@ -14,7 +14,8 @@ function measure(mode) {
               longitude: r[mode][1],
               codes: { municipality_id: r.m, region_code: "BE-WAL" },
               match_level: "street",
-              coordinates_level: mode === "line" ? "interpolation" : "street",
+              coordinates_level:
+                mode === "line" && !r.fallback ? "interpolation" : "street",
             },
           ]
         : [],
