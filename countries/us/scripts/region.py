@@ -19,6 +19,15 @@ if "ROAD_CODES" in os.environ:
 points = list((root / "points" / ("st=" + st)).glob("*.parquet"))
 if st == "CA" and (root / "la.parquet").exists():
     points.append(root / "la.parquet")
+if os.getenv("LOCAL_SITES"):
+    from open_points import verified
+
+    if os.getenv("HOLDOUT") != "sites" or any(
+        os.getenv(k) for k in ("OUTPUT_REGION", "OMIT_POINTS", "RURAL_COUNTIES","FL_PARCELS","OAKLAND_PARCELS")
+    ):
+        raise ValueError("Use a separate local site comparison")
+    for key in sorted(set(os.environ["LOCAL_SITES"].split(","))):
+        points.append(verified(key, st, files))
 if os.getenv("FL_PARCELS"):
     from florida import verified
 

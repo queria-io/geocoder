@@ -1,0 +1,285 @@
+"""Import reviewed local site address releases into the existing regional schema."""
+
+import csv
+import hashlib
+import json
+import re
+import sys
+import tempfile
+from pathlib import Path
+from urllib.parse import urlencode, urlparse
+
+import duckdb
+from download import root
+from florida import download
+from storage import connect, save
+
+# Compare the complete publisher notices, including any additional restrictions.
+notices = {
+    "00c00a0499e44f2d82d3b320af34e26e": "bc77fab84ec6acef5545f66df5790e01c3162481ae47809d4b11e4d09d4d28f6",
+    "75f350634c2e489095a5dec5cb55b75d": "ca31b865fc57ac74d21a434411efc232ed8d3bffc7f1e0890145673638d650d8",
+    "2386813b23ea4e51a009f7d1d6b76e02": "a8aec946ae1285b0ab7676e420c1a257b12bf7e85a361def8c6c995f898eaaef",
+}
+
+sources = {
+    "ada": {
+        "state": "ID",
+        "county": "Ada",
+        "code": "16001",
+        "item": "00c00a0499e44f2d82d3b320af34e26e",
+        "owner": "AdaCountyGIS",
+        "layer": 21,
+        "revision": 1798441341052,
+        "terms": "CC0 (Public Domain)",
+        "credit": "Ada County, Idaho (CC0)",
+        "number": "AddNum",
+        "suffix": "AddSfx",
+        "street": "StPreMod StPreDir StPrefix StName StSuffix StPostDir StPostMod",
+        "city": "CommName",
+        "zip": "Zip4",
+        "where": "Status='Active'",
+    },
+    "johns": {
+        "state": "GA",
+        "county": "Fulton",
+        "code": "13121",
+        "item": "75f350634c2e489095a5dec5cb55b75d",
+        "owner": "JohnsCreekGA",
+        "layer": 0,
+        "revision": 1798052340331,
+        "terms": "https://creativecommons.org/licenses/by/4.0/",
+        "credit": "City of Johns Creek, GA (CC BY 4.0, filtered and normalized)",
+        "number": "StreetNumber",
+        "street": "FullStNm",
+        "city": "City",
+        "zip": "Zip",
+        "where": "Status='Active' AND PtType='Main Address'",
+    },
+}
+
+# WLIP V12 schema, Recommended Citation section, declares public domain.
+for code, county in {
+    "55049": "Iowa",
+    "55065": "Lafayette",
+    "55125": "Vilas",
+    "55085": "Oneida",
+    "55113": "Sawyer",
+    "55035": "Eau Claire",
+    "55119": "Taylor",
+    "55061": "Kewaunee",
+    "55067": "Langlade",
+    "55115": "Shawano",
+}.items():
+    sources["wi" + code] = {
+        "state": "WI",
+        "code": code,
+        "county": county,
+        "item": "2386813b23ea4e51a009f7d1d6b76e02",
+        "owner": "djvogel2_WI_DOA",
+        "layer": 0,
+        "revision": 1798061270912,
+        "terms": "06/30/2026",
+        "credit": "WLIP V12, Wisconsin DOA and SCO (2026)",
+        "number": "ADDNUM",
+        "prefix": "ADDNUMPREFIX",
+        "suffix": "ADDNUMSUFFIX",
+        "street": "PREFIX STREETNAME STREETTYPE SUFFIX",
+        "city": "PLACENAME",
+        "zip": "ZIPCODE",
+        "where": f"PARCELFIPS='{code[2:]}' AND ADDNUM IS NOT NULL AND STREETNAME IS NOT NULL",
+        "parcel": True,
+    }
+
+
+def fetch(name, url, receipts):
+    path = download(name, url)
+    raw = path.read_bytes()
+    meta = json.loads(Path(str(path) + ".json").read_bytes())
+    if meta["url"] != url or hashlib.sha256(raw).hexdigest() != meta["sha256"]:
+        raise ValueError("Snapshot mismatch")
+    obj = json.loads(raw)
+    if "error" in obj:
+        if obj["error"]["code"] in (403, 429):
+            (root / ("stop-" + urlparse(url).hostname)).touch()
+        raise ValueError("Service error", obj["error"]["code"])
+    receipts.append(meta)
+    return obj
+
+
+def verify(s, receipts):
+    with tempfile.TemporaryDirectory(dir=root) as tmp:
+        prefix = str(Path(tmp).relative_to(root.resolve())) + "/"
+        item = fetch(
+            prefix + "item",
+            "https://www.arcgis.com/sharing/rest/content/items/"
+            + s["item"]
+            + "?f=json",
+            receipts,
+        )
+        notice = item.get("licenseInfo") or ""
+        if (
+            item["owner"] != s["owner"]
+            or s["terms"] not in notice
+            or hashlib.sha256(notice.encode()).hexdigest() != notices[s["item"]]
+        ):
+            raise ValueError("Review provider or license change")
+        url = item["url"] + "/" + str(s["layer"])
+        meta = fetch(prefix + "layer", url + "?f=json", receipts)
+        if (
+            meta["serviceItemId"] != s["item"]
+            or meta["editingInfo"]["dataLastEditDate"] != s["revision"]
+        ):
+            raise ValueError("Review new release")
+        return url
+
+
+def pages(key, receipts):
+    s = sources[key]
+    layer = verify(s, receipts)
+
+    def query(name, **params):
+        url = layer + "/query?" + urlencode(dict(f="json", **params))
+        return fetch(
+            "sites-" + key + "-" + str(s["revision"]) + "-" + name, url, receipts
+        )
+
+    ids = sorted(query("ids", where=s["where"], returnIdsOnly="true")["objectIds"])
+    if not ids or len(set(ids)) != len(ids):
+        raise ValueError("Invalid object IDs")
+    columns = ["OBJECTID", s["number"], *s["street"].split(), s["city"], s["zip"]]
+    if s.get("suffix"):
+        columns.append(s["suffix"])
+    parcel = s.get("parcel", False)
+    size = 2000 if parcel else 16000
+    if parcel:
+        columns.extend([s["prefix"], "LONGITUDE", "LATITUDE"])
+    for i in range(0, len(ids), size):
+        batch = ids[i : i + size]
+        obj = query(
+            str(i),
+            where=f"OBJECTID BETWEEN {batch[0]} AND {batch[-1]} AND " + s["where"],
+            outFields=",".join(columns),
+            returnGeometry="false" if parcel else "true",
+            outSR=4326,
+            resultType="standard",
+            resultRecordCount=size,
+        )
+        rows = obj["features"]
+        if (not parcel and obj["spatialReference"]["wkid"] != 4326) or sorted(
+            x["attributes"]["OBJECTID"] for x in rows
+        ) != batch:
+            raise ValueError("Incomplete address page")
+        receipts[-1]["rows"] = len(rows)
+        print(key, i + len(rows), len(ids), flush=True)
+        yield from rows
+    verify(s, receipts)
+
+
+def project(key, row):
+    s = sources[key]
+    a = row["attributes"]
+
+    def field(k):
+        return str(a.get(k) or "").upper().strip()
+
+    house = field(s.get("prefix")) + field(s["number"]) + field(s.get("suffix"))
+    street = " ".join(" ".join(field(k) for k in s["street"].split()).split())
+    city = field(s["city"])
+    z = field(s["zip"])
+    if (
+        not re.fullmatch(r"[A-Z0-9]+(?:-[A-Z0-9]+)?", house)
+        or house == "0"
+        or not street
+        or not re.fullmatch(r"[0-9]{5}", z)
+    ):
+        return
+    if s.get("parcel"):
+        lng, lat = a["LONGITUDE"], a["LATITUDE"]
+        city = re.sub(r"^(CITY|TOWN|VILLAGE) OF ", "", city)
+    else:
+        g = row.get("geometry") or {}
+        lng, lat = g.get("x"), g.get("y")
+    if not lng or not lat or not (-125 < lng < -65 and 24 < lat < 50):
+        return
+    return (
+        f"LOCAL:{key}:{s['revision']}:{a['OBJECTID']}",
+        house,
+        street,
+        s["county"],
+        city,
+        z,
+        lng,
+        lat,
+        "Parcel center" if s.get("parcel") else "Site address",
+        s["credit"],
+    )
+
+
+def build(key):
+    s = sources[key]
+    receipts = []
+    dest = root / f"sites-{key}.parquet"
+    with tempfile.TemporaryDirectory(dir=root) as tmp:
+        with (Path(tmp) / "data.csv").open("w", newline="") as f:
+            writer = csv.writer(f)
+            writer.writerow(
+                [
+                    "id",
+                    "house",
+                    "street",
+                    "county",
+                    "city",
+                    "zip",
+                    "lng",
+                    "lat",
+                    "placement",
+                    "provider",
+                ]
+            )
+            for item in pages(key, receipts):
+                row = project(key, item)
+                if row:
+                    writer.writerow(row)
+        with duckdb.connect(config={"memory_limit": "2GB", "threads": 2}) as db:
+            db.execute(f"""copy (select id,house,street,county,city,null::varchar postal,null::varchar urb,zip,
+                lng::double lng,lat::double lat,placement,provider,null::varchar lifecycle
+                from read_csv('{tmp}/data.csv',header=true,all_varchar=true,delim=',',quote='"',escape='"')
+                qualify count(distinct (lng,lat)) over(partition by house,street,zip)=1
+                and row_number() over(partition by house,street,zip,city order by id)=1
+                order by id) to '{tmp}/out.parquet' (format parquet,compression zstd)""")
+            n = db.execute(f"select count(*) from '{tmp}/out.parquet'").fetchone()[0]
+        if not n:
+            raise ValueError("Empty projection")
+        (Path(tmp) / "out.parquet").replace(dest)
+    info = dest.with_suffix(".json")
+    digest = hashlib.sha256(dest.read_bytes()).hexdigest()
+    info.write_text(
+        json.dumps({"source": s, "pages": receipts, "rows": n, "sha256": digest})
+    )
+    print(key, "kept", n, flush=True)
+    c = connect()
+    if c:
+        for p in (dest, info):
+            save(c, p, f"county/{s['code']}/sites/{digest}/{p.name}")
+
+
+def verified(key, state, roads):
+    s = sources[key]
+    path = root / f"sites-{key}.parquet"
+    m = json.loads(path.with_suffix(".json").read_bytes())
+    if (
+        s["state"] != state
+        or root / "roads" / (s["code"] + ".parquet") not in roads
+        or m["source"] != s
+        or hashlib.sha256(path.read_bytes()).hexdigest() != m["sha256"]
+    ):
+        raise ValueError("Invalid site snapshot")
+    return path
+
+
+if __name__ == "__main__":
+    for k in sys.argv[1:]:
+        try:
+            build(k)
+        except duckdb.Error:
+            raise ValueError("Projection failed") from None
