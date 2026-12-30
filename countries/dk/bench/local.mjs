@@ -171,7 +171,16 @@ try {
     );
     const misses = inputs
       .slice(0, 25)
-      .map((x) => x.street + " 0, " + x.postal_code + " " + x.postal_town);
+      .map(
+        (x) =>
+          x.street +
+          " " +
+          parseInt(x.house_number, 10) +
+          "Z, " +
+          x.postal_code +
+          " " +
+          x.postal_town,
+      );
     await probe(
       "forward/batch",
       {

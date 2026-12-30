@@ -71,3 +71,7 @@ test("validate context before I/O", async () => {
     assert.equal(response.status, 400);
   }
 });
+test("distant numbers cannot supply a street reference", () => {
+  const q = parse("Prøvevej 15, 1111 Testby")!;
+  assert.equal(rank(q, [first], true, 5, {}, true).results.length, 0);
+});

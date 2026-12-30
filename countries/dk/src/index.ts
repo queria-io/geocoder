@@ -139,6 +139,8 @@ export function rank(
         Number(!!x[4] && q.context.includes(fold(x[4]))),
       gap: streetOnly ? Math.abs(parseInt(x[1], 10) - number) : 0,
     }))
+    // Permit at most the next odd or even number on the same side.
+    .filter((h) => h.gap <= 2)
     .sort((a, b) => b.score - a.score || a.gap - b.gap || b.x[9] - a.x[9] || a.x[8] - b.x[8]);
   const ambiguous =
     hits.length > 1 && hits[0].score === hits[1].score && hits[0].gap === hits[1].gap;
