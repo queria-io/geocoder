@@ -65,10 +65,8 @@ function format(
   const estimate = quality === "I" || quality === "F";
   const origin = street ? state : "DE";
   if (!Object.hasOwn(sources, origin)) throw Error("Unknown source");
-  const meta =
-    origin === "BY" && id.startsWith("LOD2-")
-      ? munich
-      : sources[origin as keyof typeof sources];
+  const regional = sources[origin as keyof typeof sources];
+  const meta = origin === "BY" && id.startsWith("LOD2-") ? munich : regional;
   const notice =
     "attribution" in meta
       ? meta.attribution
@@ -111,10 +109,10 @@ function format(
       dataset: meta === munich ? "BY-LOD2" : origin,
       version: meta.sha256,
       attribution: notice + " " + meta.url,
-      ...("boundaries" in meta
+      ...("boundaries" in regional
         ? {
-            boundary_version: meta.boundaries.sha256,
-            boundary_attribution: meta.boundaries.attribution,
+            boundary_version: regional.boundaries.sha256,
+            boundary_attribution: regional.boundaries.attribution,
           }
         : {}),
       ...("crs_note" in meta ? { coordinate_note: meta.crs_note } : {}),
