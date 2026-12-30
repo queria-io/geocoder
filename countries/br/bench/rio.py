@@ -40,7 +40,12 @@ def center(rings):
     return point.x, point.y
 
 
-def main(extra=False):
+def main(extra=False, lowrise=False):
+    if lowrise:
+        from land_use import residential_screen
+
+        observe, keep = residential_screen()
+    panel = "lowrise" if lowrise else "extra" if extra else "rio"
     streets_by_code = defaultdict(set)
     seen = set()
     for page in streets():
@@ -57,7 +62,7 @@ def main(extra=False):
     keys = Counter()
     candidates = []
     ids = set()
-    for page in buildings(extra):
+    for page in buildings(extra, lowrise=lowrise):
         for feature in page["features"]:
             stats["input"] += 1
             a = feature["attributes"]
@@ -72,6 +77,8 @@ def main(extra=False):
             ):
                 stats["not_base"] += 1
                 continue
+            if lowrise:
+                observe(a, feature)
             code = a["CLNP"] or ""
             if (
                 not re.fullmatch(r"[0-9]{11}", code)
@@ -131,7 +138,11 @@ def main(extra=False):
         )
         == stats["input"]
     )
-    if extra:
+    if lowrise:
+        rows = [r for r in rows if keep(r)]
+        stats["outside_screen"] = stats["selected"] - len(rows)
+        stats["selected"] = len(rows)
+    if extra or lowrise:
         # Use identifiers only for the overlap audit. Never send old
         # coordinates or labels to the scorer for the new panel.
         fields = (
@@ -143,13 +154,23 @@ def main(extra=False):
             "address",
         )
         blocked = {k: set() for k in fields}
-        for name, sha in [
+        sources = [
             ("dev", "6c17d7bea31b7a994166c89b1402a75c0f6c3719ecf0bd2d2c6a244ab47867c5"),
             (
                 "check",
                 "0bbd9be22c236e52681510df6bff8777aaebd6aa091cad7e53e45c8b63383457",
             ),
-        ]:
+        ]
+        if lowrise:
+            sources.append(
+                (
+                    "extra",
+                    json.loads(Path(__file__).with_name("extra.lock.json").read_text())[
+                        "sha256"
+                    ],
+                )
+            )
+        for name, sha in sources:
             prior = (CACHE / (name + ".jsonl")).read_bytes()
             if digest(prior) != sha:
                 raise ValueError("Old reference changed")
@@ -161,7 +182,9 @@ def main(extra=False):
                     label(old["address"].rsplit(", ", 1)[0])
                 )
         missing_ids = blocked["record"].copy()
-        for page in buildings():
+        from itertools import chain
+
+        for page in chain(buildings(), buildings(True) if lowrise else ()):
             for feature in page["features"]:
                 a = feature["attributes"]
                 if str(a["FID"]) in blocked["record"]:
@@ -180,9 +203,13 @@ def main(extra=False):
     receipts = {
         p.stem: json.loads(p.read_text())
         for p in sorted(CACHE.glob("*.receipt"))
-        if p.stem.startswith(("streets-", "extra-" if extra else "footprints-"))
+        if p.stem.startswith(
+            ("streets-", "lowrise-", "res-")
+            if lowrise
+            else ("streets-", "extra-" if extra else "footprints-")
+        )
     }
-    pin = Path(__file__).with_name("extra.lock.json" if extra else "rio.lock.json")
+    pin = Path(__file__).with_name(panel + ".lock.json")
     hashes = {k: v["sha256"] for k, v in receipts.items()}
     report = {
         "stats": stats,
@@ -190,14 +217,14 @@ def main(extra=False):
         "sha256": digest(body),
         "kinds": Counter(r["kind"] for r in rows),
     }
-    (CACHE / ("extra-inventory.json" if extra else "inventory.json")).write_text(
-        json.dumps(report, indent=2, sort_keys=True) + "\n"
-    )
+    (
+        CACHE / (panel + "-inventory.json" if extra or lowrise else "inventory.json")
+    ).write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
     print(stats, report["kinds"], digest(body))
     if not pin.exists() or json.loads(pin.read_text()) != report:
         raise SystemExit("Review municipal snapshot before splitting")
-    if extra:
-        (CACHE / "extra.jsonl").write_bytes(body)
+    if extra or lowrise:
+        (CACHE / (panel + ".jsonl")).write_bytes(body)
         return
     review = {
         "sha256": report["sha256"],
@@ -229,4 +256,4 @@ def main(extra=False):
 
 
 if __name__ == "__main__":
-    main("--extra" in sys.argv)
+    main("--extra" in sys.argv, "--lowrise" in sys.argv)

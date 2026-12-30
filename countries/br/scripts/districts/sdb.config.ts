@@ -6,5 +6,5 @@ export default defineConfig({
   source: parquet({ entries: "../../.cache/ipea/districts.parquet" }),
   indexes: { entries: { lookup: exact("k") } },
   host: { ...local("../../public/districts/data"), range: true, maxFile: 1073741824 },
-  limits: { buildMemoryBytes: 1000000000, maxReadBytes: 262144 },
+  limits: { buildMemoryBytes: 1000000000, maxReadBytes: 8192 },
 });

@@ -139,3 +139,14 @@ locality fails, preserve the previous result without reporting a locality.
 An administrative district may cover several census localities, and the
 same locality can span several streets. No spatial join with reference
 polygons is used.
+
+## SDB block sizing
+
+Use the same 8,192-byte maxReadBytes setting in the base, state, district
+and street configurations. In static-db-builder 0.22.0 the SSTable writer
+bisects oversized compressed multi-row blocks. A large single value,
+directory file or combined range can still exceed the threshold. This
+controls wasted decoding on random lookups, with a cost in metadata and
+sometimes read count. Publish regenerated clients and all prefixes together.
+Retain directory metadata for 30 prefixes across calls. Each request has its own
+clients until it completes. All 30 compressed directories total 1,492,617 bytes before decoding.

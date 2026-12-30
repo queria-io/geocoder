@@ -87,3 +87,25 @@ row from municipio_logradouro_numero_cep_localidade.parquet in the same
 Ipea release. Check whether locality is present before assuming a district
 was verified. An unmatched district allows the ordinary address search.
 The [São Paulo benchmark](bench/SP.md) documents this distinction.
+
+### Local memory diagnostics
+
+After building the indexes and preparing the Rio and São Paulo development
+samples and `python bench/national.py`, run the following from this directory.
+
+```sh
+for mode in district-batch mixed-batch point-batch; do
+  BR_HEAP=1 node bench/runtime.mjs "$mode" 0 12
+done
+node bench/runtime.mjs district-batch 100 5
+```
+
+Each request contains 25 inputs. The first two requests repeat the same
+batch. Mixed batches use a stride of 223 across the state-sorted sample.
+Set BR_PREVIOUS=1 to read a previous public tree copied to
+.cache/base/original. Compare response_hash for identical inputs. Use
+separate runs without BR_HEAP for latency. The local inspector polls V8
+every 5 ms at most once in flight. Peak used sums usedSize, embedder heap
+and backing storage at each sample. Peak allocated substitutes totalSize.
+Sampling misses short spikes and does not include all native allocations.
+Process HWM covers all of workerd. Neither is a production memory limit test.

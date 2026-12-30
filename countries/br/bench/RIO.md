@@ -164,3 +164,39 @@ lot IDs, 751 failed geometry checks, 14,398 had repeated address keys and
 pins inputs and the resulting local panel. As with the first sample,
 location correlations and old imagery limit generalization. The new sample
 tests new addresses within the same city and mapping program.
+
+## Small low-rise buildings in residential areas
+
+Reserve [Uso do Solo 2013](https://www.arcgis.com/home/item.html?id=7adb4346c6914b56811e1f58e51fee30)
+from IPP/PCRJ (CC BY 4.0) for evaluation as well. Select the 1,151
+polygons classified as Áreas residenciais. Repair invalid polygons for
+containment tests. This is predominant land use. Streets, commercial
+premises and multi-family housing can be present.
+
+Use 50 additional disjoint windows of 2,000 buildings centered at
+(4i + 1) / 200 of the FID span. Apply the original quality screens and
+require the centroid inside a residential polygon. Use a footprint of
+30–200 square metres and ALTURA of 2–8 to focus on small low structures
+and exclude many sheds and towers. Require just one observed base building
+on the lot, counting before filtering on address, area or height.
+Unobserved buildings may share the lot. These are sampling choices,
+not evidence of occupancy, detached housing or a single household.
+
+Exclude matches against all three prior samples on the same fields
+as the second panel. Of 9,593 eligible features with unique addresses,
+3,195 failed the screen and 162 more overlapped. Reserve all remaining
+6,236 for evaluation only (6,229 A101 and seven A102). Do not tune against
+these results. No CEP or district is supplied. The point is the building
+centroid, not an entrance. Run after preparing the earlier panels.
+
+```sh
+python bench/rio.py --lowrise
+export RIO_SPLIT=lowrise
+../../worker/node_modules/.bin/tsx bench/audit.ts
+python bench/ipea.py
+../../worker/node_modules/.bin/tsx bench/audit.ts ipea
+unset RIO_SPLIT
+```
+
+The inventory in lowrise.lock.json pins every new source page and the panel.
+Only aggregate results and hashes are tracked.

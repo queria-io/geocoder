@@ -264,3 +264,47 @@ with 2.17 reads, 61,211 bytes and 6.3 ms mean process CPU. Ten 25-address
 batches (district-batch 0 10) averaged 152 ms CPU and reached 217,428 KiB
 process high water. This includes workerd overhead and does not establish
 compliance with the isolate memory limit.
+
+## Local block layout comparison
+
+The same workerd harness read two complete SDB snapshots. The previous
+layout used maxReadBytes 262144 and the next used 8192. Both kept the
+same five-prefix cache for this comparison. The national build has
+49,706,450 point records across 3,155,170 keys. Total manifest bytes fell
+from 764,007,283 to 711,457,248 across 30 indexes. State processing time
+summed over separate runs rose from 279 to 424 seconds, including DuckDB.
+The largest compressed directory grew from 79,481 to 310,654 bytes.
+
+Local p50 and p95 in milliseconds, workerd process CPU in ms per request,
+mean reads and mean bytes, no added delay. Each batch contains 25 addresses.
+Run `node bench/runtime.mjs MODE 0 N` with BR_PREVIOUS set to 1 then 0.
+These are short local diagnostics. Tail estimates include startup.
+
+| Mode | N | Layout | p50 | p95 | CPU | Reads | Bytes |
+|---|---:|---|---:|---:|---:|---:|---:|
+| district-batch | 12 | prior | 172.73 | 334.37 | 168.33 | 43.33 | 1253003 |
+| district-batch | 12 | small | 96.42 | 257.61 | 93.33 | 47.33 | 323089 |
+| point-batch | 12 | prior | 52.19 | 234.69 | 60.00 | 13.42 | 431589 |
+| point-batch | 12 | small | 38.65 | 240.60 | 33.33 | 13.83 | 98669 |
+| mixed-batch | 12 | prior | 169.02 | 330.94 | 130.83 | 58.33 | 1064688 |
+| mixed-batch | 12 | small | 191.21 | 404.34 | 182.50 | 58.33 | 1316951 |
+| point | 40 | prior | 9.12 | 30.72 | 7.50 | 1.23 | 37258 |
+| point | 40 | small | 7.28 | 15.26 | 5.50 | 1.23 | 10241 |
+
+With 100 ms per read, five district batches had p50 834 to 780 ms and
+p95 1480 to 1405 ms. Mean intervals of overlapping reads went from 5
+to 4.4. At zero delay the harness cannot infer serial dependencies.
+Response hashes matched in all pairs. HTTP errors were zero. Empty results
+count separately. In separate inspector runs the peak sampled used MiB
+changed from 80.11 to 33.13 for district batches, 25.28 to 11.64 for
+Rio point batches and 57.71 to 63.76 for mixed batches.
+
+The five-entry cache repeatedly evicted directories in the mixed workload.
+Retaining all 30 SDB metadata caches with the small blocks reduced mixed
+reads to 29.17 and bytes to 263,298 per batch. Process CPU was 57.5 ms
+with p50 61.49 and p95 223.62 ms. The three 12-batch inspector runs
+matched the prior result hashes. Peak sampled used MiB were 32.23 mixed,
+32.21 district and 11.70 Rio. Empty answers out of 300 were 0, 23 and
+56 respectively. A 60-batch mixed run observed 38.40 MiB used and 52.95
+MiB allocated at peak, with process HWM 181,620 KiB. Production memory
+and concurrent requests remain unverified.

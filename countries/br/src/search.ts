@@ -18,7 +18,9 @@ export function open(bucket: Bucket) {
     const memory = pool.get(prefix) ?? new Map<string, unknown>();
     pool.delete(prefix);
     pool.set(prefix, memory);
-    if (pool.size > 5) pool.delete(pool.keys().next().value!);
+    // Retain directory metadata for 27 states and the three shared indexes.
+    // SDB keeps decoded data blocks and in-flight lookups request-local.
+    if (pool.size > 30) pool.delete(pool.keys().next().value!);
 
     return createClient(search, {
       files: async (path) => (await bucket.get(prefix + path))?.arrayBuffer() ?? null,

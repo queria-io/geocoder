@@ -3,3 +3,5 @@ node_modules/
 public/
 __pycache__/
 .sdb/
+.tmp/
+src/sdb.generated.ts.tmp

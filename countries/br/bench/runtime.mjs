@@ -3,11 +3,18 @@ import { build } from "esbuild";
 import { openSync, closeSync, readSync, readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { setTimeout as wait } from "node:timers/promises";
+import { sampleHeap } from "./heap.mjs";
+import { createHash } from "node:crypto";
+const measure = process.env.BR_HEAP === "1";
 const mode = process.argv[2],
   jp = mode === "jp",
   lag = Number(process.argv[3]),
   n = Number(process.argv[4] ?? 30);
-const root = jp ? "../../worker/test/fixture-index" : "public";
+const root = jp
+  ? "../../worker/test/fixture-index"
+  : process.env.BR_PREVIOUS === "1"
+    ? ".cache/base/original"
+    : "public";
 const bundle = await build({
   nodePaths: ["../../worker/node_modules"],
   stdin: {
@@ -33,6 +40,7 @@ let reads = 0,
 const mf = new Miniflare(
   convertV4MiniflareOptions({
     port: 0,
+    ...(measure ? { inspectorPort: 0 } : {}),
     workers: [
       {
         name: "local",
@@ -104,16 +112,22 @@ try {
     const stat = readFileSync("/proc/" + pid + "/stat", "utf8").split(" ");
     return ((Number(stat[13]) + Number(stat[14])) * 1000) / ticks;
   }
+  const finish = measure ? await sampleHeap(mf) : null;
+  const digest = createHash("sha256");
   const before = cpu(),
     times = [];
   let errors = 0,
     misses = 0;
+  const mixed = mode === "mixed-batch";
+  const batch = mode === "batch" || mode.endsWith("-batch");
   const inputs = readFileSync(
-    mode.startsWith("district")
-      ? ".cache/sp/dev.jsonl"
-      : mode.startsWith("point")
-        ? ".cache/rio/dev.jsonl"
-        : ".cache/dev.jsonl",
+    mixed
+      ? ".cache/national.jsonl"
+      : mode.startsWith("district")
+        ? ".cache/sp/dev.jsonl"
+        : mode.startsWith("point")
+          ? ".cache/rio/dev.jsonl"
+          : ".cache/dev.jsonl",
     "utf8",
   )
     .trim()
@@ -121,27 +135,33 @@ try {
     .map((x) => JSON.parse(x))
     .filter((x) => !mode.startsWith("district") || x.district)
     .map((x) =>
-      mode.startsWith("district")
-        ? x.address.replace(/, São Paulo - SP$/, ", " + x.district + ", São Paulo - SP")
-        : x.address,
+      mixed
+        ? [x.logradouro, x.numero, x.municipio + " - " + x.state, x.cep].join(", ")
+        : mode.startsWith("district")
+          ? x.address.replace(/, São Paulo - SP$/, ", " + x.district + ", São Paulo - SP")
+          : x.address,
     );
   for (let i = 0; i < n; i++) {
     const start = performance.now(),
       j = i < 2 ? 0 : (i * 37) % inputs.length;
-    const resp =
-      mode === "batch" || mode === "point-batch" || mode === "district-batch"
-        ? await mf.dispatchFetch("http://local/v1/forward/batch", {
-            method: "POST",
-            body: JSON.stringify({
-              addresses: Array.from({ length: 25 }, (_, k) => inputs[(j + k) % inputs.length]),
-            }),
-          })
-        : await mf.dispatchFetch(
-            "http://local/v1/forward?address=" + encodeURIComponent(inputs[j]),
-          );
+    const resp = batch
+      ? await mf.dispatchFetch("http://local/v1/forward/batch", {
+          method: "POST",
+          body: JSON.stringify({
+            addresses: Array.from(
+              { length: 25 },
+              (_, k) => inputs[(j + k * (mixed ? 223 : 1)) % inputs.length],
+            ),
+          }),
+        })
+      : await mf.dispatchFetch("http://local/v1/forward?address=" + encodeURIComponent(inputs[j]));
     const body = await resp.json();
     if (!resp.ok || !(jp ? body.n : Array.isArray(body.results))) errors++;
-    else if (!jp && !body.results.length) misses++;
+    else if (batch) {
+      if (body.results.length !== 25) errors++;
+      misses += body.results.filter((row) => !row.results.length).length;
+    } else if (!jp && !body.results.length) misses++;
+    digest.update(JSON.stringify(jp ? body.n : body.results));
     times.push(performance.now() - start);
   }
   const ms = (cpu() - before) / n;
@@ -150,6 +170,8 @@ try {
   console.log(
     JSON.stringify({
       mode,
+      heap: finish?.(),
+      response_hash: digest.digest("hex"),
       n,
       lag,
       errors,

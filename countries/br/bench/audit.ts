@@ -5,12 +5,14 @@ import { distanceM } from "../../../worker/src/nearby";
 import { bucket } from "./local";
 const db = open(bucket);
 import { createHash } from "node:crypto";
-const extra = process.env.RIO_SPLIT === "extra";
+const panel = process.env.RIO_SPLIT ?? "dev";
+if (!["dev", "check", "extra", "lowrise"].includes(panel)) throw Error("Unknown split");
+const extra = panel === "extra" || panel === "lowrise";
 const check = process.env.RIO_SPLIT === "check" || extra;
-const split = extra ? "extra" : check ? "check" : "dev";
+const split = panel;
 const data = readFileSync(".cache/rio/" + split + ".jsonl", "utf8");
 const expected = extra
-  ? JSON.parse(readFileSync("bench/extra.lock.json", "utf8")).sha256
+  ? JSON.parse(readFileSync("bench/" + split + ".lock.json", "utf8")).sha256
   : check
     ? "0bbd9be22c236e52681510df6bff8777aaebd6aa091cad7e53e45c8b63383457"
     : "6c17d7bea31b7a994166c89b1402a75c0f6c3719ecf0bd2d2c6a244ab47867c5";
