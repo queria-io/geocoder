@@ -1,6 +1,6 @@
 # Denmark evaluation • 2026-12-30 UTC
 
-Worker method frozen at 0deda16. No independent national accuracy estimate.
+Initial Worker method frozen at 0deda16. No independent national accuracy estimate.
 A correct lookup in the source register cannot establish the physical
 accuracy of that register. No address-level predictions are published.
 The tests below exercise the local SDB lookup. HTTP behavior is tested
@@ -179,3 +179,62 @@ digests, the order-independent row fingerprints of all 5,741,715 SDB
 inputs, and SHA-256 of the compressed directory and data file.
 The manifest revision and source version changed. Preserve the manifest
 and its referenced files together.
+
+## Local Photon and public client checks
+
+Compare Photon 1.3.0 (523a59b4) with a separate [GraphHopper Denmark
+extract](https://download1.graphhopper.com/public/europe/denmark/index.html),
+photon-db-denmark-1.0-latest.tar.bz2, imported 2026-12-27T00:00:57Z,
+SHA-256 c788e58e0f2b000c5956a4c179c3dd2d727696c6008736f94f9e61a21625c191.
+The rolling file will change. Keep a private snapshot to reproduce these
+counts. Data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright),
+ODbL, used for comparison only. Extract outside this repository.
+Run from the directory containing photon_data with Java 21 and the
+[release jar](https://github.com/komoot/photon/releases/tag/1.3.0).
+
+```sh
+java -Xmx3g -jar photon.jar serve -listen-ip 127.0.0.1 -listen-port 2322
+# From countries/dk after generating the Addok and SAVE panels
+python bench/photon.py save-dev paired save-check
+node_modules/.bin/tsx bench/external.ts save-dev paired save-check
+```
+
+Free text, default language, up to five features. Derive municipality
+from the same DAGI overlay. A house count denotes presence of a number
+on the returned feature. Top-1 also requires the literal street, number,
+postal code and a distance within 100 m. Different map vintages,
+feature positions and parsers all contribute to differences.
+
+|Photon panel|n|Answered|House|Municipality|Median m|≤100 m|>1 km|Exact top-1|
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+|National register variants|588|577|471|537|0|438|100|417|
+|Bare subset|98|98|95|58|0|58|40|56|
+|Aarhus development|814|814|811|814|1|810|0|760|
+|Aarhus regression|789|789|783|789|1|785|1|734|
+
+For an offline check of the official Adressevælger client at ab5bdb0,
+run `node bench/adressevaelger.mjs /path/to/adressevaelger/src/api.js save-dev paired dev`.
+The client rejected 0/814, 0/588 and 54/17,640 queries for length,
+respectively. The test replaces fetch with an empty response. No live
+public service accuracy or coverage has been measured.
+
+## Fresh register controls and paired changes
+
+Run `python bench/residential.py` after sample.py. Exclude every
+(street, postcode) in the original development and confirmation samples.
+Sample every thirteenth source row starting at one. Split by first hex
+digit of MD5(dk2/postcode/street), 0–3 reserved, then order by
+MD5(dk2/source_row) and cap each municipality at 50 per partition.
+This weights entrances with many units more heavily than a sample
+of distinct entrances. Building use is unknown. The two variants share
+a label. Never use this set for independent accuracy claims.
+
+Run `node_modules/.bin/tsx bench/run.ts dk2-train` first, then dk2-test
+after freezing the method. Repeat with MODE=reject and MODE=municipality.
+Municipality mode supplies the correct code for the whole batch as an
+extra input. Its accuracy is conditional on knowing that code.
+For a paired transition table, save the previous 71ec7ab build's
+public/sdb as .cache/sdb-v1, src/index.ts as .cache/v1.ts and
+src/sdb.generated.ts as .cache/sdb.generated.ts before rebuilding.
+Then run `node_modules/.bin/tsx bench/delta.ts dk2-train dk2-test save-dev save-check`.
+Near means at most 100 m, far means over 1 km.

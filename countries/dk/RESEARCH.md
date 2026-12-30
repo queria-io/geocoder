@@ -96,3 +96,19 @@ error and sufficient licensing and geometry evidence was unavailable.
 [Copenhagen schools](https://www.opendata.dk/city-of-copenhagen/skoler)
 identifies the administrative system, without proving how locations
 were measured. No such lists enter the search index.
+
+## Public client and local comparator follow-up
+
+[Klimadatastyrelsen Adressevælger 5.0.2](https://github.com/Klimadatastyrelsen/adressevaelger/blob/ab5bdb0/src/api.js)
+(MIT) requires a token for both text searches and detail resolution.
+The client limits encodeURIComponent(query) to 73 characters, so Danish
+letters and punctuation affect admissibility. The server ranking is
+outside the client. Do not infer service accuracy from input validation.
+
+The national [heritage map terms](https://slks.dk/omraader/kulturarv/databaserne/rettigheder-til-data/)
+include noncommercial and no-derivatives restrictions on documentation.
+Separate redistribution rights for the vector layer remain unverified.
+The Aarhus BBR building schema includes a road code but lacks the
+independent street label needed here. A borehole in the GEUS Jupiter
+survey cannot stand in for a residential entrance. These sources do
+not contribute to either the lookup or benchmark.

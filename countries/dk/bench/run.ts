@@ -8,6 +8,9 @@ let rows: Label[] = JSON.parse(readFileSync(".cache/" + panel + ".json", "utf8")
 if (process.env.PILOT)
   rows = rows.filter((x) => ["0101", "0825"].includes(x.local_government_code));
 if (process.env.ONLY) rows = rows.filter((x) => x.local_government_code === process.env.ONLY);
+const mode = process.env.MODE;
+if (mode === "municipality")
+  rows.sort((a, b) => a.local_government_code.localeCompare(b.local_government_code));
 const files = new Map<string, ReturnType<typeof open>>();
 let reads = 0,
   bytes = 0;
@@ -31,15 +34,31 @@ const bucket: Bucket = {
   },
 };
 const answers = [];
-for (const batch of chunks(rows, 25)) {
-  const results = await forward(
-    bucket,
-    batch.map((x) => x.address),
-    true,
-  );
-  answers.push(...results.map((x) => x.results));
-}
+const groups =
+  mode === "municipality"
+    ? [...new Set(rows.map((r) => r.local_government_code))].map((code) =>
+        rows.filter((r) => r.local_government_code === code),
+      )
+    : [rows];
+for (const group of groups)
+  for (const batch of chunks(group, 25)) {
+    const results = await forward(
+      bucket,
+      batch.map((x) => x.address),
+      true,
+      5,
+      mode === "municipality"
+        ? { local_government_code: batch[0].local_government_code }
+        : mode === "reject"
+          ? { ambiguity: "reject" }
+          : {},
+    );
+    answers.push(...results.map((x) => x.results));
+  }
 for (const f of files.values()) await (await f).close();
 const stats = score(rows, answers);
-writeFileSync(".cache/" + panel + "-metrics.json", JSON.stringify({ reads, bytes, stats }));
+writeFileSync(
+  ".cache/" + (mode ? mode + "-" : "") + panel + "-metrics.json",
+  JSON.stringify({ reads, bytes, stats }),
+);
 console.log(reads, bytes, stats.all);

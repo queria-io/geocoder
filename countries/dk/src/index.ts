@@ -72,7 +72,18 @@ export function parse(address: string) {
     context: fold(s.slice(head.length)),
   };
 }
-type Site = [string, string, string, string, string | null, string | null, number, number, number];
+export type Site = [
+  string,
+  string,
+  string,
+  string,
+  string | null,
+  string | null,
+  number,
+  number,
+  number,
+  number,
+];
 function decode(v: string): Site {
   return JSON.parse(v);
 }
@@ -100,37 +111,107 @@ function result(
     ...(codes ? { codes: { postal_code, local_government_code: code } } : {}),
   };
 }
-export async function forward(bucket: Bucket, addresses: string[], codes: boolean, limit = 5) {
+type Context = { local_government_code?: string; ambiguity?: "reject" | "rank" };
+type Query = NonNullable<ReturnType<typeof parse>>;
+const roadKey = (q: Query) => "r/" + fold(q.street) + "/" + q.zip;
+
+export function rank(
+  q: Query,
+  sites: Site[],
+  codes: boolean,
+  limit: number,
+  options: Context,
+  streetOnly = false,
+) {
+  const postal = sites.filter((x) =>
+    q.zip
+      ? x[2] === q.zip
+      : !q.locality || fold(x[3]) === q.locality || (x[4] && fold(x[4]) === q.locality),
+  );
+  const eligible = postal.length ? postal : sites.filter((x) => q.town && fold(x[3]) === q.town);
+  const number = parseInt(q.keys[0].split("/")[2], 10);
+  const hits = eligible
+    .map((x) => ({
+      x,
+      score:
+        Number(literal(x[0]) === literal(q.street)) * 4 +
+        Number(q.context.includes(fold(x[3]))) * 2 +
+        Number(!!x[4] && q.context.includes(fold(x[4]))),
+      gap: streetOnly ? Math.abs(parseInt(x[1], 10) - number) : 0,
+    }))
+    .sort((a, b) => b.score - a.score || a.gap - b.gap || b.x[9] - a.x[9] || a.x[8] - b.x[8]);
+  const ambiguous =
+    hits.length > 1 && hits[0].score === hits[1].score && hits[0].gap === hits[1].gap;
+  const withheld = ambiguous && options.ambiguity === "reject";
+  return {
+    postal_code_relaxed: !!hits.length && !postal.length,
+    candidate_count: hits.length,
+    ambiguous,
+    withheld,
+    results: withheld
+      ? []
+      : hits.slice(0, limit).map(({ x }) => {
+          const r = result(x, codes);
+          if (!streetOnly) return r;
+          // A nearby registered number anchors the street estimate. Never assert a house match.
+          return {
+            ...r,
+            house_number: "",
+            formatted_address: [r.street, x[4], x[2] + " " + x[3]].filter(Boolean).join(", "),
+            match_level: "street",
+            coordinates_level: "street_reference",
+            reference_house_number: x[1],
+          };
+        }),
+  };
+}
+export async function forward(
+  bucket: Bucket,
+  addresses: string[],
+  codes: boolean,
+  limit = 5,
+  options: Context = {},
+) {
   const queries = addresses.map(parse);
-  const keys = [...new Set(queries.flatMap((q) => (q ? q.keys : [])))];
-  const rows = keys.length ? await (await open(bucket)).entries.lookup.many(keys) : [];
-  return queries.map((q) => {
-    const sites = q ? rows.filter((r) => q.keys.includes(r.k)).map((r) => decode(r.v)) : [];
-    const postal = sites.filter((x) =>
-      q?.zip
-        ? x[2] === q.zip
-        : !q?.locality || fold(x[3]) === q.locality || (x[4] && fold(x[4]) === q.locality),
-    );
-    // Relax a conflicting code only when the supplied postal town confirms the site.
-    const eligible = postal.length ? postal : sites.filter((x) => q?.town && fold(x[3]) === q.town);
-    const hits = q
-      ? eligible
-          .map((x) => ({
-            x,
-            score:
-              Number(literal(x[0]) === literal(q.street)) * 4 +
-              Number(q.context.includes(fold(x[3]))) * 2 +
-              Number(!!x[4] && q.context.includes(fold(x[4]))),
-          }))
-          .sort((a, b) => b.score - a.score || a.x[8] - b.x[8])
-      : [];
-    return {
-      postal_code_relaxed: !!hits.length && !postal.length,
-      candidate_count: hits.length,
-      ambiguous: hits.length > 1 && hits[0].score === hits[1].score,
-      results: hits.slice(0, limit).map((h) => result(h.x, codes)),
-    };
-  });
+  async function lookup(keys: string[]) {
+    const groups = new Map<string, Site[]>();
+    if (keys.length) {
+      const rows = await (await open(bucket)).entries.lookup.many([...new Set(keys)]);
+      for (const r of rows) {
+        const x = decode(r.v);
+        if (options.local_government_code && x[5] !== options.local_government_code) continue;
+        if (!groups.has(r.k)) groups.set(r.k, []);
+        groups.get(r.k)!.push(x);
+      }
+    }
+    return groups;
+  }
+  const exact = await lookup(queries.flatMap((q) => q?.keys ?? []));
+  const answers = queries.map((q) =>
+    q
+      ? rank(
+          q,
+          q.keys.flatMap((k) => exact.get(k) ?? []),
+          codes,
+          limit,
+          options,
+        )
+      : {
+          postal_code_relaxed: false,
+          candidate_count: 0,
+          ambiguous: false,
+          withheld: false,
+          results: [],
+        },
+  );
+  const roads = await lookup(
+    queries.flatMap((q, i) => (q?.zip && !answers[i].candidate_count ? [roadKey(q)] : [])),
+  );
+  return queries.map((q, i) =>
+    q?.zip && !answers[i].candidate_count && roads.has(roadKey(q))
+      ? rank(q, roads.get(roadKey(q))!, codes, limit, options, true)
+      : answers[i],
+  );
 }
 const source = {
   dataset: "Klimadatastyrelsen DAR",
@@ -162,30 +243,50 @@ function validate(value: unknown) {
     return reject("invalid_request", "Pass an address of 1 to 250 characters");
   return value.trim();
 }
+function context(p: Record<string, unknown>): Context {
+  const { local_government_code, ambiguity } = p;
+  if (
+    local_government_code !== undefined &&
+    (typeof local_government_code !== "string" || !/^\d{4}$/.test(local_government_code))
+  )
+    return reject("invalid_request", "Use a four-digit municipality code");
+  if (ambiguity !== undefined && ambiguity !== "reject" && ambiguity !== "rank")
+    return reject("invalid_request", "Use ambiguity=rank or reject");
+  return { local_government_code, ambiguity };
+}
 app.get("/v1/forward", async (c) => {
   const p = new URL(c.req.url).searchParams;
-  rejectUnknown(p, ["address", "include", "limit"]);
+  rejectUnknown(p, ["address", "include", "limit", "local_government_code", "ambiguity"]);
   const { codes, limit } = options(c.req.query());
   return c.json({
-    ...(await forward(c.env.INDEX, [validate(p.get("address"))], codes, limit))[0],
+    ...(
+      await forward(c.env.INDEX, [validate(p.get("address"))], codes, limit, context(c.req.query()))
+    )[0],
     source,
   });
 });
 app.on(["GET", "POST"], batch, async (c) => {
   const p = new URL(c.req.url).searchParams;
   const post = c.req.method === "POST";
-  rejectUnknown(p, post ? [] : ["address", "include", "limit"]);
+  rejectUnknown(
+    p,
+    post ? [] : ["address", "include", "limit", "local_government_code", "ambiguity"],
+  );
   if (post && !c.req.header("content-type")?.startsWith("application/json"))
     return reject("invalid_request", "Send JSON");
   const data = post ? await c.req.json().catch(() => null) : c.req.query();
   if (!data || typeof data !== "object" || Array.isArray(data))
     return reject("invalid_request", "Expected an object");
-  if (post) rejectUnknown(data, ["addresses", "include", "limit"]);
+  if (post)
+    rejectUnknown(data, ["addresses", "include", "limit", "local_government_code", "ambiguity"]);
   const list = post ? data.addresses : p.getAll("address");
   if (!Array.isArray(list) || !rows(list, 25))
     return reject("invalid_request", "Pass 1 to 25 addresses");
   const { codes, limit } = options(data);
-  return c.json({ results: await forward(c.env.INDEX, list.map(validate), codes, limit), source });
+  return c.json({
+    results: await forward(c.env.INDEX, list.map(validate), codes, limit, context(data)),
+    source,
+  });
 });
 app.get("/v1/reverse", async (c) => {
   const p = new URL(c.req.url).searchParams;

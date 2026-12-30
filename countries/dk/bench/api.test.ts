@@ -42,3 +42,32 @@ test("invalid requests fail before storage", async () => {
   );
   assert.equal(res.status, 400);
 });
+
+import { rank, type Site } from "../src/index";
+const first: Site = ["Prøvevej", "12A", "1111", "Testby", null, "0101", 55, 12, 1, 1];
+const second: Site = ["Prøvevej", "12A", "2222", "Andenby", null, "0202", 56, 10, 2, 6];
+test("registration count breaks a tie but cannot remove uncertainty", () => {
+  const q = parse("Prøvevej 12A")!;
+  const hits = rank(q, [first, second], true, 1, {});
+  assert.equal(hits.ambiguous, true);
+  assert.equal(hits.results[0].codes?.postal_code, "2222");
+  assert.equal(rank(q, [first, second], true, 1, { ambiguity: "reject" }).results.length, 0);
+  assert.equal(
+    rank(parse("Prøvevej 12A, 1111 Testby")!, [first, second], true, 1, {}).results[0].codes
+      ?.postal_code,
+    "1111",
+  );
+});
+test("reference point does not claim an exact number", () => {
+  const hit = rank(parse("Prøvevej 12, 1111 Testby")!, [first], false, 1, {}, true).results[0];
+  assert.equal(hit.house_number, "");
+  assert.equal(hit.match_level, "street");
+  assert.equal(hit.coordinates_level, "street_reference");
+  assert.equal(hit.formatted_address, "Prøvevej, 1111 Testby");
+});
+test("validate context before I/O", async () => {
+  for (const extra of ["ambiguity=guess", "local_government_code=101"]) {
+    const response = await app.request("/v1/forward?address=x&" + extra, {}, {});
+    assert.equal(response.status, 400);
+  }
+});

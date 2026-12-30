@@ -3,15 +3,15 @@ create macro fold(s) as regexp_replace(strip_accents(replace(replace(replace(
 
 create table sites as
 select street, house_number, postal_code, postal_town, district, local_government_code,
-       round(latitude,7) as lat, round(longitude,7) as lon, min(source_row) as id
+       round(latitude,7) as lat, round(longitude,7) as lon, min(source_row) as id, count(*) as registrations
 from '.cache/addresses.parquet' join '.cache/municipalities.parquet' using(source_row)
 where (not $pilot or local_government_code in ('0101','0825'))
   and ($omit = '' or local_government_code is distinct from $omit)
 group by all;
 
 create table items as
-select fold(street) as road, lower(house_number) as num, lat,lon,
-  json_array(street,house_number,postal_code,postal_town,district,local_government_code,lat,lon,id)::varchar as v
+select fold(street) as road, lower(house_number) as num, postal_code, lat,lon,
+  json_array(street,house_number,postal_code,postal_town,district,local_government_code,lat,lon,id,registrations)::varchar as v
 from sites;
 
 create table suggestions as
@@ -25,5 +25,6 @@ copy (
 select 'h/'||road||'/'||num as k,v from items
 union all
 select 'g/'||floor(lat*500)::integer||'/'||floor(lon*250)::integer,v from items
+union all select 'r/'||road||'/'||postal_code,v from items
 union all select k,v from suggestions
 ) to '.cache/entries.parquet' (format parquet);

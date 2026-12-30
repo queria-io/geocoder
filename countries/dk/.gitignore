@@ -6,3 +6,4 @@ __pycache__/
 .sdb/
 src/*.tmp
 .venv/
+.tmp/

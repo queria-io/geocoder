@@ -24,17 +24,25 @@ Use the last postal token to avoid reading a four-digit door as the
 district. When the compact form has lost separators, test each split of
 the trailing digit run after the road. If the supplied code has no hit,
 accept only an exact folded town match and flag postal_code_relaxed.
-The registry row breaks residual ties deterministically, without evidence
-of higher probability. Consumers should inspect ambiguous before use.
+More registered rows at an entrance break ties before the stable row ID.
+This prior favors multi-unit entrances when sampling registry records.
+It never clears the ambiguity flag. A known municipality can filter
+candidates before ranking. The reject option withholds unresolved ties
+even if the requested response limit is one. Consumers should inspect ambiguous before use.
 
 A comma-delimited trailing locality without a code must match the postal
 town or the supplementary locality. Without it, a missing island can
 silently resolve to a mainland address with the same name and number.
 
-One SDB table stores h/ (forward), g/ (reverse) and s/ (street prefix)
+One SDB table stores h/ (forward), g/ (reverse) r/ (street and postcode) and s/ (street prefix)
 keys. A reverse probe checks the containing cell and eight neighbors.
 Cells are 0.002° high and 0.004° wide, both over 200 m across the DK
 latitude range, so a 200 m search cannot skip a closer cell. Suggestions
 store at most five shortest street labels per prefix, starting at two
 folded characters. They carry no coordinates. A batch unions keys before
-one many() call and preserves request order.
+one many() call and preserves request order. Only misses with a supplied
+postal code can trigger a second batched read. Select the nearest numeric
+stem on the same folded street and postcode, preserving spelling and
+locality priorities. A changed suffix may refer to another entrance.
+Even with an identical numeric stem the result is a street reference.
+Numeric proximity alone cannot guarantee physical proximity.

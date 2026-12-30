@@ -59,9 +59,22 @@ results, candidate_count, ambiguous and postal_code_relaxed. A tie is
 ordered deterministically. Review alternatives before accepting a bare
 street and number. A house_number match returns address_point coordinates,
 without validating a unit or inferring a building centroid. An empty list
-means no supported match. Codes include postal_code and local_government_code
+means no supported match or a withheld tie. Codes include postal_code and local_government_code
 from the 2022 overlay, which can be null. A reverse distance is in metres.
 Batch results follow the input order. See [limitations](BENCHMARK.md).
+
+Both forward routes accept `ambiguity=reject` to withhold a tied
+answer. Check `withheld` and `candidate_count` even with limit=1.
+The default `ambiguity=rank` lists tied alternatives. A four-digit
+`local_government_code` is a hard filter for the entire request. Use
+it only when the municipality is known, including for every batch row.
+
+If a supplied postal code and street match but the number is missing
+from that street, a street estimate may be returned. Expect
+`match_level=street`, `coordinates_level=street_reference`, an empty
+house_number and a reference_house_number identifying the nearby
+registered number. Require house_number matches for entrance-level work.
+Rebuild the index when upgrading the Worker.
 
 Optional private staging requires boto3 plus R2_ENDPOINT, R2_ACCESS_KEY_ID
 and R2_SECRET_ACCESS_KEY. Run `python scripts/stage.py` after a validated

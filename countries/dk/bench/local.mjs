@@ -157,6 +157,35 @@ try {
       (b) => b.results.length > 0,
     );
   }
+  if (!jp && process.env.CONTEXT_TEST) {
+    const a = inputs[0];
+    await probe(
+      "forward?" +
+        new URLSearchParams({
+          address: a.street + " " + a.house_number,
+          local_government_code: a.local_government_code,
+          include: "codes",
+        }),
+      undefined,
+      (b) => b.results[0]?.codes.local_government_code === a.local_government_code,
+    );
+    const misses = inputs
+      .slice(0, 25)
+      .map((x) => x.street + " 0, " + x.postal_code + " " + x.postal_town);
+    await probe(
+      "forward/batch",
+      {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ addresses: misses, limit: 1 }),
+      },
+      (b) =>
+        b.results.length === 25 &&
+        b.results.every(
+          (x) => x.results[0]?.match_level === "street" && !x.results[0].house_number,
+        ),
+    );
+  }
   console.log(JSON.stringify(output));
 } finally {
   await mf.dispose();
