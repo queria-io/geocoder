@@ -24,14 +24,15 @@ def metres(t, r):
     )
 
 
-truth, a, b = map(read, sys.argv[1:])
-assert len(truth) == len(a) == len(b)
-pairs = [(metres(t, x), metres(t, y)) for t, x, y in zip(truth, a, b)]
-print(
-    dict(
-        closer=sum(x > y for x, y in pairs),
-        farther=sum(x < y for x, y in pairs),
-        gained100=sum(x > 100 >= y for x, y in pairs),
-        lost100=sum(y > 100 >= x for x, y in pairs),
+if __name__ == "__main__":
+    truth, a, b = map(read, sys.argv[1:])
+    assert len(truth) == len(a) == len(b)
+    pairs = [(metres(t, x), metres(t, y)) for t, x, y in zip(truth, a, b)]
+    print(
+        dict(
+            closer=sum(x > y for x, y in pairs),
+            farther=sum(x < y for x, y in pairs),
+            gained100=sum(x > 100 >= y for x, y in pairs),
+            lost100=sum(y > 100 >= x for x, y in pairs),
+        )
     )
-)

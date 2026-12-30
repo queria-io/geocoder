@@ -55,3 +55,7 @@ Use the same national ingestion build for all layers. With NZ_DATASET, the updat
 For comma-delimited forward queries, an omitted road type may yield `road_variant: "road_name_body"` with `road_id`. A recognized alternative place label may yield `area_variant: "additional_name"` with `locality_id`. The IDs reference the corresponding LINZ layers in `source.context_sources`. The point and source_id always come from NZ Addresses for these variants. Supply the full territorial authority as the final field. These variants do not run for autocomplete or reverse lookup.
 
 Crown copyright (c) - Land Information New Zealand. [NZ Addresses: Roads](https://www.arcgis.com/home/item.html?id=09ff3b0ab03f498f96170a8ee7d3ab5f) and [NZ Suburbs and Localities](https://www.arcgis.com/home/item.html?id=cfe52bdf2a76491d86c4f433957f2460), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Selected, joined and normalized for lookup.
+
+## Choosing between same-name roads
+
+When available, pass a suburb or locality as its own comma-separated field before the full territorial authority. If both a town and a suburb match, the suburb can identify a more specific candidate. Check `ambiguous` and request multiple candidates with `limit` before accepting a result. A full number and street can still identify multiple places within one authority. With an omitted road type, the Worker requires a unique point and road association to return a road ID.

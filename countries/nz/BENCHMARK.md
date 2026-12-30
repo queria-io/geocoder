@@ -263,3 +263,65 @@ After freezing the matcher, ea058e8 separated the SDB memory maps. All ordered r
 |Timaru separate, ten batches of 25|338 / 153|127 / 351 / 351|167|52.6 / 550,523|173,272|
 
 No timed HTTP errors. Batch RSS exceeded 128 MiB. With the inspector enabled the highest sampled post-response V8 heap plus backing store was 38,947,619 bytes. Neither metric establishes the peak isolate footprint or production performance.
+
+## Same-name roads, 2026-12-30 UTC
+
+[Protocol, inputs and split](bench/COLLISIONS.md). The national register has 23,432 exact authority, road and number groups with multiple current points, covering 51,679 points in 56 authorities. In 23,414 groups every member has a different non-null locality. These counts describe the register. They do not estimate the frequency of incomplete input.
+
+### Register ID test
+
+The 3,866 sampled points included 1,886 distinct input strings without locality and 3,862 with locality. Without locality both versions reached 1,886 exact first IDs, 3,861 in the first three and 3,866 in the first five. With locality, first-choice ID recovery rose from 3,860 to 3,862 and all IDs appeared in the first three. The remaining four first-choice misses are indistinguishable on the supplied text. Each distinct string has one first result, so changing a tie-break alone cannot raise the total.
+
+### Council development data
+
+Contains data sourced from Canterbury Maps and partners licensed for reuse under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Use distances to internal rating-plot centroids, with the authority supplied. A plot is not a dwelling entrance. The council and register may share street labels. None of these cohorts constitute independent national validation.
+
+On 175 multi-candidate responses among 46,955 previous development inputs, existing ordering gave 151 within 100 m. Preferring the road with more registered points gave 128, the larger suburb 149, the larger town 150 and greater reported locality population 149. All four alternatives were rejected.
+
+The four development districts were Timaru, Mackenzie, Kaikoura and Waimate. The following comparisons use identical locality-qualified queries across versions. The first trial checked supplied locality or town after a missing road type. The revision also distinguished homonymous road IDs by their registered localities. The two cohorts overlap.
+
+|Cohort|Inputs|Previous answers / within 100 m|First trial|Revised|
+|---|---:|---:|---:|---:|
+|Sample|12,212|6,327 / 5,960|10,148 / 9,669|10,782 / 10,302|
+|Repeated labels|826|28 / 28|193 / 190|695 / 690|
+
+No previously answered first point became more distant. Timaru accounts for 796 of the repeated labels. This is primarily a test of missing road types in one local format.
+
+### Christchurch geographic check
+
+The method was frozen at d723025 before scoring Christchurch. Of 188,565 council records, 151,089 met the paired eligibility criteria. On the original check inputs the previous and revised versions returned identical ordered candidates. Adding the council locality changes the query, so comparisons between rows below measure the effect of input fields.
+
+|Input form|Inputs|Answered|Median / p95 m among answers|Within 100 m|Over 1 km|Top 5 within 100 m|
+|---|---:|---:|---:|---:|---:|---:|
+|Sample, street and authority|5,000|4,983|9 / 22|4,950|6|4,956|
+|Sample, locality included|5,000|3,359|9 / 22|3,340|0|3,340|
+|Repeated, street and authority|964|962|11 / 13,613|788|168|954|
+|Repeated, locality included|964|648|10 / 26|641|0|641|
+
+All 168 distant repeated-label answers were marked ambiguous. With locality supplied, 128 moved within 100 m and 39 became unanswered. Another 275 formerly close answers became unanswered. Stricter locality matching reduces coverage. The separate unique-street control reached 4,956 within 100 m on 5,000 inputs.
+
+### Local Photon comparison
+
+Each cell shows Worker / Photon counts for the same 500 records. Photon 1.3.0 uses the previous regional import of 464,405 documents, © OpenStreetMap contributors, ODbL, 2026-12-27 dump. The Worker uses the national SDB. These panels are subsets of the check. They share the same eligibility and geographic limitations.
+
+|Panel|Answers|Number|Within 100 m|Over 1 km|
+|---|---:|---:|---:|---:|
+|Sample, authority|498 / 500|498 / 498|496 / 496|1 / 2|
+|Sample, locality included|344 / 500|344 / 494|343 / 492|0 / 3|
+|Repeated, authority|500 / 500|500 / 500|410 / 407|86 / 88|
+|Repeated, locality included|338 / 500|338 / 476|333 / 450|0 / 13|
+
+All 149 additional Photon successes on the sample with locality were Worker abstentions. The repeated-label panel with locality had four Worker-only and 121 Photon-only successes. A lower count over 1 km must be read together with the unanswered count.
+
+### Performance on local workerd
+
+Use the national control as before. For the locality workload, concatenate the four development repeated-place cohorts in the order in the protocol. Use the first 100 as single requests and the first 250 as ten batches of 25 with run.mjs. Ordered predictions matched the Node run. All timed requests succeeded. CPU is estimated from process ticks.
+
+|Workload|First / second ms|p50 / p95 / p99 ms|Mean CPU ms|Mean reads / bytes|Peak RSS KiB|
+|---|---:|---:|---:|---:|---:|
+|National control|79 / 15|7.2 / 15.4 / 20.0|4.5|1.02 / 10,993|118,756|
+|Locality singles|120 / 26|13.2 / 33.8 / 100.2|9.8|2.90 / 32,697|129,732|
+|Locality, 100 ms delay per read|925 / 331|220 / 331 / 468|15.1|2.90 / 32,697|132,388|
+|Locality batches|156 / 118|107 / 156 / 156|107|52.2 / 560,895|171,720|
+
+With simulated delay, the locality singles averaged 1.97 observed serial read waves. The places tree grew from 1,250,030 to 1,301,320 bytes. Batch process RSS exceeded 128 MiB. Peak isolate memory, production timings and billing remain unverified.

@@ -44,3 +44,11 @@ The national places SDB stores town medians and two disjoint key families. Upper
 The extra SDB lookup can add one serial round on a miss and another for a changed short prefix. Keep the 16 KiB read setting for both the point and places indexes. All context joins happen at build time. The API returns no geometry from a road or locality.
 
 Keep one memory map per SDB destination. Version eviction in static-db-builder 0.22.0 removes keys belonging to other revisions in the same map. Sharing a map between the point and places clients can therefore repeatedly evict warm data. Splitting the maps leaves the lookup and scoring rules unchanged.
+
+## Resolving collisions with a supplied locality
+
+For point ties in a three-field forward query, stably prioritize candidates whose registered locality matches the middle field and whose authority matches the final field. Preserve existing town-centre ordering within tiers. Keep the ambiguity flag and lower-ranked candidates. This cannot distinguish two identical inputs with different intended destinations.
+
+For missing road types, the same tR records now include the registered locality when several road IDs share the folded full name within one authority. Emit one record per distinct road and locality in that case. Avoid repeating locality information on unique roads. On literal failure query the tR and optional tL keys together. Prefer a unique documented alias with a complete road. Otherwise require the supplied place to match a registered suburb or town, then check the locality association on homonymous roads. Returning a point requires a single surviving point and road ID. No coordinates from evaluation data are used. The evidence is limited to current register coverage.
+
+Rebuild the places tree and the Worker together. The extra association uses the existing nullable locality slot. No new storage format is required. The main civic and reverse index is unchanged.
