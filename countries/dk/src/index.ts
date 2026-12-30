@@ -157,17 +157,16 @@ export function proposal(groups: Site[][]) {
   return votes[0][0];
 }
 
-type Membership = [string, string | null];
-
-export function postalReference(areas: Membership[], target?: string) {
-  const all = new Set(areas.map(([zip]) => zip));
-  const selected = target
-    ? new Set(areas.filter(([, code]) => code === target).map(([zip]) => zip))
-    : all;
-  // A globally unique postcode remains valid even if the batch hypothesis fails.
-  if (all.size === 1) return { zip: [...all][0], conditional: false };
-  if (selected.size === 1) return { zip: [...selected][0], conditional: true };
-  return undefined;
+// Unsuffixed houses already have exact keys. Only lettered entrances need a second key.
+export function referenceKeys(q: Query) {
+  const stem = parseInt(q.keys[0].split("/")[2], 10);
+  const road = fold(q.street) + "/";
+  const keys: string[] = [];
+  for (let n = Math.max(1, stem - 2); n <= Math.min(999, stem + 2); n++) {
+    keys.push("n/" + road + n);
+    if (!q.keys.includes("h/" + road + n)) keys.push("h/" + road + n);
+  }
+  return keys;
 }
 
 export function rank(
@@ -248,31 +247,15 @@ export async function forward(
   let shared = options.scope ? sharedCode(eligible) : undefined;
   const bare = queries.map((q) => q && !q.zip && !q.locality);
   const possible = options.scope && !shared && bare.every(Boolean) ? proposal(eligible) : undefined;
-  const requested = queries.map((q, i) =>
-    q && bare[i] && (!matches[i].length || (possible && !matches[i].some((x) => x[5] === possible)))
-      ? "p/" + fold(q.street)
-      : "",
-  );
-  // Prefix suggestions truncate common streets. Read complete postal memberships instead.
-  const memberships = new Map<string, Membership[]>();
-  const requestedKeys = [...new Set(requested.filter(Boolean))];
-  if (requestedKeys.length) {
-    for (const { k, v } of await (await open(bucket)).entries.lookup.many(requestedKeys)) {
-      if (!memberships.has(k)) memberships.set(k, []);
-      memberships.get(k)!.push(JSON.parse(v));
-    }
-  }
-  const refs = requested.map((key) => {
-    const location = postalReference(
-      memberships.get(key) ?? [],
-      options.local_government_code ?? possible,
-    );
-    return location
-      ? { key: "r/" + key.slice(2) + "/" + location.zip, conditional: location.conditional }
-      : undefined;
+  const requested = queries.map((q, i) => {
+    if (!q) return [];
+    if (q.zip && !localCandidates(q, matches[i]).eligible.length) return [roadKey(q)];
+    if (bare[i] && (!matches[i].length || (possible && !matches[i].some((x) => x[5] === possible))))
+      return referenceKeys(q);
+    return [];
   });
-  const references = await lookup(refs.flatMap((r) => (r ? [r.key] : [])));
-  const alternatives = refs.map((r) => (r ? (references.get(r.key) ?? []) : []));
+  const references = await lookup(requested.flat());
+  const alternatives = requested.map((keys) => keys.flatMap((k) => references.get(k) ?? []));
   const streetResult = (q: Query, sites: Site[], code?: string) =>
     rank(q, code ? sites.filter((x) => x[5] === code) : sites, codes, limit, options, true);
   if (
@@ -302,15 +285,8 @@ export async function forward(
           results: [],
         },
   );
-  const roads = await lookup(
-    queries.flatMap((q, i) => (q?.zip && !answers[i].candidate_count ? [roadKey(q)] : [])),
-  );
   const output = queries.map((q, i) => {
-    if (!q || answers[i].candidate_count) return answers[i];
-    if (q.zip) return streetResult(q, roads.get(roadKey(q)) ?? []);
-    if (!alternatives[i].length) return answers[i];
-    // A failed list proposal must not leak a geographic preference into individual answers.
-    if (possible && !shared && refs[i]?.conditional) return answers[i];
+    if (!q || answers[i].candidate_count || !alternatives[i].length) return answers[i];
     return streetResult(q, alternatives[i], shared);
   });
   return options.scope

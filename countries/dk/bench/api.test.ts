@@ -43,7 +43,7 @@ test("invalid requests fail before storage", async () => {
   assert.equal(res.status, 400);
 });
 
-import { postalReference, proposal, rank, sharedCode, type Site } from "../src/index";
+import { referenceKeys, proposal, rank, sharedCode, type Site } from "../src/index";
 const first: Site = ["Prøvevej", "12A", "1111", "Testby", null, "0101", 55, 12, 1, 1];
 const second: Site = ["Prøvevej", "12A", "2222", "Andenby", null, "0202", 56, 10, 2, 6];
 test("registration count breaks a tie but cannot remove uncertainty", () => {
@@ -115,23 +115,20 @@ test("a street reference proposal requires unique majority support across rows",
   assert.equal(proposal([[first, first], []]), undefined);
 });
 
-test("complete road memberships can narrow a reference without assuming a town", () => {
-  const areas: [string, string][] = [
-    ["1111", "0101"],
-    ["2222", "0202"],
-    ["3333", "0202"],
-  ];
-  assert.equal(postalReference(areas), undefined);
-  assert.equal(postalReference(areas, "0202"), undefined);
-  assert.deepEqual(postalReference(areas, "0101"), { zip: "1111", conditional: true });
-  assert.deepEqual(
-    postalReference(
-      [
-        ["2222", "0202"],
-        ["2222", "0303"],
-      ],
-      "0101",
-    ),
-    { zip: "2222", conditional: false },
-  );
+test("street evidence spans nearby stems across postal boundaries", () => {
+  const keys = referenceKeys(parse("Prøvevej 12")!);
+  assert.equal(keys.length, 9);
+  assert.ok(keys.includes("n/proevevej/12"));
+  assert.ok(!keys.includes("h/proevevej/12"));
+  assert.ok(keys.includes("h/proevevej/14"));
+  assert.ok(!keys.includes("h/proevevej/15"));
+  assert.ok(referenceKeys(parse("Prøvevej 12B")!).includes("h/proevevej/12"));
+  for (const n of [1, 999]) assert.equal(referenceKeys(parse("Prøvevej " + n)!).length, 5);
+});
+test("equal street estimates remain ambiguous across municipalities", () => {
+  const q = parse("Prøvevej 12")!;
+  const hit = rank(q, [first, second], true, 1, {}, true);
+  assert.equal(hit.ambiguous, true);
+  assert.equal(hit.results[0].match_level, "street");
+  assert.equal(rank(q, [first, second], true, 1, { ambiguity: "reject" }, true).results.length, 0);
 });

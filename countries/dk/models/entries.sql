@@ -27,6 +27,6 @@ union all
 select 'g/'||floor(lat*500)::integer||'/'||floor(lon*250)::integer,v from items
 union all select 'r/'||road||'/'||postal_code,v from items
 union all
-select distinct 'p/'||fold(street),json_array(postal_code,local_government_code)::varchar from sites
+select 'n/'||road||'/'||regexp_extract(num,'[0-9]+'),v from items where regexp_matches(num,'[a-z]$')
 union all select k,v from suggestions
 ) to '.cache/entries.parquet' (format parquet);
