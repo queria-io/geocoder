@@ -79,3 +79,14 @@ A 403 or 429 creates a persistent stop flag for that provider. Do not
 retry a blocked provider. Run scripts/sections.py offline to validate
 the cached prefix for each department. Only complete departments qualify
 for packaging. Counts do not establish nationwide geometry coverage.
+
+When the full street and locality labels fail, a named development or
+a large fiscal number can trigger an additional locality search. It tries
+the name without the development type and common French article variants.
+Only a single match in the verified municipality is accepted. The result
+has locality precision and carries the relaxed flag.
+
+For postal prefixes 971–974 the relaxed alternate-code search can check
+up to eight other codes in that prefix. Elsewhere it checks up to three.
+It considers all returned house matches before applying the response
+limit, so a limit of one cannot conceal competing matches in this step.

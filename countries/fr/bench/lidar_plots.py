@@ -14,9 +14,12 @@ import shapely
 from pyproj import Transformer
 
 root = Path(".cache/roof")
-ain = "--ain" in sys.argv
-dep = "01" if ain else "69"
-work = Path(".cache/ain" if ain else ".cache/lidar")
+allier = "--allier" in sys.argv
+if allier and "--ain" in sys.argv:
+    raise SystemExit("Select one department")
+craig = allier or "--ain" in sys.argv
+dep = "03" if allier else "01" if craig else "69"
+work = Path(".cache/allier" if allier else ".cache/ain" if craig else ".cache/lidar")
 work.mkdir(exist_ok=True)
 db = duckdb.connect(config={"threads": 1, "memory_limit": "2GB"})
 for year, name in [
@@ -52,15 +55,16 @@ and min(parcel) over(partition by city,address)=max(parcel) over(partition by ci
 from clean anti join excluded using(parcel) anti join excluded e using(city,address)""").fetchall()
 }
 print("Unique", len(homes), flush=True)
-grid = Transformer.from_crs(4326, 2154 if ain else 3946, always_xy=True)
-if ain:
-    with Path(".cache/research/flight.csv").open() as f:
-        small = {
-            r["code_insee"]
-            for r in csv.DictReader(f)
-            if r["population"] and 0 < int(r["population"]) < 2500
-        }
-    homes = {p: r for p, r in homes.items() if r["city"] in small}
+grid = Transformer.from_crs(4326, 2154 if craig else 3946, always_xy=True)
+if craig:
+    if not allier:
+        with Path(".cache/research/flight.csv").open() as f:
+            small = {
+                r["code_insee"]
+                for r in csv.DictReader(f)
+                if r["population"] and 0 < int(r["population"]) < 2500
+            }
+        homes = {p: r for p, r in homes.items() if r["city"] in small}
     tiles = {}
     with sqlite3.connect("file:.cache/ain/tiles.gpkg?mode=ro", uri=True) as db_tiles:
         for name, folder in db_tiles.execute("select dalle,dossier from Semis_classe"):
@@ -84,7 +88,7 @@ else:
         ]
     }
 groups = collections.defaultdict(list)
-with gzip.open(work / "cad.gz" if ain else root / "cad.json.gz") as f:
+with gzip.open(work / "cad.gz" if craig else root / "cad.json.gz") as f:
     for line in f:
         if not line.startswith(b'{"type":"Feature",'):
             continue

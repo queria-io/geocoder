@@ -801,3 +801,104 @@ test("a town typo allows one exact road without inventing a house", async () => 
     "address",
   );
 });
+
+test("a development label can recover a unique locality, never a house", async () => {
+  const lookup = async (labels: string[]) =>
+    forward(
+      read,
+      "14 Lot des Cerisiers 00000 Exemple",
+      true,
+      1,
+      async () => [
+        {
+          key: "p/00000",
+          value: [
+            street.street,
+            street.c,
+            street.town,
+            "00",
+            street.stamp,
+            "48",
+            "2",
+          ],
+        },
+      ],
+      async (keys) =>
+        labels.flatMap((name) => {
+          const key = "l/00000/" + name;
+          return keys.includes(key)
+            ? [
+                {
+                  key,
+                  value: {
+                    town: street.town,
+                    c: street.c,
+                    z: street.z,
+                    place: name,
+                    a: 48,
+                    b: 2,
+                    stamp: street.stamp,
+                    dep: "00",
+                    n: 10,
+                  },
+                },
+              ]
+            : [];
+        }),
+    );
+  const hit = (await lookup(["les cerisiers"])).results[0];
+  assert.equal(hit?.coordinates_level, "locality");
+  assert.ok("relaxed" in hit && hit.relaxed);
+  assert.equal(
+    (await lookup(["les cerisiers", "cerisiers"])).results[0]
+      ?.coordinates_level,
+    "municipality",
+  );
+  const direct = (await lookup(["lot des cerisiers", "cerisiers"])).results[0];
+  assert.equal(direct?.formatted_address, "lot des cerisiers 00000 Exemple");
+});
+
+test("overseas retry counts all matching houses before applying the result limit", async () => {
+  const ask = async (count: number, duplicates: number) => {
+    const codes = Array.from({ length: count }, (_, i) => String(97402 + i));
+    const ways = async (keys: string[]) =>
+      keys.flatMap((key): { key: string; value: any }[] => {
+        if (key === "c/exemple") return codes.map((value) => ({ key, value }));
+        if (key !== "s/97405/rue jean exemple") return [];
+        return [
+          {
+            key,
+            value: {
+              ...street,
+              z: "97405",
+              street: "Rue Jean Exemple",
+              pts: Array(duplicates).fill(street.pts[0]),
+            },
+          },
+        ];
+      });
+    return forward(
+      ways,
+      "12bis rue Jean 97401 Exemple",
+      true,
+      1,
+      async (keys) =>
+        keys.map((key) => ({
+          key,
+          value: [
+            key === "p/97405" ? "Rue Jean Exemple" : "Route du Test",
+            street.c,
+            street.town,
+            "974",
+            street.stamp,
+            "-21",
+            "55",
+          ],
+        })),
+      async () => [],
+    );
+  };
+  assert.equal((await ask(5, 1)).results[0]?.codes?.postal_code, "97405");
+  assert.notEqual((await ask(5, 2)).results[0]?.match_level, "address");
+  assert.notEqual((await ask(9, 1)).results[0]?.match_level, "address");
+});

@@ -20,14 +20,17 @@ import scipy.ndimage as ndi
 import shapely
 from pyproj import Transformer
 
-ain = "--ain" in sys.argv
-root = Path(".cache/ain" if ain else ".cache/lidar")
+allier = "--allier" in sys.argv
+if allier and "--ain" in sys.argv:
+    raise SystemExit("Select one department")
+craig = allier or "--ain" in sys.argv
+root = Path(".cache/allier" if allier else ".cache/ain" if craig else ".cache/lidar")
 plan = json.loads((root / "plan.json").read_text())
-world = Transformer.from_crs(2154 if ain else 3946, 4326, always_xy=True)
+world = Transformer.from_crs(2154 if craig else 3946, 4326, always_xy=True)
 
 
 gate = threading.Lock()
-stop = root / "blocked"
+stop = (Path(".cache/ain") if craig else root) / "blocked"
 
 
 def fetch(url):
@@ -36,7 +39,7 @@ def fetch(url):
         if stop.exists() or shutil.disk_usage(root).free < 7_000_000_000:
             raise SystemExit("Stopped")
     try:
-        if ain:
+        if craig:
             # Public WebDAV share published in the CRAIG catalogue.
             share = base64.b64encode(b"opendata:").decode()
             request = Request(url)
@@ -52,7 +55,7 @@ def fetch(url):
 def load(tile):
     name = tile["nom"]
     url = tile["url"].strip()
-    if ain:
+    if craig:
         prefix = "https://drive.opendata.craig.fr/public.php/webdav/altimetrie/2021_lidar/02_Semis_classe/"
         if not re.fullmatch(r"[0-9]+-[0-9]+", name) or not re.fullmatch(
             re.escape(prefix) + r"[A-Za-z0-9_-]+/" + name + r"\.laz", url
@@ -72,7 +75,7 @@ def load(tile):
         if shutil.disk_usage(root).free < 6_000_000_000:
             raise SystemExit("Disk reserve")
         temp = dest.with_suffix(".laz")
-        if not temp.exists() or not (reserve or ain):
+        if not temp.exists() or not (reserve or craig):
             with (
                 fetch(url) as response,
                 temp.with_suffix(".part").open("wb") as f,
@@ -86,7 +89,7 @@ def load(tile):
         cells = np.zeros((1000, 1000), dtype=np.int32)
         n = 0
         with laspy.open(temp, laz_backend=laspy.LazBackend.Lazrs) as file:
-            if ain:
+            if craig:
                 for axis, key in enumerate(["x_min", "y_min"]):
                     if (
                         file.header.mins[axis] < tile[key] - 0.1
@@ -164,12 +167,14 @@ def estimate(tile, cells, rows):
         }
 
 
-if ain:
+if craig:
     count = int(sys.argv[1])
     flags = set(sys.argv[2:])
     fresh = "--fresh" in flags
     diagnostic = "--diagnostic" in flags
-    if flags - {"--ain", "--fresh", "--stage", "--diagnostic"} or (
+    if allier and flags - {"--allier", "--stage"}:
+        raise SystemExit("Invalid Allier options")
+    if flags - {"--allier", "--ain", "--fresh", "--stage", "--diagnostic"} or (
         diagnostic and flags != {"--ain", "--diagnostic"}
     ):
         raise SystemExit("Invalid Ain options")

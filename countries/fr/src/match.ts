@@ -411,6 +411,7 @@ export async function forward(
     for (const [code, town] of byCode)
       if (sameCity(town, q.city)) names.set(code, norm(town));
   let otherZips: string[] = [];
+  let retryCap = 3;
   if (q.number) {
     if (names.size === 1) {
       const key = "c/" + [...names.values()][0];
@@ -423,12 +424,15 @@ export async function forward(
       // The town-name index also contains namesakes on the mainland.
       // Filter them before applying the alternate-code limits.
       const prefix = /^97[1-4]/.test(q.zip) ? q.zip.slice(0, 3) : "";
-      otherZips = alts
+      const eligible = alts
         .filter(
           (a) => a.value !== q.zip && (!prefix || a.value.startsWith(prefix)),
         )
-        .slice(0, 8)
         .map((a) => a.value);
+      otherZips = eligible.slice(0, 8);
+      // The department prefix already bounds these overseas candidates.
+      // Never infer uniqueness from a truncated list.
+      if (prefix && eligible.length <= 8) retryCap = 8;
       const keys = otherZips.flatMap((zip) =>
         [q.way, expand(q.way)].map((w) => "s/" + zip + "/" + w),
       );
@@ -535,16 +539,20 @@ export async function forward(
     if (
       !retryResult.results.length &&
       otherZips.length &&
-      otherZips.length <= 3 &&
+      otherZips.length <= retryCap &&
       Number(q.number.split(" ")[0]) < 5000
     ) {
       const extra = await directory(otherZips.map((z) => "p/" + z));
       const corrected = [];
-      for (const zip of otherZips) {
-        const subset = extra.filter(
-          (r) => r.key === "p/" + zip && names.has(r.value[1]),
-        );
-        const alt = await retry(read, subset, { ...q, zip }, true, limit);
+      const alternatives = await Promise.all(
+        otherZips.map((zip) => {
+          const subset = extra.filter(
+            (r) => r.key === "p/" + zip && names.has(r.value[1]),
+          );
+          return retry(read, subset, { ...q, zip }, true, Infinity);
+        }),
+      );
+      for (const alt of alternatives) {
         for (const hit of alt.results)
           if (
             hit.match_level === "address" &&
@@ -587,11 +595,48 @@ export async function forward(
       return { results: retryResult.results, ambiguous: retryResult.ambiguous };
     const hits = [];
 
+    let relaxedLocality = false;
+    // Try a named development without its type or a locality with a
+    // different article only after the complete label has failed.
+    if (
+      !records.some((r) => r.key.startsWith("l/")) &&
+      !retryResult.results.length &&
+      names.size === 1 &&
+      q.city
+    ) {
+      const label = q.way.replace(
+        /^(?:lot|lotissement|res|residence|ham|hameau|ld|lieu dit|dom|domaine|cite|qua|quartier) /,
+        "",
+      );
+      const core = label.replace(/^(?:les|le|la|l|de|des|du|aux|au) /, "");
+      if (
+        (label !== q.way || prefetch) &&
+        core.length >= 4 &&
+        /[a-z]{4}/.test(core)
+      ) {
+        const variants = new Set([
+          label,
+          core,
+          ...["le ", "la ", "les ", "l "].map((a) => a + core),
+        ]);
+        variants.delete(q.way);
+        const keys = [...variants].map((v) => "l/" + q.zip + "/" + v);
+        const nearby = (await places(keys)).filter(
+          ({ key, value: s }) =>
+            keys.includes(key) && names.has(s.c) && sameCity(s.town, q.city),
+        );
+        if (nearby.length === 1) {
+          records = nearby;
+          relaxedLocality = true;
+        }
+      }
+    }
     for (const { key, value: s } of records) {
       if (!key.startsWith("l/")) continue;
       if (q.city && ![s.town, s.old].some((t) => t && sameCity(t, q.city)))
         continue;
       hits.push({
+        ...(relaxedLocality ? { relaxed: true } : {}),
         formatted_address: [s.place, s.z, s.town].join(" "),
         latitude: s.a,
         longitude: s.b,

@@ -509,7 +509,7 @@ these target-dependent counts or coordinates into the reader.
 
 The municipality name directory covers the entire country. When a
 municipality is already identified under a 971–974 postal prefix, restrict
-alternate codes to that prefix before applying the existing search cap.
+alternate codes to that prefix before applying the search cap.
 Unrelated namesakes can otherwise exhaust the cap. This change follows
 inspection of the first overseas aggregate results. Report later runs
 on those same inputs as regression checks only.
@@ -534,3 +534,29 @@ class-6 roof isolation checks. Run the Ain comparison above with
 each sample separately. Repeat tests on the first 15 tiles are regression
 checks. The new test uses independently measured roof positions but
 relies on administrative records for the address-to-parcel association.
+
+### Allier airborne transfer check
+
+Use the same CRAIG 2021 tile catalogue and DVF releases as for Ain.
+Place the June 2026 Licence Ouverte 2.0
+[Etalab parcels for Allier](https://cadastre.data.gouv.fr/data/etalab-cadastre/2026-06-01/geojson/departements/03/cadastre-03-parcelles.json.gz)
+in `.cache/allier/cad.gz`. Select department 03 without the small-town
+population filter. Exclude this department when developing the rules.
+Freeze the 20 highest-count eligible tiles before inspecting roof
+returns. Use the same single-component and 95% isolation requirements.
+Do not interpret this dense-tile subset as representative of Allier.
+
+```sh
+python bench/lidar_plots.py --allier
+python bench/lidar.py 20 --allier --stage
+python bench/lidar.py 20 --allier
+OUTPUT=.cache/allier/reference.json PANEL_SIZE=99999 python bench/compare.py 03 .cache/allier/check.json
+node_modules/.bin/tsx bench/score.ts .cache/allier/reference.json external 99999
+OUT=.cache/allier/reader.json node_modules/.bin/tsx bench/score.ts .cache/allier/check.json run 99999
+python bench/paired_report.py .cache/allier/reference.json .cache/allier/reader.json 99999
+```
+
+Check first-choice hits within 100 m, retaining missing results in
+the denominator. Keep the four-department overseas regression separate
+from this airborne test. A tie on a small sample with no misses gives
+little information about harder cases.
