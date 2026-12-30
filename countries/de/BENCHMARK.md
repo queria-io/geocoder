@@ -607,3 +607,61 @@ python bench/cologne_lis.py .cache/lis
 ```
 
 The only Cologne addition among the 19 recovered registry labels was 537 m from the nearest of 443 distinct municipal operating sites. They cover public street space and lack a street and house-number join. There is no confirmed site pair, so this is a review flag only. Exclude it from positional accuracy metrics.
+
+### MV municipality and district experiment (2026-12-30 UTC)
+
+Freeze the previous full index from de8ef61 and scope.json from the previous experiment. Use d93c7b8 for the input scripts, 5081c09 for the first joined lookup, 7c0e735 for within-town ranking and the latest code for parallel reads. The optional admin panel builds the complete new index alongside the baseline. A normal fresh full build uses the same join.
+
+```sh
+PANEL=admin python scripts/entries.py
+PANEL=admin node_modules/.bin/sdb build
+python bench/registry.py /path/to/register.csv --mv
+python bench/mv.py
+PANEL=full node_modules/.bin/tsx bench/mv.ts before
+PANEL=admin node_modules/.bin/tsx bench/mv.ts fast
+PANEL=admin node_modules/.bin/tsx bench/state_scope.ts mv
+VARIANT=control-town node bench/local.mjs admin 100 30
+VARIANT=control-both node bench/local.mjs admin 100 30
+```
+
+The 5,786 queries hash to a366aa19a2dfaba33ffaa119e648844a0255c84254cdc6ec85fdd84206c20f49. Arrays count inputs, hits, expected top IDs, wrong states, ambiguity, municipality labels, expected IDs in the first 20, and AGS on the first result. The registry has no expected IDs. No run supplies a state constraint.
+
+Of 516,639 MV rows, 43,713 previously had a verified municipality. All 516,639 now have unique containment, agreeing codes and corroborating names across 724 municipalities and 3,456 populated cadastral districts out of 3,533 district polygons. There are 217,970 additional forward keys. The total house point count is unchanged. The full SDB grew from 597,325,879 to 602,140,416 bytes. The new entries and index steps took 281 seconds together on cached data.
+
+Select one indexed point per district by hash, then 1,000 districts by hash with distinct town and district keys, excluding Neuendorf. These are deliberately hard retrieval checks. No coordinates or postcodes enter these queries.
+
+|Input|Expected first ID before|First joined build|Ranked|Ambiguous after ranking|
+|---|---:|---:|---:|---:|
+|District alone|990|990|990|83|
+|Municipality alone|16|976|971|109|
+|Municipality OT district|0|1,000|1,000|0|
+
+For town-only controls ranking gained two expected IDs and lost seven compared with the first joined build. All 1,000 expected IDs remained in the first 20. A postal center may favor central addresses over outlying districts. For the previous 32 failures, municipality alone retrieved all 32 first with 16 ambiguous. Adding OT and the district retrieved all 32 without ambiguity. The original district-only input still ranked another state first on all 32. Appending an invalid district suffix to all 1,032 combined inputs gave zero answers. The additional context is essential. On the earlier 2,063 unqualified cross-state controls, first-ID agreement stayed at 996 and wrong states changed from 1,064 to 1,054.
+
+The separate MV registry panel has 829 eligible labels outside the previously sampled cities. With postcode, house answers increased from 487 to 654, with no wrong states. Removing postcodes gave 490 to 656 and retained two wrong states. Previously answered registry first IDs were unchanged after ranking. This measures response coverage only.
+
+#### School directory agreement
+
+[Landkreis Ludwigslust-Parchim](https://geoportal.kreis-lup.de/ows/gdimrh/schulen-lup?SERVICE=WFS&REQUEST=GetCapabilities), [dl-de/by-2-0](https://www.govdata.de/dl-de/by-2-0), modified. Use the [school WFS snapshot](https://geoportal.kreis-lup.de/ows/gdimrh/schulen-lup?service=wfs&request=getfeature&typename=Schulen&version=1.1.0). The official school directory is separate from the index. The coordinate acquisition method is undocumented, so treat distances as agreement only. Use only street, number, town, postcode and geometry. From 99 features, retain 78 simple distinct addresses and exclude one with conflicting locations. Keep local files private.
+
+```sh
+python bench/mv_schools.py /path/to/schools.gml
+for mode in plain nozip; do
+  PANEL=full node_modules/.bin/tsx bench/score.ts mv-schools "$mode"
+  PANEL=admin node_modules/.bin/tsx bench/score.ts mv-schools "$mode"
+done
+```
+
+Both input forms had identical summary distances. These 77 development sites informed ranking. Misses count against coverage and the 100 m rate. Percentiles use answers only.
+
+|Version|Answers|Within 100 m|Over 1 km|Median / p95 metres|
+|---|---:|---:|---:|---:|
+|Earlier index|66|63|0|10 / 94|
+|Joined|74|67|2|10 / 195|
+|Ranked|74|69|0|10 / 121|
+
+The tail among answers remains worse than the earlier index. There is no independent survey or new Nominatim comparison for this panel.
+
+#### Local performance
+
+For 30 control-both calls with 100 ms simulated storage delay per read, median / p95 latency changed from 224.06 / 338.01 ms at 7c0e735 to 113.87 / 179.74 ms at f5f08e2. Reads fell from 92 to 62. All calls returned results and all 5,786 first IDs including misses matched across the optimization. With zero delay the medians were 15.54 and 15.83 ms. This small local workerd sample repeats the first input. It cannot establish production latency.
