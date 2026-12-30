@@ -36,6 +36,7 @@ export default defineConfig(({ mode }) => {
         worker: {
           name: "queria-geocoder-stg",
           compatibilityDate,
+          compatibilityFlags: ["nodejs_compat"],
           entrypoint,
           limits,
           workersDev: false,
@@ -67,6 +68,7 @@ export default defineConfig(({ mode }) => {
         worker: {
           name: "geocoder",
           compatibilityDate,
+          compatibilityFlags: ["nodejs_compat"],
           entrypoint,
           workersDev: true,
           env: {
@@ -88,6 +90,7 @@ export default defineConfig(({ mode }) => {
         worker: {
           name: "geocoder",
           compatibilityDate,
+          compatibilityFlags: ["nodejs_compat"],
           entrypoint,
           workersDev: true,
           env: {
@@ -106,6 +109,7 @@ export default defineConfig(({ mode }) => {
         worker: {
           name: "queria-geocoder",
           compatibilityDate,
+          compatibilityFlags: ["nodejs_compat"],
           entrypoint,
           env: {
             BOUNDARY_TILES_FILE,
@@ -124,6 +128,7 @@ export default defineConfig(({ mode }) => {
         worker: {
           name: "queria-geocoder-local",
           compatibilityDate,
+          compatibilityFlags: ["nodejs_compat"],
           entrypoint: "bench/local/worker.ts",
           env: {
             // serve.ts が返すフォルダの直下の目録を読む (scripts/local-version.py が書く)
@@ -141,6 +146,7 @@ export default defineConfig(({ mode }) => {
         worker: {
           name: "queria-geocoder",
           compatibilityDate,
+          compatibilityFlags: ["nodejs_compat"],
           entrypoint,
           limits,
           // 無料で geocoder.queria.io で出す。workers.dev は計測用に残す
