@@ -15,7 +15,7 @@ select city,place,zip,ine_mun,id_pob,municipio,poblacion,street,
  count(*) n
 from eligible group by all;
 create or replace view entries as
-select 'l:@'||zip||':'||city||':'||place k,
+select 'l:'||city||'::@'||zip||':'||place k,
  json_array(min(municipio),min(ine_mun),min(poblacion),min(id_pob),
  list(json_array(street,ymin,ymax,xmin,xmax,south,north,west,east,n) order by street))::varchar v
 from extents group by city,place,zip

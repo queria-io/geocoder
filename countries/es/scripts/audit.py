@@ -38,7 +38,7 @@ eligible = db.sql(f"""select count(*) from '{ready.parent}/*/*.parquet'
     and nombre_via is not null""").fetchall()[0][0]
 localities = db.sql("""select count(*),count(distinct k),sum(json_array_length(v,'$[5]'))
     from '.cache/locality/*.parquet'""").fetchall()[0]
-if localities != (448220, 432453, 5077141) or eligible != localities[2]:
+if localities != (448220, 336635, 5077141) or eligible != localities[2]:
     raise ValueError("Review locality groups and coverage")
 receipt["locality_groups"], receipt["locality_keys"], receipt["locality_points"] = (
     localities

@@ -340,10 +340,10 @@ test("larger gaps require a bracket and retain an observed sample", async () => 
 test("explicit locality is part of the lookup and the source evidence", async () => {
   const scoped: Read = async (keys) => {
     assert.ok(keys.every((k) => k.startsWith("l:")));
-    return keys.includes("l:ejemplo:aldea norte:prueba")
+    return keys.includes("l:ejemplo::prueba")
       ? [
           {
-            k: "l:ejemplo:aldea norte:prueba",
+            k: "l:ejemplo::prueba",
             value: [
               "Ejemplo",
               "00000",
@@ -404,7 +404,7 @@ test("locality extents use only other streets and never certify a street", async
   const fallback =
     (streets: any[], copies = 1): Read =>
     async (keys) =>
-      keys[0] === "l:@00000:ejemplo:aldea norte"
+      keys[0] === "l:ejemplo::@00000:aldea norte"
         ? Array.from({ length: copies }, () => ({
             k: keys[0],
             value: ["Ejemplo", "00000", "Aldea Norte", "abc", streets],
@@ -428,5 +428,93 @@ test("locality extents use only other streets and never certify a street", async
   assert.equal(
     (await forward(fallback([nearby], 2), q, true, 1)).ambiguous,
     true,
+  );
+});
+
+test("sibling settlements only veto or flag, never supply the position", async () => {
+  const input = "Calle Prueba 2, Aldea Norte, 00000 Ejemplo";
+  let calls = 0;
+  const scoped =
+    (here: FixturePoint[], there: FixturePoint[]): Read =>
+    async (keys) => {
+      calls++;
+      assert.ok(keys.includes("l:ejemplo::@00000:aldea norte"));
+      assert.ok(keys.includes("l:ejemplo::prueba"));
+      return [here, there].flatMap((points, i) =>
+        points.length
+          ? [
+              {
+                k: "l:ejemplo::prueba",
+                value: [
+                  "Ejemplo",
+                  "00000",
+                  "CALLE",
+                  "Prueba",
+                  "Portal",
+                  points,
+                  i ? "Aldea Sur" : "Aldea Norte",
+                  String(i),
+                ],
+              },
+            ]
+          : [],
+      );
+    };
+  const alt: FixturePoint = ["2", "00000", 41000000, -3000000, "42"];
+  const blocked = await forward(scoped([high], [alt]), input, true, 5);
+  assert.equal(calls, 1);
+  assert.equal(blocked.ambiguous, true);
+  assert.deepEqual(blocked.results, []);
+  const bracket = await forward(
+    scoped([low, high], [["4", "00000", 41000000, -3000000, "40"]]),
+    "Calle Prueba 4, Aldea Norte, 00000 Ejemplo",
+    true,
+    5,
+  );
+  assert.equal(bracket.ambiguous, true);
+  assert.equal(bracket.results[0].coordinates_level, "interpolation");
+  assert.equal(bracket.results[0].latitude, 40.0001);
+  const exact = await forward(scoped([low], [alt]), input, true, 5);
+  assert.equal(exact.ambiguous, true);
+  assert.equal(exact.results.length, 1);
+  assert.equal(exact.results[0].latitude, 40);
+  const otherZip = await forward(
+    scoped([high], [["2", "00001", 41000000, -3000000, "42"]]),
+    input,
+    true,
+    5,
+  );
+  assert.equal(otherZip.ambiguous, false);
+  assert.equal(otherZip.results[0].match_level, "street");
+});
+
+test("a bare N can end a street name or introduce a house number", async () => {
+  const q = parse("Calle Ensayo N 7, 00000 Ejemplo");
+  assert.equal(q?.num, "7");
+  assert.ok(q?.names.includes("ensayo"));
+  assert.ok(q?.names.includes("ensayo n"));
+  assert.ok(
+    !parse("Calle Ensayo Nº 7, 00000 Ejemplo")?.names.includes("ensayo n"),
+  );
+  const read: Read = async (keys) =>
+    keys.includes("s:ejemplo:ensayo n")
+      ? [
+          {
+            k: "s:ejemplo:ensayo n",
+            value: [
+              "Ejemplo",
+              "00000",
+              "CALLE",
+              "Ensayo N",
+              "Portal",
+              [["7", "00000", 40000000, -3000000, "24"]],
+            ],
+          },
+        ]
+      : [];
+  assert.equal(
+    (await forward(read, "Calle Ensayo N 7, 00000 Ejemplo", true, 1)).results[0]
+      .match_level,
+    "number",
   );
 });

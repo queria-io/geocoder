@@ -247,3 +247,33 @@ Across the two masked panels we checked all 3,020 contributing endpoint referenc
 Generating support rows took 24.19 seconds locally. The support data cover 115,393 lookup keys and 400,898 street groups. Rebuilding the combined locality SDB took 110.22 seconds. Its size increased from 82,221,724 to 99,896,253 bytes. Total index size is 654,900,297 bytes.
 
 For local workerd, run `python bench/extent_load.py` to substitute an invented street name, then `PROFILE=.cache/extent-load.json SINGLES=50 node bench/local.mjs es 0`. Repeat with 100 ms per read and with .cache/locality.json. The invented streets test latency only. Warm misses averaged 2.2 reads, 20,045 bytes and two sequential stages. Their p50/p95 were 25/54 and 228/322 ms, with mean CPU 13.4 and 21 ms respectively. Regular locality inputs averaged 1.06 reads, 10,274 bytes and one stage, with p50/p95 of 23/44 and 117/134 ms and mean CPU of 15 and 11.4 ms. No HTTP failures occurred. These measurements do not establish production resource limits.
+
+## Conflicting settlement input, 2026-12-30 UTC
+
+Use the development-only settlement panel described above. Before changing the matcher, select cases where another recorded settlement has the same municipality and postcode but a different normalized name and ID. Order alternatives by the SHA-256 of `es-swap-1/`, source ID, slash and alternative settlement ID, then label. Change only the settlement. Create a second copy using an invented suffix. Both panels contain 1,961 queries across 50 provincial prefixes. Keep the original coordinates as the intended destination. A substituted address might be a valid address in its own right. These are stress tests for detecting conflicting input, not independent accuracy estimates.
+
+|Substituted real settlement|Previous|Grouped lookup|
+|---|---:|---:|
+|Answers|1,322|16|
+|Within 100 m of original|10|1|
+|Over 1 km from original|1,053|14|
+|No answer|639|1,945|
+
+The reduction in errors came from withholding estimates. All 16 remaining answers (15 direct numbers and one midpoint) were flagged ambiguous. No coordinates were returned for invented labels on either revision. Do not count abstentions as correct matches. The original all-settlement number mask also hides competing evidence. The additional locality-hole panel removes the source ID everywhere but removes the number only within the named settlement.
+
+Run `python bench/swaps.py` after preparing the locality panel. With the previous Worker and index at 3021313, run `node_modules/.bin/tsx bench/run.ts swaps` and retain .cache/swaps-output.json as .cache/swaps-n.json. Preserve its locality and locality-gaps outputs with the same -n suffix. Rebuild the locality index and run the current runner for swaps, locality, locality-gaps, locality-hole and locality-blind. Run `python bench/ambiguity.py` and `python bench/swap_report.py .cache/swaps-output.json`. Only aggregate statistics should leave the cache.
+
+With a correct settlement and only its number hidden, 2,089 of 2,137 queries received an answer, 1,913 were within 100 m and three exceeded 1 km. The old scoped index could see only the requested settlement, so its locality-gaps output is the paired control. Fourteen old answers were withheld, including eleven within 100 m. Trying both interpretations of N gained one answer within 100 m. Rejecting all estimates on conflict would have withheld 38 old answers including 35 within 100 m. Allowing guarded midpoints recovered 24 of these within 100 m. On intact locality inputs, 2,136 answered and 43 answers carried an ambiguity warning.
+
+With numbers removed from all settlements, there were 2,103 answers and 1,924 within 100 m, each up one. The additional N interpretation also gained three answers on dev (25,287) and one on gaps (7,380). No first result changed on stress (2,600), sections (8,429) or omitted (500). All tests use the same development material. Neither stress test measures the prevalence of wrong labels in customer input.
+
+Local workerd, 50 warm requests per cell, one 25-query batch per cell. Delay is injected per object read. CPU is a process estimate in milliseconds. The combined national indexes occupy 655,469,970 bytes.
+
+|Panel|Delay ms|Cold / second ms|p50 / p95 / p99 ms|Mean reads / bytes / waves|Mean CPU|Batch wall / CPU ms|
+|---|---:|---|---|---|---:|---|
+|Missing street|0|131 / 37|27 / 54 / 90|2.22 / 21858 / 1.04|12.4|261 / 210|
+|Missing street|100|500 / 146|126 / 145 / 147|2.22 / 21858 / 1|19.8|849 / 330|
+|Locality|0|333 / 62|22 / 41 / 62|2.08 / 20436 / 1|15|273 / 170|
+|Locality|100|450 / 153|128 / 156 / 286|2.08 / 20436 / 1|19.4|823 / 210|
+
+At 100 ms delay the missing-street median fell from 228 to 126 ms by fetching both keys in one wave. Ordinary locality lookups rose from 117 to 128 ms and doubled the mean bytes read. No HTTP failures occurred. Maximum sampled heap plus backing storage was 12,824,192 bytes. Process peak RSS reached 150,540 KiB. Neither measure establishes production isolate memory compliance.

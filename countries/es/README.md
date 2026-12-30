@@ -62,6 +62,12 @@ Use `python scripts/ine.py --tables-only` for INE tables without the regional da
 
 Fuente: CDAU (Entidades Locales-Junta de Andalucía- IGN). [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) · [Terms](https://www.callejerodeandalucia.es/portal/aviso-legal). Retrieved 2026-12-30. We selected columns, converted axis order and encoding, and derived street samples by clipping to census boundaries. Keep the credit and indicate modifications. No endorsement is implied.
 
+### Conflicting settlement names
+
+With a named settlement, a matching street, postcode and number in another indexed settlement can produce `ambiguous=true`. Only direct matches and bounded midpoint estimates from the requested settlement can be returned in this case. The result list may be empty. Review the supplied locality before accepting a flagged result. A missing flag cannot establish that the input is correct.
+
+**Upgrade from the previous experimental build.** Regenerate the locality keys with the [incremental rebuild commands](DESIGN.md#explicit-settlement-names), then use the matching Worker bundle and immutable index root together.
+
 ### Missing streets in a named settlement
 
 For qualified queries with no street rows, forward and batch can return `match_level=locality` and `coordinates_level=locality_extent`. This gives a rough position from other streets in that settlement. The input street and number remain unverified. A nonexistent street may also produce this response. The `locality_span_m` field measures the diagonal of the supporting bounds. The `source.extent_ids` array identifies the southern, northern, western and eastern CartoCiudad records.

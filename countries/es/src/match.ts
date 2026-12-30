@@ -127,6 +127,10 @@ export function parse(input: string) {
     bare,
     bare.replace(/^(de la |del |de |la |el )/, ""),
   ].filter(Boolean);
+  // A separated N may be part of the official name or a number marker.
+  if (number?.[1]?.toLowerCase() === "n" && /\bn\s+\d/i.test(number[0])) {
+    names.push(...names.map((name) => name + " n"));
+  }
   return {
     zip: zip?.[0],
     locality,
@@ -372,10 +376,13 @@ async function sectionFallback(read: Read, q: Query, codes: boolean) {
 }
 // Use only other named streets in a single settlement and postal area.
 // The four source IDs describe the envelope, not a surveyed entrance.
-async function localityFallback(read: Read, q: Query, codes: boolean) {
+function localityFallback(
+  rows: Awaited<ReturnType<Read>>,
+  q: Query,
+  codes: boolean,
+) {
   const none = { results: [], ambiguous: false };
   if (!q.zip || !q.locality || !q.city || !q.num || q.pk) return none;
-  const rows = await read(["l:@" + q.zip + ":" + q.city + ":" + q.locality]);
   if (rows.length !== 1) return { ...none, ambiguous: rows.length > 1 };
   const [city, ine, place, id, streets] = rows[0].value;
   let south = Infinity,
@@ -428,6 +435,9 @@ async function localityFallback(read: Read, q: Query, codes: boolean) {
     ],
   };
 }
+function isNumber(point: Point, num: string) {
+  return point[0].toUpperCase().replace(/\s+/g, "") === num;
+}
 export async function forward(
   read: Read,
   input: string,
@@ -454,19 +464,32 @@ export async function forward(
       .slice(0, 20);
   }
   const lookup = (cs: string[]) =>
-    read(
-      cs
-        .flatMap((c) =>
-          names.map((n) =>
-            q.locality
-              ? "l:" + c + ":" + q.locality + ":" + n
-              : "s:" + c + ":" + n,
-          ),
-        )
-        .slice(0, 96),
+    read(cs.flatMap((c) => names.map((n) => "s:" + c + ":" + n)).slice(0, 96));
+  let hits: Awaited<ReturnType<Read>>;
+  let otherLocality = false;
+  if (q.locality) {
+    const support = "l:" + q.city + "::@" + q.zip + ":" + q.locality;
+    const rows = await read([
+      support,
+      ...names.map((n) => "l:" + q.city + "::" + n),
+    ]);
+    const streets = rows.filter((row) => row.k !== support);
+    hits = streets.filter(({ value }) => norm(value[6]) === q.locality);
+    // Other settlements can warn against an estimate, never supply coordinates.
+    const matches = (value: Street) =>
+      value[4] === "Portal" &&
+      value[5].some((p) => p[1] === q.zip && isNumber(p, q.num));
+    otherLocality = streets.some(
+      ({ value }) => norm(value[6]) !== q.locality && matches(value),
     );
-  let hits = await lookup(places);
-  if (!hits.length && q.locality) return localityFallback(read, q, codes);
+    if (otherLocality && !hits.length) return { results: [], ambiguous: true };
+    if (!hits.length)
+      return localityFallback(
+        rows.filter((row) => row.k === support),
+        q,
+        codes,
+      );
+  } else hits = await lookup(places);
   let repaired = false;
   if (!hits.length && q.city && !q.locality) {
     // These lookups only depend on the original query. Preserve precedence.
@@ -496,9 +519,7 @@ export async function forward(
     if ((s[4] !== "Portal") !== q.pk) continue;
     const points = s[5].filter((p) => !q.zip || p[1] === q.zip);
     if (!points.length) continue;
-    const exact = q.num
-      ? points.filter((p) => p[0].toUpperCase().replace(/\s+/g, "") === q.num)
-      : [];
+    const exact = q.num ? points.filter((p) => isNumber(p, q.num)) : [];
     if (repaired && !exact.length) continue;
     const score =
       (exact.length ? 4 : 0) +
@@ -507,6 +528,8 @@ export async function forward(
     const sample = points[Math.floor(points.length / 2)];
     if (!exact.length && !suggest && !q.pk && q.num) {
       const gap = neighbours(points, q.num);
+      // Strong evidence on both sides can support a flagged estimate.
+      if (otherLocality && !gap?.a) continue;
       if (gap?.adjacent) {
         ranked.push({
           score,
@@ -551,7 +574,9 @@ export async function forward(
     results: ranked
       .slice(0, limit)
       .map((x) => ({ ...x.item, municipality_corrected: repaired })),
-    ambiguous: ranked.length > 1 && ranked[0].score === ranked[1].score,
+    ambiguous:
+      otherLocality ||
+      (ranked.length > 1 && ranked[0].score === ranked[1].score),
   };
 }
 import { distanceM } from "../../../worker/src/nearby";
