@@ -1,0 +1,22 @@
+{
+  "check": "0e2d621ec4da167c59adcf8b3b9a1e1f1d84bc3ac959182767f4d0be72104148",
+  "counts": {
+    "sehab": {
+      "address": 346,
+      "check": 207,
+      "dev": 1250,
+      "duplicate": 2,
+      "encoding": 528,
+      "extent": 12,
+      "n": 2345
+    },
+    "svma": {
+      "address": 339,
+      "check": 27,
+      "dev": 129,
+      "extent": 293,
+      "n": 788
+    }
+  },
+  "dev": "058f0890aeb68fb711cc652ac5e1b9375ed66ae9b1e70dd04f45ebde945a0d04"
+}
