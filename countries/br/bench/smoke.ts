@@ -265,3 +265,54 @@ for (const [spread, postal] of [
   assert.equal(hits.length, 2);
   assert.equal(hits[0].codes?.postal_code, postal);
 }
+
+import { splitNumbered } from "../src/search";
+for (const address of [
+  "Rua Inventada, 25, Apto 72, Vila Azul, Cidade-Teste - SP",
+  "Rua Inventada, 25 - Vila Azul - Cidade-Teste/SP",
+  "Rua Inventada, 25, Vila Azul, Cidade-Teste, SP",
+  "Rua Inventada, 25, Bloco B, Sala 2, Vila Azul, Cidade-Teste - SP, ",
+])
+  assert.deepEqual(splitNumbered(address), {
+    base: "RUA INVENTADA 25 CIDADE TESTE",
+    city: "CIDADE TESTE",
+    district: "VILA AZUL",
+    state: "SP",
+  });
+assert.equal(splitNumbered("Rua Inventada, 25, Vila Azul, Cidade-Teste")?.state, undefined);
+assert.equal(splitNumbered("Rua Inventada, 25, Outro, Vila Azul, Cidade-Teste - SP"), undefined);
+assert.equal(splitNumbered("Rua Inventada, 25, Apto 72, Cidade-Teste - SP")?.district, "");
+const shortDB = (includeLiteral: boolean) =>
+  ({
+    entries: {
+      lookup: {
+        many: async () => [
+          {
+            v: JSON.stringify([
+              ["JARDIM AZUL", "01234-000", -23000000, -46000000, 1, 0, 1, 1],
+              ...(includeLiteral
+                ? [["JD AZUL", "01234-001", -23100000, -46000000, 1, 0, 2, 1]]
+                : []),
+            ]),
+          },
+        ],
+      },
+    },
+  }) as unknown as Database;
+assert.equal(
+  (await resolveLocality(shortDB(false), testQ, "JD AZUL", undefined, true))[0].locality,
+  "JARDIM AZUL",
+);
+assert.equal(
+  (await resolveLocality(shortDB(true), testQ, "JD AZUL", undefined, true))[0].locality,
+  "JD AZUL",
+);
+assert.equal((await resolveLocality(shortDB(true), testQ, "JD AZUL", "01234000", true)).length, 0);
+assert.equal(
+  splitNumbered("Rua Inventada, Norte, 25, Zona - Sul, Cidade-Teste - SP")?.base,
+  "RUA INVENTADA NORTE 25 CIDADE TESTE",
+);
+assert.equal(
+  splitNumbered("Rua Inventada, Norte, 25, Zona - Sul, Cidade-Teste - SP")?.district,
+  "ZONA SUL",
+);

@@ -23,7 +23,8 @@ digests = {
     "municipio_logradouro_localidade": "73c382e4384f3961207c476ae9e7b207361842dd1c8b4f588648e5b025fdcb13",
     "municipio_logradouro_numero_localidade": "4439e8dfedf37be5b26c80da7079f93e9045be670b0fb9abb2c69ab7b3720d34",
 }
-if sp:
+bairro = not sp and os.getenv("RIO_SPLIT") in ("bairro-dev", "bairro")
+if sp or bairro:
     digests.update(
         municipio_localidade="fbf1c8a6b6804aa12899d67e4073c66cd88c68ce3012eed9ae2af39452a45495",
         municipio_logradouro_cep_localidade="fd0f43259b45e2e20ad3aaedd7f78a2f9301bcd2634eec0e2398b1260854b86e",
@@ -56,7 +57,7 @@ module.create_geocodebr_db = bounded
 module.download_cnefe = lambda *args, **kw: folder.parent.resolve()
 split = os.getenv("SP_SPLIT" if sp else "RIO_SPLIT", "dev")
 if split not in ("dev", "check", "extra") and not (
-    not sp and split in ("lowrise", "refresh")
+    not sp and split in ("lowrise", "refresh", "bairro-dev", "bairro")
 ):
     raise ValueError("Unknown split")
 rows = []
@@ -75,7 +76,7 @@ for i, line in enumerate(
             uf=uf,
         )
     )
-for mode in ["plain", "district"] if sp else ["plain"]:
+for mode in ["plain", "district"] if sp or bairro else ["plain"]:
     out = geocode(
         pa.Table.from_pylist(rows),
         campos_endereco=definir_campos(
@@ -91,7 +92,16 @@ for mode in ["plain", "district"] if sp else ["plain"]:
     )
     print(out.column_names)
     assert sorted(out["idx"].to_pylist()) == list(range(len(rows)))
-    (base / (f"sp-{split}-{mode}.json" if sp else f"{split}.json")).write_text(
+    (
+        base
+        / (
+            f"sp-{split}-{mode}.json"
+            if sp
+            else f"{split}-district.json"
+            if mode == "district"
+            else f"{split}.json"
+        )
+    ).write_text(
         json.dumps(
             out.select(
                 [

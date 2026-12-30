@@ -138,7 +138,14 @@ try {
       mixed
         ? [x.logradouro, x.numero, x.municipio + " - " + x.state, x.cep].join(", ")
         : mode.startsWith("district")
-          ? x.address.replace(/, São Paulo - SP$/, ", " + x.district + ", São Paulo - SP")
+          ? x.address.replace(
+              /, São Paulo - SP$/,
+              () =>
+                (mode.startsWith("district-unit") ? ", Apto 25" : "") +
+                ", " +
+                x.district +
+                ", São Paulo - SP",
+            )
           : x.address,
     );
   for (let i = 0; i < n; i++) {

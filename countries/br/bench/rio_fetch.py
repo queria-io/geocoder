@@ -84,14 +84,24 @@ def window(i):
     return 1 + int((slot + 0.5) * N / (5 * BLOCKS)) - SIZE // 2
 
 
-def buildings(extra=False, *, lowrise=False, refresh=False):
+def buildings(extra=False, *, lowrise=False, refresh=False, bairro=False):
     # A fixed systematic sample of 200 windows. Preserve the original 40
     # center-window receipts when adding four more windows per stratum.
-    if sum((extra, lowrise, refresh)) > 1:
+    if sum((extra, lowrise, refresh, bairro)) > 1:
         raise ValueError("Choose one panel")
-    for i in range(50 if (extra or lowrise or refresh) else 5 * BLOCKS):
+    for i in range(
+        49 if bairro else 50 if (extra or lowrise or refresh) else 5 * BLOCKS
+    ):
         # Sample previously unused gaps between original windows.
         start = 1 + (4 * i + 2) * N // 200 - SIZE // 2 if extra else window(i)
+        if bairro:
+            start = 1 + 4 * (i + 1) * N // 200 - SIZE // 2
+            if any(
+                abs(1 + (4 * j + k) * N // 200 - SIZE // 2 - start) < SIZE
+                for j in range(50)
+                for k in (1, 2, 3)
+            ):
+                raise ValueError("Overlap with earlier panels")
         if refresh:
             start = 1 + (4 * i + 3) * N // 200 - SIZE // 2
             if any(
@@ -107,7 +117,7 @@ def buildings(extra=False, *, lowrise=False, refresh=False):
                 for j in range(50)
             ):
                 raise ValueError("Overlap with second panel")
-        if (extra or lowrise or refresh) and any(
+        if (extra or lowrise or refresh or bairro) and any(
             abs(window(j) - start) < SIZE for j in range(200)
         ):
             raise ValueError("Overlapping FID window")
@@ -119,7 +129,15 @@ def buildings(extra=False, *, lowrise=False, refresh=False):
             "resultRecordCount": SIZE,
             "f": "json",
         }
-        prefix = "refresh" if refresh else "extra" if extra else "footprints"
+        prefix = (
+            "zone"
+            if bairro
+            else "refresh"
+            if refresh
+            else "extra"
+            if extra
+            else "footprints"
+        )
         if lowrise:
             params["outFields"] += ",ALTURA"
             prefix = "lowrise"

@@ -58,6 +58,29 @@ export function postal(v: string, codes: boolean) {
     ...(codes ? { codes: { postal_code: cep, state, municipality_code: code } } : {}),
   };
 }
+const complement = /^(?:APTO|APARTAMENTO|AP|BLOCO|SALA|ANDAR|CASA|LOJA) [A-Z0-9]+$/;
+
+// Parse field boundaries before folding punctuation. A hyphen inside a
+// place name is different from the spaced separator in a postal label.
+export function splitNumbered(raw: string) {
+  const head = raw.match(/^(.+?),\s*(?:n[º°.]?\s*)?(\d{1,9})\s*[-,]\s*(.+)$/is);
+  if (!head) return;
+  const tail = head[3].replace(/[\s,.-]+$/, "");
+  const suffix = tail.match(/[-/,]\s*([a-z]{2})$/i);
+  const body = suffix ? tail.slice(0, suffix.index) : tail;
+  const parts = body.split(body.includes(",") ? /,/ : /\s+-\s+/).map(norm);
+  const city = parts.pop();
+  if (!city || parts.some((p) => !p)) return;
+  const districts = parts.filter((p) => !complement.test(p));
+  if (districts.length > 1) return;
+  return {
+    base: norm(head[1] + " " + head[2] + " " + city),
+    city,
+    state: suffix?.[1].toUpperCase(),
+    district: districts[0] ?? "",
+  };
+}
+
 export async function forward(
   db: DB,
   address: string,
@@ -69,36 +92,25 @@ export async function forward(
   const cep = domestic.match(/(?:^|\b)(\d{5})-?(\d{3})\s*$/);
   const raw = cep ? domestic.slice(0, cep.index).replace(/\bCEP\s*:?\s*$/i, "") : domestic;
   const name = norm(raw);
-  // Keep only a separately delimited locality. A trailing unit alone
-  // is a complement and should not cause a district lookup.
-  const parts = raw.match(
-    /^(.+?,\s*(?:n[º°.]?\s*)?\d{1,9})\s*(?:-|,)\s*([^,]+),\s*([^,]+?[-/]\s*[a-z]{2})[\s,.-]*$/is,
-  );
-  let point = parsePoint(parts ? norm(parts[1] + " " + parts[3]) : name);
-  // Require explicit field separators before inferring a missing state.
-  // This prevents a street or complement from being read as a city.
-  if (!point && usePoints && !parts) {
-    const fields = raw.match(/^([^,]+),\s*(?:n[º°.]?\s*)?\d{1,9}\s*,\s*([^,]+?)\s*$/i);
-    if (fields && !/[-/]\s*[a-z]{2}\s*$/i.test(fields[2])) {
-      const city = norm(fields[2]);
-      const key = "u:" + city;
-      const hits = await (
-        await db()
-      ).entries.lookup.many(cep ? [key, key + ":" + cep[1] + cep[2]] : [key]);
-      if (hits.length === 1) {
-        const inferred = parsePoint(name + " " + hits[0].v);
-        if (inferred?.city === city) point = inferred;
-      }
+  const fields = splitNumbered(raw);
+  const locality = fields?.district ?? "";
+  let point = parsePoint(fields?.state ? fields.base + " " + fields.state : name);
+  // An explicit state is never retried as missing.
+  if (!point && usePoints && fields && !fields.state) {
+    const key = "u:" + fields.city;
+    const hits = await (
+      await db()
+    ).entries.lookup.many(cep ? [key, key + ":" + cep[1] + cep[2]] : [key]);
+    if (hits.length === 1) {
+      const inferred = parsePoint(fields.base + " " + hits[0].v);
+      if (inferred?.city === fields.city) point = inferred;
     }
   }
-  const locality = parts ? norm(parts[2]) : "";
   if (point && usePoints) {
     const postalCode = cep ? cep[1] + cep[2] : undefined;
-    const hasLocality =
-      locality && !/^(?:APTO|AP|BLOCO|SALA|ANDAR|CASA|LOJA) [A-Z0-9]+$/.test(locality);
     const state = db(point.uf);
     const lookup = state.then((index) => points(index, point, postalCode, codes));
-    const [direct, local] = hasLocality
+    const [direct, local] = locality
       ? await Promise.all([
           lookup,
           db("districts").then((index) =>

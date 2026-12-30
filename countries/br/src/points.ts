@@ -299,6 +299,16 @@ export async function recover(
 
 type LocalRow = [string, string, number, number, number, number, number, number];
 
+const districtPrefixes: Record<string, string> = {
+  JD: "JARDIM",
+  VL: "VILA",
+  PQ: "PARQUE",
+  RES: "RESIDENCIAL",
+  CONJ: "CONJUNTO",
+  STA: "SANTA",
+  STO: "SANTO",
+};
+
 // Census localities and administrative districts are not interchangeable.
 // Use a positive match on the whole field only, without inferring a CEP.
 export async function resolveLocality(
@@ -314,10 +324,16 @@ export async function resolveLocality(
   // Bairro may be a literal part of the official name. Prefer it as written.
   const same = rows.some(([name]) => name === locality);
   const short = (value: string) => value.replace(/^BAIRRO /, "");
+  // An abbreviated prefix can itself be the official spelling. Never
+  // retry a postal conflict under a different interpretation.
+  const exactShort = rows.some(([name]) => short(name) === short(locality));
+  const target = exactShort
+    ? short(locality)
+    : short(locality).replace(/^[A-Z]+(?= )/, (w) => districtPrefixes[w] ?? w);
   return rows
     .filter(
       ([name, postal]) =>
-        (same ? name === locality : short(name) === short(locality)) &&
+        (same ? name === locality : short(name) === target) &&
         (!cep || postal.replace("-", "") === cep),
     )
     .sort((a, b) => a[5] - b[5] || b[4] - a[4] || a[6] - b[6])

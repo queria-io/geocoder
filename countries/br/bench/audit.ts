@@ -6,21 +6,42 @@ import { bucket } from "./local";
 const db = open(bucket);
 import { createHash } from "node:crypto";
 const panel = process.env.RIO_SPLIT ?? "dev";
-if (!["dev", "check", "extra", "lowrise", "refresh"].includes(panel)) throw Error("Unknown split");
-const extra = panel === "extra" || panel === "lowrise" || panel === "refresh";
+if (!["dev", "check", "extra", "lowrise", "refresh", "bairro", "bairro-dev"].includes(panel))
+  throw Error("Unknown split");
+const extra =
+  panel === "extra" || panel === "lowrise" || panel === "refresh" || panel.startsWith("bairro");
 const check = process.env.RIO_SPLIT === "check" || extra;
 const split = panel;
 const data = readFileSync(".cache/rio/" + split + ".jsonl", "utf8");
-const expected = extra
-  ? JSON.parse(readFileSync("bench/" + split + ".lock.json", "utf8")).sha256
-  : check
-    ? "0bbd9be22c236e52681510df6bff8777aaebd6aa091cad7e53e45c8b63383457"
-    : "6c17d7bea31b7a994166c89b1402a75c0f6c3719ecf0bd2d2c6a244ab47867c5";
+const expected =
+  panel === "bairro-dev"
+    ? "511e9b8b8592a826dc2eccc135c13bdfae77f6145119f8fc314051f4acc45dd2"
+    : extra
+      ? JSON.parse(readFileSync("bench/" + split + ".lock.json", "utf8")).sha256
+      : check
+        ? "0bbd9be22c236e52681510df6bff8777aaebd6aa091cad7e53e45c8b63383457"
+        : "6c17d7bea31b7a994166c89b1402a75c0f6c3719ecf0bd2d2c6a244ab47867c5";
 if (createHash("sha256").update(data).digest("hex") !== expected) throw Error("Split changed");
+const layout = process.env.RIO_LAYOUT ?? "plain";
+if (
+  !["plain", "district", "unit"].includes(layout) ||
+  (!panel.startsWith("bairro") && layout !== "plain")
+)
+  throw Error("Invalid layout");
 const input = data
   .trim()
   .split("\n")
-  .map((s, idx) => ({ ...(JSON.parse(s) as Reference), idx }))
+  .map((s, idx) => {
+    const r = JSON.parse(s) as Reference & { district?: string };
+    if (layout !== "plain") {
+      if (!r.district) throw Error("Missing district");
+      r.address = r.address.replace(
+        /, Rio de Janeiro - RJ$/,
+        () => (layout === "unit" ? ", Apto 25" : "") + ", " + r.district + ", Rio de Janeiro - RJ",
+      );
+    }
+    return { ...r, idx };
+  })
   .sort((a, b) => a.address.localeCompare(b.address));
 type Prediction = {
   idx: number;
@@ -33,9 +54,12 @@ type Prediction = {
 const paired = process.argv[2] === "paired";
 const predictions: Prediction[] | undefined =
   paired || process.argv[2] === "ipea"
-    ? JSON.parse(readFileSync(".cache/control/" + split + ".json", "utf8")).sort(
-        (a: Prediction, b: Prediction) => a.idx - b.idx,
-      )
+    ? JSON.parse(
+        readFileSync(
+          ".cache/control/" + split + (layout === "plain" ? "" : "-district") + ".json",
+          "utf8",
+        ),
+      ).sort((a: Prediction, b: Prediction) => a.idx - b.idx)
     : undefined;
 if (predictions && (predictions.length !== input.length || predictions.some((p, i) => p.idx !== i)))
   throw Error("Incomplete comparator output");
