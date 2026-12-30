@@ -106,13 +106,29 @@ function bracket(s: Street, requested?: string) {
     rows: [+a[4], +b[4]],
   };
 }
+// A tight group of suffixed points can locate a missing base number.
+// Keep street precision: no specific entrance has been matched.
+function suffixGroup(s: Street, requested?: string) {
+  if (!requested || !/^[1-9]\d{0,3}$/.test(requested) || +requested >= 5000)
+    return;
+  const prefix = requested + " ";
+  const group = s.pts.filter((p) => p[0].startsWith(prefix));
+  if (!group.length) return;
+  const mean = (i: number) =>
+    group.reduce((sum, p) => sum + Number(p[i]), 0) / group.length;
+  const lat = mean(1),
+    lon = mean(2);
+  if (group.some((p) => distanceM(lat, lon, +p[1], +p[2]) > 50)) return;
+  return { lat, lon, rows: group.map((p) => +p[4]) };
+}
 export function result(
   s: Street,
   p: string[] | undefined,
   codes: boolean,
   requested?: string,
 ) {
-  const estimate = p ? undefined : bracket(s, requested);
+  const group = p ? undefined : suffixGroup(s, requested);
+  const estimate = p || group ? undefined : bracket(s, requested);
   const level = p ? "address" : "street";
   const mean = (i: number) =>
     s.pts.reduce((sum, t) => sum + Number(t[i]), 0) / s.pts.length;
@@ -123,8 +139,8 @@ export function result(
     formatted_address: [p?.[0], s.street, s.z, s.town]
       .filter(Boolean)
       .join(" "),
-    latitude: p ? +p[1] : (estimate?.lat ?? mean(1)),
-    longitude: p ? +p[2] : (estimate?.lon ?? mean(2)),
+    latitude: p ? +p[1] : (group?.lat ?? estimate?.lat ?? mean(1)),
+    longitude: p ? +p[2] : (group?.lon ?? estimate?.lon ?? mean(2)),
     match_level: level,
     coordinates_level: estimate ? "interpolation" : level,
     source: {
@@ -133,6 +149,7 @@ export function result(
       attribution: "Communes, IGN, Base Adresse Nationale, " + s.stamp,
       department: s.dep,
       id: p?.[3],
+      ...(group ? { suffix_rows: group.rows } : {}),
       ...(estimate ? { interpolation_rows: estimate.rows } : {}),
       row: p ? +p[4] : undefined,
       position_type: p?.[5],

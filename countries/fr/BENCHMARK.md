@@ -227,3 +227,19 @@ for an exploratory pooled comparison and sensitivity to housing class and
 roof isolation. Do not include the earlier test tiles. Treat municipalities
 as clusters and keep the per-city-region results. A positive pooled interval
 cannot establish superiority in rural France or overseas departments.
+
+### Missing unsuffixed numbers
+
+[Addok](https://github.com/addok/addok/blob/f2cd74bd39194da5b60478a27f61bbd8f7588893/addok/helpers/results.py)
+distinguishes an actual house match from the enclosing street.
+[Pelias interpolation](https://github.com/pelias/interpolation/blob/ded41cc9d0ddc0fc6e4a6f7b4da9ebedc15a503e/api/search.js)
+checks the same numeric base before interpolation. Here a request for a
+missing unsuffixed number below 5000 first looks for BAN points sharing the
+same number on the selected street. Use their mean only when each point
+lies within 50 m of it, limiting dispersion to half the 100 m evaluation
+radius. A single suffix is allowed. This is a street estimate, with
+`source.suffix_rows` identifying the supporting observations, never a
+specific house ID. No external address data or additional index is needed.
+
+Use `python bench/suffix_audit.py BEFORE AFTER` on paired score.ts outputs
+to separate single and multiple suffixes and report threshold crossings.

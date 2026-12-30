@@ -339,3 +339,30 @@ test("a recovered road does not read the municipal seat", async () => {
   );
   assert.ok(reads.includes("m/00000"));
 });
+test("nearby suffixes locate a base number without claiming a house match", async () => {
+  const query = async (number: string, lon = "2.0004") => {
+    const pts = [
+      ["12 bis", "48", "2", "bis", "31", "entree"],
+      ["12 ter", "48", lon, "ter", "32", "entree"],
+      ["120 bis", "48", "2.06", "far", "33", "entree"],
+    ];
+    const lookup = async () => [
+      { key: "s/00000/rue du test", value: { ...street, pts } },
+    ];
+    return (
+      await forward(lookup, number + " rue du Test 00000 Exemple", true, 1)
+    ).results[0];
+  };
+  const hit = await query("12");
+  assert.equal(hit.match_level, "street");
+  assert.equal(hit.coordinates_level, "street");
+  assert.equal(hit.source.id, undefined);
+  assert.deepEqual(
+    "suffix_rows" in hit.source && hit.source.suffix_rows,
+    [31, 32],
+  );
+  assert.ok(Math.abs(hit.longitude - 2.0002) < 1e-8);
+  assert.equal((await query("12 bis")).source.id, "bis");
+  assert.ok(!("suffix_rows" in (await query("12", "2.04")).source));
+  assert.ok(!("suffix_rows" in (await query("12 quater")).source));
+});
