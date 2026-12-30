@@ -4,6 +4,8 @@ import {
   similarity,
   numberedForms,
   civicVariation,
+  localLabels,
+  withDirection,
 } from "./alternatives";
 import { createClient } from "static-db-builder/client";
 import { search, type Database } from "./sdb.generated";
@@ -90,7 +92,11 @@ export function store(bucket: Bucket, register = true) {
       keys.every((k) => k.startsWith("d|") || k.startsWith("h|"))
     )
       return lookup("GRID-MB", keys);
-    if (keys.every((k) => k.startsWith("b|") || k.startsWith("s|")))
+    if (
+      keys.every(
+        (k) => k.startsWith("b|") || k.startsWith("s|") || k.startsWith("t|"),
+      )
+    )
       return lookup("AUX-" + region, keys);
     const extra = register ? keys.filter((key) => !key.startsWith("r|")) : [];
     if (!extra.length) return lookup(region, keys);
@@ -306,7 +312,7 @@ export async function forward(
   limit = 5,
   codes = false,
   allowOrdinal = true,
-  recovery = 19,
+  recovery = 23,
 ) {
   const q = parse(address);
   if (!q?.number) return { address, results: [], ambiguous: false };
@@ -375,18 +381,34 @@ export async function forward(
         }
       }
     }
+    const numbered =
+      recovery >= 11 && q.region === "MB" ? numberedForms(street, ordinal) : [];
     if (recovery >= 11 && q.region === "MB") {
-      for (const label of numberedForms(street, ordinal)) {
+      for (const label of numbered) {
         if (!choices.has(label)) choices.set(label, "ordinal");
       }
       if (/\bcenter\b/.test(street))
         choices.set(street.replace(/\bcenter\b/, "centre"), "spelling");
     }
     if (recovery >= 2 && street.length >= 3) {
-      const near = await read(q.region, [
-        "a|" + town + "|" + street.slice(0, 3),
-      ]);
+      const expanded = recovery >= 20 && q.region === "MB";
+      const roots = (expanded ? numbered : []).filter(
+        (s) => !/(?:^| )(?:n|s|e|w|ne|nw|se|sw)$/.test(s),
+      );
+      if (recovery >= 21 && q.region === "MB") {
+        for (const [label, why] of localLabels(street)) choices.set(label, why);
+      }
+      const prefixes = [street, ...roots].map(
+        (label) => "a|" + town + "|" + label.slice(0, 3),
+      );
+      const near = await read(q.region, [...new Set(prefixes)]);
       for (const { data } of near) {
+        if (
+          expanded &&
+          !/(?:^| )(?:n|s|e|w|ne|nw|se|sw)$/.test(street) &&
+          withDirection(roots, data[0])
+        )
+          choices.set(data[0], "ordinal_direction");
         const why =
           similarity(street, data[0]) ??
           (recovery >= 11 && q.region === "MB"
@@ -415,7 +437,16 @@ export async function forward(
         );
         reasons.set("r|" + town + "|" + name, reason);
       }
-      const more = (await read(q.region, [...reasons.keys()])).filter(usable);
+      let more = (await read(q.region, [...reasons.keys()])).filter(usable);
+      if (recovery >= 23 && q.region === "MB") {
+        // A supplied direction has stronger evidence than an inferred one.
+        const explicit = more.filter(
+          (h) => reasons.get(h.key) !== "ordinal_direction",
+        );
+        more = explicit.length
+          ? explicit
+          : more.filter((h) => h.key.startsWith("p|"));
+      }
       if (more.length) {
         if (
           recovery >= 7 &&
@@ -452,6 +483,14 @@ export async function forward(
         if (key.startsWith("r|"))
           fallback.set("b" + key.slice(1) + "|" + q.number, why);
     }
+    const head = q.pairs[0]?.[0].split(" ")[0] ?? "";
+    const tail =
+      recovery >= 22 &&
+      q.region === "MB" &&
+      q.pairs.length === 1 &&
+      !hits.length &&
+      /^[a-z]{5,}$/.test(head);
+    if (tail) auxKeys.push("t|" + q.pairs[0][1] + "|" + head.slice(-3));
     const aux = await read(q.region, [...auxKeys, ...fallback.keys()]);
     const exactBlock = aux.some(
       (h) => h.key.startsWith("b|") && !fallback.has(h.key),
@@ -654,6 +693,21 @@ export async function forward(
         return label && norm(label[1]) === town && p[3] === q.number;
       });
       for (const h of hits) reasons.set(h.key, "census_qualifier");
+    }
+    if (tail && !hits.length) {
+      const [street, town] = q.pairs[0];
+      const keys: string[] = [];
+      for (const { key, data } of aux) {
+        if (!key.startsWith("t|")) continue;
+        const label = data[0];
+        const why = similarity(street, label) ?? civicVariation(street, label);
+        if (why !== "spelling" && why !== "transposition") continue;
+        const k = "p|" + town + "|" + label + "|" + Math.floor(n / 100);
+        keys.push(k);
+        reasons.set(k, why);
+      }
+      if (keys.length && keys.length <= 12)
+        hits = (await read(q.region, keys)).filter(usable);
     }
   }
   const candidates = hits

@@ -217,7 +217,11 @@ const highway = await gridLookup(
 );
 assert.equal(highway[0].evidence.grid_key, "h|55|10");
 
-import { numberedForms, civicVariation } from "../src/alternatives";
+import {
+  numberedForms,
+  civicVariation,
+  localLabels,
+} from "../src/alternatives";
 assert.deepEqual(numberedForms("12nd st", ordinal), []);
 assert.deepEqual(numberedForms("01 ave", ordinal), []);
 assert.deepEqual(numberedForms("21st ave", ordinal), []);
@@ -419,4 +423,74 @@ assert.equal(divided.results[0].alias, "census_qualifier");
 assert.equal(
   (await forward(parts, "101 Example St, Example, MB")).results.length,
   0,
+);
+
+// Numbered streets: infer missing directions from a known street, never from a range alone.
+const directed = (point: boolean) => async (_: string, keys: string[]) =>
+  keys.flatMap<{ key: string; data: any[] }>((key) => {
+    if (key === "a|example|4th") return [{ key, data: ["4th st e"] }];
+    if (point && key === "p|example|4th st e|1")
+      return [{ key, data: [1, "4th Street East", ...site.slice(2)] }];
+    if (key === "r|example|4th st e")
+      return [{ key, data: [2, "L", "4th Street East", ...road.slice(3)] }];
+    return [];
+  });
+const fourth = "100 Fourth St, Example, MB";
+assert.equal(
+  (await forward(directed(true), fourth, 5, false, true, 23)).results[0].alias,
+  "ordinal_direction",
+);
+assert.equal(
+  (await forward(directed(false), fourth, 5, false, true, 23)).results.length,
+  0,
+);
+assert.equal(
+  (
+    await forward(
+      directed(true),
+      "100 Fourth St West, Example, MB",
+      5,
+      false,
+      true,
+      23,
+    )
+  ).results.length,
+  0,
+);
+const endings = async (_: string, keys: string[]) =>
+  keys.flatMap((key) => {
+    if (key === "t|example|ple") return [{ key, data: ["example st"] }];
+    if (key === "p|example|example st|1") return [{ key, data: site }];
+    return [];
+  });
+assert.equal(
+  (await forward(endings, "100 Exxample St, Example, MB")).results[0].alias,
+  "spelling",
+);
+assert.equal(
+  (await forward(endings, "102 Exxample St, Example, MB")).results.length,
+  0,
+);
+assert.equal(
+  (await forward(endings, "100 Exxample St, Example, ON")).results.length,
+  0,
+);
+
+assert.equal(localLabels("example cl w").get("example close w"), "street_type");
+assert.equal(localLabels("example point").get("example pt"), "street_type");
+assert.equal(localLabels("baie exemple").get("exemple bay"), "type_order");
+assert.equal(
+  localLabels("n example st").get("example st n"),
+  "direction_order",
+);
+assert.equal(localLabels("n 8 rd").size, 0);
+const originalOrder = async (region: string, keys: string[]) => [
+  ...(await directed(true)(region, keys)),
+  ...keys
+    .filter((k) => k === "r|example|4th st")
+    .map((key) => ({ key, data: [2, "L", "4th Street", ...road.slice(3)] })),
+];
+assert.equal(
+  (await forward(originalOrder, fourth)).results[0].alias,
+  "ordinal",
 );

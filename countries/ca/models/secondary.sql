@@ -28,6 +28,6 @@ copy (
     qualify row_number() over(partition by k order by
       st_distance(mid,st_point((x0+x1)/2,(y0+y1)/2)),fid,street,city)=1
  )
- select k,v::varchar as v from (from blocks union all from centers)
+ select k,v::varchar as v from (from blocks union all from centers union all from tails)
  order by k,v
 ) to '.cache/entries.parquet' (format parquet,compression zstd);

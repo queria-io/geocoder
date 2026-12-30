@@ -260,3 +260,27 @@ ROADS_ONLY=1 node_modules/.bin/tsx bench/local.ts rptDev 3000 QC rptRoad
 ```
 
 The municipal category combines residential and commercial buildings. Require a unique normalized address join to a roll record with dwellings in municipality 60013. Use the roll for eligibility and unit count only. Keep valid single polygons and use an interior point. The source feature ordinal is zero-based within the pinned GeoJSON. Split on the street label after removing the leading number, using SHA-256 seeded with rpt1| modulo five, with zero held out. Order by seeded roll ID hash. Development and holdout SHA-256 values are 4773347fea8287d15d589cc9c7b3173eab0ccbc78e898fe0d237f9a01fed698e and 5b15c04c8d595721ee3dffa20847b510ecb350fc975972a261f04534620866a0. The city also supplies civic data to ODA. This is a separate control with strong selection bias towards matching labels.
+
+### Manitoba locality experiments
+
+From a staged register and road build, refresh the auxiliary layer with `REGIONS=MB LAYERS=AUX STAGED=1 bash scripts/register.sh`. For isolated reproduction, run `REGION=MB REGISTER=2 python scripts/project.py` and `REGION=AUX-MB node_modules/.bin/sdb build` in order. The local runner requires the other Manitoba layers. Recovery 19 is the previous method. Option 20 adds directional ordinals, 21 adds local variants, 22 adds the ending index, and 23 restricts inferred directions.
+
+```sh
+run=node_modules/.bin/tsx
+sed -n '16001,26000p' .cache/dev.jsonl >.cache/geo10k.jsonl
+sed -n '26001,29000p' .cache/dev.jsonl >.cache/locFresh.jsonl
+for n in 19 21 22 23; do
+  RECOVERY=$n $run bench/local.ts geo10k 10000 MB geo$n
+done
+RECOVERY=19 $run bench/local.ts test 35918 MB streetRepeat
+$run bench/local.ts test 35918 MB safeRepeat
+python bench/deltas.py streetRepeat safeRepeat
+python bench/exclusive.py "$ASSESSMENTS" test safeRepeat photon-blocks-repeat
+python bench/extent.py "$ASSESSMENTS" test 35918 safeRepeat photon-blocks-repeat
+RECOVERY=19 $run bench/local.ts locFresh 3000 MB locBase
+$run bench/local.ts locFresh 3000 MB locFresh
+$run bench/compare.ts locFresh 3000 locFresh
+python bench/paired.py locFresh locFresh photon-locFresh
+```
+
+The first slice has SHA-256 efd20a2857232551cf28ac3d7f66f4ce2ea5f30322ff173098173d9eea6694ee. The second has 6b764327e140ffe096849bacaa1cdb573d68487de30069595c056f6e315363d0. Both are development rows. The older repeated municipalities were used for failure analysis. The exclusive diagnostic counts answers unique to either engine on compact parcels, splitting at 100 m and 1 km. It uses aggregate comparison flags only. No comparator coordinate or name enters the search projection.

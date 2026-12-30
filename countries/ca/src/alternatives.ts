@@ -115,3 +115,52 @@ export function civicVariation(a: string, b: string) {
   )
     return "transposition";
 }
+
+// Only expand labels whose street order and compass direction are unambiguous.
+export function localLabels(street: string) {
+  const out = new Map<string, string>();
+  for (const [a, b] of [
+    ["cl", "close"],
+    ["point", "pt"],
+    ["bay", "baie"],
+    ["crt", "ct"],
+    ["cove", "cv"],
+    ["park", "pk"],
+  ]) {
+    const re = new RegExp(
+      " (" + a + "|" + b + ")(?= (?:n|s|e|w|ne|se|nw|sw)$|$)",
+    );
+    if (re.test(street))
+      out.set(
+        street.replace(re, (_, word) => " " + (word === a ? b : a)),
+        "street_type",
+      );
+  }
+  const french = street.match(
+    /^(baie|place|pl|croissant|avenue|ave|boul|blvd) (.+)$/,
+  );
+  if (french) {
+    const [, type, name] = french;
+    const suffix =
+      type === "baie" ? "bay" : type === "croissant" ? "cres" : type;
+    out.set(name + " " + suffix, "type_order");
+    if (type === "baie") out.set(name, "type_omitted");
+  }
+  const prefix = street.match(/^(n|s|e|w|ne|nw|se|sw) (.+)$/);
+  if (prefix && types.test(prefix[2]) && !/^\d/.test(prefix[2])) {
+    out.set(prefix[2] + " " + prefix[1], "direction_order");
+  }
+  if (/^ma?c[a-z]{3,}/.test(street))
+    out.set(
+      street.replace(/^ma?c/, street.startsWith("mac") ? "mc" : "mac"),
+      "spelling",
+    );
+  return out;
+}
+
+export function withDirection(labels: string[], candidate: string) {
+  return (
+    directions.test(candidate) &&
+    labels.includes(candidate.replace(directions, ""))
+  );
+}

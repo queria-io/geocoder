@@ -53,5 +53,28 @@ with open(".cache/names.csv","w") as f:
             writer.writerow([s,norm(s)])
 db.execute("""create table names as select * from read_csv('.cache/names.csv',header=false,
               columns={'original':'varchar','label':'varchar'}, delim=',',quote='"',escape='"')""")
+if os.getenv("REGISTER") == "2":
+    db.execute("create temp table tails(k varchar, v json)")
+    if region == "MB":
+        # The regular prefix lookup misses edits in the first three characters.
+        labels = set()
+        for street, city, mail in db.execute("""
+            select distinct concat_ws(' ', official_street_name, official_street_type, official_street_dir),
+                   coalesce(csd_eng_name,csd_fre_name), mail_mun_name
+            from raw_register
+            where civic_no is not null and official_street_name is not null
+              and bg_latitude is not null and bg_longitude is not null
+        """).fetchall():
+            label = norm(street)
+            head = label.split(" ")[0]
+            if not re.fullmatch("[a-z]{5,}",head):
+                continue
+            for locality in (city, mail):
+                if locality and norm(locality):
+                    labels.add(("t|" + norm(locality) + "|" + head[-3:],label))
+        db.execute("create table raw_tails(k varchar, label varchar)")
+        db.executemany("insert into raw_tails values (?,?)", sorted(labels))
+        db.execute("""insert into tails select k,json_array(label) from raw_tails
+                      qualify count(*) over(partition by k)<=64""")
 model = "secondary" if os.getenv("REGISTER")=="2" else "entries"
 db.execute(Path(f"models/{model}.sql").read_text())
