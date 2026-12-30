@@ -8,7 +8,8 @@ import sys
 cache = Path(".cache")
 if "--verify" in sys.argv:
     summary = defaultdict(Counter)
-    for row in json.loads((cache/"it-romagna.json").read_bytes()):
+    panel = "abbr" if "--abbreviated" in sys.argv else "romagna"
+    for row in json.loads((cache/f"it-{panel}.json").read_bytes()):
         for group in ("all",row["code"],row["source"]):
             stats = summary[group]
             stats["n"] += 1

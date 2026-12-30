@@ -350,3 +350,50 @@ test("a final year can be part of a street but cannot absorb a subcivic", async 
   );
   assert.equal(sub.results[0].match_level, "municipality");
 });
+
+test("expand Loc. only at the start of an address component", async () => {
+  const seen: string[] = [];
+  const read: typeof lookup = async (keys) => {
+    seen.push(...keys);
+    return lookup(keys);
+  };
+  await forward(read, "Loc. Esempio 4, Città Fittizia ZZ", true, 1);
+  assert.ok(seen.includes("a:000000:localita esempio 4"));
+  seen.length = 0;
+  await forward(read, "Città Fittizia, Loc. Esempio 4", true, 1);
+  assert.ok(seen.includes("a:000000:loc esempio 4"));
+  assert.ok(seen.includes("a:000000:localita esempio 4"));
+  seen.length = 0;
+  await forward(read, "Via Loc. Esempio 4, Città Fittizia ZZ", true, 1);
+  assert.ok(seen.includes("a:000000:via loc esempio 4"));
+});
+
+test("prefer literal Loc. when both register spellings exist", async () => {
+  const read: typeof lookup = async (keys) => {
+    const rows = await lookup(keys);
+    for (const label of ["Località Esempio", "Loc. Esempio"]) {
+      if (keys.includes("a:000000:" + norm(label) + " 4"))
+        rows.push([
+          "address",
+          "000000",
+          "Città Fittizia",
+          "ZZ",
+          9,
+          "iternet",
+          label,
+          11,
+          43,
+          label,
+          "4",
+          null,
+        ]);
+    }
+    return rows;
+  };
+  const reply = await forward(read, "Loc. Esempio 4, Città Fittizia", true, 5);
+  assert.equal(reply.ambiguous, true);
+  assert.deepEqual(reply.results.map((r) => r.source.id), [
+    "Loc. Esempio",
+    "Località Esempio",
+  ]);
+});

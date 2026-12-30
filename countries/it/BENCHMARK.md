@@ -267,3 +267,18 @@ measure the accuracy of the source coordinates or coverage of missing homes.
 Four records share a lookup key. The top result recovered the exact
 source identifier for 87,175 inputs, the top three for 87,177 and the
 top five for all 87,178.
+
+### Locality abbreviations in Romagna
+
+Run `python bench/abbreviations.py` after creating the Romagna controls,
+then `node_modules/.bin/tsx bench/run.ts abbr`, `python bench/score.py .cache/it-abbr.json`
+and `python bench/romagna.py --verify --abbreviated`. Only the initial
+locality type was abbreviated. With the same index, civic matches rose
+from 0 to 4,873 of 4,873. Median error fell from 5,681.38 m to 0 m
+(rounded), the share within 100 m rose from 0% to 100% and the share
+over 1 km fell from 95.69% to 0%. All first results recovered the
+source ID and municipality. These are same-source retrieval controls.
+
+Replacing the literal spelling lost eight civic matches on the existing
+10,000-input panel. Looking up both forms preserved all previous first
+result distances on that panel and on 15,672 Piemonte development inputs.

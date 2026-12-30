@@ -101,3 +101,11 @@ fields agree. Conflicts and missing municipalities stop the build.
 This preserves different IDs at the same address. Archive checksums can
 change while the selected records stay identical. GDAL 3.10.3 produced
 the reference projections. Review any changes after a projection upgrade.
+
+### Abbreviated locality types
+
+For a street starting with the explicit component prefix `Loc. `, request
+both the literal and expanded `Località` street and civic keys in the same
+SDB call. Some registers use the abbreviation themselves. Rank literal
+hits first at equal level and postal compatibility, retaining alternatives
+for ambiguity reporting. Do not expand words inside a street name.
