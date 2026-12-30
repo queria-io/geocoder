@@ -46,7 +46,7 @@ After interpolation fails, a positive numeric input can match the lower or upper
 
 ## Vicinity after a miss
 
-Reuse the primary point lookup for interpolation. After existing matches fail, require two or more distinct direct sites at offsets within four numbers, all above or all below the target. At least one must be within two numbers. Reject duplicate, indirect or coincident anchors, mixed directions and any pair over 50 m apart. An eligible short range retains priority and even ambiguous matching primary ranges veto a vicinity. Use the mean coordinate inside the group without extrapolation. The 50 m threshold limits anchor separation only. The unknown target can be far from the group. This fallback adds no index reads and always requires the input postcode, even if interpolation could infer it.
+Reuse the primary point lookup for interpolation. After existing matches fail, require two or more distinct direct sites at offsets within four numbers. At least one must be within two numbers. Reject duplicate, indirect or coincident anchors. Two sites must lie on the same side of the target in number order and be within 60 m of each other. With at least three sites, allow either direction and require every pair to be within 80 m. Include every matched primary number in the window when applying these checks. An eligible short range retains priority and even ambiguous matching primary ranges veto a vicinity. Use the mean coordinate inside the group without extrapolation. The thresholds limit anchor separation only. The unknown target can be far from the group. This fallback adds no index reads and always requires the input postcode, even if interpolation could infer it.
 
 ## Postcode evidence and suffixes
 

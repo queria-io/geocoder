@@ -162,3 +162,15 @@ The same 30,000 Brisbane queries were replayed with and without the final four-d
 All 15 new supplied-code answers are partial base sites. The largest new error was 361 m rounded. The response gap to the Data61 component fell to 240. For removed codes, 138 expansions, 66 linked parents and 143 interpolations were added. All 347 recovered codes agreed with the original input. The largest new error was 425 m rounded. The comparison component uses postcode partitions for Brisbane and was excluded from the removed-code scenario.
 
 On 407 further inputs there were two additional base sites within 100 m and no change without codes. On naturally missing-code panels the SA heritage diagnostic gained 16 responses including 13 within 100 m. Inner Sydney remained unchanged. A local replay of the 380 new answers via `node bench/run.mjs check-changed PATH_TO_LOG` used 2,208 reads and peak process RSS of 170,596 KiB. Deployment memory compliance remains unverified.
+
+### Compact group follow-up
+
+On the same Brisbane development panels, 240 addresses previously received only a comparator answer. Of those, 110 comparator first results were within 100 m and 25 were over 1 km away. Changing the vicinity criteria recovered 62 responses (5, 22 and 35 by panel). All were within 100 m. These represent 58 distinct site labels after removing unit prefixes. No new premise or unit was confirmed.
+
+| Brisbane, 30,000 inputs | Previous | Updated | Data61 component |
+|---|---:|---:|---:|
+| Any response | 29,759 | 29,821 | 29,999 |
+| Within 100 m | 29,638 | 29,700 | 29,581 |
+| Over 1 km | 8 | 8 | 42 |
+
+All prior responses on these panels were unchanged. No gain was observed on the additional 407 street-disjoint inputs. Local workerd reproduced all 62 added responses in three batches using 622 reads with 22,196,767 bytes. No index rebuild or extra neighbour requests were needed. These are reused panels and the comparison is specific to the postcode-partitioned adapter. Larger groups can still be far from the requested property.
