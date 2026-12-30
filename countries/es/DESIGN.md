@@ -32,4 +32,14 @@ The INE street directory assigns ranges to sections. Each join uses the municipa
 
 GDAL selects a point on the surface and checks containment before projection to WGS84. The distance to the farthest envelope corner in EPSG:25830 must be at most 1,000 m. This screens out broad sections at the evaluation threshold. Actual error can exceed it if sources disagree or section assignments change. No road alignment or individual building location is inferred.
 
-The extra SDB is 28,125,827 bytes and opens lazily. Direct street hits skip it. A miss can trigger alias, postcode and section reads together. Primary aliases and spelling repairs retain precedence. A conflicting primary street suppresses a section answer. Avoid mixing these results with confirmed portal counts.
+The section-only SDB occupied 28,125,827 bytes before the line enrichment below. The client opens it lazily. Direct street hits skip it. A miss can trigger alias, postcode and section reads together. Primary aliases and spelling repairs retain precedence. A conflicting primary street suppresses a section answer. Avoid mixing these results with confirmed portal counts.
+
+## Locating a range on a line
+
+A unique eligible range can supply a line estimate even when the entire section is too large. The existing SDB row optionally carries a line type, coordinates, extent and source identifiers. This introduces no additional lookup. Order of preference:
+
+1. **Street axis in Andalucía.** Require one non-empty geometry for the ten-digit INE street code, the same municipality prefix and the same normalized official name. Transform the line from EPSG:4258 into the section CRS and intersect it with the assigned polygon. No buffering or extrapolation. The source records the CDAU id_vial alongside both INE row IDs.
+2. **Shared boundary in Spain.** Restrict the opposite parity to the same street code, municipality and postcode. Require a single overlapping opposite range in a different section that covers the interval allowing the one-unit offset between odd and even numbers. Intersect the two section boundaries. This is a proxy because the shared edge can extend beyond the street or follow a different feature. Return both section codes and both range row IDs.
+3. **Section interior.** Keep the existing section rule when neither line can be used.
+
+For either line, reject zero length and isolated tangent points. Sample the point on the geometry nearest to the envelope centre. Limit the most distant envelope corner to 1 km from the sample in projected metres. This limits the span of the evidence. It cannot bound error to the actual entrance. A sample does not infer house numbering direction or certify a number.

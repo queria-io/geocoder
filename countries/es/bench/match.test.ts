@@ -163,7 +163,7 @@ const section = [
   17,
 ];
 const sections =
-  (...rows: (string | number)[][]): Read =>
+  (...rows: unknown[][]): Read =>
   async (keys) =>
     keys.includes("i:00000:prueba")
       ? rows.map((value) => ({ k: "i:00000:prueba", value }))
@@ -200,4 +200,38 @@ test("a census range proves neither a portal nor an exact position", async () =>
       0,
     );
   }
+});
+
+test("a clipped street is a street match and links both sources", async () => {
+  const axis = [...section, ["road", 40000500, -3000400, 210, 12345]];
+  axis[9] = 4000;
+  const r = (
+    await forward(sections(axis), "Calle Prueba 3, 00000 Ejemplo", true, 1)
+  ).results[0];
+  assert.equal(r.match_level, "street");
+  assert.equal(r.coordinates_level, "street_axis");
+  assert.equal(r.latitude, 40.0005);
+  assert.equal(r.longitude, -3.0004);
+  assert.ok("id_vial" in r.source && r.source.id_vial === 12345);
+  assert.match(r.source.attribution, /CDAU/);
+  assert.ok("tram_row" in r.source);
+  assert.ok(!("section_radius_m" in r));
+});
+test("an inferred border is distinct from a surveyed axis", async () => {
+  const input = "Calle Prueba 3, 00000 Ejemplo";
+  const border = [
+    ...section,
+    ["border", 40000020, -3000050, 340, 48, "0000001002"],
+  ];
+  const r = (await forward(sections(border), input, false, 1)).results[0];
+  assert.equal(r.coordinates_level, "section_boundary");
+  assert.ok(
+    "opposite_cusec" in r.source && r.source.opposite_cusec === "0000001002",
+  );
+  assert.ok(!("id_vial" in r.source));
+  assert.equal(r.codes, undefined);
+  assert.equal(
+    (await forward(sections(border, section), input, true, 1)).results.length,
+    0,
+  );
 });

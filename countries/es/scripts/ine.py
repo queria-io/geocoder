@@ -1,5 +1,6 @@
 """Build the January 2026 INE street range and census section tables."""
 
+import argparse
 import csv
 import hashlib
 from pathlib import Path
@@ -152,7 +153,14 @@ def build():
         != 906194
     ):
         raise ValueError("Duplicate street codes")
-    db.sql(Path("models/ine.sql").read_text())
+    import lines
+
+    sql = Path("models/ine.sql").read_text()
+    db.sql(Path("models/ine_normalize.sql").read_text())
+    features = lines.shapes()
+    lines.borders(db, features)
+    lines.roads(db, features)
+    db.sql(sql)
     db.sql(
         f"copy (select * from entries order by k,v) to '{root}/entries.tmp' (format parquet)"
     )
@@ -161,6 +169,17 @@ def build():
 
 
 if __name__ == "__main__":
+    import cdau
+
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--tables-only",
+        action="store_true",
+        help="Prepare reusable INE tables without the regional overlay",
+    )
+    args = parser.parse_args()
     streets()
     sections()
-    build()
+    if not args.tables_only:
+        cdau.main()
+        build()

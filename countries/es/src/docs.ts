@@ -30,7 +30,14 @@ const result = {
         "kilometre",
         "interpolation",
         "census_section",
+        "section_boundary",
+        "street_axis",
       ],
+    },
+    line_radius_m: {
+      type: "integer",
+      description:
+        "Projected distance to the farthest line envelope corner in metres. Not an address error bound.",
     },
     section_radius_m: {
       type: "integer",
@@ -53,6 +60,11 @@ const result = {
         version: text,
         attribution: text,
         cusec: text,
+        id_vial: { type: "integer" },
+        road_dataset: text,
+        road_version: text,
+        opposite_cusec: text,
+        opposite_tram_row: { type: "integer", minimum: 1 },
         tram_row: { type: "integer", minimum: 1 },
         vias_row: { type: "integer", minimum: 1 },
         id_porpk: {

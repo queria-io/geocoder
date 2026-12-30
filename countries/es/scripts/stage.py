@@ -47,3 +47,5 @@ for path in sorted(root.glob("province=*/*.parquet")):
     upload(path, f"{root.name}/{path.parent.name}")
 for name in ("vias", "tram", "sections"):
     upload(Path(".cache/ine") / (name + ".parquet"), f"ine/2026-01-01/{name}")
+for path in sorted(Path(".cache/cdau").glob("*.parquet")):
+    upload(path, f"cdau/2026-12-30/{path.stem}")

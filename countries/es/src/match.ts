@@ -223,25 +223,58 @@ async function sectionFallback(read: Read, q: Query, codes: boolean) {
   );
   if (!candidates.length) return none;
   if (candidates.length !== 1) return { ...none, ambiguous: true };
-  const [city, section, kind, street, , , , lat, lon, radius, tram, vias] =
-    candidates[0].value;
-  if (radius > 1000) return none;
+  const [
+    city,
+    section,
+    kind,
+    street,
+    ,
+    ,
+    ,
+    lat,
+    lon,
+    radius,
+    tram,
+    vias,
+    line,
+  ] = candidates[0].value;
+  if ((line?.[3] ?? radius) > 1000) return none;
+  const road = line?.[0] === "road";
+  const level = road
+    ? "street_axis"
+    : line
+      ? "section_boundary"
+      : "census_section";
+  const ineCredit =
+    "Elaboración propia con datos extraídos del sitio web del INE: www.ine.es (2026-01-01), CC BY 4.0";
+  const details = road
+    ? {
+        road_dataset: "queria/es_juntadeandalucia",
+        road_version: "2026-12-30",
+        id_vial: line[4],
+      }
+    : line
+      ? { opposite_tram_row: line[4], opposite_cusec: line[5] }
+      : {};
   return {
     ambiguous: false,
     results: [
       {
         matched_address: kind + " " + street + ", " + city,
-        latitude: lat / 1e6,
-        longitude: lon / 1e6,
+        latitude: (line?.[1] ?? lat) / 1e6,
+        longitude: (line?.[2] ?? lon) / 1e6,
         match_level: "street",
-        coordinates_level: "census_section",
+        coordinates_level: level,
         municipality_corrected: false,
-        section_radius_m: radius,
+        ...(line ? { line_radius_m: line[3] } : { section_radius_m: radius }),
         source: {
           dataset: "queria/es_ine",
           version: "2026-01-01",
-          attribution:
-            "Elaboración propia con datos extraídos del sitio web del INE: www.ine.es (2026-01-01), CC BY 4.0",
+          attribution: road
+            ? ineCredit +
+              ". Fuente: CDAU (Entidades Locales-Junta de Andalucía- IGN). CC BY 4.0, 2026-12-30."
+            : ineCredit,
+          ...details,
           cusec: section,
           tram_row: tram,
           vias_row: vias,

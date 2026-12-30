@@ -45,6 +45,17 @@ n, keys = db.sql(
 if (n, keys) != (1323317, 689309):
     raise ValueError("Review eligible section ranges")
 receipt["ine_entries"] = n
+roads = db.sql("""select count(*),count(distinct id_vial),count(distinct start_index),count(distinct left(ine_mun,2)),count(geometry_wkb)
+from '.cache/cdau/*.parquet'""").fetchall()[0]
+if roads[:4] != (292151, 292151, 49, 8):
+    raise ValueError("Review CDAU coverage")
+receipt["cdau"] = roads[0]
+receipt["cdau_geometries"] = roads[4]
+receipt["line_evidence"] = dict(
+    db.sql(
+        """select coalesce(json_extract_string(v,'$[12][0]'),'section'),count(*) from '.cache/ine/entries.parquet' group by 1"""
+    ).fetchall()
+)
 for path in [root / "index/data", root / "index/reverse/data", root / "index/ine/data"]:
     manifest = json.loads((path / "manifest.json").read_text())
     receipt[str(path)] = {

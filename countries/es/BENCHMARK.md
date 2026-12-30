@@ -134,3 +134,20 @@ SHA-256 of the two input arrays, respectively:
 For local worker timing run `OMITTED=1 PROFILE=.cache/omitted.json SINGLES=50 node bench/local.mjs es 100` and repeat with 0 for no artificial delay. Omit OMITTED and use .cache/dev.json for routine national traffic. The pilot has a much smaller primary index.
 
 On 50 warm local workerd outage queries, parallel lookups reduced mean read waves from 3.84 to 2.00. Both versions averaged 3.84 reads and 78,878 bytes. With 100 ms of delay per read, p50/p95 changed from 441/530 ms to 241/358 ms. Without added delay p50/p95 changed from 36/53 ms to 28/78 ms. Parallelism increased the no-delay tail and did not improve mean CPU (21.0 to 22.2 ms). These measurements are local and use a reduced primary index. The separate INE index adds 28,125,827 bytes, bringing total index storage to 552,260,199 bytes.
+
+## Street axes and shared boundaries, 2026-12-30 UTC
+
+Use the same two development panels as the area outage experiment, including the same IDs, ordering and masking. Preserve the prior outputs from ebbb755 locally as BEFORE.json. Run bench/run.ts with each panel after the new build. Then run `python bench/line_report.py INPUT.json BEFORE.json AFTER.json` for paired and regional aggregates. The inputs come from CartoCiudad. Administrative data may have common upstream sources. These results measure a simulated loss of the primary lookup. No frozen or independent residential panel was used.
+
+|Panel|Queries|Answers before → after|Within 100 m before → after|Over 1 km before → after|Median among answers before → after|
+|---|---:|---:|---:|---:|---:|
+|50 regions omitted|500|64 → 89|24 → 48|1 → 1|128.8 → 90.5 m|
+|All primary keys unavailable|8,429|1,169 → 1,485|319 → 788|2 → 2|153.0 → 91.7 m|
+|Andalucía subset of 8,429|1,285|336 → 648|76 → 521|1 → 1|168.0 → 41.0 m|
+|Remaining regions|7,144|833 → 837|243 → 267|1 → 1|145.3 → 143.0 m|
+
+There were 316 new answers in the larger panel. Of those, 244 were within 100 m. Among inputs answered both times, 228 moved within 100 m and three moved beyond it. All 1,485 first municipalities matched. None were confirmed house numbers. There were 636 road samples (520 within 100 m), 66 shared boundaries (41 within 100 m) and 783 section interiors (227 within 100 m). The improvement is concentrated in Andalucía. The 6,944 abstentions remain in the denominator.
+
+The enriched index occupied 30,869,672 bytes, up 2,743,845. The three SDB roots together occupy 555,004,044 bytes. Generation of the enriched input took 80.4 s from prepared tables and the section SDB build took 21.7 s. These times exclude acquisition and preparation of the source tables.
+
+The ordinary 25,287 development inputs and 2,600 stress cases produced byte-identical prediction files before and after this change. On the reduced-primary outage profile (50 warm workerd queries), mean reads remained at 3.84 over two waves. Mean bytes increased from 78,878 to 80,455. Without simulated delay the new p50/p95 were 37/88 ms with 25.6 ms average CPU. With 100 ms per read they were 236/312 ms with 30.6 ms average CPU. These measurements apply to the outage profile only.
