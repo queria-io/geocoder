@@ -64,6 +64,16 @@ export function estimated(row: Rows["ranges"], codes: boolean) {
 export function componentKey(label: string) {
   const parts = label.normalize("NFKC").toUpperCase().replace(/[’'.]/g, "")
     .trim().replace(/\s+/g, " ").split(/\s*,\s*/);
+  // Match the entire label, including every unit and locality token.
+  // The place suffix only gates reads. It never selects a property on its own.
+  if (parts.length === 1) {
+    const full = parts[0];
+    if (!/^[\p{L}\d &/-]+$/u.test(full) || /\b(?:PO BOX|BFPO|FREEPOST)\b/.test(full)) return;
+    for (const place of components) {
+      if (full.endsWith(" " + place)) return "U:" + full;
+    }
+    return;
+  }
   const place = parts.pop();
   if (!place || !components.has(place) || parts.length !== 1 ||
       !/^[\p{L}\d &/-]+$/u.test(parts[0]) || /\b(?:PO BOX|BFPO|FREEPOST)\b/.test(parts[0])) return;

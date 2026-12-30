@@ -273,7 +273,11 @@ def compact_keys():
         from keyed qualify count(*) over(partition by compact)=1
       )
       select compact as k,* exclude(k,compact) from unique_keys
-      where starts_with(k,'Q:') and contains(k,', ') order by compact
+      where starts_with(k,'Q:') and contains(k,', ')
+      union all
+      select 'U:' || replace(compact,'|',' ') as k,* exclude(k,compact) from keyed
+      qualify count(*) over(partition by replace(compact,'|',' '))=1
+      order by 1
     ) to '.cache/components.parquet' (format parquet,compression zstd)""")
     towns = {
         x[0]

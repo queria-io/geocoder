@@ -182,7 +182,13 @@ function forward(env: Env, codes: boolean) {
     if (compact) {
       const matches = await store.components(compact);
       if (matches.length === 1) {
-        const match = building({ ...matches[0], k: "Q:" + compact }, codes, undefined, false);
+        const row = matches[0];
+        if (compact.startsWith("U:")) {
+          const canonical = house(row.title + ", " + row.locality, null);
+          const match = building({ ...row, k: canonical?.k ?? "Q:" + compact }, codes, undefined, false);
+          return { address, results: [{ ...match, evidence: "register_full_label_without_commas" }] };
+        }
+        const match = building({ ...row, k: "Q:" + compact }, codes, undefined, false);
         return { address, results: [{ ...match, evidence: "register_components_compact" }] };
       }
     }

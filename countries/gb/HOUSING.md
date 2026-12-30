@@ -14,7 +14,7 @@ The API returns a directory point with evidence `housing_completion_uprn`. Reque
 
 The [UK Address Matcher cleaning notes](https://github.com/moj-analytical-services/uk_address_matcher/blob/42fdb4eb3d89d089c0d52ee19b0d80184c2f045b/uk_address_matcher/cleaning/README.md) informed the separation of unit and building numbers. No model, source code or address corpus is bundled. For example, the fictional `Flat2, 14 Example Rd, Sampleton` keeps unit 2 and building 14. The parser handles ONE and TWO only after a unit marker and before a separate building number. It preserves letters and avoids swapping numeric roles.
 
-The Copeland register has 10,455 additional lookup keys that tolerate missing commas inside a multi-component label. Retain the final comma before the town. Only a full unique token sequence is eligible. These are aliases of existing properties. They do not add UPRNs.
+The Copeland register has 10,455 additional lookup keys that tolerate missing commas inside a multi-component label. These keys retain the final comma before the town. A second group of 38,082 aliases accepts a full label with all commas removed and no postcode. This includes numbered, named and non-residential properties. Require an exact normalized sequence including town and any unit identifier, unique across all town splits in the selected register. The ending only gates the index lookup. Return evidence `register_full_label_without_commas`. The match does not establish uniqueness outside the register. Run `node --import tsx bench/unpunctuated.mjs` against the built snapshot. Only a full unique token sequence is eligible. These are aliases of existing properties. They do not add UPRNs.
 
 ## Estimates
 
