@@ -1,12 +1,12 @@
 # Experimental UK forward geocoder
 
-The Worker searches 38,082 residential and non-residential property points in the former Copeland district of England and 60,248 numbered listed features across the four UK countries. These are source records. Some properties may appear in both registers. Coverage is selective. For other premises in England, Scotland and Wales it can return a postcode representative point. Northern Ireland has no postcode fallback. See [evidence](RESEARCH.md), [design](DESIGN.md) and [evaluation](BENCHMARK.md). See [street and site coverage](STREETS.md) for postcode-free searches.
+The Worker searches 38,082 residential and non-residential property points in the former Copeland district of England and 60,248 numbered listed features across the four UK countries. These are source records. Some properties may appear in both registers. Coverage is selective. For other premises in England, Scotland and Wales it can return a postcode representative point. Northern Ireland has no postcode fallback. See [evidence](RESEARCH.md), [design](DESIGN.md) and [evaluation](BENCHMARK.md). See [street and site coverage](STREETS.md) for postcode-free searches. See [council label lookup](REGISTERS.md) for the additional 4,237 keys.
 
-Use Node 24, Python 3.12 and GDAL with ogr2ogr on Linux. Install the shared Worker dependencies with its frozen pnpm lockfile. From this directory run
+Use Node 24, Python 3.12 and GDAL with ogr2ogr plus Poppler pdftotext on Linux. Install the shared Worker dependencies with its frozen pnpm lockfile. From this directory run
 
 ```sh
 npm ci
-python -m pip install duckdb==2.0.1 pyproj==3.8.0 shapely==2.2.0 numpy==2.6.0 pyarrow==27.0.0
+python -m pip install duckdb==2.0.1 pyproj==3.8.0 shapely==2.2.0 numpy==2.6.0 pyarrow==27.0.0 beautifulsoup4==4.15.0 openpyxl==3.1.5
 bash scripts/snapshot.sh
 npm test
 ../../worker/node_modules/.bin/tsc -p .

@@ -8,3 +8,4 @@ __pycache__/
 src/snapshot.generated.ts
 .tmp/
 src/sdb.generated.ts.tmp
+src/register-places.generated.ts

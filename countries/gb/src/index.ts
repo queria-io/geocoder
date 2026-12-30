@@ -5,6 +5,7 @@ import { distanceM } from "../../../worker/src/nearby";
 import { createClient } from "static-db-builder/client";
 import { search } from "./sdb.generated";
 import snapshot from "./snapshot.generated";
+import { registerKey, registered } from "./registers";
 import { selectStreet } from "./streets";
 import { building } from "./designations";
 import { house, compound, twoPlaces, streetInput } from "./house.mjs";
@@ -35,6 +36,7 @@ function reader(bucket: R2Bucket) {
   });
   return {
     units: async (keys: string[]): Promise<Unit[]> => (await db).entries.lookup.many(keys),
+    register: async (key: string) => (await db).registers.lookup(key),
     streets: async (keys: string[]) => (await db).streets.lookup.many(keys),
     buildings: async (key: string) => (await db).premises.lookup(key),
   };
@@ -84,7 +86,8 @@ function forward(env: Env, codes: boolean) {
     const parsed = parseUnit(address);
     const query = house(address, parsed) ?? compound(address, parsed);
     const road = parsed ? null : streetInput(address);
-    if (!parsed && !query && !road) return { address, results: [] };
+    const key = registerKey(parsed ? parsed.before.replace(/[, ]+$/, "") : address);
+    if (!parsed && !query && !road && !key) return { address, results: [] };
     const store = (read ??= reader(env.INDEX));
     let lookup: Promise<Unit[]> | undefined;
     if (parsed) {
@@ -94,14 +97,18 @@ function forward(env: Env, codes: boolean) {
         pending.set(parsed.code, lookup);
       }
     }
-    const [units, points] = await Promise.all([
+    const [units, points, hits] = await Promise.all([
       lookup ?? [],
       query ? store.buildings(query.k) : [],
+      key ? store.register(key) : [],
     ]);
     const unit = units.find(
       (u) => parsed && agrees(parsed, snapshot.dataset === "Open Postcode Geo" ? u.district : null),
     );
     const postal = unit ? result(unit, codes) : undefined;
+    const hit = hits.length === 1 ? hits[0] : undefined;
+    if (hit?.uprn && (!parsed || (unit && hit.pc === parsed.code)))
+      return { address, results: [registered(hit, codes)] };
     if (query && (!parsed || unit)) {
       const nearby = points.filter((p) => {
         if (!unit) return p.locality && p.locality === query.place;
@@ -145,6 +152,7 @@ function forward(env: Env, codes: boolean) {
         }
       }
     }
+    if (!parsed && hit) return { address, results: [registered(hit, codes)] };
     if (road) {
       const candidate = selectStreet(await store.streets(road.keys), road.keys, codes);
       if (candidate) return { address, results: [candidate] };

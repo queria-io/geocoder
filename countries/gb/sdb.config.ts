@@ -8,11 +8,13 @@ export default defineConfig({
     entries: ".cache/entries.parquet",
     premises: ".cache/premises-index.parquet",
     streets: ".cache/streets.parquet",
+    registers: ".cache/registers.parquet",
   }),
   indexes: {
     entries: { lookup: exact("k") },
     premises: { lookup: exact("k") },
     streets: { lookup: exact("k") },
+    registers: { lookup: exact("k") },
   },
   host: { ...local("./public/data"), range: true, maxFile: 1073741824 },
   limits: { buildMemoryBytes: 1800000000, maxReadBytes: 262144 },

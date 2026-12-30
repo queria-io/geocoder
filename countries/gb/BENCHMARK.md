@@ -164,3 +164,11 @@ The independent source panel reuses 5,643 confirmation sites in Bradford, Nottin
 | Full postcode, both | 5643 | 4 | 5177 | 0 | 41 / 120 |
 
 On the same 3,656 Bradford queries without postcodes, the fallback answered 3,155 with 2,324 within 100 m, 21 over 1 km and 57 m median. Local Nominatim 5.3.3 answered 3,126 with 2,238 within 100 m, 115 over 1 km and 54 m median. Nominatim matched 222 numbers against zero here. This comparison uses the West Yorkshire extract only. OSM records remain isolated. See [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
+
+## Council label comparison, 2026-12-30 UTC
+
+On the original 4,149 council labels without postcodes, eba52b6 returned 1,108 answers. The register build returned 4,136, including 111 UPRN points, 4,019 postal points, one existing building and five street results. The 106 additional East Herts and Mid Devon keys returned postal points. These labels are build inputs. The figures measure lookup coverage and cannot establish out-of-sample accuracy.
+
+Before adding the Epsom and Ewell rows, 66 of 111 queries returned street points and 45 were within 100 m of the directory point. All 111 now resolve by UPRN to the same directory used to build the index. No independent improvement in physical accuracy can be inferred from that round trip.
+
+All predictions on the existing 5,643 residential application sites in Bradford, Bristol and Nottingham were byte-identical to eba52b6 with and without postcodes. The independent-source distance scores are unchanged. These cities do not measure accuracy within the five added councils.

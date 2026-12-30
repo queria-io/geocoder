@@ -1,0 +1,26 @@
+{
+  "council-ep.html": [
+    "https://maps.epsom-ewell.gov.uk/GetData.aspx?type=data&ds=licensed_hmo_register&requesttype=xsl&xsl=atcsv.xsl",
+    "6fe82440a21a8784f0e0849269e8be8cb68ee37db52d2f31966fe703e88508d1"
+  ],
+  "council-lc.csv": [
+    "https://data.leicester.gov.uk/api/explore/v2.1/catalog/datasets/public-register-of-licenced-hmos/exports/csv?select=property_number%2Cstreet_name%2Cpostcode&delimiter=%3B",
+    "d1049efb2bf7cbe2d0d8b03f46406ee7c8a43c543619b148e4aefbf7f089fb33"
+  ],
+  "council-cm.json": [
+    "https://opendata.camden.gov.uk/resource/x43g-c2rf.json?%24select=property_address%2Cspatial_accuracy%2Clatitude%2Clongitude%2Clast_uploaded&%24limit=50000",
+    "18d2bec0436e6e4795e1f5677b75c70610b822d2d744d25ed54d7efce20a4f6f"
+  ],
+  "directory.zip": [
+    "https://www.arcgis.com/sharing/rest/content/items/4198f5e0d6654d8a9661d0c15d4f912b/data",
+    "e5391eff60972dc425a04ff20fcc9e5943b9a3596af6e9c75d5a05d15f72e75f"
+  ],
+  "md.xlsx": [
+    "https://www.middevon.gov.uk/media/358831/l1002-extract-hmo-licensing-public-register.xlsx",
+    "7be2f6ab151579c12ed1b691c5059a3919de0f45a73c958c06a0c645f7dc7d4f"
+  ],
+  "east.pdf": [
+    "https://cdn-eastherts.onwebcurl.com/s3fs-public/2026-10/HMO%20Public%20Register%2028.10.2026.pdf",
+    "8ab49c53f5431e1c9724fd8c0d45a036fb891e603fb3b3e88b1437c35a845a56"
+  ]
+}
