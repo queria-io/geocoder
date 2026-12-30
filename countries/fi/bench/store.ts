@@ -1,7 +1,13 @@
 import { openSync, closeSync, readSync, readFileSync } from "node:fs";
-import { store } from "../src/store";
+import { store, type Bucket } from "../src/store";
 export function local(root: string, record: (size: number) => void = () => {}) {
-  return store({
+  return store(localBucket(root, record));
+}
+export function localBucket(
+  root: string,
+  record: (size: number) => void = () => {},
+): Bucket {
+  return {
     async get(path, options) {
       const file = root + "/" + path;
       const range = options?.range;
@@ -23,5 +29,5 @@ export function local(root: string, record: (size: number) => void = () => {}) {
         },
       };
     },
-  });
+  };
 }

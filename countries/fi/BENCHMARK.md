@@ -66,3 +66,23 @@ Run SINGLES=100 node bench/local.mjs fi 0 and repeat with 100, then repeat both 
 The delayed December run was slower despite a similar read volume. These single local runs include process and inspector overhead. They do not establish the cause of the difference or production performance. The independent national accuracy test remains open.
 
 Repeating the 100 ms delay test in reverse order gave December warm p50/p95/p99 of 131/157/174 ms and September 117/129/134 ms. Corresponding mean process CPU was 19.3 and 12.1 ms. All requests succeeded and average reads and bytes matched the first run. Tail latency varied substantially.
+
+## Comparing SDB block sizes
+
+Use the verified December address build and the original development inputs. Keep both reference and trial indexes. From countries/fi, run these offline tests with Node 24, Python and the packages from the README. Reserve 4 GB of temporary space for the build, plus space for the indexes and key list. The build script prints its temporary location. Use an ephemeral TMPDIR for isolated runs.
+
+```sh
+bash scripts/layout.sh 8192
+python bench/layout-keys.py
+node_modules/.bin/tsx bench/verify-layout.ts public/ryhti-direct public/small-blocks
+node_modules/.bin/tsx bench/layout.ts public/ryhti-direct public/small-blocks
+for delay in 0 100; do
+  for name in ryhti-direct small-blocks small-blocks ryhti-direct; do
+    RYHTI_DIRECT=1 ROOT=public/$name SINGLES=100 node bench/local.mjs fi "$delay"
+  done
+done
+```
+
+To try 16384, substitute medium-blocks for small-blocks and keep the reference unchanged. The trial uses SDB 0.19.0 with the same source, key order and exact index. Only the build setting maxReadBytes changes. Keep the original Worker and its generated client for these measurements. The build script checks that the generated search definition differs only by the budget. The sorted key list is temporary test input and is never used by the Worker.
+
+The full comparison walks all distinct source keys through SDB in groups of 4,096. For each group it checks ordered key and value equality across both readers and verifies counts against the input Parquet. The separate development replay compares forward responses and ordered rows for reverse and prefix lookups. Those are regression checks. They do not measure independent accuracy.
