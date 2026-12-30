@@ -357,3 +357,45 @@ centroid. It allows later cadastral records and excludes every home
 accepted by the satellite procedure. A cadastral centroid is a proxy,
 and the building may postdate the sale. The script rejects previous
 queries. Report this group separately from independent observations.
+
+### Overseas coverage and code changes
+
+DVF department 971 can include Saint-Martin and Saint-Barthélemy. For
+the national index, include BAN 977 and 978 alongside 971 in Addok.
+Do not use older 971-only references for these queries. If either file
+is absent, the comparison fails on affected inputs. The benchmark uses
+the following INSEE COG 2026 correspondence, with raw codes retained
+in all inputs, outputs and the separate raw_commune metric.
+
+| Historical commune through February 2007 | Current COM code | Name |
+| --- | --- | --- |
+| 97123 | 97701 | Saint-Barthélemy |
+| 97127 | 97801 | Saint-Martin |
+
+See INSEE [historical communes](https://www.insee.fr/fr/statistiques/fichier/8740222/v_commune_depuis_1943.csv)
+and [overseas subdivisions](https://www.insee.fr/fr/statistiques/fichier/8740222/v_commune_comer_2026.csv).
+This correspondence affects only municipality scoring. Distances are
+always measured on the original coordinates. To refresh the four
+previous comparisons, use `python bench/territories.py REPORTS` with
+the three transfer caches, .cache/reference.json and the 500-per-area
+national reader output .cache/rFast.json. Start with an empty
+.cache/surveyS directory when the BAN release changes. The script
+reruns 971 against the expanded area and checks every paired input.
+
+### Additional overseas observations
+
+Use `python bench/worldcover.py` to download the 2021 v200 map from
+[VITO on AWS](https://registry.opendata.aws/esa-worldcover-vito/).
+© ESA WorldCover project 2021 / Contains modified Copernicus Sentinel
+data (2021) processed by ESA WorldCover consortium.
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+Use the same two source caches as the first settlement experiments.
+Run `python bench/earth_panel.py --worldcover` twice with FR_REPLICATION
+set to 0 and 1, respectively, then `python bench/transfer.py worldcover REPORTS`.
+Keep FR_RURAL unset. This excludes previous settlement inputs and
+requires a cadastral building recorded before 2021. Use class 50
+(built-up) with the same 41 by 41 window and component rules as above.
+The whole-component subset is reported separately. The class is a
+10 m land-cover observation and does not certify a roof or entrance.
+Both satellite products use Sentinel imagery. Parcel linkage and
+cadastral selection limit independence even for disjoint households.

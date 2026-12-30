@@ -334,11 +334,14 @@ export async function forward(
     candidates.some((c) => c.item.match_level === "address")
   )
     return ranked(candidates, limit);
-  // Verify a unique fiscal alias against the actual BAN municipality
-  // before loading the entire postal directory.
+  // Start independent fallback reads together, only after a street miss.
   const aliasKey = "t/" + q.zip + "/" + q.way;
-  const direct =
-    !candidates.length && places && q.city ? await places([aliasKey]) : [];
+  const [alias, postal] = await Promise.allSettled([
+    !candidates.length && places && q.city ? places([aliasKey]) : [],
+    candidates.length ? [] : directory(["p/" + q.zip]),
+  ]);
+  if (alias.status === "rejected") throw alias.reason;
+  const direct = alias.value;
   if (direct.length === 1 && direct[0].key === aliasKey) {
     const { c, way, id, stamp, row_number } = direct[0].value;
     const hits = [];
@@ -367,7 +370,9 @@ export async function forward(
     (!q.number || !q.city || Number(q.number.split(" ")[0]) >= 5000)
   )
     return ranked(candidates, limit);
-  const rows = candidates.length ? [] : await directory(["p/" + q.zip]);
+
+  if (postal.status === "rejected") throw postal.reason;
+  const rows = postal.value;
   const names = new Map<string, string>();
   const byCode = matchedTowns;
   for (const {

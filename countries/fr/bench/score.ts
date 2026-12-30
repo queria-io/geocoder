@@ -1,3 +1,4 @@
+import { currentCommune } from "./commune";
 import { readFileSync, writeFileSync } from "node:fs";
 import { distanceM } from "../../../worker/src/nearby";
 import { chunks } from "../../../worker/bench/csv";
@@ -69,8 +70,12 @@ function metrics(xs: any[]) {
     .sort((a, b) => a - b);
   const m = d.length;
   const ratio = (k: number) => [k / n, m ? k / m : null];
-  const correct = xs.filter(
+  const rawCorrect = xs.filter(
     (x) => x.answers[0]?.codes?.commune === x.city,
+  ).length;
+  const correct = xs.filter(
+    (x) =>
+      currentCommune(x.answers[0]?.codes?.commune) === currentCommune(x.city),
   ).length;
   const pct = (p: number) => d[Math.ceil(p * m) - 1] ?? null;
   return {
@@ -78,6 +83,7 @@ function metrics(xs: any[]) {
     answered: m,
     coverage: m / n,
     commune: ratio(correct),
+    raw_commune: ratio(rawCorrect),
     wrong: ratio(m - correct),
     number: ratio(
       xs.filter((x) => x.answers[0]?.match_level === "address").length,

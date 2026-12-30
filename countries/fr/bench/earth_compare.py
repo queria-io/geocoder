@@ -79,7 +79,7 @@ def verify(items):
 
 reference = []
 for dep in areas:
-    path = root / f"addok-{dep}.json"
+    path = root / ("addok-971-comer.json" if dep == "971" else f"addok-{dep}.json")
     if not path.exists():
         run(
             ["python", bench / "compare.py", dep, full],
@@ -112,6 +112,7 @@ for tag, rev in [
         version = root / f"score-{tag}.ts"
         version.write_text(
             driver.read_text()
+            .replace("./commune", "../../bench/commune")
             .replace("../../../worker/", "../../../../worker/")
             .replace("../src/match", "./" + tag)
         )

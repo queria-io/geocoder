@@ -503,3 +503,42 @@ test("country removal preserves municipality names ending in France", () => {
     "rue du test fort de france",
   );
 });
+test("the directory can fail independently of an accepted fiscal alias", async () => {
+  const fail = async () => {
+    throw Error("directory unavailable");
+  };
+  const alias = async () => [
+    {
+      key: "t/00000/nom court",
+      value: {
+        c: street.c,
+        way: "rue du test",
+        id: "0002",
+        stamp: street.stamp,
+        row_number: 11,
+      },
+    },
+  ];
+  const hit = await forward(
+    read,
+    "12 bis Nom Court 00000 Exemple",
+    true,
+    1,
+    fail,
+    alias,
+  );
+  assert.equal(hit.results[0]?.source.id, "test");
+  await assert.rejects(
+    forward(read, "12 bis Nom Court 00000 Autre", true, 1, fail, alias),
+    /directory unavailable/,
+  );
+  const exact = await forward(
+    read,
+    "12 bis rue du test 00000 Exemple",
+    true,
+    1,
+    fail,
+    fail,
+  );
+  assert.equal(exact.results[0]?.source.id, "test");
+});

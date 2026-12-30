@@ -28,7 +28,9 @@ def classify(x):
     if not x["answers"]:
         return "missing"
     a = x["answers"][0]
-    if a["codes"]["commune"] != x["city"]:
+    codes = {"97123": "97701", "97127": "97801"}
+    actual = a["codes"]["commune"]
+    if codes.get(actual, actual) != codes.get(x["city"], x["city"]):
         return "wrong_commune"
     if error(x) <= 100:
         return "within"

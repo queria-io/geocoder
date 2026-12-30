@@ -10,7 +10,7 @@ from pathlib import Path
 base = Path.cwd()
 bench = base / "bench"
 panel = sys.argv[1]
-if panel not in {"rural", "overseas", "islands", "footprints"}:
+if panel not in {"rural", "overseas", "islands", "footprints", "worldcover"}:
     raise ValueError("Unknown panel")
 reports = Path(sys.argv[2]).resolve()
 reports.mkdir(exist_ok=True, parents=True)
@@ -28,7 +28,7 @@ def identity(row):
 
 
 for dep in departments:
-    if panel in {"islands", "footprints"}:
+    if panel in {"islands", "footprints", "worldcover"}:
         part = json.loads((cache / f"test-{dep}.json").read_text())
         folder = "earth" if dep in {"972", "973"} else "replication"
         excluded = {
@@ -77,7 +77,9 @@ def verify(items):
 
 ref = []
 for dep in departments:
-    path = cache / f"reference-{dep}.json"
+    path = cache / (
+        "reference-971-comer.json" if dep == "971" else f"reference-{dep}.json"
+    )
     if not path.exists():
         run(
             [sys.executable, bench / "compare.py", dep, full],
@@ -109,6 +111,7 @@ old = subprocess.check_output(
 prior = cache / "score.ts"
 prior.write_text(
     driver.read_text()
+    .replace("./commune", "../../bench/commune")
     .replace("../../../worker/", "../../../../worker/")
     .replace("../src/match", "./prior")
 )
@@ -124,7 +127,7 @@ for tag, script in [("previous", prior), ("current", driver)]:
     print("reader", tag, flush=True)
 run([tsx, driver, paths["addok"], "external", "99999"], reports / "addok.json")
 subsets = ["all", "whole", "whole-small"] if rural else ["all", *departments]
-if panel == "islands":
+if panel in {"islands", "worldcover"}:
     subsets.append("whole")
 for subset in subsets:
     files = {}

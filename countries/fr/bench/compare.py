@@ -18,11 +18,24 @@ rows = json.loads(
 panel = [x for x in rows if x["dep"] == dep][: int(os.getenv("PANEL_SIZE", "500"))]
 assert panel
 db = duckdb.connect(config={"memory_limit": "2GB", "threads": 2})
-docs = db.execute(f"""
+# DVF keeps the former Guadeloupe codes for the two island collectivities.
+# Include their current BAN files in the same search market whenever available.
+files = [f".cache/points/{dep}.parquet"]
+if dep == "971":
+    for code in ("977", "978"):
+        extra = Path(f".cache/points/{code}.parquet")
+        if extra.exists():
+            files.append(str(extra))
+    if len(files) != 3 and any(x["city"] in {"97123", "97127"} for x in panel):
+        raise ValueError("Incomplete Saint-Martin or Saint-Barthélemy coverage")
+docs = db.execute(
+    """
 select code_insee,nom_commune,nom_voie,code_postal,avg(latitude),avg(longitude),
 list([concat_ws(' ',numero,rep),latitude::varchar,longitude::varchar] order by source_row)
-from read_parquet('.cache/points/{dep}.parquet') where nom_voie is not null
-group by all order by 1,2,3,4""")
+from read_parquet(?, union_by_name=true) where nom_voie is not null
+group by all order by 1,2,3,4""",
+    [files],
+)
 with tempfile.TemporaryDirectory() as tmp:
     socket = tmp + "/redis.sock"
     os.environ.update(

@@ -16,29 +16,41 @@ import shapely
 from earth_sources import areas, replication, root, rural
 from pyproj import Transformer
 from scipy.ndimage import label
+from worldcover import cache as esa_cache
+from worldcover import name as esa_name
 
+esa = "--worldcover" in sys.argv
+if esa and (rural or "--older" in sys.argv):
+    raise ValueError("Use the two original overseas source caches")
 grid = {}
 
 
 def locate(dep, plot, building):
     # Use a local, padded window. Never mistake a cropped patch for a whole one.
     x, y = building.centroid.coords[0]
-    key = (2 * math.floor(x / 2), 2 * math.floor(y / 2))
+    step = 3 if esa else 2
+    key = (step * math.floor(x / step), step * math.floor(y / step))
     if key not in grid:
-        grid[key] = rasterio.open(root / f"WSF2019_v1_{key[0]}_{key[1]}.tif")
+        if esa:
+            west, south = key
+            tile = f"{'S' if south < 0 else 'N'}{abs(south):02d}{'W' if west < 0 else 'E'}{abs(west):03d}"
+            grid[key] = rasterio.open(esa_cache / esa_name(tile))
+        else:
+            grid[key] = rasterio.open(root / f"WSF2019_v1_{key[0]}_{key[1]}.tif")
     ds = grid[key]
     r, c = ds.index(x, y)
     w = rasterio.windows.Window(c - 20, r - 20, 41, 41)
     data = ds.read(1, window=w)
     if data.shape != (41, 41):
         return
-    rows, cols = np.nonzero(data == 255)
+    settled = data == (50 if esa else 255)
+    rows, cols = np.nonzero(settled)
     t = ds.window_transform(w)
     xs, ys = t * (cols + 0.5, rows + 0.5)
     inside = shapely.contains_xy(building, xs, ys)
     if not inside.any():
         return
-    labels, _ = label(data == 255, structure=np.ones((3, 3)))
+    labels, _ = label(settled, structure=np.ones((3, 3)))
     ids = labels[rows, cols]
     choices = np.unique(ids[inside])
     if len(choices) != 1:
@@ -133,7 +145,7 @@ def footprints(dep):
             if not line.startswith(b'{"type":"Feature",'):
                 continue
             m = re.search(rb'"created":\s*"([0-9-]+)"', line)
-            dates.append(bool(m and m[1] < b"2019-01-01"))
+            dates.append(bool(m and m[1] < (b"2021-01-01" if esa else b"2019-01-01")))
             geoms.append(line.strip().removesuffix(b"]}").rstrip(b","))
     if len(geoms) < 10000:
         raise ValueError("Incomplete file")
@@ -148,9 +160,12 @@ if reserve:
     output.mkdir(exist_ok=True)
 selected = [arg for arg in sys.argv[1:] if not arg.startswith("--")]
 for dep in selected or areas:
-    if older and not dep.startswith("97"):
+    if (older or esa) and not dep.startswith("97"):
         continue
-    target = output / f"test-{dep}.json"
+    target = (esa_cache if esa else output) / f"test-{dep}.json"
+    if esa:
+        previous = json.loads((root / f"test-{dep}.json").read_text())
+        used = {(r["city"], r["address"]) for r in previous}
     tree, old = footprints(dep)
     transform = Transformer.from_crs(
         4326,
@@ -173,7 +188,7 @@ for dep in selected or areas:
             item, _ = json.JSONDecoder().raw_decode(line.decode())
             parcel = item["id"]
             city, kind, address = homes[parcel]
-            if not city.startswith(dep):
+            if (esa and (city, address) in used) or not city.startswith(dep):
                 continue
             plot = shapely.geometry.shape(item["geometry"])
             if not plot.is_valid or not 60 < area(plot) < 5000:
