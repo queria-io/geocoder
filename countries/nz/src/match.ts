@@ -75,8 +75,11 @@ export async function forward(
   const input = fold(body);
   if (!input) return [];
   const key = (n: string) => "n" + n + ":" + input.slice(0, 4);
-  const rank = (sites: Site[], query = input) =>
-    sites
+  // A street line can already end in town before a separate locality field.
+  const fields = !complete && body.includes(",") ? body.split(",").map(fold) : [];
+  const sites = await read([key(number)]);
+  const rank = (candidates: Site[], query = input) =>
+    candidates
       .map((s) => {
         const [, , road, suburb, city, area] = s;
         const names = [
@@ -94,6 +97,11 @@ export async function forward(
         let score = 0;
         for (const name of names) {
           if (complete && tails.some((t) => (name + t).startsWith(query))) score = 1;
+          // Only accept all three registered labels on the same literal site.
+          if (query === input && candidates === sites && fields.length === 3 &&
+              town && local && ta && fields[0] === name + town &&
+              fields[1] === local && fields[2] === ta)
+            score = Math.max(score, 1);
           if (!query.startsWith(name)) continue;
           const tail = query.slice(name.length);
           if (tails.includes(tail)) score = Math.max(score, tail ? 4 : 2);
@@ -105,12 +113,10 @@ export async function forward(
       })
       .filter((x) => x.score)
       .sort((a, b) => b.score - a.score || a.s[0] - b.s[0]);
-  const sites = await read([key(number)]);
   const scored = rank(sites);
   const spacedUnit = /^\s*\d+\s+[-–]\s+\d/.test(text);
   if (!scored.length && !complete) {
     // Preserve field boundaries. Never guess a missing authority or direction.
-    const fields = body.split(",").map(fold);
     if ((fields.length === 2 || fields.length === 3) && fields.every(Boolean)) {
       const road = fields[0], area = fields.at(-1)!;
       const place = fields.length === 3 ? fields[1] : undefined;
@@ -240,7 +246,6 @@ export async function forward(
   // A comma-delimited locality is more specific than a town covering several suburbs.
   // Retain every tied point and preserve the previous order within each tier.
   if (!complete && ties.length > 1) {
-    const fields = body.split(",").map(fold);
     if (fields.length === 3 && fields[1] && fields[2]) {
       const specific = (s: Site) =>
         Number(fold(s[3] ?? "") === fields[1] && fold(s[5] ?? "") === fields[2]);
@@ -249,6 +254,7 @@ export async function forward(
   }
   return ties.slice(0, limit).map((x) => {
     const hit = { ...result(x.s, codes, ties.length > 1), ...(x.score === 3 ? { area_variant: "repeated_district" } : {}) };
+    if (!complete && x.score === 1) hit.area_variant = "town_before_locality";
     return body === rawRoad ? hit : { ...hit, road_variant: "state_highway" };
   });
 }

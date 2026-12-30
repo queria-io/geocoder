@@ -212,3 +212,15 @@ test("locality evidence leads a town tie without suppressing alternatives", asyn
   const plain = await forward(lookup, "9 Example Road, Test District", 2, false);
   assert.deepEqual(plain.map((r) => r.source_id), [1, 2]);
 });
+test("town before locality requires every field on one registered site", async () => {
+  const query = "2/8A Mokau Example Rd East Testville, Example, Example District";
+  const [hit] = await forward(read, query, 5, false);
+  assert.equal(hit.area_variant, "town_before_locality");
+  assert.equal(hit.source_id, 1);
+  for (const token of ["Testville", "Example,", "Example District", "East"]) {
+    assert.deepEqual(await forward(read, query.replace(token, "Other"), 5, false), []);
+  }
+  const ties = await forward(async () => [site, [2, ...site.slice(1)] as Site], query, 5, false);
+  assert.equal(ties.length, 2);
+  assert.ok(ties.every((h) => h.ambiguous));
+});
