@@ -99,3 +99,11 @@ python scripts/munich.py .cache/690_5334.gml .cache/692_5334.gml
 PANEL=munich python scripts/entries.py
 PANEL=munich node_modules/.bin/sdb build
 ```
+
+### Optional street spelling
+
+Use `fallback=spelling` on forward or batch requests. For equal-quality house candidates the original street spelling takes precedence over the ID tie break. Comparison preserves punctuation and umlauts while folding case and whitespace. All ambiguity warnings remain in effect. The default order is unchanged.
+
+With a postcode and no literal or marker match, the option can try one change. It recognizes Dr., Prof. and St. at the beginning of a street and Doktor, Professor and Sankt in the opposite direction. Terminal Pl. can expand to Platz. The city and complete number must remain fixed. The option rejects multiple eligible hits. It does not combine with locality recovery or estimates.
+
+A recovered result carries `street_variant=abbreviation`. If the point lacks a postcode the response retains the null field and includes `postal_evidence`. In that case the supplied code must list exactly one matching locality for the input name, with the same state and normalized town as the point. This cannot verify an individual building's postcode. A shortened title may have a different local meaning.

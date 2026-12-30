@@ -536,3 +536,25 @@ unset PANEL
 Of 404 shared labels, 401 paired uniquely. For those same municipal strings, expected first IDs rose from 0 to 401. All 5,115 original forms retrieved their IDs. No responses on 5,115 conflicting Berlin postcode queries or 170 constructed controls absent from both sources (142 swapped street and number combinations and 28 gaps). Absence in both files cannot prove nonexistence. Nine labels remain unpaired. Municipal pairing checks text only and shares normalization rules with search. No independent entrance error was measured.
 
 With the same Haar and postal data, SDB grew from 2,157,498 to 2,164,612 bytes. The 404 labels produced 428 forward keys including abbreviations. Both builds contained 23,241 grid entries. Querying the entries parquet for values containing :multi: returned only house keys.
+
+### Street evidence (2026-12-30 UTC)
+
+Use the full index from the original 11-state collection plus Haar and its corresponding entries parquet. Keep the same ignored cache between runs. Run the first block at 4c502aa and the second at 201ebe7. The municipal and registry source files stay local.
+
+```sh
+python bench/evidence.py
+python bench/registry.py /path/to/register.csv --street
+node_modules/.bin/tsx bench/evidence.ts before
+```
+
+```sh
+for mode in strict expanded negative; do
+  node_modules/.bin/tsx bench/evidence.ts "$mode"
+done
+```
+
+Of 68,859 repeated house keys, 910 had distinct original street strings. Select different street labels in the same state with compatible or missing postcodes and a town matching the index key. The resulting 430 source queries intentionally concentrate ambiguity. At equal source quality, preferring the original spelling changed 199 first IDs, all towards the originating record. ID agreement rose from 199 to 398. All 430 remained ambiguous. The remaining 32 were cadastral district queries without postcodes from Mecklenburg-Western Pomerania with a higher-ranked candidate in Rhineland-Palatinate. No state or district was hardcoded.
+
+For Berlin, Brandenburg, Saxony and Hamburg, the seeded sample takes up to 100 postcode-bearing points per state and form. Replace a title with its full form or shorten Platz. Of 1,099 constructed queries, the previous search recovered zero IDs and spelling mode recovered 220/220 Doktor, 177/177 Professor, 302/302 Sankt and 400/400 Pl. Neither removing the code nor substituting 00000 returned hits on those same 1,099 queries. These indexed controls test retrieval.
+
+Among 54,338 distinct eligible registry strings, 1,994 met the street pattern. Requiring a point postcode at 6889d0c left house responses at 1,016. Allowing a unique matching postal locality with the same town and state raised that to 1,035. The 19 additions lack point postcodes. No previous registry answer changed. This is an exploratory text sample with no positional truth. Across all 3,523 original benchmark inputs strict first IDs including misses stayed unchanged. Output arrays count inputs, hits, first-ID agreement (unused for registry), ambiguous hits, state mismatches, street variants and hits with point postcodes.
