@@ -30,7 +30,8 @@ with tempfile.TemporaryDirectory() as tmp:
             config.PROCESSORS = config.PROCESSORS + type(config.PROCESSORS)([mark_civic])
         for r in rows:
             r["answers"]=[]
-            for x in search(r["address"],limit=5):
+            query = number_first(r["address"]) if adapted else r["address"]
+            for x in search(query,limit=5):
                 level = "address" if x.type=="housenumber" else x.type
                 r["answers"].append(dict(latitude=float(x.lat),longitude=float(x.lon),
                                          codes=dict(municipality=x.citycode),
