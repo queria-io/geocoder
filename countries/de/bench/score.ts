@@ -38,7 +38,23 @@ const ids = [];
 const close: number[] = [];
 const near = [0, 0, 0];
 const system = process.env.COMPARE;
+const replay = panel === "roofs-ni" && system === "nominatim";
+const cacheFile = ".cache/schools-ni-" + mode + "-nominatim.local";
+const saved = new Map<string, any>(
+  replay ? JSON.parse(readFileSync(cacheFile, "utf8")) : [],
+);
 const other = system ? comparison(system, panel) : null;
+async function compare(row: any) {
+  const address = query(row);
+  if (replay) {
+    if (!saved.has(address)) throw Error("Missing comparison input");
+    return saved.get(address);
+  }
+  const result = await other!(row, address);
+  if (panel === "schools-ni" && system === "nominatim")
+    saved.set(address, result);
+  return result;
+}
 async function local(group: any[]) {
   const response = await (process.env.HTTP ? fetch : direct)(
     "http://127.0.0.1:8799/v1/forward/batch",
@@ -63,7 +79,7 @@ async function local(group: any[]) {
 }
 for (const group of chunks<any>(data, 25)) {
   const results = other
-    ? await mapLimit(group, 3, (x) => other(x, query(x)))
+    ? await mapLimit(group, 3, compare)
     : await local(group);
   if (results.length !== group.length) throw Error("Incomplete batch");
   for (const [i, r] of group.entries()) {
@@ -107,6 +123,8 @@ for (const group of chunks<any>(data, 25)) {
       );
   }
 }
+if (panel === "schools-ni" && system === "nominatim")
+  writeFileSync(cacheFile, JSON.stringify([...saved]), { mode: 0o600 });
 if (panel.startsWith("front-")) {
   writeFileSync(
     ".cache/" + panel + "-" + mode + "-" + (system ?? "de") + ".hits",
@@ -144,6 +162,7 @@ console.log(
       panel.startsWith("sl-") ||
       panel.startsWith("front-") ||
       panel === "schools-ni" ||
+      panel === "roofs-ni" ||
       system
         ? null
         : ranks.map(rate),
