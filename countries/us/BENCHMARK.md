@@ -378,3 +378,45 @@ node_modules/.bin/tsx bench/direct.ts base16 check n16sf n16usnz n16flnz
 node_modules/.bin/tsx bench/direct.ts frozen16 check n16sf n16usnz n16flnz
 ROADS_ONLY=1 ROAD_LEXICON=1 node_modules/.bin/tsx bench/direct.ts masked16 check n16usnz
 ```
+
+### Why removing the ZIP matters on roads
+
+On the 1,738 multi-state development cases with the point keys disabled
+and the Census-only vocabulary, 1,225 first answers were within 100 m
+with ZIP and 620 without. Of the 605 that became unanswered, 367 reference
+points fell outside a Census place, 182 were inside one whose normalized
+name differed from the supplied city, and 56 had matching names. These
+are observations at the reference point. They do not establish which
+road segment the engine would pick without a locality check. Resolve
+the same two panels with the frozen reader and inspect the reference
+point using the same Census boundaries as the resolver.
+
+```sh
+ROADS_ONLY=1 ROAD_LEXICON=1 node_modules/.bin/tsx bench/direct.ts roadsDev16 dev n16us n16usnz
+```
+
+### Local cost on December 30, 2026 JST
+
+Using the same index files, a simulated 100 ms per read, 20 warm singles
+and one 25-input batch per row, the following are local workerd results.
+Each profile contains 25 ZIP-free development addresses selected by a
+seeded hash of the reference identifier. The changed groups contain only
+newly answered cases. The batch timings are single observations. Neither
+the local CPU counters nor the inspector samples establish platform limits.
+
+|Profile|Warm median ms old → new|Mean reads old → new|Mean bytes new|Batch wall ms old → new|
+|---|---:|---:|---:|---:|
+|Multi-state|390 → 390.5|7.7 → 7.7|203,854|3,397 → 3,046|
+|Miami-Dade|300.5 → 293|6.2 → 6.4|228,653|2,510 → 3,083|
+|Multi-state changed|191.5 → 236|4 → 5|97,677|1,162 → 1,769|
+|Miami-Dade changed|162.5 → 371|5.8 → 8.15|349,342|1,250 → 2,822|
+
+Run each profile at a2ad64f and 052d449 with the same local fixture.
+The first address is also used for the cold call before the 20 warm calls.
+
+```sh
+PROFILE=.cache/n16usnzrandom.json ONCE=1 node bench/local.mjs us 100
+PROFILE=.cache/n16flnzrandom.json ONCE=1 node bench/local.mjs us 100
+PROFILE=.cache/n16usnzchanged.json ONCE=1 node bench/local.mjs us 100
+PROFILE=.cache/n16flnzchanged.json ONCE=1 node bench/local.mjs us 100
+```
