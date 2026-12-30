@@ -138,7 +138,7 @@ function result(
   };
 }
 type Context = {
-  scope?: "single_municipality";
+  scope?: "single_municipality" | "single_postal_code";
   local_government_code?: string;
   ambiguity?: "reject" | "rank";
 };
@@ -155,15 +155,15 @@ function localCandidates(q: Query, nearby: Site[]) {
   return { postal, eligible };
 }
 
-// Every row must support the same unique municipality before filtering.
-export function sharedCode(sets: Site[][]) {
+// Every row must support the same unique district before filtering.
+export function sharedCode(sets: Site[][], field: 2 | 5 = 5) {
   if (sets.length < 2) return;
   let common: Set<string> | undefined;
   for (const sites of sets) {
     const codes = new Set<string>();
     for (const x of sites) {
-      if (!x[5]) return;
-      if (!common || common.has(x[5])) codes.add(x[5]);
+      if (!x[field]) return;
+      if (!common || common.has(x[field])) codes.add(x[field]);
     }
     if (!codes.size) return;
     common = codes;
@@ -205,7 +205,7 @@ const expansions = new Map<string, string[]>([
   ["sdr", ["sønder", "søndre"]],
 ]);
 export function aliasKeys(q: Query) {
-  if (!q.zip || q.keys.length !== 1) return [];
+  if ((!q.zip && q.locality) || q.keys.length !== 1) return [];
   const parts = /^([a-z]+)\.?\s+(.+)$/i.exec(q.street);
   if (!parts) return [];
   const suffix = "/" + q.keys[0].split("/")[2];
@@ -215,7 +215,7 @@ export function aliasKeys(q: Query) {
 }
 
 export function resolveAlias(q: Query, candidates: Site[]) {
-  const local = candidates.filter((x) => x[2] === q.zip);
+  const local = q.zip ? candidates.filter((x) => x[2] === q.zip) : candidates;
   return local.length === 1 ? local[0] : undefined;
 }
 
@@ -302,21 +302,28 @@ export async function forward(
   const eligible = options.scope
     ? queries.map((q, i) => (q ? localCandidates(q, matches[i]).eligible : []))
     : [];
-  let shared = options.scope ? sharedCode(eligible) : undefined;
+  const postalScope = options.scope === "single_postal_code";
+  const field = postalScope ? 2 : 5;
+  let shared = options.scope ? sharedCode(eligible, field) : undefined;
   const bare = queries.map((q) => q && !q.zip && !q.locality);
-  const possible = options.scope && !shared && bare.every(Boolean) ? proposal(eligible) : undefined;
+  const possible =
+    options.scope === "single_municipality" && !shared && bare.every(Boolean)
+      ? proposal(eligible)
+      : undefined;
   const requested = queries.map((q, i) => {
     if (!q) return [];
-    if (q.zip && !localCandidates(q, matches[i]).eligible.length)
-      return [roadKey(q), ...aliasKeys(q)];
+    if (q.zip && !localCandidates(q, matches[i]).eligible.length) return [roadKey(q)];
     if (bare[i] && (!matches[i].length || (possible && !matches[i].some((x) => x[5] === possible))))
       return referenceKeys(q);
     return [];
   });
-  const references = await lookup(requested.flat());
+  const expanded = queries.map((q, i) =>
+    q && requested[i].length && (q.zip || !matches[i].length) ? aliasKeys(q) : [],
+  );
+  const references = await lookup([...requested.flat(), ...expanded.flat()]);
   const alternatives = requested.map((keys) => keys.flatMap((k) => references.get(k) ?? []));
   const streetResult = (q: Query, sites: Site[], code?: string) =>
-    rank(q, code ? sites.filter((x) => x[5] === code) : sites, codes, limit, options, true);
+    rank(q, code ? sites.filter((x) => x[field] === code) : sites, codes, limit, options, true);
   if (
     possible &&
     queries.every(
@@ -331,7 +338,7 @@ export async function forward(
     q
       ? rank(
           q,
-          shared ? matches[i].filter((x) => x[5] === shared) : matches[i],
+          shared ? matches[i].filter((x) => x[field] === shared) : matches[i],
           codes,
           limit,
           options,
@@ -345,17 +352,18 @@ export async function forward(
         },
   );
   const output = queries.map((q, i) => {
-    if (!q || answers[i].candidate_count || !alternatives[i].length) return answers[i];
-    if (q.zip) {
-      const direct = references.get(roadKey(q)) ?? [];
-      if (direct.length) return streetResult(q, direct, shared);
-      const alias = resolveAlias(q, alternatives[i]);
-      if (!alias) return answers[i];
-      const hit = rank(q, [alias], codes, limit, options);
-      return { ...hit, results: hit.results.map((r) => ({ ...r, street_expanded: true })) };
-    }
-    return streetResult(q, alternatives[i], shared);
+    if (!q || answers[i].candidate_count) return answers[i];
+    if (alternatives[i].length) return streetResult(q, alternatives[i], shared);
+    if (!expanded[i].length || shared) return answers[i];
+    const alias = resolveAlias(
+      q,
+      expanded[i].flatMap((k) => references.get(k) ?? []),
+    );
+    if (!alias) return answers[i];
+    const hit = rank(q, [alias], codes, limit, options);
+    return { ...hit, results: hit.results.map((r) => ({ ...r, street_expanded: true })) };
   });
+  if (postalScope) return output.map((answer) => ({ ...answer, postal_code_inferred: !!shared }));
   return options.scope
     ? output.map((answer) => ({ ...answer, municipality_inferred: !!shared }))
     : output;
@@ -439,13 +447,13 @@ app.on(["GET", "POST"], batch, async (c) => {
   const { codes, limit } = options(data);
   if (
     data.scope !== undefined &&
-    (data.scope !== "single_municipality" ||
+    ((data.scope !== "single_municipality" && data.scope !== "single_postal_code") ||
       data.local_government_code !== undefined ||
       list.length < 2)
   )
     return reject(
       "invalid_request",
-      "Use scope=single_municipality for two or more addresses without a municipality code",
+      "Use scope=single_municipality or single_postal_code for two or more addresses without a municipality code",
     );
   return c.json({
     results: await forward(c.env.INDEX, list.map(validate), codes, limit, {

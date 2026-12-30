@@ -94,6 +94,7 @@ test("intersect complete candidate sets without voting on missing evidence", () 
 test("batch scope requires a list and cannot override a supplied code", async () => {
   for (const query of [
     "scope=single_municipality&address=x",
+    "scope=single_postal_code&address=x",
     "scope=city&address=x&address=y",
     "scope=single_municipality&address=x&address=y&local_government_code=0101",
   ]) {
@@ -164,12 +165,34 @@ test("unit evidence only breaks ties at exact entrances", () => {
 });
 
 import { aliasKeys, resolveAlias } from "../src/index";
-test("street expansion requires a postcode, a complete token and one local site", () => {
+test("street expansion requires a complete token and a unique eligible site", () => {
   const q = parse("Skt. Prøvevej 12A, 1111 Testby")!;
   assert.deepEqual(aliasKeys(q), ["h/sanktproevevej/12a"]);
-  assert.deepEqual(aliasKeys(parse("Skt. Prøvevej 12A")!), []);
+  const bare = parse("Skt. Prøvevej 12A")!;
+  assert.deepEqual(aliasKeys(bare), aliasKeys(q));
+  assert.equal(resolveAlias(bare, [first, second]), undefined);
+  assert.equal(resolveAlias(bare, [first]), first);
+  assert.deepEqual(aliasKeys(parse("Skt. Prøvevej 12A, Testby")!), []);
   assert.deepEqual(aliasKeys(parse("Sktprøvevej 12A, 1111")!), []);
   assert.equal(resolveAlias(q, [first, second]), first);
   assert.equal(resolveAlias(q, [first, first]), undefined);
   assert.equal(resolveAlias(q, [second]), undefined);
+});
+test("postal scope can cross municipal borders and requires a unique common postal code", () => {
+  const other: Site = [...second];
+  other[2] = first[2];
+  assert.equal(sharedCode([[first], [other]], 2), first[2]);
+  assert.equal(sharedCode([[first], [other]]), undefined);
+  assert.equal(
+    sharedCode(
+      [
+        [first, second],
+        [other, second],
+      ],
+      2,
+    ),
+    undefined,
+  );
+  assert.equal(sharedCode([[first], [second]], 2), undefined);
+  assert.equal(sharedCode([[first], []], 2), undefined);
 });

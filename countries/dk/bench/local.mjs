@@ -253,6 +253,37 @@ try {
       verify,
     );
   }
+  if (!jp && process.env.POSTAL_TEST) {
+    const rows = JSON.parse(readFileSync(".cache/geofa-dev.json"));
+    const group = rows.filter((r) => r.postal_code === rows[0].postal_code).slice(0, 25);
+    const addresses = group.map((r) => r.street + " " + r.house_number);
+    const params = new URLSearchParams({
+      scope: "single_postal_code",
+      include: "codes",
+      limit: "1",
+    });
+    for (const address of addresses) params.append("address", address);
+    const check = (b) =>
+      b.results.length === addresses.length &&
+      b.results.every(
+        (r) => r.postal_code_inferred && r.results[0].codes.postal_code === group[0].postal_code,
+      );
+    await probe("forward/batch?" + params, undefined, check);
+    await probe(
+      "forward/batch",
+      {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          addresses,
+          scope: "single_postal_code",
+          include: "codes",
+          limit: 1,
+        }),
+      },
+      check,
+    );
+  }
   if (!jp && process.env.UNIT_TEST) {
     const units = JSON.parse(readFileSync(".cache/units-dev.json"))
       .filter((row) => row.pattern === "unit")

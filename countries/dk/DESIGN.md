@@ -121,3 +121,15 @@ Otherwise accept only one expanded entrance within the original postal
 district after any explicit municipal filter. At most two additional
 keys are read per eligible miss. No index or serial round is added.
 The strict benchmark still compares the registered spelling literally.
+
+For bare misses request those expansion keys alongside reference keys.
+Keep the two result sets separate. A direct reference takes precedence
+and the expanded house must be unique across all eligible regions.
+Do not apply this fallback to a locality-only query.
+
+The optional single_postal_code batch scope intersects all exact postal
+candidate sets before ranking or limiting. Abstain from filtering if any
+set is empty or the intersection has size other than one. There is no
+vote or reference-based inference in this mode. Grouping is a supplied
+constraint and cannot be inferred from order alone. Both scopes reuse
+the same SDB and the first lookup.

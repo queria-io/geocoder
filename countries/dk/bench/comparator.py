@@ -31,6 +31,9 @@ def compare(root):
     national = os.getenv("NATIONAL") == "1"
     save = os.getenv("SAVE") == "1"
     lists = os.getenv("LISTS") == "1"
+    geofa = os.getenv("GEOFA") == "1"
+    if geofa and (lists or save or not national or os.getenv("UNITS")):
+        raise ValueError("Use GEOFA only with NATIONAL=1")
     units = os.getenv("UNITS") == "1"
     if units and (lists or save or not national):
         raise ValueError("Use UNITS only with NATIONAL=1")
@@ -39,11 +42,13 @@ def compare(root):
     panel = "lists-test" if lists else "save-check" if save else "dev"
     if units:
         panel = "units-paired"
+    if geofa:
+        panel = "geofa-test-paired"
     data = json.loads(Path(f".cache/{panel}.json").read_text())
     split = len(data)
     if lists:
         data.extend(json.loads(Path(".cache/save-bare.json").read_text()))
-    if national and not save and not lists and not units:
+    if national and not save and not lists and not units and not geofa:
         chosen = {}
         data = [
             r
@@ -86,6 +91,8 @@ def compare(root):
     dest = "addok-lists-test" if lists else "comparator"
     if units:
         dest = "addok-units-paired"
+    if geofa:
+        dest = "addok-geofa-test-paired"
     Path(f".cache/{dest}.json").write_text(json.dumps(results))
 
 

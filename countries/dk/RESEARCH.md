@@ -230,3 +230,13 @@ Source [@geodanmark](https://www.geodanmark.dk/home/vejledninger/vilkaar-for-dat
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 Changes include column selection, centimetre rounding of projected
 geometry, filtering and conversion of representative points to WGS84.
+
+### Residential histories
+
+[Perspectives on environment and health research in Denmark](https://pmc.ncbi.nlm.nih.gov/articles/PMC11308320/)
+reports over 55 million residential address histories since 1971 with 99.41% geocoded.
+The researchers assigned DAR coordinates to civil registration addresses. This is coverage
+of a linkage process and cannot establish independent positional accuracy against DAR.
+No person-level records are needed or used. The [FBB inventory](https://www.kulturarv.dk/fbb/omfbb.html)
+also synchronizes building details with BBR. It would need independent address provenance
+before inclusion in a strict control.

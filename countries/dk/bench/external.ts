@@ -26,6 +26,29 @@ for (const key of process.argv.slice(2)) {
     console.log(label, key, stats.all.n, stats.all.answered);
   };
   output(engine, predictions);
+  if (key === "geofa-test-paired") {
+    // Constrain only the bare half, with exactly the same grouped input as DK.
+    const groups = new Map<string, number[]>();
+    rows.forEach((r, i) => {
+      if (r.pattern !== "bare") return;
+      if (!groups.has(r.postal_code)) groups.set(r.postal_code, []);
+      groups.get(r.postal_code)!.push(i);
+    });
+    const scoped = predictions.slice();
+    for (const group of groups.values())
+      for (const ids of chunks(group, 25)) {
+        if (ids.length < 2) continue;
+        const candidates = ids.map((i) => predictions[i]);
+        if (candidates.some((list) => list.some((x) => !x.codes?.postal_code))) continue;
+        const codes = [...new Set(candidates[0].map((x) => x.codes?.postal_code))].filter(
+          (c) => c && candidates.every((list) => list.some((x) => x.codes?.postal_code === c)),
+        );
+        if (codes.length === 1)
+          for (const i of ids)
+            scoped[i] = predictions[i].filter((x) => x.codes?.postal_code === codes[0]);
+      }
+    output(engine + "-postal", scoped);
+  }
   if (key === "lists-test" || key === "save-bare") {
     const joint: Candidate[][] = [];
     for (const batch of chunks(predictions, 25)) joint.push(...constrain(batch));

@@ -149,12 +149,21 @@ under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 The projection selects fields and rounds EPSG 25832 geometry to two
 decimals. No GeoFA data is required at request time.
 
-### Postal street abbreviations
+### Lists from one postal district
+
+For 2–25 addresses known to share a postcode, use batch
+`scope=single_postal_code` without `local_government_code`. The postcode
+itself can be unknown. Only one shared code among the complete exact
+candidate sets permits filtering. Otherwise `postal_code_inferred=false`
+and each row retains ordinary ranking. A postal district may span
+municipalities. A mixed list may produce a confident wrong answer.
+Leave scope unset unless you know the list meets this condition.
+
+### Street abbreviations
 
 A result with `street_expanded=true` uses a registered street name
-after expanding a leading abbreviation. This fallback requires a
-postcode and an exact number (including any house letter). No direct
-match or registered postal street may already exist for the input name.
-The expansion must identify a single local candidate. Review its street
-name before use. Expanding an abbreviation can change the intended
-street. Unqualified addresses do not use this fallback.
+after expanding a leading abbreviation. The exact number including any
+letter must match one entrance in the supplied postcode or, for a bare
+address, across the entire search area. A direct match, postal street
+or nearby street reference takes precedence. Review the expanded name
+before use, especially when searching without a postcode.
