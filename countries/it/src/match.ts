@@ -21,7 +21,14 @@ type Row = [
   string,
   string,
   string | null,
-  rings?: Ring[],
+  rings?: Ring[] | null,
+  coverage?: {
+    streets: boolean;
+    literal: boolean;
+    expanded: boolean;
+    places: boolean;
+    numbered: boolean;
+  },
 ];
 const pools = new WeakMap<Bucket, Map<string, unknown>>();
 export function reader(bucket: Bucket) {
@@ -260,15 +267,23 @@ export async function forward(
           ? rest.replace(prefix, "")
           : "";
     const keys = best.flatMap(({ row }) => {
-      const hasPoints = civicRegions.has(row[4]);
+      // Older SDB builds lack municipality hints. Retain their regional probes.
+      const scope = row[13];
+      const roads = !(scope?.streets ?? civicRegions.has(row[4]))
+        ? []
+        : expand && scope
+          ? streets.filter((_, i) => (i === 0 ? scope.literal : scope.expanded))
+          : streets;
       return [
-        ...(hasPoints ? streets.map((s) => "s:" + row[1] + ":" + s) : []),
-        ...(fullPlace ? ["l:" + row[1] + ":" + fullPlace] : []),
-        ...(expand || prefix.test(street) || !parts
+        ...roads.map((s) => "s:" + row[1] + ":" + s),
+        ...(fullPlace && scope?.numbered !== false
+          ? ["l:" + row[1] + ":" + fullPlace]
+          : []),
+        ...(scope?.places !== false && (expand || prefix.test(street) || !parts)
           ? ["l:" + row[1] + ":" + place]
           : []),
-        ...(hasPoints && parts
-          ? streets.map(
+        ...(parts
+          ? roads.map(
               (s) =>
                 "a:" + row[1] + ":" + s + " " + parts[2] + (parts[3] ?? ""),
             )

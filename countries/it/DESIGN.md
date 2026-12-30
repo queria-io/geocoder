@@ -109,3 +109,18 @@ both the literal and expanded `Località` street and civic keys in the same
 SDB call. Some registers use the abbreviation themselves. Rank literal
 hits first at equal level and postal compatibility, retaining alternatives
 for ambiguity reporting. Do not expand words inside a street name.
+
+### Municipality coverage
+
+The SDB municipality rows returned for a name or observed CAP carry optional
+coverage information in slot 13. Slot 12 remains reserved for boundary rings.
+The builder derives street coverage from the final street set, including
+street-only registers. Both literal and expanded locality spellings can occur
+in one municipality. For an explicit abbreviated component, skip a spelling
+only when absent from that municipality. A civic number can complete an
+official locality name only where some locality name contains a digit.
+
+The hints only suppress impossible lookups. They do not add candidates or
+change scoring. The reader falls back to regional probes on older rows and
+old readers ignore the appended field. Run the key audit after changing
+street generation, normalization or municipality codes.

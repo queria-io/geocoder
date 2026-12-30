@@ -6,12 +6,6 @@ if(id is null,'istat','localita') as source,coalesce(id,code) as id
 from cities left join (from places where seat=1) using(code);
 create macro rowdata(lvl,src,rid,xcoord,ycoord,st,num,zip) as
 json_array(lvl,code,city,province,region,src,rid,round(xcoord,7),round(ycoord,7),st,num,zip)::varchar;
-create table directory as
-select distinct 'c:'||norm(alias) k,rowdata('municipality',source,id,lon,lat,'','',null) v
-from (select *,unnest(list_prepend(city,string_split(city,'/'))) as alias from labels)
-union all
-select 'l:'||code||':'||norm(name),rowdata('locality','localita',id,x,y,name,'',null)
-from places join cities using(code);
 -- In part of the Lodi export 93 dominates even the first civic numbers.
 -- Keep all raw observations but withhold this ambiguous value where it is modal.
 create table lodi_review as
@@ -52,6 +46,35 @@ select 's:'||code||':'||norm(classe_toponimo||' '||nome_toponimo),
                classe_toponimo||' '||nome_toponimo,'',null)
 from '.cache/brescia.parquet' join labels using(code)
 where source='localita';
+-- Carry negative lookup evidence on the municipality rows already read.
+-- Include street-only registers and terminal numbers promoted to civic keys.
+create table scoped_labels as
+with roads as (
+    select substr(k,3,6) as code,
+           bool_or(starts_with(substr(k,10)||' ','loc ')) as literal,
+           bool_or(starts_with(substr(k,10)||' ','localita ')) as expanded
+    from streets group by 1
+), names as (
+    select code,bool_or(regexp_matches(norm(name),'[0-9]')) as numbered
+    from places group by 1
+)
+select labels.*,struct_pack(
+    streets := roads.code is not null,
+    literal := coalesce(literal,false),
+    expanded := coalesce(expanded,false),
+    places := names.code is not null,
+    numbered := coalesce(numbered,false)
+) as coverage
+from labels left join roads using(code) left join names using(code);
+-- Slot 12 is reserved for boundary rings. Older readers ignore the tail.
+create macro town(code,city,province,region,source,id,lon,lat,zip,coverage) as
+json_array('municipality',code,city,province,region,source,id,round(lon,7),round(lat,7),'','',zip,null,coverage)::varchar;
+create table directory as
+select distinct 'c:'||norm(alias) k,town(code,city,province,region,source,id,lon,lat,null,coverage) v
+from (select *,unnest(list_prepend(city,string_split(city,'/'))) as alias from scoped_labels)
+union all
+select 'l:'||code||':'||norm(name),rowdata('locality','localita',id,x,y,name,'',null)
+from places join cities using(code);
 create table civic as
 select 'a:'||code||':'||road||' '||replace(norm(civic),' ','') k,
 rowdata('address',source,id,lon,lat,street,civic,cap) v,
@@ -61,8 +84,8 @@ copy (
 select * from directory
 union all from read_csv('.cache/boundaries.csv',header=true,all_varchar=true)
 union all from streets
-union all select distinct 'z:'||cap,rowdata('municipality',source,id,lon,lat,'','',cap)
-from labels join (select distinct code,cap from usable where regexp_full_match(cap,'[0-9]{5}')) using(code)
+union all select distinct 'z:'||cap,town(code,city,province,region,source,id,lon,lat,cap,coverage)
+from scoped_labels join (select distinct code,cap from usable where regexp_full_match(cap,'[0-9]{5}')) using(code)
 union all select 't:'||substr(k,3,7)||substr(k,10,6),v from streets
 -- A final numeric token may belong to the official street name.
 union all select 'a:'||substr(k,3),v from streets where regexp_matches(k,' [0-9]+$')

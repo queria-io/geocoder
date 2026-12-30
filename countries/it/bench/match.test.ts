@@ -392,8 +392,40 @@ test("prefer literal Loc. when both register spellings exist", async () => {
   };
   const reply = await forward(read, "Loc. Esempio 4, Città Fittizia", true, 5);
   assert.equal(reply.ambiguous, true);
-  assert.deepEqual(reply.results.map((r) => r.source.id), [
-    "Loc. Esempio",
-    "Località Esempio",
-  ]);
+  assert.deepEqual(
+    reply.results.map((r) => r.source.id),
+    ["Loc. Esempio", "Località Esempio"],
+  );
+});
+
+test("skip absent street types without suppressing locality fallbacks", async () => {
+  const seen: string[] = [];
+  const hints = {
+    streets: true,
+    literal: false,
+    expanded: true,
+    places: true,
+    numbered: false,
+  };
+  const read: typeof lookup = async (keys) => {
+    seen.push(...keys);
+    const rows = await lookup(keys);
+    return rows.map((r) => {
+      const copy: typeof r = [...r];
+      if (copy[0] === "municipality") copy[13] = hints;
+      return copy;
+    });
+  };
+  const query = "Loc. Esempio 4, Città Fittizia ZZ";
+  await forward(read, query, true, 1);
+  assert.ok(seen.includes("a:000000:localita esempio 4"));
+  assert.ok(seen.includes("l:000000:esempio"));
+  assert.ok(!seen.includes("l:000000:esempio 4"));
+  assert.ok(!seen.includes("a:000000:loc esempio 4"));
+  seen.length = 0;
+  hints.streets = false;
+  hints.numbered = true;
+  await forward(read, query, true, 1);
+  assert.ok(seen.includes("l:000000:esempio 4"));
+  assert.ok(!seen.some((k) => /^[as]:/.test(k)));
 });

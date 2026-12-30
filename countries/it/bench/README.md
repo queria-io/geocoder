@@ -115,3 +115,32 @@ on the generated panel and node_modules/.bin/tsx bench/run.ts abbr.
 Only the initial LOCALITA, including its final apostrophe or accent, is
 changed to Loc. No civic number, suffix or municipality is changed.
 Use python bench/score.py .cache/it-abbr.json to score each build.
+
+### Municipality coverage and ordered regression checks
+
+Run `python bench/scope.py` after `python scripts/entries.py`. It checks the
+coverage fields against the actual street, civic and locality keys, including
+every municipality alias and observed CAP. Run the following from this folder's
+parent. Generate the same development and matching panels for both runs.
+Preserve the old files outside the output paths before switching builds.
+
+```sh
+node_modules/.bin/tsx bench/run.ts dev matching abbr romagna
+mkdir -p .cache/scope
+cp .cache/it-{dev,matching,abbr,romagna}.json .cache/scope/
+# Rebuild the new version and rerun the four panels.
+node_modules/.bin/tsx bench/run.ts dev matching abbr romagna
+python bench/scope_compare.py .cache/scope dev matching abbr romagna
+```
+
+The comparison fails on a change to any returned candidate, including order
+and source ID. Profile each version separately with the same panel sizes.
+
+```sh
+for panel in abbr matching dev; do
+  for lag in 0 100; do
+    PROFILE=.cache/$panel.json SINGLES=50 node bench/local.mjs it "$lag" >".cache/perf-$panel-$lag.json"
+  done
+done
+python bench/perf.py .cache/perf-{abbr,matching,dev}-{0,100}.json
+```
