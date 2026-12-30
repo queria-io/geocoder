@@ -18,6 +18,22 @@ const cityCodes = new WeakMap<
   Map<string, { key: string; value: string }[]>
 >();
 const postalRows = new WeakMap<Bucket, Map<string, PostalRow[]>>();
+// Postal and street rows use the same immutable BAN snapshot. Only
+// skip a probe for a complete, already decoded postal directory.
+const roadNames = new WeakMap<PostalRow[], Set<string>>();
+function possibleStreet(bucket: Bucket, key: string) {
+  if (!key.startsWith("s/") || key[7] !== "/") return true;
+  const rows = postalRows.get(bucket)?.get("p/" + key.slice(2, 7));
+  if (!rows) return true;
+  let names = roadNames.get(rows);
+  if (!names) {
+    names = new Set(
+      rows.map((r) => labelCache.get(r.value)?.normalized ?? norm(r.value[0])),
+    );
+    roadNames.set(rows, names);
+  }
+  return names.has(key.slice(8));
+}
 export function reader(bucket: Bucket, prefix: "" | "aux/" | "places/" = "") {
   const pool =
     prefix === "places/" ? localityCache : prefix ? directories : caches;
@@ -50,7 +66,8 @@ export function reader(bucket: Bucket, prefix: "" | "aux/" | "places/" = "") {
       new Map<string, { key: string; value: string }[]>();
     cityCodes.set(bucket, towns);
     return async (keys: string[]) => {
-      if (keys.length !== 1 || !keys[0].startsWith("c/")) return load(keys);
+      if (keys.length !== 1 || !keys[0].startsWith("c/"))
+        return load(keys.filter((k) => possibleStreet(bucket, k)));
       const key = keys[0];
       const saved = towns.get(key);
       if (saved) return saved;
@@ -71,7 +88,9 @@ export function reader(bucket: Bucket, prefix: "" | "aux/" | "places/" = "") {
       return load(keys);
     const unique = [...new Set(keys)];
     const missing = unique.filter((k) => !cache.has(k));
-    const found = unique.flatMap((k) => cache.get(k) ?? []);
+    const found = ([] as PostalRow[]).concat(
+      ...unique.map((k) => cache.get(k) ?? []),
+    );
     if (!missing.length) return found;
     const id = missing.join(",");
     let active = pending.get(id);
@@ -631,13 +650,22 @@ export async function forward(
       const extra =
         extraRows ?? (await directory(otherZips.map((z) => "p/" + z)));
       const corrected = [];
+      const grouped = new Map<string, typeof extra>();
+      for (const row of extra) {
+        if (!names.has(row.value[1])) continue;
+        if (!grouped.has(row.key)) grouped.set(row.key, []);
+        grouped.get(row.key)!.push(row);
+      }
       const alternatives = await Promise.all(
-        otherZips.map((zip) => {
-          const subset = extra.filter(
-            (r) => r.key === "p/" + zip && names.has(r.value[1]),
-          );
-          return retry(read, subset, { ...q, zip }, true, Infinity);
-        }),
+        otherZips.map((zip) =>
+          retry(
+            read,
+            grouped.get("p/" + zip) ?? [],
+            { ...q, zip },
+            true,
+            Infinity,
+          ),
+        ),
       );
       for (const alt of alternatives) {
         for (const hit of alt.results)
@@ -912,34 +940,41 @@ function sameCity(a: string, b: string) {
   );
 }
 const streetTypes = new Set(Object.values(types));
-function prepareLabel(label: string) {
+const symbol = (c: number) => (c === 32 ? 0 : c <= 57 ? c - 47 : c - 86);
+const pair = (s: string, i: number) =>
+  37 * symbol(s.charCodeAt(i)) + symbol(s.charCodeAt(i + 1));
+function roadBody(label: string) {
   const gap = label.indexOf(" ");
-  const y =
-    gap > 0 && streetTypes.has(label.slice(0, gap))
-      ? label.slice(gap + 1)
-      : label;
-  return { label, y, words: y.split(" "), digits: y.replace(/\D/g, "") };
+  return gap > 0 && streetTypes.has(label.slice(0, gap))
+    ? label.slice(gap + 1)
+    : label;
+}
+function prepareLabel(label: string) {
+  const y = roadBody(label);
+  const bigrams: number[] = [];
+  for (let i = 0; i + 1 < y.length; i++) {
+    const k = pair(y, i);
+    if (!bigrams.includes(k)) bigrams.push(k);
+  }
+  return {
+    label,
+    y,
+    words: y.split(" "),
+    digits: y.replace(/\D/g, ""),
+    bigrams,
+  };
 }
 type Label = ReturnType<typeof prepareLabel>;
 function similarityFor(a: string) {
-  const body = (s: string) => {
-    const gap = s.indexOf(" ");
-    return gap > 0 && streetTypes.has(s.slice(0, gap)) ? s.slice(gap + 1) : s;
-  };
-  const x = body(a);
+  const x = roadBody(a);
   const parts = x.split(" ");
   const last = parts.at(-1)!;
   const digits = x.replace(/\D/g, "");
   const numbered = /\b(?:rue|route|avenue|boulevard) \d/.test(a);
   // Signatures contain only spaces, decimal digits and lowercase ASCII.
   // Count distinct bigrams without allocating a set per directory row.
-  const symbol = (c: number) => (c === 32 ? 0 : c <= 57 ? c - 47 : c - 86);
-  const pair = (s: string, i: number) =>
-    37 * symbol(s.charCodeAt(i)) + symbol(s.charCodeAt(i + 1));
   const target = new Uint8Array(37 * 37);
-  const seen = new Uint32Array(target.length);
-  let size = 0,
-    generation = 0;
+  let size = 0;
   for (let i = 0; i + 1 < x.length; i++) {
     const key = pair(x, i);
     if (!target[key]) {
@@ -947,7 +982,7 @@ function similarityFor(a: string) {
       size++;
     }
   }
-  return ({ y, words, digits: otherDigits }: Label) => {
+  return ({ y, words, digits: otherDigits, bigrams }: Label) => {
     if (x.length >= 5 && (y === "a " + x || y === "u " + x)) return 0.91;
     // Civil dates can omit the year. Never override an explicit conflicting year.
     const date =
@@ -995,16 +1030,9 @@ function similarityFor(a: string) {
       parts.every((part, i) => words[i].startsWith(part))
     )
       return 0.95;
-    generation++;
-    let count = 0,
-      common = 0;
-    for (let i = 0; i + 1 < y.length; i++) {
-      const key = pair(y, i);
-      if (seen[key] === generation) continue;
-      seen[key] = generation;
-      count++;
-      common += target[key];
-    }
+    const count = bigrams.length;
+    let common = 0;
+    for (const key of bigrams) common += target[key];
     // A distinctive shared word can survive the omission of a given name
     // or the addition of a former municipality to a road name.
     if (
@@ -1154,7 +1182,7 @@ async function retry(
       prepared = { normalized, labels };
       labelCache.set(value, prepared);
     }
-    const { labels } = prepared;
+    const { labels, normalized } = prepared;
     if (old) {
       if (!former.has(old)) former.set(old, signature(norm(old)));
       const suffix = " " + former.get(old);
@@ -1162,21 +1190,23 @@ async function retry(
         target.endsWith(suffix) &&
         labels.some(({ label }) => near(label, target.slice(0, -suffix.length)))
       ) {
-        keys.add("s/" + zip + "/" + norm(street));
+        keys.add("s/" + zip + "/" + normalized);
         continue;
       }
     }
-    if (labels.some(({ label }) => near(label, target)))
-      keys.add("s/" + zip + "/" + norm(street));
-    else if (q.city && !keys.size) compareLater.push([street, labels]);
+    if (
+      near(labels[0].label, target) ||
+      (labels.length > 1 && near(labels[1].label, target))
+    )
+      keys.add("s/" + zip + "/" + normalized);
+    else if (q.city && !keys.size) compareLater.push([normalized, labels]);
   }
   if (!keys.size && !districtKnown && compareLater.length) {
     const similarity = similarityFor(target);
-    for (const [street, labels] of compareLater) {
+    for (const [normalized, labels] of compareLater) {
       let score = 0;
       for (const name of labels) score = Math.max(score, similarity(name));
-      if (score >= 0.52)
-        alternatives.set("s/" + zip + "/" + norm(street), score);
+      if (score >= 0.52) alternatives.set("s/" + zip + "/" + normalized, score);
     }
   }
   if (!keys.size)

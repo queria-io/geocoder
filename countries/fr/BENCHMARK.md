@@ -579,3 +579,23 @@ before and after caching, including ordering and evidence fields.
 Run `node_modules/.bin/tsx --test bench/reader.test.ts` with the local
 national SDB snapshot to check concurrent reads, bucket isolation,
 partial cache hits and recovery from a failed read.
+
+The street and postal tables must be built from the same BAN snapshot.
+A warm directory can suppress an absent street lookup. Before releasing
+a snapshot, verify that both normalizers agree on every road label:
+
+```sh
+set -e
+python - <<'PY'
+from pathlib import Path
+import duckdb
+db = duckdb.connect(config={"threads":1,"memory_limit":"1GB"})
+db.execute(Path("macros/keys.sql").read_text())
+db.execute("""copy (
+  select json_extract_string(v,'$[0]') as label,
+         norm(json_extract_string(v,'$[0]')) as expected
+  from '.cache/aux.parquet' where k like 'p/%'
+) to '.cache/labels.ndjson' (format json)""")
+PY
+node_modules/.bin/tsx bench/verify_labels.ts < .cache/labels.ndjson
+```

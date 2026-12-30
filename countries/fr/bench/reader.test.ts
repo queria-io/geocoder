@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { open } from "node:fs/promises";
-import { reader, type Bucket } from "../src/match";
+import { norm, reader, type Bucket } from "../src/match";
 
 // Exercise the actual SDB decoder when the national build is available.
 const local = { skip: !existsSync(".cache/index/aux/data") };
@@ -87,5 +87,26 @@ test(
     const n = f.reads();
     assert.deepEqual(await reader(f.bucket)(["c/montlucon"]), city);
     assert.equal(n, f.reads());
+  },
+);
+
+test(
+  "only a complete directory can rule out a street lookup",
+  local,
+  async () => {
+    const f = fixture();
+    const read = reader(f.bucket);
+    const absent = "s/01000/voie fictive du test de lecture";
+    const empty = await read([absent]);
+    assert.equal(empty.length, 0);
+    const rows = await reader(f.bucket, "aux/")(["p/01000"]);
+    assert.ok(rows.length);
+    const n = f.reads();
+    assert.equal((await read([absent])).length, 0);
+    assert.equal(f.reads(), n);
+    const key = "s/01000/" + norm(rows[0].value[0]);
+    const result = await read([absent, key]);
+    assert.ok(result.length && result.every((row) => row.key === key));
+    assert.ok(f.reads() > n);
   },
 );
