@@ -45,3 +45,7 @@ GET /v1/forward takes address, optional limit (1–20) and include=codes. GET /v
 ### Street estimates
 
 Forward and batch lookups can return a single approximate result after all direct lookups miss. Inspect `match_level` before using any result as a premise. A `street_estimate` has `ambiguous: true` on the response, `method: interpolation`, `coordinates_level: interpolated`, and `evidence.number_verified: false`. Its address is a normalized search label. It is not a verified property or delivery address. No PID is assigned to the estimate. The two anchor PIDs, civic numbers, span and source receipt are in the evidence. For a unit, the response preserves `unmatched_unit` and sets `evidence.unit_verified` to false. Exclude these results when a direct address match is required.
+
+### Partial sites
+
+A residential unit lookup can return `civic_site` when a unique primary property or building point matches the full civic address without the unit. The response sets `evidence.parent_verified` and `evidence.unit_verified` to false. A `range_site` identifies a recorded address range sharing the requested endpoint. Its `evidence.number_verified` is false. Both return the source address and PID, mark the response ambiguous and retain any unmatched unit. Neither counts as a confirmed unit or number. Use `match_level` to distinguish these points from a verified address.

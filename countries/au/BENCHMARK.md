@@ -131,3 +131,15 @@ All 49 original Data61-only hits within 100 m had been unanswered. Of these, 16 
 On each private development panel, log a fresh run with PAIR_LOG and compare against the prior run using bench/paired.mjs. The newFar count measures individual transitions to over 1 km, including previously unanswered queries. The Melbourne residential, Melbourne structure, SA heritage and national spelling development panels had no new answers, lost answers, changed first PIDs or new distant errors. To replay estimated responses locally, run `npm run bench:bundle` followed by `node bench/run.mjs check-estimates PATH_TO_LOG`. Use DELAY=100 to model remote read latency.
 
 The interpolation-heavy path is expensive. Local workerd verified all 143 added estimates, using 435, 512 and 444 reads for the three groups. In the original 44-estimate replay, two batches took 2.79 s without delay and 5.53 s with 100 ms per read. Peak process RSS reached 153,756 KiB across the groups. This includes runtime overhead and cannot verify compliance with a production isolate memory limit. The mixed 200-query benchmark measured p50/p95 of 19.06/52.17 ms, 14.65 ms mean process CPU and peak RSS of 113,756 KiB. Production resource limits remain unverified.
+
+### Partial site follow-up
+
+On the same Brisbane panels the site rules added 28 civic sites and nine short range sites. All 37 new first candidates were within 100 m, including 35 inputs with a unit. No unit or number was newly verified. The previous first candidates and full responses on answered inputs were unchanged across these and four regression panels. Local workerd replay (`node bench/run.mjs check-sites PATH_TO_LOG`) reproduced all 37 partial responses using 216 reads across two batches.
+
+| Panel | Within 100 m before → after | Data61 component | Over 1 km after / Data61 |
+|---|---:|---:|---:|
+| Original development | 9,852 → 9,866 | 9,824 | 3 / 20 |
+| Additional development | 9,874 → 9,889 | 9,875 | 4 / 10 |
+| Previously held-out streets | 9,819 → 9,827 | 9,882 | 1 / 12 |
+
+The pooled difference was one hit in 30,000 (140 Worker-only and 139 comparator-only). The third panel was reused for evaluation after freezing these rules. It still favors the comparator by 55 hits. This does not establish general superiority or independence from the source data.

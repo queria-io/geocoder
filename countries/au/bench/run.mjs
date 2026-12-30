@@ -47,11 +47,11 @@ async function request(path,init) {
 }
 try {
   await mf.ready;
-  if(["check-parent","check-estimates"].includes(process.argv[2])){
-    const check=process.argv[2]==="check-parent" ? (await import("./check-parent.mjs")).checkParent :
+  if(["check-parent","check-sites","check-estimates"].includes(process.argv[2])){
+    const check=process.argv[2]!=="check-estimates" ? (await import("./check-parent.mjs")).checkParent :
       (await import("./check-estimates.mjs")).checkEstimates;
     const startCPU=usage(),start=performance.now();
-    const {checked}=await check(request,process.argv[3]);
+    const {checked}=await check(request,process.argv[3],process.argv[2]==="check-sites");
     const elapsedMs=performance.now()-start,endCPU=usage();
     console.log(JSON.stringify({checked,wait,reads,bytes,elapsedMs,peakKiB:endCPU?.peakKiB,
       cpuMs:startCPU && endCPU ? (endCPU.ticks-startCPU.ticks)*1000/hz : null}));

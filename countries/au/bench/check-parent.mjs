@@ -1,9 +1,10 @@
 // Replay partial answers in workerd, with the same batch size as the evaluator.
 import {readFileSync} from "node:fs";
 import assert from "node:assert/strict";
-export async function checkParent(request,path){
+export async function checkParent(request,path,partial=false){
   const rows=readFileSync(path,"utf8").trim().split("\n").map(JSON.parse)
-    .filter(r=>r.results[0]?.match_level==="parent_site");
+    .filter(r=>partial ? ["civic_site","range_site"].includes(r.results[0]?.match_level) :
+      r.results[0]?.match_level==="parent_site");
   assert.ok(rows.length);
   for(let i=0;i<rows.length;i+=25){
     const batch=rows.slice(i,i+25);
@@ -14,6 +15,14 @@ export async function checkParent(request,path){
     assert.equal(results.length,batch.length);
     results.forEach((r,j)=>{
       const hit=r.results[0];
+      if (partial) {
+        assert.ok(r.ambiguous && r.results.length===1);
+        assert.deepEqual(r,batch[j]);
+        if (r.unmatched_unit) assert.equal(hit.evidence.unit_verified,false);
+        if (hit.match_level==="civic_site") assert.equal(hit.evidence.parent_verified,false);
+        else assert.equal(hit.evidence.number_verified,false);
+        return;
+      }
       assert.ok(r.unmatched_unit && r.ambiguous && r.address===batch[j].address);
       assert.equal(r.results.length,1);
       assert.equal(hit.match_level,"parent_site");

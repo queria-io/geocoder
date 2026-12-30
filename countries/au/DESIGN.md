@@ -32,8 +32,14 @@ When the exact principal and alias lookups miss, a fully qualified address start
 
 ## Bounded street interpolation
 
-Only forward lookups in the national build can reach this final fallback. Require an explicit state and postcode, a positive numeric civic number with at most six digits, and no discarded building label. Reject a unit with an existing literal principal site that failed site verification. Exclude explicit non-residential unit types. No suffix stripping, range rewriting or extrapolation is performed.
+Only forward lookups in the national build can reach this interpolation step. Require an explicit state and postcode, a positive numeric civic number with at most six digits, and no discarded building label. Reject a unit with an existing literal principal site that failed site verification. Exclude explicit non-residential unit types. No suffix stripping, range rewriting or extrapolation is performed.
 
 Use one SDB many call for up to eight primary prefixes. Recheck the complete normalized street and locality, state and postcode. Accept at most one primary property, property access, building or building access point per number. Shared PIDs, duplicate numbers, source interpolation and coarse points cannot form a pair. Select a lower and upper number within four numbers of the query. Prefer both within two numbers, then parity agreement and smaller numeric gaps. Require a positive span of at most 60 metres and linearly interpolate by number fraction. The span limits the distance between observations, not the possible error of the returned location. Irregular numbering, offset parcels and curved streets can still mislead. Parity is a preference and does not establish the physical side of the road.
 
 The score excludes estimates from numbered and direct-point counts. The old estimate-free behavior is preserved for suggestions and reverse lookup. No new index format or data source is required.
+
+## Partial site evidence
+
+In the national forward lookup a unique literal primary site without a parent receipt may supply a civic_site for an unmatched residential unit. It uses the already loaded primary row. Only property, property access, building and building access points qualify. Keep the relationship unverified.
+
+After interpolation fails, a positive numeric input can match the lower or upper endpoint of a recorded range spanning one or two numbers. Probe up to four ranges in one additional many call. Require the same state, postcode and normalized street and locality, a unique principal among those candidates and the same direct point types as civic_site. Reject interior numbers. Preserve any unmatched unit. Existing hits, ambiguous literal sites, skipped prefixes and explicit non-residential units bypass this step.
