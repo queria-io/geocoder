@@ -174,3 +174,19 @@ before use, especially when searching without a postcode.
 The same expansion flag covers shortened forms of registered names
 longer than 20 characters. These are inferred spellings. Review the
 returned full street name. Rebuild the index to enable this fallback.
+
+### Known housing type
+
+For a street and house number without postcode, locality or unit,
+optionally pass `housing=single_family` or `housing=multi_family` to
+`/v1/forward`. On `/v1/forward/batch` the same option applies to every
+row, as a query parameter on GET or a JSON property on POST. Omit the
+option if the list is mixed or the type is unknown.
+
+Single-family requests prefer entrances with no supported floor or
+door labels. Multi-family requests prefer entrances with such labels.
+When present, `housing_preferred` tells you whether a candidate meets
+that preference. It does not verify the building type. Missing labels
+can mean incomplete data. The hint never filters candidates, clears
+`ambiguous` or overrides `ambiguity=reject`. A wrong hint can select
+another municipality. Use an actual postal code when available.

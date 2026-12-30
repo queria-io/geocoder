@@ -1164,3 +1164,67 @@ Of SQL-only hits, 14/15 on development and 17/17 on test were within
 for 19/21 and 13/16 DK-only hits. This is a distance diagnostic, not
 strict address identity. The lead changes sign across samples. Neither
 sample supports a national superiority claim.
+
+## Single-address housing evidence (2026-12-30 UTC)
+
+The postal code, town, municipality and coordinates are withheld.
+The optional type is a separate piece of caller knowledge, simulated
+from the source building-use category. Map detached, terraced (including
+row houses) and farmhouses to single_family and apartment buildings
+to multi_family. The broad mapping can be wrong for subdivided houses.
+No peer addresses contribute evidence. Grouping by type only allows
+the same option to be sent in each request. The results are regressions
+on existing controls, not independent national accuracy estimates.
+
+```sh
+python bench/housing_prior.py
+python bench/housing_select.py
+node_modules/.bin/tsx bench/housing.ts housing-save-dev-bare housing-geofa-dev housing-save-bare housing-geofa-test
+node_modules/.bin/tsx bench/housing_paired.ts
+MODE=housing-full node_modules/.bin/tsx bench/run.ts geofa-test
+MODE=housing-base node_modules/.bin/tsx bench/run.ts geofa-test
+```
+
+The prior experiment on exact development keys found that always
+preferring the absence of unit labels among otherwise equal registration
+counts gained 27 detached hits but lost 12 apartment hits and one on
+the separate address-list panel. Keep the original default.
+
+The transition audit selects keys with candidates both with and without
+supported unit labels. This makes the subset especially difficult.
+For each query run without a hint, with its supplied category and with
+the category inverted. Assert that eligibility and ambiguity are unchanged
+for the supplied type. These counts use a 100 m radius.
+
+|Panel|Selected|No hint|Supplied|Inverted|Over 1 km to hit|Hit to over 1 km|
+|---|---:|---:|---:|---:|---:|---:|
+|GeoFA dev|21720|4678|7653|608|3192|217|
+|GeoFA test|22049|4782|7817|547|3204|169|
+|Aarhus SAVE dev|176|54|77|5|23|0|
+|Aarhus SAVE test|186|43|67|5|25|1|
+
+One additional result in each GeoFA split moved from over 1 km to
+the intermediate band. On the selected GeoFA test rows the net gain
+was 2,223 detached hits, 747 terraced hits, 51 farmhouse hits and
+14 apartment hits. Reversing the hint caused large losses.
+
+### Paired comparison with the local GSearch SQL
+
+Use the same stored SQL responses as the earlier paired comparison.
+For equal depth, match each engine's first five candidates to DAR by
+street, house number, postcode and coordinates within 0.000001 degrees
+per axis. Stably move preferred candidates first. All lists could be
+linked without ambiguous joins. This adjustment is external to GSearch.
+The native DK column applies the hint before limiting results.
+All engines answered every input.
+
+|Bare panel|DK no hint|SQL no hint|DK adjusted five|SQL adjusted five|DK native|
+|---|---:|---:|---:|---:|---:|
+|Dev within 100 m / 387|242|236|257|252|261|
+|Dev over 1 km / 387|145|151|130|135|126|
+|Test within 100 m / 386|234|235|255|248|256|
+|Test over 1 km / 386|152|151|131|138|130|
+
+The same top-five adjustment favored DK on both panels. Without the
+additional input the test panel still favored SQL by one hit. Neither
+small panel establishes an overall lead.

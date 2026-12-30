@@ -289,3 +289,16 @@ or redistribution rights to the input. No household data were imported.
 Aalborg University's [Parcelhusatlas 2023](https://vbn.aau.dk/en/publications/parcelhusatlas-2023/)
 describes detached housing at parish level. It cannot validate individual
 street numbers.
+
+### Housing information as a caller-supplied hint
+
+The Danish [road name and address order, p. 6](https://www.retsinformation.dk/api/pdf/200564#page=6)
+describes omitting floor and door designations for single-family houses,
+row houses and similar buildings with just one assigned address. The
+converse does not follow. A building without a recognized unit label
+can be an apartment block or a non-residential property.
+
+The official [BBR file service](https://datafordeler.dk/dataoversigt/bygnings-og-boligregistret-bbr/bbr-fildownload/)
+lists buildings, units, floors and entrances. The provider requires
+a registered system with an API key or other supported authentication.
+No BBR classification was added to the index.

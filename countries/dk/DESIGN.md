@@ -153,3 +153,18 @@ the 20-character field may a word also be a prefix of its full form.
 Require a unique site after geographic filters. A direct result, street
 reference or eligible leading-token expansion always takes precedence.
 Short-name candidates never vote on shared batch scope.
+
+### Optional housing preference
+
+On a bare house query, use the caller's housing hint after spelling
+and explicit unit evidence and before registration count. Compare the
+presence of at least one recognized DAR unit label at the entrance to
+the requested preference. This reuses the unit list in the h/ value.
+It costs one boolean comparison per candidate, adds no keys or reads
+and does not use the evaluation building inventory at runtime.
+
+Keep all candidates, their match and coordinate levels, and the original
+ambiguity decision. A preference can reorder ties even across distant
+municipalities. Ignore the hint for parsed postcodes, localities, units
+and nearby street references. Never infer a type just because a user
+omitted the apartment number.
