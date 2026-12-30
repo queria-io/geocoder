@@ -26,11 +26,17 @@ export async function open(bucket: Bucket) {
   });
 }
 
-const literal = (s: string) =>
-  s
-    .normalize("NFC")
-    .toLowerCase()
-    .replace(/[^\p{L}\d]/gu, "");
+const spelling = (s: string) => s.normalize("NFC").toLowerCase();
+const literal = (s: string) => spelling(s).replace(/[^\p{L}\d]/gu, "");
+// The caller may have dropped separators. Only count the ones they retained.
+// Equal letters ensure a subsequence match cannot skip a letter or digit.
+function preserves(typed: string, registered: string) {
+  let at = 0;
+  for (let i = 0; i < registered.length; i++) {
+    if (typed[at] === registered[i]) at++;
+  }
+  return at === typed.length;
+}
 const fold = (s: string) =>
   literal(s)
     .replaceAll("æ", "ae")
@@ -297,23 +303,37 @@ export function rank(
   const { postal, eligible } = localCandidates(q, nearby);
   // Unit labels are a ranking hint, never proof of a building's use.
   const housing = !streetOnly && !q.zip && !q.locality && !q.unit ? options.housing : undefined;
+  // A folded key may bring together distinct official word boundaries.
+  // Keep the ambiguity flag independent of this weak tie breaker.
+  const typed =
+    !streetOnly && !q.zip && !q.context && eligible.length > 1 ? spelling(q.street) : undefined;
+  const letters = literal(q.street);
+  const marked =
+    typed && typed !== letters && eligible.some((x) => spelling(x[0]) === typed)
+      ? typed
+      : undefined;
   const hits = eligible
-    .map((x) => ({
-      x,
-      score:
-        Number(literal(x[0]) === literal(q.street)) * 4 +
-        Number(q.context.includes(fold(x[3]))) * 2 +
-        Number(!!x[4] && q.context.includes(fold(x[4]))),
-      preferred: !!housing && !!x[10]?.length === (housing === "multi_family"),
-      unit: !streetOnly && !!q.unit && !!x[10]?.includes(q.unit),
-      gap: streetOnly ? Math.abs(parseInt(x[1], 10) - number) : 0,
-    }))
+    .map((x) => {
+      const same = literal(x[0]) === letters;
+      return {
+        x,
+        score:
+          Number(same) * 4 +
+          Number(q.context.includes(fold(x[3]))) * 2 +
+          Number(!!x[4] && q.context.includes(fold(x[4]))),
+        spelled: same && marked !== undefined && preserves(marked, spelling(x[0])),
+        preferred: !!housing && !!x[10]?.length === (housing === "multi_family"),
+        unit: !streetOnly && !!q.unit && !!x[10]?.includes(q.unit),
+        gap: streetOnly ? Math.abs(parseInt(x[1], 10) - number) : 0,
+      };
+    })
     .sort(
       (a, b) =>
         b.score - a.score ||
         a.gap - b.gap ||
         Number(b.unit) - Number(a.unit) ||
         Number(b.preferred) - Number(a.preferred) ||
+        Number(b.spelled) - Number(a.spelled) ||
         b.x[9] - a.x[9] ||
         a.x[8] - b.x[8],
     );

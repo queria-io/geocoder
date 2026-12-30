@@ -266,3 +266,30 @@ test("invalid housing hints fail before reading the index", async () => {
   );
   assert.equal(response.status, 400);
 });
+
+test("bare street separators are positive evidence only", () => {
+  const spaced: Site = [...first],
+    joined: Site = [...second];
+  spaced[0] = "Prøve Byvej";
+  joined[0] = "Prøvebyvej";
+  const run = (s: string) => rank(parse(s)!, [joined, spaced], true, 2, {});
+  const selected = run("PRØVE Byvej 12A");
+  assert.equal(selected.results[0].codes?.postal_code, "1111");
+  assert.equal(selected.ambiguous, true);
+  assert.equal(selected.candidate_count, 2);
+  assert.equal(run("Prøvebyvej 12A").results[0].codes?.postal_code, "2222");
+  assert.equal(run("Prøve Byvej 12A, 2222").results[0].codes?.postal_code, "2222");
+  assert.equal(run("Prøve Byvej 12A, 2. tv").results[0].codes?.postal_code, "2222");
+  assert.equal(
+    rank(parse("Prøve Byvej 12A")!, [joined, spaced], true, 1, { ambiguity: "reject" }).results
+      .length,
+    0,
+  );
+  // An omitted dot must not penalize the road whose registered name has it.
+  joined[0] = "Prøve. Byvej";
+  assert.equal(run("Prøve Byvej 12A").results[0].codes?.postal_code, "2222");
+  joined[0] = "Prøve Byvej";
+  spaced[0] = "Prøve. Byvej";
+  assert.equal(run("Prøve. Byvej 12A").results[0].codes?.postal_code, "1111");
+  assert.equal(run("Prøve By.vej 12A").results[0].codes?.postal_code, "2222");
+});
