@@ -1,7 +1,7 @@
 import { distanceM } from "../../../worker/src/nearby";
 import { parseRoad, interpolate } from "./road";
 import { createClient } from "static-db-builder/client";
-import { parsePoint, points, recover, resolveLocality } from "./points";
+import { cluster, unnumbered, parsePoint, points, recover, resolveLocality } from "./points";
 import { search, type Database } from "./sdb.generated";
 export type Bucket = {
   get(
@@ -18,9 +18,9 @@ export function open(bucket: Bucket) {
     const memory = pool.get(prefix) ?? new Map<string, unknown>();
     pool.delete(prefix);
     pool.set(prefix, memory);
-    // Retain directory metadata for 27 states and the three shared indexes.
+    // Retain directory metadata for 27 states and the four shared indexes.
     // SDB keeps decoded data blocks and in-flight lookups request-local.
-    if (pool.size > 30) pool.delete(pool.keys().next().value!);
+    if (pool.size > 31) pool.delete(pool.keys().next().value!);
 
     return createClient(search, {
       files: async (path) => (await bucket.get(prefix + path))?.arrayBuffer() ?? null,
@@ -92,6 +92,24 @@ export async function forward(
   const cep = domestic.match(/(?:^|\b)(\d{5})-?(\d{3})\s*$/);
   const raw = cep ? domestic.slice(0, cep.index).replace(/\bCEP\s*:?\s*$/i, "") : domestic;
   const name = norm(raw);
+  const postalCode = cep ? cep[1] + cep[2] : undefined;
+  // Require an explicit no-number marker and a full state. Never parse
+  // the unit or a digit in the street name as the missing house number.
+  if (usePoints && /\b(?:S N|SEM NUMERO)\b/.test(name)) {
+    const parts = raw.match(
+      /^([^,]+),\s*(?:s\s*\/\s*n|sem n[uú]mero)\s*,\s*(?:([^,]+),\s*)?([^,]+?)\s*[-/]\s*([a-z]{2})[\s,.-]*$/i,
+    );
+    if (parts) {
+      const q = unnumbered(norm(parts[1]), norm(parts[3]), norm(parts[4]));
+      const district = norm(parts[2] ?? "");
+      if (q && (district || postalCode))
+        return numbered(
+          address,
+          await cluster(await db("clusters"), q, district, postalCode, codes),
+          limit,
+        );
+    }
+  }
   const fields = splitNumbered(raw);
   const locality = fields?.district ?? "";
   let point = parsePoint(fields?.state ? fields.base + " " + fields.state : name);
@@ -107,7 +125,6 @@ export async function forward(
     }
   }
   if (point && usePoints) {
-    const postalCode = cep ? cep[1] + cep[2] : undefined;
     const state = db(point.uf);
     const lookup = state.then((index) => points(index, point, postalCode, codes));
     const [direct, local] = locality
@@ -124,6 +141,13 @@ export async function forward(
       direct.length || hasRoads
         ? direct
         : await recover(await state, () => db("streets"), point, postalCode, codes);
+    if (!matches.length && !hasRoads && (locality || postalCode)) {
+      return numbered(
+        address,
+        await cluster(await db("clusters"), point, locality, postalCode, codes),
+        limit,
+      );
+    }
     if (matches.length || !hasRoads) return numbered(address, matches, limit);
   }
   const road = parseRoad(name);

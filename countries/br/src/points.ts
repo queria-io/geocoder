@@ -347,3 +347,45 @@ export async function resolveLocality(
       locality: name,
     }));
 }
+
+type StreetQuery = Pick<Query, "street" | "city" | "uf">;
+type ClusterRow = [string | null, string, number, number, number, number, number, number];
+
+export function unnumbered(street: string, city: string, uf: string): StreetQuery | undefined {
+  if (!states.has(uf) || !city || !street || /^(?:CAIXA POSTAL|CP )|\bKM\b/.test(street)) return;
+  return { street: street.replace(/^[A-Z]+/, (w) => types[w] ?? w), city, uf };
+}
+
+export async function cluster(
+  db: Database,
+  q: StreetQuery,
+  locality: string,
+  cep: string | undefined,
+  codes: boolean,
+) {
+  if ((!locality && !cep) || /\b(?:SEM NOME|SEM DENOMINACAO)\b/.test(q.street)) return [];
+  const key = [q.uf, q.city, q.street].join("|");
+  const hits = await db.entries.lookup.many([key]);
+  const eligible: ClusterRow[] = hits
+    .flatMap(({ v }) => JSON.parse(v))
+    .filter((r: ClusterRow) => (!cep || r[1] === cep) && (!locality || r[0] === locality));
+  // Resolve ambiguity before testing precision. A diffuse competitor still counts.
+  if (eligible.length !== 1) return [];
+  const [name, postal, latitude, longitude, observations, dispersion, line, city] = eligible[0];
+  if (observations < 2 || dispersion > 50) return [];
+  return [
+    {
+      formatted_address: [q.street, name, q.city + " - " + q.uf].filter(Boolean).join(", "),
+      latitude,
+      longitude,
+      observations,
+      dispersion,
+      match_level: "street",
+      coordinates_level: "street_cluster",
+      source_record: "municipio_logradouro_cep_localidade.parquet:" + line,
+      ...(codes
+        ? { codes: { municipality_code: String(city), state: q.uf, postal_code: postal } }
+        : {}),
+    },
+  ];
+}

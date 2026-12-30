@@ -316,3 +316,33 @@ assert.equal(
   splitNumbered("Rua Inventada, Norte, 25, Zona - Sul, Cidade-Teste - SP")?.district,
   "ZONA SUL",
 );
+
+import { cluster } from "../src/points";
+const streetDB = (spread: number, n: number, duplicate = false) =>
+  ({
+    entries: {
+      lookup: {
+        many: async () => [
+          {
+            v: JSON.stringify([
+              ["AZUL", "01234000", -23000000 / 1e6, -46, n, spread, 21, 1],
+              ...(duplicate ? [["AZUL", "01234999", -23, -46, 10, 150, 22, 1]] : []),
+            ]),
+          },
+        ],
+      },
+    },
+  }) as unknown as Database;
+for (const [spread, n, expected] of [
+  [50, 2, 1],
+  [50.1, 2, 0],
+  [10, 1, 0],
+] as const) {
+  const results = await cluster(streetDB(spread, n), testQ, "AZUL", undefined, true);
+  assert.equal(results.length, expected);
+  if (expected) assert.equal(results[0].match_level, "street");
+}
+assert.equal((await cluster(streetDB(10, 2, true), testQ, "AZUL", undefined, true)).length, 0);
+assert.equal((await cluster(streetDB(10, 2, true), testQ, "AZUL", "01234000", true)).length, 1);
+assert.equal((await cluster(streetDB(10, 2), testQ, "VERDE", "01234000", true)).length, 0);
+assert.equal((await cluster(streetDB(10, 2), testQ, "", undefined, true)).length, 0);

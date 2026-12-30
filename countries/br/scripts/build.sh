@@ -8,3 +8,4 @@ python scripts/index.py "$@"
 ../../worker/node_modules/.bin/sdb build
 python scripts/streets/build.py
 python scripts/districts/build.py
+python scripts/clusters/build.py

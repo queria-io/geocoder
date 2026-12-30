@@ -6,10 +6,16 @@ import { bucket } from "./local";
 const db = open(bucket);
 import { createHash } from "node:crypto";
 const panel = process.env.RIO_SPLIT ?? "dev";
-if (!["dev", "check", "extra", "lowrise", "refresh", "bairro", "bairro-dev"].includes(panel))
+if (
+  !["dev", "check", "extra", "lowrise", "refresh", "bairro", "bairro-dev", "offset"].includes(panel)
+)
   throw Error("Unknown split");
 const extra =
-  panel === "extra" || panel === "lowrise" || panel === "refresh" || panel.startsWith("bairro");
+  panel === "offset" ||
+  panel === "extra" ||
+  panel === "lowrise" ||
+  panel === "refresh" ||
+  panel.startsWith("bairro");
 const check = process.env.RIO_SPLIT === "check" || extra;
 const split = panel;
 const data = readFileSync(".cache/rio/" + split + ".jsonl", "utf8");
@@ -24,8 +30,8 @@ const expected =
 if (createHash("sha256").update(data).digest("hex") !== expected) throw Error("Split changed");
 const layout = process.env.RIO_LAYOUT ?? "plain";
 if (
-  !["plain", "district", "unit"].includes(layout) ||
-  (!panel.startsWith("bairro") && layout !== "plain")
+  !["plain", "district", "unit", "sn"].includes(layout) ||
+  (!panel.startsWith("bairro") && panel !== "offset" && layout !== "plain")
 )
   throw Error("Invalid layout");
 const input = data
@@ -35,6 +41,11 @@ const input = data
     const r = JSON.parse(s) as Reference & { district?: string };
     if (layout !== "plain") {
       if (!r.district) throw Error("Missing district");
+      if (layout === "sn")
+        r.address = r.address.replace(
+          /, [0-9]+, Rio de Janeiro - RJ$/,
+          ", S/N, Rio de Janeiro - RJ",
+        );
       r.address = r.address.replace(
         /, Rio de Janeiro - RJ$/,
         () => (layout === "unit" ? ", Apto 25" : "") + ", " + r.district + ", Rio de Janeiro - RJ",

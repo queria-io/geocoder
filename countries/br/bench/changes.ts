@@ -9,7 +9,8 @@ import type { Reference } from "./score";
 const split = process.env.RIO_SPLIT ?? "dev";
 const district = split === "bairro";
 // Use a local checkout of the parent and its own SDB, never a remote API.
-const base = ".cache/evidence-base/countries/br";
+const base =
+  split === "offset" ? ".cache/compact-base/countries/br" : ".cache/evidence-base/countries/br";
 const prior = district
   ? { open, forward }
   : ((await import("../" + base + "/src/search.ts")) as typeof import("../src/search"));
@@ -25,7 +26,7 @@ const old = prior.open({
   },
 });
 const current = open(bucket);
-if (!["dev", "refresh", "bairro"].includes(split)) throw Error("Unsupported comparison");
+if (!["dev", "refresh", "bairro", "offset"].includes(split)) throw Error("Unsupported comparison");
 const data = readFileSync(".cache/rio/" + split + ".jsonl");
 const expected =
   split !== "dev"
@@ -39,13 +40,16 @@ const rows: (Reference & { district?: string })[] = data
   .split("\n")
   .map((s) => JSON.parse(s));
 for (const ref of rows.sort((a, b) => a.address.localeCompare(b.address))) {
-  const a = (await prior.forward(district ? current : old, ref.address, true, 5)).results[0];
-  const address = district
-    ? ref.address.replace(
-        /, Rio de Janeiro - RJ$/,
-        () => ", " + ref.district + ", Rio de Janeiro - RJ",
-      )
-    : ref.address;
+  const address =
+    district || split === "offset"
+      ? ref.address.replace(
+          /, Rio de Janeiro - RJ$/,
+          () => ", " + ref.district + ", Rio de Janeiro - RJ",
+        )
+      : ref.address;
+  const a = (
+    await prior.forward(district ? current : old, district ? ref.address : address, true, 5)
+  ).results[0];
   const b = (await forward(current, address, true, 5)).results[0];
   const tag = (p: typeof a | undefined) => {
     if (!p) return "unanswered";
