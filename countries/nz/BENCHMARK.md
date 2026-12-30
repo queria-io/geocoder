@@ -325,3 +325,43 @@ Use the national control as before. For the locality workload, concatenate the f
 |Locality batches|156 / 118|107 / 156 / 156|107|52.2 / 560,895|171,720|
 
 With simulated delay, the locality singles averaged 1.97 observed serial read waves. The places tree grew from 1,250,030 to 1,301,320 bytes. Batch process RSS exceeded 128 MiB. Peak isolate memory, production timings and billing remain unverified.
+
+## Town order and Queenstown Lakes, 2026-12-30 UTC
+
+[Reproduction, filters and attribution](bench/ORDER.md). Same national SDB build, a13632b and 042958d. The matching probes use registered addresses. With the town before the separate locality, first-choice ID matches rose from 1 to 6,616 out of 6,616 sites. Conventional order retained all 6,616. Neither build answered any of the 6,616 invalid-locality variants. These are dependent parsing tests.
+
+|Canterbury development input|N|Answered|Within 100 m|Over 1 km|Median / p95 metres among answers|
+|---|---:|---:|---:|---:|---:|
+|Locality supplied, before|12,212|10,782|10,302|0|13 / 93|
+|Locality supplied, after|12,212|11,562|10,990|1|13 / 100|
+|Repeated street labels, before|826|695|690|0|12 / 28|
+|Repeated street labels, after|826|697|691|0|12 / 29|
+
+All 780 newly answered rows in the first comparison were from Kaikoura. No previous answers changed. Of these, 778 fell inside or on the rating plot and all were within 25 m of it. The point over 1 km from the centroid was inside its plot. This does not prove entrance accuracy. The repeated-label group can overlap the larger sample.
+
+### External property-centre proxy
+
+Queenstown Lakes District Council Building Consents, 45,617 filtered records, 23,643 property identifiers and 20,793 eligible properties. All supplied strings lacked commas, so this check measures regional performance and cannot test the new rule. Both bundles returned identical results. No building use restriction was applied. This is a regional property proxy with uncertain shared lineage, unsuitable for a national independent accuracy claim.
+
+|Run|N|Answers|Number|Correct authority|Median / p95 m|Within 100 m|Over 1 km|Top 3 / 5 within 100 m|
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+|NZ full sample|20,793|17,516|17,246|17,516|11 / 70|16,906|28|16,906 / 16,906|
+|NZ paired|500|425|418|425|10 / 56|413|0|413 / 413|
+|Regional Photon 1.3.0 paired|500|433|426|430|10 / 101|411|5|415 / 415|
+
+The full sample includes 270 interpolations. Counts use all inputs and distance percentiles use answers. Photon used 76,935 regional documents from the 2026-12-27 NZ dump, with no query bias. Its number flag indicates the presence of a house number. Among paired inputs 375 were within 100 m for both systems. The difference of two first hits does not establish superiority. Photon answered eight more inputs. Its first hit was within 100 m on 35 NZ abstentions. For 24 of these a point within 100 m had the same number and a road name matching the start of the remaining normalized text. This diagnostic does not identify the correct site. The sample was closed after scoring.
+
+### Local workerd on swapped inputs
+
+50 singles per mode and ten batches of 25 per build. These are selected register probes. The second request uses a different address. All responses had HTTP 200 and matched Node. CPU is mean Linux process CPU per request. Peak RSS covers the process, including runtime overhead.
+
+|Build and delay per read|First / second ms|p50 / p95 / p99 ms|CPU ms|Mean reads / bytes|Peak KiB|
+|---|---:|---:|---:|---:|---:|
+|Before, 0|152 / 35|18.5 / 37.0 / 151.8|14.6|4.86 / 53,786|127,212|
+|After, 0|305 / 44|18.7 / 43.7 / 304.7|12.6|1.04 / 12,127|115,952|
+|Before, 100 ms|906 / 339|335.0 / 369.7 / 906.5|22.0|4.86 / 53,786|127,144|
+|After, 100 ms|415 / 114|115.2 / 147.6 / 415.0|8.8|1.04 / 12,127|114,964|
+|Before, batch, 0|255 / 128|127.6 / 255.0 / 255.0|157|93.6 / 973,517|207,220|
+|After, batch, 0|246 / 87|87.3 / 260.3 / 260.3|101|25 / 266,368|136,524|
+
+With simulated delay, observed read waves fell from 3.04 to 1.04 per single request. Without delay the first request and p95 were slower. Batch process RSS remained above 128 MiB. Production isolate memory is unverified.

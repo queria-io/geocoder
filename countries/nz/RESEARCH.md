@@ -49,3 +49,9 @@ The [Selwyn RAPID form](https://www.selwyn.govt.nz/property-And-building/propert
 [LINZ guidance on suburbs and localities](https://www.linz.govt.nz/guidance/place-naming/propose-place-name/suburb-and-locality-names) discusses the risk of confusion between similar place names. The [address guide](https://www.linz.govt.nz/sites/default/files/useful_info_for_working_with_addresses.pdf) also distinguishes delivery towns from physical locations. Treat a caller-supplied middle field as evidence with alternatives. A town label may also be a suburb elsewhere.
 
 Nominatim's search geocoder adjusts result quality using name evidence and importance. On the NZ development data, replacing the first candidate with the one on the most populated street, in the largest locality or in the largest town caused additional errors. The population experiment used LINZ estimates where available. No OSM-derived importance data entered the Worker.
+
+### Property centres and field order
+
+The [LINZ description of locality boundaries](https://www.linz.govt.nz/products-services/data/types-linz-data/suburbs-and-localities-data) describes an administrative addressing record. A council street field may already contain the town. Appending a locality and authority can therefore reverse the usual locality and town order. This pattern was observed in Canterbury development data.
+
+[Building Consents, Queenstown Lakes District Council](https://www.arcgis.com/home/item.html?id=63e6088babc544e3bebbbe2c93ad4847), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The council describes points at the centre of the associated property. We filtered, grouped by property, transformed NZTM2000 coordinates to WGS84 and computed aggregate distances. These centres may differ from entrances. The original parcel lineage and address allocation may overlap with government records. Use only as an external proxy, outside the index.

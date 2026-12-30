@@ -59,3 +59,5 @@ Crown copyright (c) - Land Information New Zealand. [NZ Addresses: Roads](https:
 ## Choosing between same-name roads
 
 When available, pass a suburb or locality as its own comma-separated field before the full territorial authority. If both a town and a suburb match, the suburb can identify a more specific candidate. Check `ambiguous` and request multiple candidates with `limit` before accepting a result. A full number and street can still identify multiple places within one authority. With an omitted road type, the Worker requires a unique point and road association to return a road ID.
+
+If the numbered street line already ends in the town name, append the locality and full territorial authority as separate comma-delimited fields. A forward result with `area_variant: "town_before_locality"` matched all three names on one registered point. This form also works in forward batches.
