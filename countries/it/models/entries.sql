@@ -27,18 +27,25 @@ and region<>getvariable('omit') and num is not null and num not in ('0','-1') an
 copy (select region,source,count(*) as indexed,count(distinct code) as municipalities,
 count(distinct (code,road,civic)) as distinct_civics from usable group by all order by region,source)
 to '.cache/indexed.csv' (header);
+-- Use only the alternate order supplied for the same Parma access.
+-- Keep aliases out of physical point counts and the reverse grid.
+create temp table alternate as
+select u.* replace (p.nomevia as street, norm(p.nomevia) as road)
+from usable u join '.cache/parma.parquet' p using(source,id)
+where u.road<>norm(p.nomevia);
+create view road_points as from usable union all from alternate;
 create table streets as
 -- Sum in fixed point before division. Parallel floating sums can move the
 -- selected street access when two observations are nearly equidistant.
 with centers as (
     select code, road, sum(lon::decimal(18,15))/count(*) as cx,
            sum(lat::decimal(18,15))/count(*) as cy
-    from usable group by all
+    from road_points group by all
 )
 select 's:'||code||':'||road as k,
 arg_min(rowdata('street',source,id,lon,lat,street,'',null),
 struct_pack(distance:=((lon-cx)*0.72)^2+(lat-cy)^2,provider:=source,ref:=id)) as v
-from usable join centers using(code,road) group by code,road;
+from road_points join centers using(code,road) group by code,road;
 -- Official names without road geometry keep the ISTAT seat and its provenance.
 insert into streets
 select 's:'||code||':'||norm(classe_toponimo||' '||nome_toponimo),
@@ -90,6 +97,8 @@ union all select 't:'||substr(k,3,7)||substr(k,10,6),v from streets
 -- A final numeric token may belong to the official street name.
 union all select 'a:'||substr(k,3),v from streets where regexp_matches(k,' [0-9]+$')
 union all select k,v from civic
+union all select 'a:'||code||':'||road||' '||replace(norm(civic),' ',''),
+rowdata('address',source,id,lon,lat,street,civic,cap) from alternate
 union all select 'p:'||substr(k,3,3),v from directory where starts_with(k,'c:')
 union all select 'g:'||floor(lon*10)::int||':'||floor(lat*10)::int,
 rowdata('municipality',source,id,lon,lat,'','',null) from labels

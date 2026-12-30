@@ -133,3 +133,18 @@ a range and initial metadata can exceed this setting. The smaller blocks
 reduce warm transfer and typical decoding CPU at the expense of a larger
 cold directory and more range requests on some workloads. Recheck these
 tradeoffs after upgrading SDB or adding a large source.
+
+### Municipal civic projections
+
+The Palermo and Parma Parquet tables retain municipal identifiers and
+source-specific attributes. The shared point projection uses NomeANNCSU
+for Parma. Join NOMEVIA by source and CIVID only after applying all point
+filters. A distinct normalized spelling contributes a street, its prefix
+and a forward civic key. Both spellings link to the same ID. Only primary
+accesses contribute to the reverse grid and point counts.
+
+The municipal coverage export counts eligible observations, groups by
+normalized street and civic for the distinct count and uses ISTAT 2021
+dwellings and buildings as denominators. Apply the Sardinia crosswalk
+before joining on municipality codes. Keep unmatched census or boundary
+rows visible. Missing denominators stay null. Ratios are proxies.

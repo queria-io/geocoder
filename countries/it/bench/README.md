@@ -175,3 +175,29 @@ the development input serialized with sorted keys and prefixed with
 coordinates with ISTAT seat points where available. It keeps the returned
 codes, misses and ranking, including incorrect municipalities. It is a
 diagnostic transformation of saved results, not a separate engine run.
+
+### Palermo and Parma controls
+
+Run from the country directory after downloading the locked sources.
+Preserve the old index and its responses before rebuilding.
+
+```sh
+python scripts/municipal.py
+python bench/municipal.py
+node_modules/.bin/tsx bench/run.ts parma parma_order palermo
+mkdir -p .cache/municipal-before
+cp .cache/it-{parma,parma_order,palermo}.json .cache/municipal-before/
+bash scripts/build.sh
+python bench/municipal_audit.py
+node_modules/.bin/tsx bench/run.ts parma parma_order palermo
+python bench/municipal.py parma parma_order palermo
+for panel in parma parma_order palermo; do
+  python bench/compare.py .cache/{municipal-before/,}it-$panel.json
+done
+```
+
+Each input uses the source street, civic number and optional slash suffix
+followed by city and province. No CAP is supplied. The order panel uses
+only the Parma records with a second spelling differing beyond case.
+It overlaps the primary panel. The audit compares reverse IDs as multisets
+and measures boundary offsets against generalized ISTAT polygons.

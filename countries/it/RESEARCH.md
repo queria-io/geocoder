@@ -156,3 +156,25 @@ counting records republished by member municipalities.
 
 Neither release establishes independent ground truth. In particular the
 Cesena and union releases cannot serve as independent checks for each other.
+
+### Municipal registers in Palermo and Parma
+
+[Palermo's open data portal](https://opendata.comune.palermo.it/opendata-dataset.php?dataset=1782)
+publishes the municipal contribution to ANNCSU as an annual CC BY 4.0
+distribution. The April 2026 register uses method 3 throughout.
+The [ISTAT technical specification, section on access coordinates](https://www.istat.it/wp-content/uploads/2022/05/Specifiche-tecniche-anccsu-2024.pdf)
+defines this as indirect derivation from a territorial database with an
+estimated accuracy under 5 m. That class is a publisher designation.
+The actual error has not been measured here. Coordinates follow the
+national ETRF2000 frame. RDN2008 to WGS84 operation (1) leaves decimal
+longitude and latitude numerically unchanged at this precision.
+
+[Parma's December 2025 point layer](https://opendata.comune.parma.it/dataset/livello-cartografico-dei-numeri-civici-di-parma-2025)
+is available in UTMRER and RDN2008. The city documents transformation of
+the latter with the regional NTv2 grid. Read the RDN2008 UTM zone 32N
+shapefile as EPSG:7791. Its NOMEVIA and NomeANNCSU fields encode two
+orders of personal names in street labels. These explicit alternatives
+avoid speculating about where a surname begins or ends.
+
+Both sources are index inputs. Their addresses and positions are useful
+for retrieval tests only. Keep both out of independent evaluation.

@@ -6,6 +6,8 @@ cache = Path(".cache")
 cache.mkdir(exist_ok=True)
 lombardy = json.loads(Path("lombardy.json").read_text())
 sources = {
+    "parma.zip":"https://opendata.comune.parma.it/sites/default/files/Numeri_civici_PARMA_2025_RDN2008%20%28SHP%29.zip",
+    "palermo.csv":"https://opendata.comune.palermo.it/ws.php?id=2850&fmt=csv",
     "uvs.csv":"https://servizisit.unionevallesavio.it/geoserverckan/Unione_Valle_Savio/OD_OD_UVS_CIVICI_VG_SDO_preview/wfs?service=WFS&version=1.3.0&request=GetFeature&typename=Unione_Valle_Savio_public:OD_OD_UVS_CIVICI_VG_SDO_preview&outputformat=shape-zip",
     "faentina.csv":"https://apps.romagnafaentina.it/geoserver-next/Unione_Romagna_Faentina_public/ACI_Numeri_civici_preview/wfs?service=WFS&version=1.3.0&request=GetFeature&typename=Unione_Romagna_Faentina_public:ACI_Numeri_civici_preview&outputformat=shape-zip",
 

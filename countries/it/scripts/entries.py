@@ -65,6 +65,7 @@ if former:
     print("Retired ASCOT codes, reassigned / total",len(updates),len(former))
 db.execute("set variable omit=?", [int(os.getenv('OMIT','0'))])
 db.execute(Path('models/entries.sql').read_text())
+db.execute(Path('models/municipal_coverage.sql').read_text())
 with open('.cache/indexed.csv') as f:
     regions=sorted({int(r['region']) for r in csv.DictReader(f)})
 Path('src/regions.generated.ts').write_text('export const civicRegions = new Set('+str(regions)+');\n')

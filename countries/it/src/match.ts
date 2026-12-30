@@ -82,6 +82,16 @@ const sources: Record<string, string[]> = {
     "2017",
     "Regione Siciliana, CC BY 4.0, extracted civic point",
   ],
+  palermo: [
+    "Indirizzario e stradario, numeri civici georeferenziati",
+    "2026-04-14",
+    "Comune di Palermo, CC BY 4.0, extracted municipal access, method 3",
+  ],
+  parma: [
+    "Livello cartografico dei numeri civici di Parma",
+    "2025-12",
+    "Comune di Parma, CC BY 4.0, transformed civic point",
+  ],
   istat: [
     "ISTAT Confini",
     "2026-01-01",
