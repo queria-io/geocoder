@@ -106,3 +106,31 @@ Select canonical development inputs with a parsed positive integer and no suffix
 |Over 1 km of all inputs|210|180|
 
 Of 4,314 first-result estimates, 4,253 were within 100 m and two exceeded 1 km. At 100 m, 1,344 changed from failure to success and 14 from success to failure. One new error exceeded 1 km. First results on all 25,287 unmasked development inputs were unchanged. When all points from 50 regions were missing, all 500 inputs still went unanswered.
+
+## Area outage experiment, 2026-12-30 UTC
+
+Run the national build, keep its INE index in place and run `REGIONS=48,52 node_modules/.bin/sdb build` for the separate two-region pilot. Use the existing development inputs from the protocol above, then run:
+
+    python bench/scenarios.py
+    node_modules/.bin/tsx bench/run.ts omitted
+    node_modules/.bin/tsx bench/run.ts sections
+    python bench/score.py .cache/omitted.json .cache/omitted-output.json
+    python bench/score.py .cache/sections.json .cache/sections-output.json
+
+The first panel uses ten canonical development queries per omitted province equivalent. The second simulates complete loss of the primary data by returning no rows for any primary key, including alias and postal keys. It uses all canonical development rows across 52 province equivalents. These panels overlap. Neither tests independent residential accuracy. Source coordinates enter scoring only. The previously frozen check panel was not reused.
+
+|Panel|Inputs|Answers|Correct municipality|Within 100 m|Within 250 m|Over 1 km|Median among answers|
+|---|---:|---:|---:|---:|---:|---:|---:|
+|50 regions omitted|500|64|64|24|54|1|128.78 m|
+|All primary keys unavailable|8,429|1,169|1,169|319|855|2|153.04 m|
+
+All answers were section estimates. None confirmed a number. The original system answered zero in both scenarios. Without the envelope screen and before adding local road class aliases, the first panel had 183 answers with 86 beyond 1 km. The larger panel had 2,811 answers with 1,319 beyond 1 km. Even after screening, 30 of the 1,169 reference points fell outside the assigned polygons, including both errors over 1 km. A small section does not guarantee an accurate assignment. First results on the 25,287 ordinary development inputs were unchanged.
+
+SHA-256 of the two input arrays, respectively:
+
+- 2d7c64b889079f11f625505bdad9d1f09ca3b5cb33c46a2cca7686350f3cb56d
+- daf2677acf45e6179ab959f2c7311e24f8b7af6452a8f2ae307ebb6b26f5a8ec
+
+For local worker timing run `OMITTED=1 PROFILE=.cache/omitted.json SINGLES=50 node bench/local.mjs es 100` and repeat with 0 for no artificial delay. Omit OMITTED and use .cache/dev.json for routine national traffic. The pilot has a much smaller primary index.
+
+On 50 warm local workerd outage queries, parallel lookups reduced mean read waves from 3.84 to 2.00. Both versions averaged 3.84 reads and 78,878 bytes. With 100 ms of delay per read, p50/p95 changed from 441/530 ms to 241/358 ms. Without added delay p50/p95 changed from 36/53 ms to 28/78 ms. Parallelism increased the no-delay tail and did not improve mean CPU (21.0 to 22.2 ms). These measurements are local and use a reduced primary index. The separate INE index adds 28,125,827 bytes, bringing total index storage to 552,260,199 bytes.

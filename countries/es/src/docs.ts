@@ -24,12 +24,27 @@ const result = {
     municipality_corrected: { type: "boolean" },
     match_level: { enum: ["street", "number", "kilometre"] },
     coordinates_level: {
-      enum: ["street_sample", "portal", "kilometre", "interpolation"],
+      enum: [
+        "street_sample",
+        "portal",
+        "kilometre",
+        "interpolation",
+        "census_section",
+      ],
+    },
+    section_radius_m: {
+      type: "integer",
+      description:
+        "Projected distance to the farthest section envelope corner, rounded up in metres. Not a guaranteed error bound.",
     },
     distance: { type: "number", description: "Reverse distance in metres" },
     codes: {
       type: "object",
-      properties: { cod_postal: { type: ["string", "null"] }, ine_mun: text },
+      properties: {
+        cod_postal: { type: ["string", "null"] },
+        ine_mun: text,
+        cusec: text,
+      },
     },
     source: {
       type: "object",
@@ -37,6 +52,9 @@ const result = {
         dataset: text,
         version: text,
         attribution: text,
+        cusec: text,
+        tram_row: { type: "integer", minimum: 1 },
+        vias_row: { type: "integer", minimum: 1 },
         id_porpk: {
           ...text,
           description: "Record ID or lower endpoint ID for interpolation",

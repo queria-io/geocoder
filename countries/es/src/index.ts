@@ -104,7 +104,7 @@ import { spec } from "./docs";
 app.get("/openapi.json", (c) => c.json(spec));
 app.get("/docs", (c) =>
   c.text(
-    "Spain address search. See /openapi.json for parameters and response fields. Use GET /v1/forward?address= with a postcode or comma-separated municipality. POST /v1/forward/batch accepts up to 25 addresses to bound memory. Reverse searches within 150 metres. Show source.attribution with published results. Obra derivada de CartoCiudad 2026 CC-BY 4.0 scne.es. https://creativecommons.org/licenses/by/4.0/",
+    "Spain address search. See /openapi.json for parameters and response fields. Use GET /v1/forward?address= with a postcode or comma-separated municipality. POST /v1/forward/batch accepts up to 25 addresses to bound memory. Reverse searches within 150 metres. Show source.attribution with published results. Obra derivada de CartoCiudad 2026 CC-BY 4.0 scne.es. Census sections are approximate. Elaboración propia con datos extraídos del sitio web del INE: www.ine.es (2026-01-01). https://creativecommons.org/licenses/by/4.0/",
   ),
 );
 for (const path of ["/v1/forward", batch, "/v1/autocomplete", "/v1/reverse"])

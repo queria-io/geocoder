@@ -4,7 +4,7 @@ Experimental Spanish address search using static files. [Sources](RESEARCH.md) �
 
 ## Build locally
 
-Use a Linux shell with Node 24, npm, curl, Python 3.12 and at least 12 GiB free. Run from countries/es in a clean checkout with a fresh Python virtual environment. All generated data stay in .cache and .sdb.
+Use a Linux shell with Node 24, npm, curl, Python 3.12, system GDAL with GEOS and Python bindings (Debian python3-gdal for `/usr/bin/python3`) and at least 12 GiB free. Run from countries/es in a clean checkout with a fresh Python virtual environment. All generated data stay in .cache and .sdb.
 
 ```sh
 python -m pip install -r requirements.txt
@@ -17,7 +17,7 @@ python bench/testscore.py
 node bench/local.mjs es 0
 ```
 
-The build downloads the pinned single-source CartoCiudad CSV export, verifies SHA-256, partitions it into Parquet with DuckDB, checks coverage and creates two SDB directories. No external geocoder or database server is used at runtime. The table can be read independently of SDB. Use read_parquet on the SHA-256 directory's province=*/*.parquet files. Keep INE and postal codes as strings. The prefix partition is an implementation detail, including 53 for shared areas. Use the original provincia when grouping by province. Source columns include id_porpk, fuente_datos, fecha_modificacion and archive_sha256.
+The build downloads the pinned single-source CartoCiudad CSV export, verifies SHA-256, partitions it into Parquet with DuckDB, checks coverage and creates forward and reverse SDB directories, then builds the separate INE index below. No external geocoder or database server is used at runtime. The table can be read independently of SDB. Use read_parquet on the SHA-256 directory's province=*/*.parquet files. Keep INE and postal codes as strings. The prefix partition is an implementation detail, including 53 for shared areas. Use the original provincia when grouping by province. Source columns include id_porpk, fuente_datos, fecha_modificacion and archive_sha256.
 
 Interruption before extraction finishes requires repeating the single archive pass. Later runs resume by partition. Keep one archive version per workspace. To check upstream metadata run `python scripts/check_update.py`. Before changing versions, review the source definition and terms, pin the archive URL, digest, member length, expected counts and source label, then rebuild in a **fresh** cache. Verify the source counts and SDB receipts, inspect per-province deltas, rerun replay and local smoke tests. Never mix manifests from different builds.
 
@@ -36,8 +36,16 @@ The contract is available at /openapi.json. Use a postcode or comma-separated mu
 
 ## Storage and attribution
 
-Bundle src/index.ts for workerd with the dependencies in this directory available to the shared Worker imports. Bind INDEX at the root of .cache/index (data/ and reverse/data/). Use a fresh immutable root and isolate for each revision. A public installation needs the shared KEYS service and an approved dataset version. No deployment is included. Optional scripts/stage.py requires boto3 and the R2 environment variables. It stages only the source Parquet in the Spain work prefix after a small read/write/delete probe.
+Bundle src/index.ts for workerd with the dependencies in this directory available to the shared Worker imports. Bind INDEX at the root of .cache/index (data/, reverse/data/ and ine/data/). Use a fresh immutable root and isolate for each revision. A public installation needs the shared KEYS service and an approved dataset version. No deployment is included. Optional scripts/stage.py requires boto3 and the R2 environment variables. It stages only the source Parquet in the Spain work prefix after a small read/write/delete probe.
 
 **Obra derivada de CartoCiudad 2026 CC-BY 4.0 [scne.es](https://www.scne.es/)**. [Licence](https://creativecommons.org/licenses/by/4.0/) · [IGN terms](https://www.ign.es/resources/licencia/Condiciones_licenciaUso_IGN.pdf). The provincial files were combined and exported to CSV via OpenAddresses. This project converts them to Parquet, rounds coordinates to microdegrees for search, normalizes names and ranks results. Retain the credit visibly with redistributed results, link the licence and indicate further modifications.
 
 For an unverified portal number, forward and batch can return `match_level=street` with `coordinates_level=interpolation`. This is the midpoint of two nearby same-parity portals. The number may not exist. The source object lists both original record IDs in `endpoint_ids` in ascending number order. In this case `id_porpk` identifies the lower endpoint. Require `coordinates_level=portal` and `match_level=number` for a confirmed portal match.
+
+## Census fallback
+
+When the primary lookup has no street, forward and batch may return `match_level=street` and `coordinates_level=census_section`. Require both a municipality and a postcode for this fallback. The location is inside a census section. It can be far from the address. The `section_radius_m` field describes the projected envelope and cannot guarantee a particular error. The response includes one-based TRAM and VIAS file record numbers and the section code (CUSEC). Use `include=codes` for administrative codes.
+
+The full build requires three separate SDB roots. Replace them together. To rebuild the INE portion alone, run `python scripts/ine.py` and `INE=1 node_modules/.bin/sdb build`. Use the January street snapshot to align with the annual section boundaries. Before upgrading both inputs, verify the record layout, projection, redistribution terms, archive hashes and audit counts. Rebuild from an empty cache after a revision change. The pinned files are national archives. The three Parquet files in .cache/ine (vias, tram, sections) are reusable outside the geocoder. The entries file contains search keys only.
+
+Elaboración propia con datos extraídos del sitio web del INE: [www.ine.es](https://www.ine.es) (2026-01-01). [INE reuse notice](https://www.ine.es/dyngs/AYU/index.htm?cid=125) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). We selected fields, joined street segments to sections and computed interior points. Retain the source, date and change notice. No endorsement by INE is implied.

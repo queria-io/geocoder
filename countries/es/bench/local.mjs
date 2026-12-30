@@ -65,7 +65,9 @@ const mf = new Miniflare(
               );
             } else {
               const file = join(
-                root,
+                !jp && process.env.OMITTED && !path.startsWith("/ine/")
+                  ? ".cache/pilot"
+                  : root,
                 jp ? path.replace(/^.*\/builds\/[^/]+\//, "") : path,
               );
               let size;

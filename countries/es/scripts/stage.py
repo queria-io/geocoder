@@ -23,13 +23,15 @@ try:
 finally:
     s3.delete_object(Bucket=bucket, Key=key)
 root = next(Path(".cache").glob("*/READY")).parent
-for path in sorted(root.glob("province=*/*.parquet")):
+
+
+def upload(path: Path, prefix: str):
     with path.open("rb") as f:
         sha = hashlib.file_digest(f, "sha256").hexdigest()
-    key = f"es/parquet/{root.name}/{path.parent.name}/{sha}.parquet"
+    key = f"es/parquet/{prefix}/{sha}.parquet"
     mark = path.with_suffix(".uploaded")
     if mark.exists() and mark.read_text() == key:
-        continue
+        return
     with path.open("rb") as f:
         s3.put_object(Bucket=bucket, Key=key, Body=f, Metadata={"sha256": sha})
     digest = hashlib.sha256()
@@ -39,3 +41,9 @@ for path in sorted(root.glob("province=*/*.parquet")):
         raise IOError("R2 readback mismatch")
     mark.write_text(key)
     print(path.parent.name, sha)
+
+
+for path in sorted(root.glob("province=*/*.parquet")):
+    upload(path, f"{root.name}/{path.parent.name}")
+for name in ("vias", "tram", "sections"):
+    upload(Path(".cache/ine") / (name + ".parquet"), f"ine/2026-01-01/{name}")

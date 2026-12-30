@@ -3,12 +3,22 @@ import { forward, reader, parse, type Read } from "../src/match";
 const panel = process.argv[2] ?? "dev";
 const pilot = process.env.REGIONS?.split(",");
 const root = pilot || panel === "omitted" ? "pilot" : "index";
+const sectionsOnly = panel === "sections";
+if (sectionsOnly) {
+  const dev = JSON.parse(readFileSync(".cache/dev.json", "utf8"));
+  writeFileSync(
+    ".cache/sections.json",
+    JSON.stringify(dev.filter((x: any) => x.form === "canonical")),
+  );
+}
 const files = new Map<string, Buffer>();
-const read = reader({
+const lookup = reader({
   async get(path, opt) {
     let file = files.get(path);
     if (!file) {
-      file = readFileSync(".cache/" + root + "/" + path);
+      file = readFileSync(
+        ".cache/" + (path.startsWith("ine/") ? "index" : root) + "/" + path,
+      );
       files.set(path, file);
     }
     const r = opt?.range;
@@ -20,6 +30,11 @@ const read = reader({
     };
   },
 });
+// Treat every address-point lookup as empty in the national section-only panel.
+const read: Read = (keys) =>
+  sectionsOnly && !keys[0]?.startsWith("i:")
+    ? Promise.resolve([])
+    : lookup(keys);
 // Hide every occurrence of the requested number in every candidate street.
 const gaps = panel === "gaps";
 if (gaps && pilot) throw Error("Use the national index for gaps");

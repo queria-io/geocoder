@@ -1,6 +1,7 @@
 import { createClient } from "static-db-builder/client";
 import { search } from "./sdb.generated";
 import { search as gridSearch } from "./reverse.generated";
+import { search as ineSearch } from "./ine.generated";
 export type Bucket = {
   get(
     path: string,
@@ -10,14 +11,15 @@ export type Bucket = {
 const pools = [
   new WeakMap<Bucket, Map<string, unknown>>(),
   new WeakMap<Bucket, Map<string, unknown>>(),
+  new WeakMap<Bucket, Map<string, unknown>>(),
 ];
-export function reader(bucket: Bucket, grid = false) {
-  const caches = pools[grid ? 1 : 0],
-    prefix = grid ? "reverse/" : "";
+function clientReader(bucket: Bucket, grid = false, ine = false) {
+  const caches = pools[ine ? 2 : grid ? 1 : 0],
+    prefix = ine ? "ine/" : grid ? "reverse/" : "";
   const memory = caches.get(bucket) ?? new Map();
   caches.set(bucket, memory);
   const start = () =>
-    createClient(grid ? gridSearch : search, {
+    createClient(ine ? ineSearch : grid ? gridSearch : search, {
       memory,
       files: async (p) => (await bucket.get(prefix + p))?.arrayBuffer() ?? null,
       range: async (p, offset, length) => {
@@ -38,7 +40,15 @@ export function reader(bucket: Bucket, grid = false) {
         ).map(({ k, v }) => ({ k, value: JSON.parse(v) }))
       : [];
 }
-export type Read = ReturnType<typeof reader>;
+export type Read = ReturnType<typeof clientReader>;
+export function reader(bucket: Bucket, grid = false): Read {
+  const primary = clientReader(bucket, grid);
+  let ine: Read | undefined;
+  return (keys) =>
+    keys[0]?.startsWith("i:")
+      ? (ine ??= clientReader(bucket, false, true))(keys)
+      : primary(keys);
+}
 export function norm(s: string) {
   return s
     .toLowerCase()
@@ -179,6 +189,76 @@ function midpoint(points: Point[], num: string) {
   if (distanceM(a[2] / 1e6, a[3] / 1e6, b[2] / 1e6, b[3] / 1e6) > 200) return;
   return { a, b };
 }
+// INE uses short road classes and local-language labels in the same column.
+const sectionTypes: Record<string, string> = {
+  ...types,
+  kalea: "calle",
+  kale: "calle",
+  carrer: "calle",
+  carre: "calle",
+  avinguda: "avenida",
+  etorbidea: "avenida",
+  avgda: "avenida",
+  placa: "plaza",
+  urb: "urbanizacion",
+  trva: "travesia",
+  cmno: "camino",
+  psaje: "pasaje pasadizo",
+};
+const roadClass = (s: string) => sectionTypes[s] ?? s;
+
+// A section assignment is evidence of a range, never of a portal.
+async function sectionFallback(read: Read, q: Query, codes: boolean) {
+  const none = { results: [], ambiguous: false };
+  if (!q.zip || !q.city || q.pk || !/^[1-9]\d{0,3}$/.test(q.num)) return none;
+  const n = Number(q.num);
+  const rows = await read(q.names.map((name) => "i:" + q.zip + ":" + name));
+  const candidates = rows.filter(
+    ({ value: r }) =>
+      (n % 2 === 1 ? 1 : 2) === r[4] &&
+      n >= r[5] &&
+      n <= r[6] &&
+      norm(r[0]) === q.city &&
+      roadClass(norm(r[2] ?? "")) === roadClass(q.kind),
+  );
+  if (!candidates.length) return none;
+  if (candidates.length !== 1) return { ...none, ambiguous: true };
+  const [city, section, kind, street, , , , lat, lon, radius, tram, vias] =
+    candidates[0].value;
+  if (radius > 1000) return none;
+  return {
+    ambiguous: false,
+    results: [
+      {
+        matched_address: kind + " " + street + ", " + city,
+        latitude: lat / 1e6,
+        longitude: lon / 1e6,
+        match_level: "street",
+        coordinates_level: "census_section",
+        municipality_corrected: false,
+        section_radius_m: radius,
+        source: {
+          dataset: "queria/es_ine",
+          version: "2026-01-01",
+          attribution:
+            "Elaboración propia con datos extraídos del sitio web del INE: www.ine.es (2026-01-01), CC BY 4.0",
+          cusec: section,
+          tram_row: tram,
+          vias_row: vias,
+        },
+        ...(codes
+          ? {
+              codes: {
+                ine_mun: section.slice(0, 5),
+                cod_postal: q.zip,
+                cusec: section,
+              },
+            }
+          : {}),
+      },
+    ],
+  };
+}
 export async function forward(
   read: Read,
   input: string,
@@ -206,21 +286,24 @@ export async function forward(
   const lookup = (cs: string[]) =>
     read(cs.flatMap((c) => names.map((n) => "s:" + c + ":" + n)).slice(0, 96));
   let hits = await lookup(places);
-  if (!hits.length && q.city) {
-    const alternatives = (await read(["m:" + q.city])).flatMap(
-      (x) => x.value as string[],
-    );
-    hits = await lookup(alternatives);
-  }
   let repaired = false;
-  if (!hits.length && q.city && q.zip && q.num && !suggest) {
-    const close = (await cities(read, { ...q, city: "" })).filter((x) =>
-      similarTown(q.city, x),
-    );
-    if (close.length === 1) {
-      hits = await lookup(close);
-      repaired = true;
+  if (!hits.length && q.city) {
+    // These lookups only depend on the original query. Preserve precedence.
+    const repair = q.zip && q.num && !suggest;
+    const [aliases, towns, section] = await Promise.all([
+      read(["m:" + q.city]),
+      repair ? cities(read, { ...q, city: "" }) : [],
+      repair ? sectionFallback(read, q, codes) : undefined,
+    ]);
+    hits = await lookup(aliases.flatMap((x) => x.value as string[]));
+    if (!hits.length && repair) {
+      const close = towns.filter((x) => similarTown(q.city, x));
+      if (close.length === 1) {
+        hits = await lookup(close);
+        repaired = true;
+      }
     }
+    if (!hits.length && section) return section;
   }
   const ranked: {
     score: number;

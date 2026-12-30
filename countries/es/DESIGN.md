@@ -24,4 +24,12 @@ Use a 12 KiB SDB target for forward and 64 KiB for the separate reverse client. 
 
 For a missing positive integer n, use the midpoint of n−2 and n+2 only when both are unique in the filtered street group, have distinct IDs and share a known postcode. Limit the span to 200 m to keep the estimate within 100 m of each endpoint. This bounds the distance to the evidence, not the error to an unknown target. It assumes locally sequential odd or even numbering. Disconnected settlements, bends, irregular numbering and parcel centroids can break this assumption. No extrapolation, road geometry, suffix inference, suggestions or kilometre markers are involved.
 
-Keep the street label and the original tie order. The estimate requires two linear scans over already fetched points and no index changes or additional reads. A completely absent street still has no fallback.
+Keep the street label and the original tie order. The estimate requires two linear scans over already fetched points and no index changes or additional reads. When the primary street is absent the separate section lookup below may apply.
+
+## Census section lookup
+
+The INE street directory assigns ranges to sections. Each join uses the municipality code and street code for VIAS, and municipality, district and section for CUSEC. The January 2026 inputs yield 1,323,317 eligible rows and 689,309 SDB keys. The exact key combines the postcode and street name after removing only recognized trailing particles in parentheses. Postal and municipality codes stay strings. A returned candidate must match the normalized municipality, road class, side parity and inclusive range. Skip suffixes, pseudo-streets, unnumbered ranges and kilometre posts. Multiple qualifying rows cause abstention with an ambiguity flag.
+
+GDAL selects a point on the surface and checks containment before projection to WGS84. The distance to the farthest envelope corner in EPSG:25830 must be at most 1,000 m. This screens out broad sections at the evaluation threshold. Actual error can exceed it if sources disagree or section assignments change. No road alignment or individual building location is inferred.
+
+The extra SDB is 28,125,827 bytes and opens lazily. Direct street hits skip it. A miss can trigger alias, postcode and section reads together. Primary aliases and spelling repairs retain precedence. A conflicting primary street suppresses a section answer. Avoid mixing these results with confirmed portal counts.

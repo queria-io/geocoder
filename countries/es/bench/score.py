@@ -37,6 +37,7 @@ def score(pairs):
         wrong_region=count(lambda a, b: b["codes"]["ine_mun"][:2] != a["ine_mun"][:2]),
         number=count(lambda a, b: b["match_level"] == "number"),
         point=count(lambda a, b: b["coordinates_level"] == "portal"),
+        census_section=count(lambda a, b: b["coordinates_level"] == "census_section"),
         interpolation=count(lambda a, b: b["coordinates_level"] == "interpolation"),
         median=statistics.median(ds) if ds else None,
         **{

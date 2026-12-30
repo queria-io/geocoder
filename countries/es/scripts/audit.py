@@ -32,7 +32,20 @@ for name, glob in [
             raise ValueError("Reverse rows omitted")
     receipt[name] = n
     print(name, n, flush=True)
-for path in [root / "index/data", root / "index/reverse/data"]:
+for table, expected in {"vias": 906194, "tram": 1527547, "sections": 36669}.items():
+    stats = db.sql(
+        f"select count(*),count(distinct row_id),count(distinct archive_sha256) from '.cache/ine/{table}.parquet'"
+    ).fetchall()
+    if stats != [(expected, expected, 1)]:
+        raise ValueError("Review INE source keys")
+    receipt["ine_" + table] = expected
+n, keys = db.sql(
+    "select count(*),count(distinct k) from '.cache/ine/entries.parquet'"
+).fetchall()[0]
+if (n, keys) != (1323317, 689309):
+    raise ValueError("Review eligible section ranges")
+receipt["ine_entries"] = n
+for path in [root / "index/data", root / "index/reverse/data", root / "index/ine/data"]:
     manifest = json.loads((path / "manifest.json").read_text())
     receipt[str(path)] = {
         k: manifest[k] for k in ["sourceVersion", "revision", "bytes", "files"]

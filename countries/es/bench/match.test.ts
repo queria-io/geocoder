@@ -96,6 +96,7 @@ test("a single same-parity gap is an estimate with two sources", async () => {
   ).results[0];
   assert.equal(r.match_level, "street");
   assert.equal(r.coordinates_level, "interpolation");
+  assert.ok("endpoint_ids" in r.source);
   assert.deepEqual(r.source.endpoint_ids, ["9", "1"]);
   assert.equal(r.latitude, 40.0001);
   assert.equal(r.longitude, -3.0001);
@@ -108,6 +109,7 @@ test("estimates cannot change ties or override direct evidence", async () => {
   const input = "Calle Prueba 4, Ejemplo";
   const r = await forward(streets([high, low], [other]), input, false, 2);
   assert.equal(r.ambiguous, true);
+  assert.ok("id_porpk" in r.results[0].source);
   assert.equal(r.results[0].source.id_porpk, "3");
   assert.equal(r.results[1].coordinates_level, "interpolation");
   assert.equal(
@@ -142,6 +144,60 @@ test("reject unsafe brackets, suffixes and extrapolation", async () => {
         )
       ).results[0].coordinates_level,
       "street_sample",
+    );
+  }
+});
+
+const section = [
+  "Ejemplo",
+  "0000001001",
+  "C",
+  "Prueba",
+  1,
+  1,
+  9,
+  40000000,
+  -3000000,
+  650,
+  42,
+  17,
+];
+const sections =
+  (...rows: (string | number)[][]): Read =>
+  async (keys) =>
+    keys.includes("i:00000:prueba")
+      ? rows.map((value) => ({ k: "i:00000:prueba", value }))
+      : [];
+test("a census range proves neither a portal nor an exact position", async () => {
+  const q = "Calle Prueba 3, 00000 Ejemplo";
+  const r = (await forward(sections(section), q, true, 1)).results[0];
+  assert.equal(r.coordinates_level, "census_section");
+  assert.equal(r.match_level, "street");
+  assert.ok("tram_row" in r.source && r.source.tram_row === 42);
+  assert.equal(r.codes?.ine_mun, "00000");
+  assert.equal(
+    (await forward(sections(section, section), q, true, 1)).ambiguous,
+    true,
+  );
+  assert.equal(
+    (await forward(sections(section, section), q, true, 1)).results.length,
+    0,
+  );
+  const wide = section.slice();
+  wide[9] = 1001;
+  assert.equal((await forward(sections(wide), q, true, 1)).results.length, 0);
+  for (const input of [
+    q.replace("3", "4"),
+    q.replace("3", "11"),
+    q.replace("3", "3A"),
+    q.replace("Ejemplo", "Otro"),
+    q.replace("Calle", "Plaza"),
+    q.replace("00000 ", ""),
+    q.replace(" Ejemplo", ""),
+  ]) {
+    assert.equal(
+      (await forward(sections(section), input, false, 1)).results.length,
+      0,
     );
   }
 });
