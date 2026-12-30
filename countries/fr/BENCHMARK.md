@@ -560,3 +560,22 @@ Check first-choice hits within 100 m, retaining missing results in
 the denominator. Keep the four-department overseas regression separate
 from this airborne test. A tie on a small sample with no misses gives
 little information about harder cases.
+
+### Concentrated postal retry workload
+
+For a separate stress profile, take the four-department development set
+in its original order. Select cases that changed from municipality to
+address between revisions 3c4d0af and 15a889a. Store the 26 inputs in a
+private JSON array in the same format as the development set. This
+deliberately concentrates difficult queries in one region. It measures
+repeated directory access, not nationwide traffic or accuracy.
+
+Run `PROFILE=.cache/w/stress.json SINGLES=26 node bench/local.mjs fr 0`
+in a new process for each trial. Repeat with a 100 ms delay. The first
+call is reported separately. The measured batch reuses the first 25
+inputs after the individual calls. Compare complete candidate arrays
+before and after caching, including ordering and evidence fields.
+
+Run `node_modules/.bin/tsx --test bench/reader.test.ts` with the local
+national SDB snapshot to check concurrent reads, bucket isolation,
+partial cache hits and recovery from a failed read.

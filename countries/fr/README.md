@@ -90,3 +90,11 @@ For postal prefixes 971–974 the relaxed alternate-code search can check
 up to eight other codes in that prefix. Elsewhere it checks up to three.
 It considers all returned house matches before applying the response
 limit, so a limit of one cannot conceal competing matches in this step.
+
+For a fixed SDB snapshot, a reader retains up to 32 postal directories
+with a combined limit of 4,096 rows, plus at most 128 municipality
+postcode lists of at most 32 codes each. The limits apply per bucket
+binding in each isolate. Completed directory rows can be reused across
+requests. Pending lookups stay within one reader instance. This cache
+holds public directory entries and their normalized labels. Do not
+replace a snapshot under a live binding.

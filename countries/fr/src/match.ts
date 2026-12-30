@@ -10,6 +10,14 @@ export type Bucket = {
 const directories = new WeakMap<Bucket, Map<string, unknown>>();
 const caches = new WeakMap<Bucket, Map<string, unknown>>();
 const localityCache = new WeakMap<Bucket, Map<string, unknown>>();
+// Only completed postal directories are shared across requests. Keep
+// in-flight reads local to one reader (e.g. one batch) in workerd.
+type PostalRow = { key: string; value: string[] };
+const cityCodes = new WeakMap<
+  Bucket,
+  Map<string, { key: string; value: string }[]>
+>();
+const postalRows = new WeakMap<Bucket, Map<string, PostalRow[]>>();
 export function reader(bucket: Bucket, prefix: "" | "aux/" | "places/" = "") {
   const pool =
     prefix === "places/" ? localityCache : prefix ? directories : caches;
@@ -28,7 +36,7 @@ export function reader(bucket: Bucket, prefix: "" | "aux/" | "places/" = "") {
       },
     });
   let client: ReturnType<typeof init> | undefined;
-  return async (keys: string[]) =>
+  const load = async (keys: string[]) =>
     keys.length
       ? (
           await (
@@ -36,6 +44,63 @@ export function reader(bucket: Bucket, prefix: "" | "aux/" | "places/" = "") {
           ).entries.lookup.many([...new Set(keys)])
         ).map(({ k, v }) => ({ key: k, value: JSON.parse(v) }))
       : [];
+  if (!prefix) {
+    const towns =
+      cityCodes.get(bucket) ??
+      new Map<string, { key: string; value: string }[]>();
+    cityCodes.set(bucket, towns);
+    return async (keys: string[]) => {
+      if (keys.length !== 1 || !keys[0].startsWith("c/")) return load(keys);
+      const key = keys[0];
+      const saved = towns.get(key);
+      if (saved) return saved;
+      const rows = await load(keys);
+      if (rows.length && rows.length <= 32) {
+        towns.set(key, rows);
+        if (towns.size > 128) towns.delete(towns.keys().next().value!);
+      }
+      return rows;
+    };
+  }
+  if (prefix !== "aux/") return load;
+  const cache = postalRows.get(bucket) ?? new Map<string, PostalRow[]>();
+  postalRows.set(bucket, cache);
+  const pending = new Map<string, Promise<PostalRow[]>>();
+  return async (keys: string[]) => {
+    if (!keys.length || !keys.every((k) => /^p\/\d{5}$/.test(k)))
+      return load(keys);
+    const unique = [...new Set(keys)];
+    const missing = unique.filter((k) => !cache.has(k));
+    const found = unique.flatMap((k) => cache.get(k) ?? []);
+    if (!missing.length) return found;
+    const id = missing.join(",");
+    let active = pending.get(id);
+    if (!active) {
+      active = load(missing)
+        .then((rows) => {
+          const groups = new Map<string, PostalRow[]>();
+          for (const row of rows) {
+            if (!groups.has(row.key)) groups.set(row.key, []);
+            groups.get(row.key)!.push(row);
+          }
+          for (const [k, items] of groups) {
+            if (items.length > 4096) continue;
+            cache.set(k, items);
+            let size = 0;
+            for (const v of cache.values()) size += v.length;
+            while (size > 4096 || cache.size > 32) {
+              const first = cache.keys().next().value!;
+              size -= cache.get(first)!.length;
+              cache.delete(first);
+            }
+          }
+          return rows;
+        })
+        .finally(() => pending.delete(id));
+      pending.set(id, active);
+    }
+    return found.concat(await active);
+  };
 }
 export type Read = ReturnType<typeof reader>;
 export function norm(s: string) {
@@ -412,6 +477,7 @@ export async function forward(
       if (sameCity(town, q.city)) names.set(code, norm(town));
   let otherZips: string[] = [];
   let retryCap = 3;
+  let extraRows: Awaited<ReturnType<Read>> | undefined;
   if (q.number) {
     if (names.size === 1) {
       const key = "c/" + [...names.values()][0];
@@ -436,7 +502,27 @@ export async function forward(
       const keys = otherZips.flatMap((zip) =>
         [q.way, expand(q.way)].map((w) => "s/" + zip + "/" + w),
       );
-      for (const { value: s } of await read(keys)) {
+      // The postal directory enumerates the same BAN roads as the
+      // street index. Avoid opening a compressed block for each miss.
+      let probes = keys;
+      if (
+        retryCap === 8 &&
+        otherZips.length > 3 &&
+        !candidates.length &&
+        Number(q.number.split(" ")[0]) < 5000
+      ) {
+        extraRows = await directory(otherZips.map((z) => "p/" + z));
+        const requested = new Set([q.way, expand(q.way)]);
+        const present = new Set<string>();
+        for (const { key, value } of extraRows) {
+          if (!names.has(value[1])) continue;
+          const label = labelCache.get(value)?.normalized ?? norm(value[0]);
+          if (requested.has(label))
+            present.add("s/" + key.slice(2) + "/" + label);
+        }
+        probes = keys.filter((k) => present.has(k));
+      }
+      for (const { value: s } of await read(probes)) {
         if (!names.has(s.c)) continue;
         for (const p of numbers(s, q.number))
           candidates.push({
@@ -542,7 +628,8 @@ export async function forward(
       otherZips.length <= retryCap &&
       Number(q.number.split(" ")[0]) < 5000
     ) {
-      const extra = await directory(otherZips.map((z) => "p/" + z));
+      const extra =
+        extraRows ?? (await directory(otherZips.map((z) => "p/" + z)));
       const corrected = [];
       const alternatives = await Promise.all(
         otherZips.map((zip) => {
@@ -825,6 +912,15 @@ function sameCity(a: string, b: string) {
   );
 }
 const streetTypes = new Set(Object.values(types));
+function prepareLabel(label: string) {
+  const gap = label.indexOf(" ");
+  const y =
+    gap > 0 && streetTypes.has(label.slice(0, gap))
+      ? label.slice(gap + 1)
+      : label;
+  return { label, y, words: y.split(" "), digits: y.replace(/\D/g, "") };
+}
+type Label = ReturnType<typeof prepareLabel>;
 function similarityFor(a: string) {
   const body = (s: string) => {
     const gap = s.indexOf(" ");
@@ -851,17 +947,15 @@ function similarityFor(a: string) {
       size++;
     }
   }
-  return (b: string) => {
-    const y = body(b);
+  return ({ y, words, digits: otherDigits }: Label) => {
     if (x.length >= 5 && (y === "a " + x || y === "u " + x)) return 0.91;
     // Civil dates can omit the year. Never override an explicit conflicting year.
     const date =
       /^([0-9]{1,2} (?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)) (?:18|19|20)?[0-9]{2}$/;
-    if (y.match(date)?.[1] === x) return 0.94;
+    if (otherDigits && y.match(date)?.[1] === x) return 0.94;
     // A subdivision label can follow an internal lane or building designation.
     let partial = 0;
-    const words = y.split(" ");
-    if (x && y && x !== y && !/\d/.test(y) && !numbered) {
+    if (x && y && x !== y && !otherDigits && !numbered) {
       if (
         parts.length >= 2 &&
         words.length === 1 &&
@@ -883,7 +977,7 @@ function similarityFor(a: string) {
       )
         partial = 0.521;
     }
-    if (!x || !y || digits !== y.replace(/\D/g, "")) return partial;
+    if (!x || !y || digits !== otherDigits) return partial;
     if (x === y) return 0.97;
     if (x.length >= 4 && y.startsWith(x + " ")) return 0.84;
     if (y.length >= 4 && x.startsWith(y + " ")) return 0.84;
@@ -1006,7 +1100,8 @@ function near(a: string, b: string) {
   if (
     Math.min(a.length, b.length) < 7 ||
     Math.abs(a.length - b.length) > 1 ||
-    a.replace(/\D/g, "") !== b.replace(/\D/g, "")
+    ((/\d/.test(a) || /\d/.test(b)) &&
+      a.replace(/\D/g, "") !== b.replace(/\D/g, ""))
   )
     return false;
   if (a.length > b.length) return near(b, a);
@@ -1014,6 +1109,10 @@ function near(a: string, b: string) {
   while (i < a.length && a[i] === b[i]) i++;
   return a.slice(i + Number(a.length === b.length)) === b.slice(i + 1);
 }
+const labelCache = new WeakMap<
+  object,
+  { normalized: string; labels: Label[] }
+>();
 async function retry(
   read: Read,
   rows: Awaited<ReturnType<Read>>,
@@ -1027,7 +1126,7 @@ async function retry(
   const keys = new Set<string>();
   const alternatives = new Map<string, number>();
   const towns = new Map<string, string[][]>();
-  const compareLater: [string, string[]][] = [];
+  const compareLater: [string, Label[]][] = [];
   const former = new Map<string, string>();
   const valid = new Map<string, boolean>();
   function matches(t: string) {
@@ -1041,27 +1140,33 @@ async function retry(
       if (!towns.has(code)) towns.set(code, []);
       towns.get(code)!.push(value);
     }
-    const normalized = norm(street);
-    const labels = [signature(normalized)];
-    if (afnor && afnor !== street) {
-      const normalizedAlt = norm(afnor);
-      if (normalizedAlt !== normalized) {
-        const alt = signature(normalizedAlt);
-        if (alt !== labels[0]) labels.push(alt);
+    let prepared = labelCache.get(value);
+    if (!prepared) {
+      const normalized = norm(street);
+      const labels = [prepareLabel(signature(normalized))];
+      if (afnor && afnor !== street) {
+        const normalizedAlt = norm(afnor);
+        if (normalizedAlt !== normalized) {
+          const alt = signature(normalizedAlt);
+          if (alt !== labels[0].label) labels.push(prepareLabel(alt));
+        }
       }
+      prepared = { normalized, labels };
+      labelCache.set(value, prepared);
     }
+    const { labels } = prepared;
     if (old) {
       if (!former.has(old)) former.set(old, signature(norm(old)));
       const suffix = " " + former.get(old);
       if (
         target.endsWith(suffix) &&
-        labels.some((label) => near(label, target.slice(0, -suffix.length)))
+        labels.some(({ label }) => near(label, target.slice(0, -suffix.length)))
       ) {
         keys.add("s/" + zip + "/" + norm(street));
         continue;
       }
     }
-    if (labels.some((label) => near(label, target)))
+    if (labels.some(({ label }) => near(label, target)))
       keys.add("s/" + zip + "/" + norm(street));
     else if (q.city && !keys.size) compareLater.push([street, labels]);
   }
