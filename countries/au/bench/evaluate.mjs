@@ -24,5 +24,5 @@ export async function evaluate(request, suite, omit=false) {
       scored.push({truth:{...row,split,postcode:omit?"absent":row.postcode??"present"},results});
     });
   }
-  return {sha256:digest(file),exact:suite==="spelling"?exact:null,metrics:panels(scored)};
+  return {sha256:digest(file),exact:rows.every(r=>r.suite==="spelling")?exact:null,metrics:panels(scored)};
 }

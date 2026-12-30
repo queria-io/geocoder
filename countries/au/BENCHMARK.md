@@ -95,3 +95,21 @@ On 3,523 Brisbane unit inputs, responses rose from 3,381 to 3,435 (95.97% to 97.
 On Brisbane units alone the 100 m totals were 3,426, 3,410 and 3,422 respectively. Across Brisbane, 34 Worker-only and 31 Addressr-only 100 m hits give a two-sided exact McNemar p-value of 0.804. No overall lead is established. Melbourne uses 2014 municipal address labels and centroids of overlapping 2023 structures, excluding earlier residential sites. The selected structures favour stable buildings and municipal address sources may overlap G-NAF. No national or independent accuracy inference is warranted.
 
 Replay the partial responses with `node bench/run.mjs check-parent .cache/practical.parent` after logging the practical panel with PAIR_LOG to that fresh path. Local workerd verified all 54 in three batches, reading 6,549,500 bytes in 220 requests. The replay took 925 ms, rising to 8,656 ms with DELAY=100. These batch totals include test harness overhead.
+
+## Street initials and parent evidence, 2026-12-29 UTC
+
+On the Brisbane development panel, 7af7ffe returned 9,845 of 10,000 queries. Of the 42 new answers, 24 used SAINT and 18 used MOUNT. All 42 were within 100 m. None displaced a previous first ID. The rule was motivated by these development misses. Do not extrapolate from this improvement to unseen regions.
+
+| First hit within 100 m | Worker | Addressr adapter | Data61 adapter |
+|---|---:|---:|---:|
+| All 10,000 | 9,811 | 9,766 | 9,824 |
+| Unit inputs, 3,523 | 3,436 | 3,410 | 3,422 |
+| Other inputs, 6,477 | 6,375 | 6,356 | 6,402 |
+
+The Worker still had three errors beyond 1 km. Of 3,445 unit inputs answered, 54 were explicitly unverified site results. For the full panel, the 100 m threshold yielded 67 Worker-only versus 22 Addressr-only hits, and 36 Worker-only versus 49 Data61-only hits. Two-sided exact McNemar p-values were 0.0000019 and 0.193 respectively. These exploratory tests reuse a development panel and ignore nearby-site correlation. Comparator configurations and the limits of their adapters are described above.
+
+The new primary and alias SDBs contain 868,303,036 and 32,127,613 bytes. The 54-site check in workerd used 166 reads and 5,478,798 bytes, down from 220 and 6,549,500. With a simulated 100 ms per read, three batches took 7,654 ms total. The 200-request mixed panel returned p50/p95/p99 of 16.76/39.06/89.28 ms, mean process CPU 13.9 ms and peak process RSS 115,416 KiB. These are local measurements.
+
+For a same-source stress test run `python bench/initials.py`, then `node bench/offline.mjs initials`. The generator samples at most 100 numeric addresses per region and initial, orders them by a hash of the PID and abbreviates the first street word. On the same 935 queries in eight regions, exact PID recovery went from 0 to 935 (326 SAINT and 609 MOUNT). This synthetic panel cannot measure real-world prevalence or independent accuracy.
+
+On 2026-12-30 UTC, alternating local workerd runs on the same 54 parent hits (old/new/new/old/old/new) gave median batch-set elapsed times of 1,367 ms before and 1,178 ms after. Individual runs varied from 1,103 to 2,073 ms before and 731 to 1,532 ms after. Read counts were constant in all three repetitions per version. Total index size increased by 4,206,756 bytes. Storage and timing tradeoffs should be checked on the target runtime.
