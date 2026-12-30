@@ -1,0 +1,1 @@
+{"name":"be-geocoder","private":true,"type":"module","dependencies":{"@cloudflare/workers-types":"5.20261227.1","esbuild":"0.28.2","miniflare":"5.20261217.1","prettier":"3.10.3","static-db-builder":"0.22.0","typescript":"7.1.2"}}
