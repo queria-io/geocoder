@@ -10,6 +10,7 @@ import { distanceM } from "../../../worker/src/nearby";
 import { createClient } from "static-db-builder/client";
 import { search } from "./sdb.generated";
 import sources from "../sources.json";
+import munich from "../munich.json";
 type Bucket = {
   get(
     path: string,
@@ -64,7 +65,10 @@ function format(
   const estimate = quality === "I" || quality === "F";
   const origin = street ? state : "DE";
   if (!Object.hasOwn(sources, origin)) throw Error("Unknown source");
-  const meta = sources[origin as keyof typeof sources];
+  const meta =
+    origin === "BY" && id.startsWith("LOD2-")
+      ? munich
+      : sources[origin as keyof typeof sources];
   const notice =
     "attribution" in meta
       ? meta.attribution
@@ -104,7 +108,7 @@ function format(
         }
       : {}),
     source: {
-      dataset: origin,
+      dataset: meta === munich ? "BY-LOD2" : origin,
       version: meta.sha256,
       attribution: notice + " " + meta.url,
       ...("boundaries" in meta

@@ -1,0 +1,6 @@
+{
+  "url": "https://download1.bayernwolke.de/a/lod2/citygml/690_5334.gml",
+  "sha256": "232c75a398ec7ee81736aeb72f7eda374f88b9431f8c35cdbee18a51ff029e87",
+  "attribution": "© Bayerische Vermessungsverwaltung, 3D-Gebäudemodelle LoD2, CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ Daten geändert",
+  "crs_note": "Representative point inside the ground footprint, EPSG:25832 to EPSG:4326. No entrance or postal code verification."
+}
