@@ -6,7 +6,10 @@ type RoadEstimate = Point & {
   side: "left" | "right";
   fallback: boolean;
 };
+import { expandedStreets, transposed } from "./spelling";
 type Street = {
+  shortened?: boolean;
+  swapped?: boolean;
   road?: boolean;
   aliases?: string[] | null;
   sr?: number | null;
@@ -80,6 +83,14 @@ function provenance(region: string, ids: string[], anchors = false) {
 }
 function result(s: Street, p: Point, codes: boolean, exact: boolean) {
   return {
+    ...(s.shortened || s.swapped
+      ? {
+          spelling: {
+            street_abbreviation: !!s.shortened,
+            municipality_transposition: !!s.swapped,
+          },
+        }
+      : {}),
     ...(s.viaAlias
       ? {
           locality_source: {
@@ -150,19 +161,42 @@ export async function forward(
     postal && match?.[3] ? match[2] + " " + match[3] : match?.[2]
   )?.toLowerCase();
   const findStreets = async (name: string, noPostal = false) => {
-    const direct: Street[] = [];
-    const alternatives: Street[] = [];
-    for (const s of await lookup<Street>(["n" + fold(name)])) {
+    const original = fold(name);
+    const expansions =
+      house && (postal || city) ? expandedStreets(name).map(fold) : [];
+    const keys = [original, ...expansions].map((v) => "n" + v);
+    const direct: Street[] = [],
+      alternatives: Street[] = [],
+      corrections: Street[] = [];
+    for (const s of await lookup<Street>(keys)) {
       if (!noPostal && postal && s.z !== postal[1]) continue;
+      const shorter =
+        expansions.length > 0 &&
+        ![s.sf, s.sn, s.sd].some((v) => v && fold(v) === original);
+      const candidate = shorter ? { ...s, shortened: true } : s;
       if (
         !city ||
         [s.cn, s.cf, s.cd, s.pn, s.pf].some((n) => n && fold(n) === city)
       )
-        direct.push(s);
+        direct.push(candidate);
       else if (s.aliases?.includes(city))
-        alternatives.push({ ...s, viaAlias: true });
+        alternatives.push({ ...candidate, viaAlias: true });
+      else if (
+        !noPostal &&
+        postal &&
+        house &&
+        [s.cn, s.cf, s.cd].some((n) => n && transposed(city, fold(n)))
+      )
+        corrections.push({ ...candidate, swapped: true });
     }
-    return [...direct, ...alternatives];
+    const matched =
+      direct.length || alternatives.length
+        ? [...direct, ...alternatives]
+        : corrections;
+    // Never let a transformed name displace an equally localized literal one.
+    return expansions.length && matched.some((s) => !s.shortened)
+      ? matched.filter((s) => !s.shortened)
+      : matched;
   };
   let streets = await findStreets(street);
   // Prefer a registered numeric street. Otherwise try a compound number.
@@ -221,7 +255,7 @@ export async function forward(
         const points = await lookup<Point>(["p" + s.id]);
 
         const exact = points.find((p) => p.h.toLowerCase() === house);
-        if (!exact && requireSite) return null;
+        if (!exact && (requireSite || s.swapped || s.shortened)) return null;
         if (!exact && house && groups.length === 1 && (postal || city)) {
           const estimate = bracket(points, house);
           if (estimate) {

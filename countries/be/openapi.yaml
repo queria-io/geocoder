@@ -99,6 +99,12 @@ components:
               longitude: {type: number}
               distance: {type: number, description: Approximate reverse distance in metres}
               match_level: {enum: [house_number, street]}
+              spelling:
+                type: object
+                required: [street_abbreviation, municipality_transposition]
+                properties:
+                  street_abbreviation: {type: boolean}
+                  municipality_transposition: {type: boolean}
               locality_source:
                 type: object
                 required: [name, table, kind, source_row]

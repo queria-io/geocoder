@@ -188,3 +188,49 @@ const yearHit = await forward(
   "Rue du 1 Mai 1900 2, Testville",
 );
 assert.equal(yearHit.results[0].match_level, "house_number");
+
+// Use a real key dispatch to exercise combined spelling and postcode gates.
+const types = [
+  ["Av. Fictive", "Avenue Fictive", "avenuefictive"],
+  ["Chée Fictive", "Chaussée Fictive", "chausseefictive"],
+  ["Z.I. Fictive", "Zone Industrielle Fictive", "zoneindustriellefictive"],
+  ["Teststr.", "Teststraat", "teststraat"],
+  ["Teststr.", "Teststraße", "teststrasse"],
+  ["Testpl.", "Testplatz", "testplatz"],
+  ["Testln", "Testlaan", "testlaan"],
+  ["Teststwg.", "Teststeenweg", "teststeenweg"],
+];
+for (const [short, full, key] of types) {
+  const mock = async (keys) =>
+    keys.includes("n" + key)
+      ? [{ ...street, sf: full }]
+      : keys[0].startsWith("p")
+        ? points
+        : [];
+  const solve = async (h, location) =>
+    (await forward(mock, short + " " + h + ", " + location)).results;
+  const [ok] = await solve("2", "9999 Tsetville");
+  assert.deepEqual(ok.spelling, {
+    street_abbreviation: true,
+    municipality_transposition: true,
+  });
+  assert.equal((await solve("2", "Testville"))[0].match_level, "house_number");
+  for (const location of [
+    "8888 Testville",
+    "Tsetville",
+    "9999 Tsetvile",
+    "9999 Westville",
+    "9999 Otherplace",
+  ])
+    assert.equal((await solve("2", location)).length, 0);
+  assert.equal((await solve("4", "9999 Testville")).length, 0);
+  assert.equal((await solve("4", "9999 Tsetville")).length, 0);
+  assert.equal((await forward(mock, short + " 2")).results.length, 0);
+}
+const literal = { ...street, sf: "Teststr.", id: "BE-WAL:99999:8:9999" };
+const expanded = { ...street, sf: "Teststraat" };
+assert.equal(
+  (await test("Teststr. 2, 9999 Testville", points, [expanded, literal]))
+    .results[0].codes.street_id,
+  "8",
+);
