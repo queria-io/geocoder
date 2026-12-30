@@ -1042,3 +1042,14 @@ continues to penalize expansions, so strict bare top one stayed at 233.
 
 Index size rose from 150,248,297 to 150,721,136 bytes. Preparing entries
 took 32.035 s and building the index took 115.101 s.
+
+At db7fa8d, repeat the previous six workerd flags with SHORT_TEST=1.
+All 46 probes passed at each delay. With 0/100 ms simulated delay the
+30 warm probes gave p50 22.67/119.42 ms, p95 96.88/179.06 ms and p99
+112.02/197.35 ms. Mean process CPU was 14.33/12.67 ms. Mean reads were
+one and 20,785.5 bytes. Peak process RSS was 177.71/177.41 MiB.
+These measurements cannot certify isolate memory or production latency.
+The two 25-row long-name probes read 1,475,859 bytes in 54 reads bare
+and 1,039,419 bytes in 38 reads postal. Skipping impossible contractions
+reduced the earlier bare fallback stress probe from 56 to 51 reads and
+1,274,122 to 998,333 bytes. No output change was observed on the panels.
