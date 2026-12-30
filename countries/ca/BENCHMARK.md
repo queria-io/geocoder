@@ -210,3 +210,34 @@ Run `node_modules/.bin/tsx bench/workerd.ts 50 0 MB dev` and repeat with 100 ms 
 No live R2 or production request was made. The MB cold miss has 17 reads in ten stages in the simulated-latency run. This remains a constraint for uncached workloads.
 
 The complete repeated Manitoba test has 35,918 rows across 33 municipality labels. At revision 5debdb2 it produced 30,627 answers, 28,625 city agreements, 30,145 numbered results and 21,265 hits within 100 m. The answered p50 / p90 / p95 were 39 / 427 / 541 m. Relative to the register build there were 4,241 gains and five losses inside 100 m. Errors beyond 1 km rose from 261 to 520. Survey grid estimates account for 4,517 answers, 598 within 100 m and 116 beyond 1 km. The active index inventory has 40 manifests, 120 objects and 1,600,515,721 bytes.
+
+### Paired Manitoba results
+
+Run `node_modules/.bin/tsx bench/compare.ts test 35918 blocks-repeat` against the local blockface import, then run the paired analysis in bench/README.md. These results cover the entire previously scored test split. They do not estimate national accuracy.
+
+|Metric|Canada|Photon custom|
+|---|---:|---:|
+|Response|85.27%|82.96%|
+|City agreement|79.70%|75.11%|
+|Numbered result|83.93%|82.96%|
+|Requested token|83.41%|82.02%|
+|Within 100 m, all inputs|59.20%|57.65%|
+|Within 100 m, answered|69.43%|69.49%|
+|Over 1 km, all inputs|1.45%|6.91%|
+|Median, answered|39 m|38 m|
+|Median, both answered|29 m|33 m|
+|Top 1 / 3 / 5 hits|19697 / 20842 / 20843|19274 / 20870 / 20990|
+
+Both answered 26,644 queries, with 20,650 and 19,823 respectively within 100 m on that intersection. Canada alone answered 3,983, Photon alone 3,154. Only Canada hit within 100 m on 1,717 rows and only Photon on 1,158. The additional answer populations differ, so the marginal medians need not have the same ordering as the common-query medians. The municipality bootstrap 2.5th to 97.5th percentiles for Canada minus Photon were −4.89 to +10.63 percentage points for response, −1.18 to +4.22 for within 100 m and −8.59 to −3.12 for errors beyond 1 km. The first two intervals span zero.
+
+### Photon with regional OSM data
+
+The separate [regional OSM import](bench/README.md#isolated-osm-comparator) of the December 27 distribution retained 297,457 places and produced 292,061 Photon documents. © [OpenStreetMap contributors](https://openstreetmap.org/copyright), ODbL 1.0. Use the same queries as the custom comparison. The city field can be absent or use a different administrative level. Only explicit house numbers count toward numbered results. A place or road returned without a number can contribute to proximity. Neither control measures the public Photon endpoint.
+
+|Photon OSM subset|N|Answers|City|Number|p50 m|≤100 m|>1 km|
+|---|---:|---:|---:|---:|---:|---:|---:|
+|Development|5000|3495|1602|410|261|1003|1053|
+|Additional slice|2000|1411|698|164|259|418|400|
+|Repeated test prefix|500|331|87|25|196|111|74|
+
+Input coverage, regional selection and import conventions change alongside the data. Attributing the difference to search logic alone would be misleading.

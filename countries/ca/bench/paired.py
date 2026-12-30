@@ -1,6 +1,5 @@
 """Report paired aggregate differences on the same ordered assessment rows."""
 import json
-import math
 from pathlib import Path
 from random import Random
 import sys

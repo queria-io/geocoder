@@ -5,6 +5,7 @@ Feed the verified Canadian release on stdin through zstd -dc.
 """
 import json
 import sys
+import os
 
 counts = {"records":0, "places":0}
 for line in sys.stdin.buffer:
@@ -21,6 +22,10 @@ for line in sys.stdin.buffer:
         continue
     places=[p for p in data["content"] if (p.get("address") or {}).get("state")=="Manitoba"]
     if places:
+        if counts["places"]//1000 != (counts["places"]+len(places))//1000:
+            stat=os.fstatvfs(sys.stdout.fileno())
+            if stat.f_bavail*stat.f_frsize<6_000_000_000:
+                raise RuntimeError("Comparator disk reserve")
         counts["places"]+=len(places)
         data["content"]=places
         sys.stdout.buffer.write(json.dumps(data,ensure_ascii=False,separators=(",",":")).encode()+b"\n")

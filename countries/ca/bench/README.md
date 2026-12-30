@@ -121,6 +121,6 @@ test ! -e "$P/osmmb" && java -Xmx3g -jar "$P/photon-1.3.0.jar" import -j 3 -data
 java -Xmx3g -jar "$P/photon-1.3.0.jar" serve -data-dir "$P/osmmb" -listen-ip 127.0.0.1
 ```
 
-Run the same compare.ts commands with a separate output suffix. The adapter only infers coordinate types for the custom import. Do not interpret a zero point count for the OSM control as evidence of a particular coordinate type.
+Run compare.ts with test 500 osm-test, extension 2000 osm-fresh and dev 5000 osm-dev on the local service. The adapter only infers coordinate types for the custom import. Do not interpret a zero point count for the OSM control as evidence of a particular coordinate type.
 
 With both local .rows files from the same ordered queries run `python bench/paired.py test localityRepeat photon-blocks-repeat`. The inputs must be the full test split in identical order. The code checks cohort metadata, which cannot detect a permutation inside a cohort. Pairs 10 and 01 count hits by only the first and only the second system respectively. The common-answer summaries restrict both systems to their shared answer population. The percentile interval resamples whole assessment municipalities with replacement 2,000 times (Python Random seed 122) and recomputes the percentage-point difference. It describes sensitivity to municipality mix within the observed sample. It does not account for data lineage or national sampling bias.
