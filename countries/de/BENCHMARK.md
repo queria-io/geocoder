@@ -665,3 +665,41 @@ The tail among answers remains worse than the earlier index. There is no indepen
 #### Local performance
 
 For 30 control-both calls with 100 ms simulated storage delay per read, median / p95 latency changed from 224.06 / 338.01 ms at 7c0e735 to 113.87 / 179.74 ms at f5f08e2. Reads fell from 92 to 62. All calls returned results and all 5,786 first IDs including misses matched across the optimization. With zero delay the medians were 15.54 and 15.83 ms. This small local workerd sample repeats the first input. It cannot establish production latency.
+
+### MV school tail and separate aerial references, 2026-12-30 UTC
+
+Code c7cb76a, previous implementation d4c6886. No state input or area fallback. The Landkreis Ludwigslust-Parchim directory above is a development check. Its position method remains unknown. On the 66 common answers all top IDs and distances stayed fixed. Nearest-rank p95 stayed at 94 m on that cohort. Of eight newly answered sites, six were within 100 m and two had only one candidate each, 195 and 424 m from the directory symbols. Both engines differed substantially from those symbols. The two indexed points were roughly 58 and 4 m from *other* school symbols respectively. The [regional school](https://www.rts-boizenburg.de/) and [gymnasium](https://www.elbe-gymnasium.de/) publish the directory numbers. Building assignments remain uncertain. No records were moved or suppressed.
+
+Separate position source: [MV digital orthophotos](https://www.geodaten-mv.de/dienste/adv_dop?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetCapabilities), © GeoBasis-DE/M-V 2026, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), manually derived points. The WMS describes rectified aerial imagery. The address inventory supplies no roof coordinates for evaluation. For each zero-based sorted directory site, round the EPSG:25833 location to metres and request a square extending 150 m each way (WMS 1.3.0 GetMap, mv_dop, empty styles, EPSG:25833, 300 × 300, image/jpeg, dopmv{index}.jpg). Interpret likely school wings from roof shape, yards and sports facilities. Retain 46 marks, omit 31 unclear or shared sites. One pixel represents one metre. Roof choice, image vintage and campus extent introduce much larger uncertainty. These are independent image measurements with directory-guided site identification. The directory discrepancies were already known. This is an exploratory check with possible building misidentification, unsuitable for certification of entrances or residential accuracy.
+
+Top result, with postcode. Counts use all inputs. Quantiles are metres among answers.
+
+| Reference | System | Answered | ≤25 m | ≤50 m | ≤100 m | Median | p95 |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Directory 77 | Earlier index |66|49|57|63|10|94|
+| | Current default |74|54|62|69|10|121|
+| | Spelling |76|56|64|71|10|121|
+| | Local Nominatim |75|39|56|66|23|183|
+| Roof 46 | Earlier index |38|26|35|37|18|70|
+| | Current default |44|30|39|41|16|123|
+| | Spelling |46|31|41|43|16|123|
+| | Local Nominatim |44|30|38|39|11|197|
+
+On 44 common roof answers, spelling and Nominatim had 41 and 39 within 100 m. Their medians and p95s matched the table. Nominatim had 42 matching house numbers among 44 results. Without postcodes spelling equals current default here and Nominatim counts and quantiles remain unchanged. As a post-hoc sensitivity check, 37 roof sites have no other directory symbol within 300 m. With postcodes, spelling and Nominatim had 36 and 32 within 100 m, with p95 of 69 and 169 m. Keep the unfiltered results primary. On the earlier 23 NI roofs both methods remained within 100 m throughout, with p95 of 59 and 57 m respectively.
+
+Local Nominatim 5.2.0, address style, port 18085. [Geofabrik MV 2026-12-29](https://download.geofabrik.de/europe/germany/mecklenburg-vorpommern/mecklenburg-vorpommern-261229.osm.pbf), © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL. Comparator only. The clipped import can omit administrative context, POIs and competing towns. Results do not represent a national import. Use the pinned directory from above and retained pre-mv and full indexes. Run each tag in a separate process.
+
+```sh
+osmium extract -b 10.62,53.05,12.37,53.82 -s complete_ways mv.osm.pbf -o mv-box.osm.pbf
+osmium tags-filter mv-box.osm.pbf nwr/addr:housenumber w/addr:interpolation w/highway nwr/place r/boundary=administrative,postal_code -o mv-sites.osm.pbf
+python bench/mv_roofs.py /path/to/tiles
+for panel in mv-schools roofs-mv; do
+  for mode in plain nozip; do
+    for tag in pre-mv full spelling nominatim report; do
+      node_modules/.bin/tsx bench/school_tail.ts "$panel" "$mode" "$tag"
+    done
+    SPELLING=1 node_modules/.bin/tsx bench/score.ts roofs-ni "$mode"
+    COMPARE=nominatim node_modules/.bin/tsx bench/score.ts roofs-ni "$mode"
+  done
+done
+```
