@@ -188,7 +188,34 @@ export function localityRule(input: string, target: string) {
   if (singleEdit(city, key)) return "spelling";
 }
 
-export function parse(input: string) {
+// Compare spelling before the house index discards accents and boundaries.
+function spelling(s: string) {
+  return s.normalize("NFC").toLowerCase().trim().replace(/\s+/g, " ");
+}
+
+export function streetAlternative(raw: string) {
+  const s = spelling(raw);
+  const titles = [
+    ["dr.", "doktor"],
+    ["prof.", "professor"],
+    ["st.", "sankt"],
+  ];
+  const forms: string[] = [];
+  for (const [abbr, full] of titles) {
+    for (const [a, b] of [
+      [abbr, full],
+      [full, abbr],
+    ]) {
+      if (s.startsWith(a + " ") || s.startsWith(a + "-"))
+        forms.push(b + s.slice(a.length));
+    }
+  }
+  if (/\p{L}.*pl\.$/u.test(s)) forms.push(s.slice(0, -3) + "platz");
+  if (forms.length !== 1) return;
+  return norm(forms[0]).replace(/str$/, "strasse");
+}
+
+export function parse(input: string, preserve = false) {
   let s = input
     .trim()
     .replace(/,?\s+(?:Deutschland|Germany)$/i, "")
@@ -226,6 +253,7 @@ export function parse(input: string) {
     city,
     place,
     zip: zip?.[1],
+    ...(preserve && end ? { originalStreet: spelling(end[1]) } : {}),
     markerStreet: marker
       ? norm(marker[1]).replace(/str$/, "strasse")
       : undefined,
@@ -249,7 +277,8 @@ function engine(env: Env, p: Record<string, unknown>) {
     (p.fallback !== undefined &&
       p.fallback !== "area" &&
       p.fallback !== "street" &&
-      p.fallback !== "locality")
+      p.fallback !== "locality" &&
+      p.fallback !== "spelling")
   )
     return reject("invalid_request", "Invalid options");
   const read = reader(env.INDEX);
@@ -317,7 +346,7 @@ function engine(env: Env, p: Record<string, unknown>) {
   }
   return {
     async forward(address: string) {
-      const q = parse(address);
+      const q = parse(address, p.fallback === "spelling");
       if (!q) return result([]);
       if (q.street && q.city) {
         // Warm the shared postal lookup in parallel only for locality recovery.
@@ -348,6 +377,28 @@ function engine(env: Env, p: Record<string, unknown>) {
             (x) => x[3] === q.zip || areas.some((a) => a[0] === x[0]),
           );
         }
+        if (!matches.length && q.zip && q.originalStreet && !q.markerStreet) {
+          const other = streetAlternative(q.originalStreet);
+          if (other) {
+            const choices = (
+              await read(["h:" + q.city + ":" + other + ":" + q.number])
+            ).filter(
+              (x) =>
+                x[3] === q.zip &&
+                x[8] !== "D" &&
+                x[7]?.replace(/\s/g, "").toLowerCase() === q.number,
+            );
+            if (choices.length === 1) {
+              const hit = result(choices);
+              return {
+                ...hit,
+                results: [
+                  { ...hit.results[0], street_variant: "abbreviation" },
+                ],
+              };
+            }
+          }
+        }
         if (!matches.length && q.zip && p.fallback === "locality") {
           const recovered = await recover(q.place, q.zip, street, q.number!);
           if (recovered) return recovered;
@@ -363,10 +414,15 @@ function engine(env: Env, p: Record<string, unknown>) {
           ).filter((x) => !q.zip || x[3] === q.zip);
         }
         if (points.length) {
+          const exact = (x: Row) =>
+            Number(
+              !!q.originalStreet && spelling(x[6] ?? "") === q.originalStreet,
+            );
           const answer = result(
             points.sort(
               (a, b) =>
                 String(a[8]).localeCompare(String(b[8])) ||
+                exact(b) - exact(a) ||
                 a[1].localeCompare(b[1]),
             ),
           );

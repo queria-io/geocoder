@@ -95,7 +95,7 @@ with p.open(encoding="utf-8-sig", newline="") as f:
 print(counts, len(pool))
 if "--street" in sys.argv:
     pattern = re.compile(
-        r"^(?:Dr[.]|Prof[.]|St[.]|Doktor|Professor|Sankt)[ -]|pl[.]$|platz$", re.I
+        r"^(?:Dr[.]|Prof[.]|St[.]|Doktor|Professor|Sankt)[ -]|pl[.]$|platz$", re.IGNORECASE
     )
     sample = sorted(r for r in pool if pattern.search(r[3]))
     path = Path(".cache/registry-street.json")
