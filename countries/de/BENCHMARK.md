@@ -668,6 +668,8 @@ For 30 control-both calls with 100 ms simulated storage delay per read, median /
 
 ### MV school tail and separate aerial references, 2026-12-30 UTC
 
+**Follow-up audit:** Only 32 of the 46 marks below were verified inside an address-matched school footprint. Three were inside schools at other addresses. The historical figures below include these mistakes. See the building audit at the end before interpreting them.
+
 Code c7cb76a, previous implementation d4c6886. No state input or area fallback. The Landkreis Ludwigslust-Parchim directory above is a development check. Its position method remains unknown. On the 66 common answers all top IDs and distances stayed fixed. Nearest-rank p95 stayed at 94 m on that cohort. Of eight newly answered sites, six were within 100 m and two had only one candidate each, 195 and 424 m from the directory symbols. Both engines differed substantially from those symbols. The two indexed points were roughly 58 and 4 m from *other* school symbols respectively. The [regional school](https://www.rts-boizenburg.de/) and [gymnasium](https://www.elbe-gymnasium.de/) publish the directory numbers. Building assignments remain uncertain. No records were moved or suppressed.
 
 Separate position source: [MV digital orthophotos](https://www.geodaten-mv.de/dienste/adv_dop?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetCapabilities), © GeoBasis-DE/M-V 2026, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), manually derived points. The WMS describes rectified aerial imagery. The address inventory supplies no roof coordinates for evaluation. For each zero-based sorted directory site, round the EPSG:25833 location to metres and request a square extending 150 m each way (WMS 1.3.0 GetMap, mv_dop, empty styles, EPSG:25833, 300 × 300, image/jpeg, dopmv{index}.jpg). Interpret likely school wings from roof shape, yards and sports facilities. Retain 46 marks, omit 31 unclear or shared sites. One pixel represents one metre. Roof choice, image vintage and campus extent introduce much larger uncertainty. These are independent image measurements with directory-guided site identification. The directory discrepancies were already known. This is an exploratory check with possible building misidentification, unsuitable for certification of entrances or residential accuracy.
@@ -703,3 +705,48 @@ for panel in mv-schools roofs-mv; do
   done
 done
 ```
+
+### Residential buildings and school location audit, 2026-12-30 UTC
+
+At 396af41, using the unchanged full index and the same isolated Nominatim 5.2.0 MV import described above. [ALKIS buildings](https://www.geodaten-mv.de/dienste/alkis_wfs_einfach?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetCapabilities) and [orthophotos](https://www.geodaten-mv.de/dienste/adv_dop?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetCapabilities) © GeoBasis-DE/M-V 2026, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), modified. Directory attribution and terms as above.
+
+**These results measure consistency.** The MV index and building labels can share ALKIS lineage. The aerial marks come from a separate observation, but assigning a mark to an address relies on a cadastral polygon. Even an exact footprint hit gives no entrance guarantee. Keep these results separate from fully independent evaluations.
+
+Use the [Boizenburg WFS window](https://www.geodaten-mv.de/dienste/alkis_wfs_einfach?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&TYPENAMES=ave:GebaeudeBauwerk&SRSNAME=EPSG:25833&BBOX=215138,5922769,216588,5924069,EPSG:25833) saved as boizb. The pinned response has 2,105 features. Select AGS 13076014, Wohnhaus with a label, then expand comma-separated numbers before matching. An initial parser treated 56 lists as single addresses. Discard that run. The corrected sample has 620 single-number buildings and 56 multi-number buildings accounting for 192 more queries. A number count does not establish the number of dwellings. Use Boizenburg/Elbe with 19258, repeat without postcode and repeat with Boizenburg and postcode. Do not pass a state. Verify input hashes and score the first answer for each identical string. All three forms gave the same aggregate counts and rounded quantiles. Neither tool saw the target polygons or aerial marks during lookup.
+
+| Measure | Full default | Local Nominatim |
+|---|---:|---:|
+| Answers / 812 | 812 | 812 |
+| House-level or matching number tag | 812 | 802 |
+| Point in or on expected footprint | 812 | 760 |
+| All numbers in footprint / 676 buildings | 676 | 643 |
+| Within 25 m of roof mark / 228 addresses | 208 | 208 |
+| Within 50 m / 228 | 228 | 227 |
+| All numbers within 25 m / 167 roofs | 153 | 155 |
+| Median / p95 to roof mark, m | 5.4 / 27.6 | 2.7 / 28.0 |
+
+For the manual check use two rows of five adjacent WMS squares, starting at EPSG:25833 (215250, 5922900), 250 m sides, 500 pixels per side, same layer and format as the earlier MV check. Move east first, then north. Mark apparent roof centers before overlaying the footprints. Of 187 marks, keep one strictly interior mark per unambiguously matched residential building, yielding 167 roofs. The first five tiles were checked before the second five. This convenience sample favors clear roofs. Of 228 queries, 147 have one number per building. Their respective p95s were 9.4 and 7.6 m. For the other 81, one shared roof mark per building gave 32.1 and 32.6 m. A long block can have many legitimate entrance positions. Moving the address points to the roof center would lose that distinction.
+
+Keep residential records, marks and individual results private. On the retained snapshot the local .cache/roof-marks.txt has one line per marked tile, zero-based tile index then integer column/row pairs from top left. Without this file the footprint checks still run. Hashes guard against changed inputs. WFS timestamps change on a fresh request, so review new snapshots before repinning. Use the school files and comparator from the previous section. For each directory site request the same WFS type over a 440 m square around the rounded EPSG:25833 symbol, saving mvsb followed by the zero-based index. For Boizenburg include the larger window too.
+
+```sh
+python bench/mv_buildings.py /path/to/boizb
+for system in de nominatim; do
+  for mode in plain nozip short; do
+    node_modules/.bin/tsx bench/mv_sites.ts homes-mv "$mode" "$system"
+  done
+done
+for system in de spelling nominatim; do
+  node_modules/.bin/tsx bench/mv_sites.ts mv-schools plain "$system"
+done
+python bench/mv_buildings.py /path/to/boizb --report
+python bench/mv_school_audit.py /path/to
+```
+
+#### School audit results
+
+The [town directory](https://www.boizenburg.de/stadtleben/bildung-und-sport/schulen/) and named school footprints support the two addresses. The [regional school history](https://www.rts-boizenburg.de/Das-sind-wir/Schulhaus/) records renovations during operation. No relocation was established. The directory symbols lie 405 and 156 m from the corresponding named footprints. The full index returned points inside both, while the comparator points were 5.4 and 5.8 m outside. These distances measure the nearest building edge for outside points. Reporting zero for containment does not imply zero positional error.
+
+Across 77 symbols, 65 had a school-use polygon with matching street and number in the search window after folding case, punctuation and Str. endings. Four symbols lay over 100 m from the corresponding building. On all 65 the full index returned a point inside or on the boundary. Local Nominatim did so for 49. The remaining 12 directory entries lack a verified match under this procedure.
+
+Of the 46 earlier roof marks, 32 fell inside a matching footprint, three inside a school with a different address, three outside an available matching footprint and eight lacked a match with no identified conflict. Two marks were over 100 m from the expected building and within 10 m of a different school. Keep the original figures for traceability only. On the 32 verified marks, default and spelling both returned 26 within 25 m and 32 within 100 m, median 14.4 m and p95 32.8 m. Nominatim returned 27 and 31, median 7.7 m and p95 34.8 m. This post-hoc subset favors address agreement with the index source. The new p95 describes a different cohort and distance calculation (EPSG:25833 planar, unrounded before ranking). It does not demonstrate an algorithmic gain.
