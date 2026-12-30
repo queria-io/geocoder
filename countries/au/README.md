@@ -101,3 +101,7 @@ In addition to the street sources credited above, the correspondence uses [Local
 Some large lots extend far from the road centreline. For selected Brisbane road types, `evidence.road_frontage_crosswalk` records the sources supporting a street correspondence, including the SHA-256 of the locality's parcel extract. This evidence applies to the street. It does not certify legal access, a driveway or a building location. The result keeps the direct principal address point.
 
 The street table also uses [Cadastral data — Queensland series](https://www.data.qld.gov.au/dataset/cadastral-data-queensland-series), [Base Parcels Only](https://spatial-gis.information.qld.gov.au/arcgis/rest/services/PlanningCadastre/LandParcelPropertyFramework/MapServer/8) © State of Queensland (Department of Resources) 2024, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Parcel boundaries were projected to measure shared edges. No parcel geometry is bundled.
+
+### Ordered property centroids
+
+A numeric address with a supplied postcode can receive an ambiguous `street_vicinity` with `evidence.ordered_runs` when a nearby source point is indirect. The centroid uses only property points on both sides of the requested number. `excluded_geocode_type` identifies the gap or street-locality observation excluded from the centroid. The observation can veto an estimate if it is too far away. Neither the address number nor a building is verified. This check uses local point geometry and does not query a road network.

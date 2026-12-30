@@ -71,6 +71,34 @@ function directSite(row) {
   return ["property","property_access","building","building_access"].includes(levels.get(row.type));
 }
 
+// Check the order of property centroids separately for each numbering parity.
+// Straight runs are a local geometry check, not proof of road connectivity.
+function alignedRuns(steps,points) {
+  const directions=[];
+  for (const parity of [0,1]) {
+    const run=steps.filter(i=>Math.abs(i%2)===parity).sort((a,b)=>a-b);
+    if (!run.length) continue;
+    if (run.length<3 || !run.some((i,j)=>j && i-run[j-1]===2) ||
+        run.some((i,j)=>j && i-run[j-1]>8)) return false;
+    const a=points.get(run[0]),b=points.get(run.at(-1));
+    const scale=111195*Math.cos(a.latitude*Math.PI/180);
+    const x=(b.longitude-a.longitude)*scale,y=(b.latitude-a.latitude)*111195;
+    const length=Math.hypot(x,y);
+    if (!(length>0)) return false;
+    for (const [u,v] of directions) if (x*u+y*v<=0) return false;
+    directions.push([x,y]);
+    let previous=0;
+    for (const i of run.slice(1,-1)) {
+      const r=points.get(i);
+      const u=(r.longitude-a.longitude)*scale,v=(r.latitude-a.latitude)*111195;
+      const along=(u*x+v*y)/length;
+      if (!(along>previous && along<length && Math.abs(u*y-v*x)<=15*length)) return false;
+      previous=along;
+    }
+  }
+  return true;
+}
+
 // Prefer interpolation between nearby unique primary points.
 // This is a street position, never evidence that a premise or unit exists.
 async function streetPosition(read,p,codes) {
@@ -80,7 +108,7 @@ async function streetPosition(read,p,codes) {
   const n=Number(number[1]);
   const offsets=[-4,-3,-2,-1,1,2,3,4].filter(i=>n+i>0);
   const points=new Map();
-  let postcode=p.postcode;
+  let postcode=p.postcode,indirect;
   async function collect(offsets) {
     const terms=new Map(offsets.map(i=>[(n+i)+" "+number[2],i]));
     const keys=[...new Set([...terms.keys()].map(t=>"P:"+t.slice(0,12)))];
@@ -93,6 +121,10 @@ async function streetPosition(read,p,codes) {
         postcode=row.postcode;
       }
       const direct=directSite(row);
+      if (!direct || points.has(offset)) {
+        indirect=indirect===undefined && !points.has(offset) && ["GG","STL"].includes(row.type)
+          ? row : false;
+      }
       points.set(offset,!points.has(offset) && direct ? row : null);
     }
     return true;
@@ -129,6 +161,17 @@ async function streetPosition(read,p,codes) {
   const ordered=()=>[...points.keys()].sort((a,b)=>Math.abs(a)-Math.abs(b) || a-b);
   let steps=ordered();
   if (!steps.length) return;
+  // One indirect observation may veto an otherwise ordered group. It never
+  // contributes a coordinate to the estimate. Duplicates remain disqualifying.
+  const orderedSupport=!p.unit && steps.length>=3 &&
+    steps.some(i=>i<0) && steps.some(i=>i>0) && steps.filter(i=>!points.get(i)).length===1 && indirect;
+  if (orderedSupport) {
+    if (!await collect([-6,-5,5,6].filter(i=>n+i>0)) || indirect!==orderedSupport) return;
+    steps=ordered().filter(i=>points.get(i));
+    if (!steps.some(i=>i<0) || !steps.some(i=>i>0) ||
+        steps.some(i=>points.get(i).type!=="PC" || points.get(i).id===indirect.id) ||
+        !alignedRuns(steps,points)) return;
+  }
   // For an isolated bracket without an immediate neighbour, require a
   // third nearby property and retain every observation in the wider window.
   const bracket=steps.length===2 && steps[0]*steps[1]<0 && Math.abs(steps[0])>1;
@@ -140,7 +183,7 @@ async function streetPosition(read,p,codes) {
     steps=ordered();
     if (steps.length<3) return;
   }
-  const extended=!bracket && (steps.length===1 || Math.abs(steps[0])>2);
+  const extended=!orderedSupport && !bracket && (steps.length===1 || Math.abs(steps[0])>2);
   let pairedRuns=false,oppositeSupport=false;
   if (extended) {
     if (steps.some(i=>!points.get(i) || i*steps[0]<0)) return;
@@ -184,11 +227,13 @@ async function streetPosition(read,p,codes) {
   }
   const latitude=rows.reduce((s,r)=>s+r.latitude,0)/rows.length;
   const longitude=rows.reduce((s,r)=>s+r.longitude,0)/rows.length;
-  if (span>80 && rows.some(r=>distance(latitude,longitude,r)>65)) return;
+  if (orderedSupport && !(distance(latitude,longitude,indirect)<=50)) return;
+  if ((span>80 || orderedSupport) && rows.some(r=>distance(latitude,longitude,r)>65)) return;
   return {
     address:site+" "+p.state+" "+p.postcode,latitude,longitude,
     match_level:"street_vicinity",coordinates_level:"vicinity",method:"centroid",
     evidence:{anchor_pids:rows.map(r=>r.id),anchor_numbers:steps.map(i=>n+i),
+      ...(orderedSupport ? {ordered_runs:true,excluded_geocode_type:indirect.type} : {}),
       ...(extended ? {extended_group:true} : {}),
       ...(oppositeSupport ? {opposite_support:true} : {}),
       ...(pairedRuns ? {paired_runs:true} : {}),

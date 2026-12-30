@@ -468,3 +468,29 @@ try {
 } finally {
   delete frontage[alternateStreet];
 }
+
+// A single indirect observation can veto a bracket but cannot supply an anchor.
+const runSites=[house(4,-60),house(6,-40,{type:"GG"}),house(12,20),house(14,40)];
+const orderedHit=await estimate(runSites);
+assert.ok(orderedHit.ambiguous);
+const orderedResult=orderedHit.results[0];
+assert.equal(orderedResult.match_level,"street_vicinity");
+assert.equal(orderedResult.evidence.number_verified,false);
+assert.equal(orderedResult.evidence.ordered_runs,true);
+assert.equal(orderedResult.evidence.excluded_geocode_type,"GG");
+assert.deepEqual(orderedResult.evidence.anchor_numbers,[12,14,4]);
+assert.equal(orderedResult.latitude,-30);
+assert.deepEqual(await estimate([...runSites].reverse()),orderedHit);
+const bothRuns=[house(4,-45),house(6,-35),house(8,-25),house(12,0,{type:"STL"}),
+  house(5,-40),house(13,38),house(15,45)];
+assert.equal((await estimate(bothRuns)).results[0].evidence.excluded_geocode_type,"STL");
+for (const group of [runSites.slice(1),[...runSites,house(15,30)],
+  [...runSites,house(16,35,{type:"GG"})],[...runSites,runSites[1]],
+  [...runSites,runSites[0]],[...runSites,house(16,15)],
+  [...runSites.slice(1),house(4,-60,{id:"p12"})],
+  [...runSites.slice(1),house(4,-60,{type:"BC"})],
+  [runSites[0],house(6,-90,{type:"GG"}),...runSites.slice(2)],
+  [runSites[0],runSites[1],house(12,20,{longitude:140.001}),runSites[3]]])
+  assert.deepEqual((await estimate(group)).results,[]);
+for (const q of [unitQuery,omit(input)]) assert.deepEqual((await estimate(runSites,q)).results,[]);
+assert.equal((await estimate([...runSites,recorded])).results[0].match_level,"range_site");

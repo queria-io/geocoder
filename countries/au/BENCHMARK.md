@@ -232,3 +232,11 @@ Answers increased from 29,891 to 29,895, hits within 100 m from 29,770 to 29,774
 Four locality extracts contained 5,174 base parcels. Three of four candidate roads qualified. Across 30,000 Brisbane development inputs, three additional direct answers on two roads were within 25 m. All three returned points fell in lots sharing at least 5 m of boundary with a corresponding named road parcel. The postcode-partitioned Data61 Lucene component was within 100 m on two of these queries and over 1 km away on one.
 
 Answers rose from 29,895 to 29,898 and hits within 100 m from 29,774 to 29,777. Errors beyond 1 km remained at eight. Existing responses and eight additional panels totalling 23,879 queries were unchanged. Local workerd replayed all three changes with 47 reads and 1,237,644 bytes including startup. This small development sample does not establish accuracy elsewhere.
+
+### Ordered groups
+
+Of 20 Brisbane development misses with lower and higher labels, six lacked a bare principal on one side, five included an indirect observation, three had isolated pairs and six failed group geometry checks. Two gained ambiguous vicinity estimates, one within 25 m and both within 100 m. Across 30,000 inputs the answer count rose from 29,898 to 29,900 and hits within 100 m from 29,777 to 29,779. Eight errors exceeded 1 km before and after. Existing responses and eight other panels totalling 23,879 inputs were unchanged.
+
+Offline checks on Queensland road segments and base parcels found both new groups on unbranched matching road lines. All nine anchor points fell in lots sharing at least 5 m of boundary with a corresponding named road parcel. This check was separate from the Worker. Local workerd replayed both results with 39 reads and 1,130,132 bytes including startup.
+
+A separate national diagnostic hid one property at a time in 383,572 cases near a gap or street-locality observation. The simulation used literal numeric principal neighbours within six numbers, excluding aliases, ranges and variant spellings. The new rule returned 740 estimates, with 475 within 25 m, 727 within 100 m and none over 1 km. The hidden points came from the same source as the neighbours. This measures local consistency on a selected subset and cannot establish independent accuracy.

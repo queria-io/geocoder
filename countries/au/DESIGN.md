@@ -113,3 +113,9 @@ Revisit municipal and national road type disagreements where at least one princi
 Intersect the state centreline with named road parcels in MGA zone 56. Require at least 10 m of line inside a road parcel bearing either registered label. Count a site only if exactly one base lot covers it and shares at least 5 m of boundary with such a road parcel. Require three distinct supporting lots, support for a strict majority of distinct site locations, and support for every site over 100 m from the centreline. Reject a road if a distant point lacks support. These thresholds exclude corner contacts but cannot establish legal access.
 
 Apply the stored type change once after literal misses, using the same release, locality, postcode, number, unit and direct point checks as the existing register. There is no runtime parcel query.
+
+## Ordered groups with one indirect point
+
+Keep the existing 60 m interpolation limit. After interpolation fails, consider numeric inputs without units and with a supplied postcode. Require at least three observed numbers within four, both lower and higher labels, and exactly one gap or street-locality observation. Extend to six on both sides. Reject duplicates, additional indirect points, and any direct site other than a property centroid. Only the direct sites may bracket the number and contribute to the centroid.
+
+For each parity present, require at least three direct sites, at least one step of two and no gap over eight. In local metres, project the sites onto the line from the first to the last number. Projections must increase strictly, stay within 15 m of that line and progress in compatible directions across parities. Retain the 120 m diameter limit. Require every direct point within 65 m of the mean and the excluded observation within 50 m. A recorded short range still takes priority. Point order cannot establish connectivity at a fork.
