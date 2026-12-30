@@ -461,3 +461,12 @@ preserves every digit, requires a positive numerator smaller than the
 denominator and accepts one matching point with the input ZIP or, when
 absent, the input city. It never changes the house number or estimates
 a position along a road. Look for `fractional_street_point` in evidence.
+
+For street and avenue names, the same fallback accepts a standalone
+fraction, a second mixed number, or a trailing ordinal. It only inserts
+fraction separators and preserves the sequence of digits. For an
+unanswered city query without a ZIP, the resolver can also look up
+compass prefixes and suffixes on a named street with a known type.
+A single point across both positions must agree with the city and house
+number. The evidence strategy is `unique_city_direction`. This lookup
+uses existing point keys and cannot generate a new road interpolation.

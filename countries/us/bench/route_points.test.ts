@@ -79,3 +79,25 @@ test("a mixed-number street retains its numerator, denominator and type", () => 
   for (const road of ["4 1/2 ST", "4 2 1 ST", "4 1 0 ST", "4 1 2 HWY", "4 1 2 ST N"])
     assert.equal(fractionalStreet(road), undefined);
 });
+
+test("fractional street keys preserve compound numbers and ordinal endings", () => {
+  assert.equal(fractionalStreet("1 2 ST"), "1/2 ST");
+  assert.equal(fractionalStreet("7 1 2 8 3 4 AVE"), "7 1/2 8 3/4 AVE");
+  assert.equal(fractionalStreet("7 1 2 8TH ST"), "7 1/2 8TH ST");
+  assert.equal(fractionalStreet("7 1 2 8 4 3 ST"), undefined);
+});
+
+test("an omitted compass must identify only one point across both ends", async () => {
+  const run = async (roads: string[], city = "Washington") => {
+    const read: Read = async (region, keys) => region !== "DC" ? [] :
+      roads.map((road) => ({
+        key: "P:1600 " + road, id: road, kind: "address", city, lat: 0, lng: 0,
+      })).filter((r) => keys.includes(r.key));
+    return (await forward(read, "1600 Pennsylvania Ave, Washington, DC", true, 1, async () => ({}))).results;
+  };
+  const road = "PENNSYLVANIA AVE NW";
+  assert.equal((await run([road]))[0].evidence.strategy, "unique_city_direction");
+  assert.deepEqual(await run([road, "SE PENNSYLVANIA AVE"]), []);
+  assert.deepEqual(await run([road], "Other"), []);
+  assert.equal((await run([road, "PENNSYLVANIA AVE"]))[0].evidence.id, "PENNSYLVANIA AVE");
+});

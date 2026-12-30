@@ -1,4 +1,4 @@
-import { expand, missingTypes } from "./relax";
+import { directionNames, expand, missingTypes } from "./relax";
 import { crossings } from "./intersection";
 import { distanceM } from "../../../worker/src/nearby";
 import { clean, parse, civicVariants, fractionalStreet, routeNames, routePointNames, street } from "./parse";
@@ -536,6 +536,17 @@ export async function forward(
       r.key === key && r.pointLevel === "parcel" && r.areaCity && clean(r.areaCity) === q.city,
     );
     if (parcels.length === 1) best.push({ ...parcels[0], strategy: "area_city_parcel" });
+  }
+  // Require a unique point in the supplied city across all compass forms.
+  if (!best.length && !scored.length && !q.zip && !allowArea && !q.urb && !unincorporated &&
+      q.st && q.city && q.house && q.ways.length === 1) {
+    const names = directionNames(q.ways[0].road);
+    if (names.length) {
+      const rows = await read(q.st, names.map((name) => "P:" + q.house + " " + name));
+      const hits = rows.filter((r: Row) => r.kind === "address" &&
+        [r.city, r.postal].some((x) => x && clean(x) === q.city));
+      if (hits.length === 1) best.push({ ...hits[0], strategy: "unique_city_direction" });
+    }
   }
   const fallback = areas.filter((r) => r.kind === "zcta");
   const hits = best.length

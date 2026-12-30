@@ -142,3 +142,12 @@ export function expand(name: string, names: string[], state?: string, modifierOn
   // Bound extra SDB keys for common short names.
   return [...candidates].sort((a, b) => a[1] - b[1] || a[0].localeCompare(b[0])).slice(0, 12);
 }
+
+// Check both positions so a prefix cannot silently compete with a suffix.
+export function directionNames(road: string) {
+  const parts = split(road);
+  if (parts.route || parts.dir || !parts.type || !/^[A-Z]+$/.test(parts.body)) return [];
+  return ["N", "E", "S", "W", "NE", "NW", "SE", "SW"].flatMap((d) => [
+    d + " " + road, road + " " + d,
+  ]);
+}
