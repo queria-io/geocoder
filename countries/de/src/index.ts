@@ -498,6 +498,25 @@ function engine(env: Env, p: Record<string, unknown>) {
           ).filter((x) => !q.zip || x[3] === q.zip);
         }
         if (points.length) {
+          // Rank within one verified municipality only. A locality point
+          // is a weak tie-breaker, never a house coordinate or a proof.
+          const localTie =
+            points.length > 1 &&
+            !!points[0][10] &&
+            points.every(
+              (x) => x[10] === points[0][10] && norm(x[2]) === q.city,
+            );
+          const centers = localTie
+            ? (q.zip ? await byPlace("p:" + q.zip) : names).filter(
+                (x) => x[0] === points[0][0] && norm(x[2]) === q.city,
+              )
+            : [];
+          const districtMatch = (x: Row) =>
+            Number(localTie && norm(x[9] ?? "") === q.city);
+          const separation = (x: Row) =>
+            centers.length === 1
+              ? distanceM(x[4], x[5], centers[0][4], centers[0][5])
+              : 0;
           const exact = (x: Row) =>
             Number(
               !!q.originalStreet && spelling(x[6] ?? "") === q.originalStreet,
@@ -507,6 +526,8 @@ function engine(env: Env, p: Record<string, unknown>) {
               (a, b) =>
                 String(a[8]).localeCompare(String(b[8])) ||
                 exact(b) - exact(a) ||
+                districtMatch(b) - districtMatch(a) ||
+                separation(a) - separation(b) ||
                 a[1].localeCompare(b[1]),
             ),
           );

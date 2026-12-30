@@ -149,18 +149,24 @@ if (+runs) {
     selected && JSON.parse(readFileSync(".cache/registry-dev-base.ids"));
   const found =
     selected && JSON.parse(readFileSync(".cache/registry-dev-final.ids"));
-  const sample = jp
-    ? []
-    : registry
-      ? JSON.parse(readFileSync(".cache/registry-dev.json"))
-          .filter((_, i) => !selected || (!baseline[i] && found[i]))
-          .map(
-            ([, city, zip, street, n]) =>
-              street + " " + n + ", " + zip + " " + city,
-          )
-      : JSON.parse(readFileSync(".cache/dev.json")).map(
-          (r) => r.street + separator + r.number + ", " + r.municipality,
-        );
+  const mv =
+    !jp && ["control-town", "control-both"].includes(process.env.VARIANT);
+  const sample = mv
+    ? JSON.parse(readFileSync(".cache/mv-cases.json"))
+        .filter(([kind]) => kind === process.env.VARIANT)
+        .map(([, , , , place, , street, n]) => street + " " + n + ", " + place)
+    : jp
+      ? []
+      : registry
+        ? JSON.parse(readFileSync(".cache/registry-dev.json"))
+            .filter((_, i) => !selected || (!baseline[i] && found[i]))
+            .map(
+              ([, city, zip, street, n]) =>
+                street + " " + n + ", " + zip + " " + city,
+            )
+        : JSON.parse(readFileSync(".cache/dev.json")).map(
+            (r) => r.street + separator + r.number + ", " + r.municipality,
+          );
   const batch = process.env.BATCH;
   const start = cpu(),
     times = [];
