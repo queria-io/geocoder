@@ -1053,3 +1053,33 @@ The two 25-row long-name probes read 1,475,859 bytes in 54 reads bare
 and 1,039,419 bytes in 38 reads postal. Skipping impossible contractions
 reduced the earlier bare fallback stress probe from 56 to 51 reads and
 1,274,122 to 998,333 bytes. No output change was observed on the panels.
+
+## Incomplete lists known to share a postcode
+
+The experiment compares the same postcode scope before and after 24aef0a.
+It does not change single queries or infer that arbitrary lists are local.
+Use the same long-name SDB as 9fe007c, GeoFA controls and batches as above.
+
+```sh
+python bench/postal_gaps.py
+python bench/short_controls.py
+git show 9fe007c:countries/dk/src/index.ts > .cache/before-gaps.ts
+cp src/sdb.generated.ts .cache/sdb.generated.ts
+node_modules/.bin/tsx bench/gaps.ts dev test
+node_modules/.bin/tsx bench/postal_stress.ts
+GAP_TEST=1 node_modules/.bin/tsx bench/postal_stress.ts
+```
+
+On development data, 458 batches containing 11,103 rows had one or more
+empty exact keys but no contradicting nonempty keys. Of these, 445 had
+two different street names independently supporting one postcode. This
+motivated retaining unanimous evidence only on rows with matches.
+
+For both splits, group by equality of the withheld postcode in source
+order and send up to 25 bare strings. The new Worker processes every
+row. The old Worker runs on batches containing a missing postal key
+and all batches with partial inference. Reuse identical predictions
+outside these cases because the new branch only affects partially
+inferred batches. Fail on changes to rows without inference.
+Labels and building geometry never enter the SDB. These controls
+share DAR address information and have been used for development.
