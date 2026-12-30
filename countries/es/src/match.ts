@@ -134,7 +134,10 @@ export function result(s: Street, p: Point, level: string, codes: boolean) {
         : type === "Portal"
           ? "portal"
           : "kilometre",
-    source: { ...source, id_porpk: id },
+    source: { ...source, id_porpk: id } as typeof source & {
+      id_porpk: string;
+      endpoint_ids?: string[];
+    },
     ...(codes ? { codes: { ine_mun: ine, cod_postal: zip } } : {}),
   };
 }
@@ -160,6 +163,21 @@ function similarTown(a: string, b: string) {
     prev = row;
   }
   return prev[b.length] <= budget;
+}
+// Estimate one missing portal between consecutive same-parity neighbours.
+// Both endpoints must be within 100 m of the midpoint. Never infer existence.
+function midpoint(points: Point[], num: string) {
+  if (!/^[1-9]\d*$/.test(num) || !Number.isSafeInteger(Number(num))) return;
+  const n = Number(num);
+  if (n <= 2) return;
+  const left = points.filter((p) => p[0] === String(n - 2));
+  const right = points.filter((p) => p[0] === String(n + 2));
+  if (left.length !== 1 || right.length !== 1) return;
+  const a = left[0],
+    b = right[0];
+  if (!a[1] || a[1] !== b[1] || a[4] === b[4]) return;
+  if (distanceM(a[2] / 1e6, a[3] / 1e6, b[2] / 1e6, b[3] / 1e6) > 200) return;
+  return { a, b };
 }
 export async function forward(
   read: Read,
@@ -204,7 +222,11 @@ export async function forward(
       repaired = true;
     }
   }
-  const ranked: { score: number; item: ReturnType<typeof result> }[] = [];
+  const ranked: {
+    score: number;
+    tieId: string;
+    item: ReturnType<typeof result>;
+  }[] = [];
   for (const { value } of hits) {
     const s = value as Street;
     if ((s[4] !== "Portal") !== q.pk) continue;
@@ -218,11 +240,31 @@ export async function forward(
       (exact.length ? 4 : 0) +
       (norm(s[2] ?? "") === q.kind ? 2 : 0) +
       (norm(s[3]) === q.names[0] ? 1 : 0);
-    for (const p of exact.length
-      ? exact
-      : [points[Math.floor(points.length / 2)]]) {
+    const sample = points[Math.floor(points.length / 2)];
+    if (!exact.length && !suggest && !q.pk && q.num) {
+      const gap = midpoint(points, q.num);
+      if (gap) {
+        const { a, b } = gap;
+        const item = result(s, a, "street", codes);
+        ranked.push({
+          score,
+          // Keep the fallback tie order independent of coordinate estimation.
+          tieId: sample[4],
+          item: {
+            ...item,
+            latitude: (a[2] + b[2]) / 2e6,
+            longitude: (a[3] + b[3]) / 2e6,
+            coordinates_level: "interpolation",
+            source: { ...item.source, endpoint_ids: [a[4], b[4]] },
+          },
+        });
+        continue;
+      }
+    }
+    for (const p of exact.length ? exact : [sample]) {
       ranked.push({
         score,
+        tieId: p[4],
         item: result(
           s,
           p,
@@ -232,11 +274,7 @@ export async function forward(
       });
     }
   }
-  ranked.sort(
-    (a, b) =>
-      b.score - a.score ||
-      a.item.source.id_porpk.localeCompare(b.item.source.id_porpk),
-  );
+  ranked.sort((a, b) => b.score - a.score || a.tieId.localeCompare(b.tieId));
   return {
     results: ranked
       .slice(0, limit)

@@ -23,7 +23,9 @@ const result = {
     matched_address: text,
     municipality_corrected: { type: "boolean" },
     match_level: { enum: ["street", "number", "kilometre"] },
-    coordinates_level: { enum: ["street_sample", "portal", "kilometre"] },
+    coordinates_level: {
+      enum: ["street_sample", "portal", "kilometre", "interpolation"],
+    },
     distance: { type: "number", description: "Reverse distance in metres" },
     codes: {
       type: "object",
@@ -35,7 +37,17 @@ const result = {
         dataset: text,
         version: text,
         attribution: text,
-        id_porpk: text,
+        id_porpk: {
+          ...text,
+          description: "Record ID or lower endpoint ID for interpolation",
+        },
+        endpoint_ids: {
+          type: "array",
+          items: text,
+          minItems: 2,
+          maxItems: 2,
+          description: "Lower and upper portal IDs for interpolation",
+        },
       },
     },
   },

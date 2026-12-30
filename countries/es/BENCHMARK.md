@@ -89,3 +89,20 @@ No source has yet cleared the external residential review. The following interfa
 ## Build verification
 
 A second national build on 2026-12-30 took 311.748 seconds using cached Parquet and intermediate checkpoints. Both SDB revisions and the SHA-256 digests of the SST and compressed index files matched the original build. This does not test a fresh download. Run `python scripts/audit.py` after each build and compare the resulting `.cache/receipt.json` files outside the cache.
+
+## Single missing number experiment, 2026-12-30 UTC
+
+This change follows the frozen results above. The check set was not reopened. Run `node_modules/.bin/tsx bench/run.ts gaps` with the national index and the original development panel. Score with `python bench/score.py .cache/gaps.json .cache/gaps-output.json`. To reproduce the baseline use the same harness with src/match.ts from fe117bd in a separate checkout. Compare the two local prediction files with `python bench/changes.py .cache/gaps.json BEFORE.json AFTER.json`.
+
+Select canonical development inputs with a parsed positive integer and no suffix. For each query suppress the source ID and all numerically matching numbers from every retrieved street before ranking. Street keys and municipality metadata remain visible. The panel SHA-256 is a1a29a61ac51eb46082c15fff7632b6aee0dea7610c612d00400067ccd9cfc01. All 52 province equivalents occur in these 7,380 input rows. This simulated outage cannot establish accuracy on independent residential addresses.
+
+|Metric|Street sample|Bounded midpoint with fallback|
+|---|---:|---:|
+|Answers|7,338|7,338|
+|Confirmed numbers|0|0|
+|Median error among answers|65.80 m|12.61 m|
+|p95 among answers|591.98 m|442.89 m|
+|Within 100 m of all inputs|63.01%|81.03%|
+|Over 1 km of all inputs|210|180|
+
+Of 4,314 first-result estimates, 4,253 were within 100 m and two exceeded 1 km. At 100 m, 1,344 changed from failure to success and 14 from success to failure. One new error exceeded 1 km. First results on all 25,287 unmasked development inputs were unchanged. When all points from 50 regions were missing, all 500 inputs still went unanswered.

@@ -79,3 +79,69 @@ test("a near municipality needs a matching postcode and number", async () => {
     0,
   );
 });
+
+type FixturePoint = [string, string, number, number, string];
+const low: FixturePoint = ["2", "00000", 40000000, -3000000, "9"];
+const high: FixturePoint = ["6", "00000", 40000200, -3000200, "1"];
+function streets(...rows: FixturePoint[][]): Read {
+  return async () =>
+    rows.map((points, i) => ({
+      k: "s:ejemplo:prueba",
+      value: ["Ejemplo", "00000", "CALLE", "Prueba" + i, "Portal", points],
+    }));
+}
+test("a single same-parity gap is an estimate with two sources", async () => {
+  const r = (
+    await forward(streets([high, low]), "Calle Prueba 4, Ejemplo", true, 1)
+  ).results[0];
+  assert.equal(r.match_level, "street");
+  assert.equal(r.coordinates_level, "interpolation");
+  assert.deepEqual(r.source.endpoint_ids, ["9", "1"]);
+  assert.equal(r.latitude, 40.0001);
+  assert.equal(r.longitude, -3.0001);
+  assert.equal(r.codes?.cod_postal, "00000");
+  assert.ok(!r.matched_address.includes(" 4"));
+});
+test("estimates cannot change ties or override direct evidence", async () => {
+  const middle: FixturePoint = ["4", "00000", 40000000, -3000000, "2"];
+  const other: FixturePoint = ["10", "00000", 40000000, -3000000, "3"];
+  const input = "Calle Prueba 4, Ejemplo";
+  const r = await forward(streets([high, low], [other]), input, false, 2);
+  assert.equal(r.ambiguous, true);
+  assert.equal(r.results[0].source.id_porpk, "3");
+  assert.equal(r.results[1].coordinates_level, "interpolation");
+  assert.equal(
+    (await forward(streets([high, low, middle]), input, false, 1)).results[0]
+      .coordinates_level,
+    "portal",
+  );
+});
+test("reject unsafe brackets, suffixes and extrapolation", async () => {
+  const cases: FixturePoint[][] = [
+    [low],
+    [low, low, high],
+    [low, ["6", "00001", 40000200, -3000200, "1"]],
+    [low, ["6", "00000", 40003000, -3000200, "1"]],
+    [low, ["8", "00000", 40000200, -3000200, "1"]],
+  ];
+  for (const points of cases) {
+    assert.equal(
+      (await forward(streets(points), "Calle Prueba 4, Ejemplo", false, 1))
+        .results[0].coordinates_level,
+      "street_sample",
+    );
+  }
+  for (const n of ["4A", "8", "3", "04"]) {
+    assert.equal(
+      (
+        await forward(
+          streets([low, high]),
+          "Calle Prueba " + n + ", Ejemplo",
+          false,
+          1,
+        )
+      ).results[0].coordinates_level,
+      "street_sample",
+    );
+  }
+});

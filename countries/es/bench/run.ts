@@ -1,5 +1,5 @@
 import { readFileSync, writeFileSync } from "node:fs";
-import { forward, reader } from "../src/match";
+import { forward, reader, parse, type Read } from "../src/match";
 const panel = process.argv[2] ?? "dev";
 const pilot = process.env.REGIONS?.split(",");
 const root = pilot || panel === "omitted" ? "pilot" : "index";
@@ -20,12 +20,39 @@ const read = reader({
     };
   },
 });
+// Hide every occurrence of the requested number in every candidate street.
+const gaps = panel === "gaps";
+if (gaps && pilot) throw Error("Use the national index for gaps");
+if (gaps) {
+  const dev = JSON.parse(readFileSync(".cache/dev.json", "utf8"));
+  writeFileSync(
+    ".cache/gaps.json",
+    JSON.stringify(
+      dev.filter(
+        (x: any) =>
+          x.form === "canonical" &&
+          /^[1-9][0-9]*$/.test(parse(x.address)?.num ?? ""),
+      ),
+    ),
+  );
+}
 const inputs = JSON.parse(
   readFileSync(".cache/" + panel + ".json", "utf8"),
 ).filter((x: any) => !pilot || pilot.includes(x.ine_mun.slice(0, 2)));
 const rows = [];
 for (const { address, id } of inputs) {
-  const { results } = await forward(read, address, true, 5);
+  const num = gaps ? parse(address)!.num : "";
+  const masked: Read = async (keys) =>
+    (await read(keys)).flatMap((row) => {
+      if (!row.k.startsWith("s:")) return [row];
+      const street = row.value.slice();
+      street[5] = street[5].filter(
+        (point: string[]) =>
+          point[4] !== id.split("/")[0] && Number(point[0]) !== Number(num),
+      );
+      return street[5].length ? [{ ...row, value: street }] : [];
+    });
+  const { results } = await forward(gaps ? masked : read, address, true, 5);
   rows.push({ id, results });
 }
 console.log(
