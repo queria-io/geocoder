@@ -1,0 +1,106 @@
+# Belgian evaluation protocol
+
+## What the scores mean
+
+No independent residential ground truth has passed the provenance review. These are matching diagnostics on addresses already in BeSt. A zero median is expected and says nothing about real-world entrance error. No dwelling type, urban/rural or population-representative claim is supported.
+
+Run after the national build with BE_DATA still set:
+
+```sh
+python bench/sample.py
+python bench/audit.py
+node bench/test.mjs
+node bench/run.mjs .cache/dev.json
+bash bench/omission.sh
+bash bench/profile.sh
+node bench/summary.mjs
+# Only after freezing the method
+node bench/run.mjs .cache/check.json
+```
+
+Keep probes private. Input is the 27 December 2026 regional release. Seed be2026/ precedes region, municipality and street IDs. Take the first 500 street clusters in each region and split by MD5 order (first nibble 0–3 for confirmation, remaining for development). Within each choose the lowest MD5 of address ID. All variants of a sampled record stay together. Check for identical coordinates, inputs, records and streets across splits. No parcel ID or building key is available. Street-balanced sampling favors small streets. Box numbers do not establish apartment use. National totals weight generated variants, not residents.
+
+Dev SHA-256 047f5b0b0f0e8764c67a709ec6043c62e28f1fca4a4f581cc994f0cdb71bfe53.
+Confirmation SHA-256 9a14dd1560786540e323e87985d0a71d6e1b8680504d32d9640ea380328ad474.
+
+The scorer uses haversine distance, nearest-rank quantiles on answers, and reports hit rates per input and per answer. Top-k means a candidate in the correct municipality within 25 m, not an exact ID. A missing result counts against hit rates and does not count as a distant answer. The omission control removes Flanders from all indexes and uses only its development probes. It tests wrong-region risk. No alternate road or building data is present.
+
+## Initial local performance (88aa905)
+
+Node 24, SDB 0.22.0, Miniflare workerd with a file-backed R2 stand-in. Run 100 standard inputs cycling BRU, WAL and VLG after a cold first query. Delay each file read by the indicated amount. The first warm query repeats the cold input. A single 25-input batch follows. CPU is a process counter with 10 ms ticks and inspector overhead. Heap plus backing store is sampled between calls, not peak isolate memory. The Japanese control is a fixed town lookup in the repository test fixture and ignores input. It checks the harness only.
+
+| Target | delay ms | cold / second ms | p50 / p95 / p99 ms | mean CPU ms | reads | bytes | batch wall / CPU ms |
+| --- | ---: | --- | --- | ---: | ---: | ---: | --- |
+| BE | 0 | 119 / 63 | 23 / 85 / 134 | 17.5 | 2 | 46639 | 622 / 560 |
+| BE | 100 | 502 / 274 | 227 / 323 / 382 | 20.3 | 2 | 46639 | 1635 / 180 |
+| JP fixture | 0 | 87 / 20 | 12 / 21 / 28 | 6.7 | 2 | 239 | n/a |
+| JP fixture | 100 | 517 / 219 | 220 / 277 / 285 | 11.2 | 2 | 239 | n/a |
+
+HTTP errors 0 across these runs. BE maximum observed heap plus backing 15,949,660 bytes, process high-water 169,228 KiB. No production CPU, latency, memory or billing measurements. Download traffic overlapped profiling. The national SDB build took 46.838 s after 72.715 s of SQL preparation in this run.
+
+## Independent intake
+
+For an independently reviewed source, use python bench/independent.py followed by the path to a private JSON receipt. The receipt fields are specified in the script. Require primary evidence for geometry and address linkage before setting any review flags. Flags are attestations, not proof. The source file is a JSON array with WGS84 latitude, longitude, address, region (BE-XXX), municipality (NIS string), kind and stable building and/or parcel identifiers. No names or contacts. Run on one reviewed corpus at a time. Split connected components sharing an address, point, building or parcel by seeded SHA-256 and save only approved columns under .cache. Score with node bench/run.mjs .cache/independent-dev.json. No such source was qualified in this release.
+
+## Comparator protocol
+
+Use only local instances and the development split. For the parser-only control check out pelias/parser at 1cd1a23, install dependencies including lodash, then run PELIAS=/absolute/path/to/parser node bench/pelias.cjs .cache/dev.json. Exact first-parse house field equality: 1,341/1,500 standard, 1,346/1,500 without postcode, 1,250/1,500 uppercase, 1,336/1,500 number first, 499/507 alternate and 314/364 with unit. This is not a Pelias coordinate benchmark.
+
+For a matched-data coordinate comparison, prepare a separate Python 3.12 environment with Addok 1.3.2 (f2cd74b), hiredis 3.5.0 and redislite 6.2.912183 (Redis 6.2.14 binary). Run ADDOK_ENV=/absolute/path/to/venv bash bench/addok.sh from the geocoder directory with the normal build environment active. This exports the same p and s records from the national intermediate file, fits an ephemeral Redis database on a private Unix socket, builds ngrams and uses the first ten non-autocomplete results. In addition to stock defaults, try moving an isolated numeric civic number before the street. Both receive the same raw probes. No output is used to build the Worker.
+
+The official BeSt control uses structured street, number, postcode and municipality fields from the standard probes only. It therefore measures retrieval with parsing supplied. It shares registry lineage and cannot measure independent geodetic accuracy.
+
+## Development controls (30 December 2026)
+
+| Control | n | Answered | Municipality | House | Median m | Within 100 m | Over 1 km |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Addok default | 6871 | 6871 | 6869 | 1423 | 39.6 | 5072 | 57 |
+| Addok with leading-number adapter | 6871 | 6871 | 6870 | 6247 | 0.0 | 6622 | 4 |
+| BeSt in a Box 2026-52, structured standard only | 1500 | 1500 | 1500 | 1500 | 0.3 | 1500 | 0 |
+| Flanders omitted, Flanders inputs only | 2067 | 0 | 0 | 0 | n/a | 0 | 0 |
+
+The local BeSt service required remapping its unsupported file owner on rootless Docker. No address content was changed. Compare only the standard row below to its structured control. Differences below a metre can result from rounding the same positions to five decimals in the CSV. The omission run used the earlier parser (88aa905) and demonstrates a coverage gap when an entire regional source is absent.
+
+The Addok adapter improves exact number retrieval but still misses unit and suffix cases. Its number-first control obtained 247 of 364 unit queries within 100 m versus 252 for stock settings. These tests use the same data and an intentionally limited adapter. They do not establish a general ranking across optimally configured systems. No full Pelias, Photon or Nominatim installation was measured.
+
+The Addok export takes the first multilingual metadata record per street group. It was measured before sorting ties among alternate postal names. All civic numbers and coordinates were identical in the subsequent rebuild audit. Alternate locality selection can affect token matching. The standard probes use administrative municipality names. Rebuilding the control with a different Redis or catalog ordering can change tied rankings.
+
+## Frozen method 94c33be
+
+Two consecutive national builds produced the same Parquet SHA-256 b681f9e100a9d485499d370b6e49ec48b2a42349ef497bcadbecdb07016c3e53 and the same SDB revision d864c6daa3f3f7cbace1a18e5089cf2274e438385aab505f4f3afe1162627d92 (126,440,252 bytes). SQL took 47.855 and 48.857 seconds. SDB took 24.404 and 29.151 seconds. All figures below are counts except the conditional median. The development results guided changes. The confirmation split was scored after the freeze.
+
+### Development
+
+| Slice | n | Answered | Municipality | House | Median m | Within 100 m | Over 1 km |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| overall | 6871 | 6871 | 6871 | 6871 | 0.0 | 6870 | 1 |
+| BE-BRU | 2741 | 2741 | 2741 | 2741 | 0.0 | 2741 | 0 |
+| BE-WAL | 2063 | 2063 | 2063 | 2063 | 0.0 | 2063 | 0 |
+| BE-VLG | 2067 | 2067 | 2067 | 2067 | 0.0 | 2066 | 1 |
+| standard | 1500 | 1500 | 1500 | 1500 | 0.0 | 1500 | 0 |
+| no_postcode | 1500 | 1500 | 1500 | 1500 | 0.0 | 1499 | 1 |
+| case | 1500 | 1500 | 1500 | 1500 | 0.0 | 1500 | 0 |
+| number_first | 1500 | 1500 | 1500 | 1500 | 0.0 | 1500 | 0 |
+| alias | 507 | 507 | 507 | 507 | 0.0 | 507 | 0 |
+| unit | 364 | 364 | 364 | 364 | 0.0 | 364 | 0 |
+
+### Confirmation
+
+| Slice | n | Answered | Municipality | House | Median m | Within 100 m | Over 1 km |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| overall | 6875 | 6870 | 6870 | 6870 | 0.0 | 6870 | 0 |
+| BE-BRU | 2737 | 2736 | 2736 | 2736 | 0.0 | 2736 | 0 |
+| BE-WAL | 2071 | 2071 | 2071 | 2071 | 0.0 | 2071 | 0 |
+| BE-VLG | 2067 | 2063 | 2063 | 2063 | 0.0 | 2063 | 0 |
+| standard | 1500 | 1499 | 1499 | 1499 | 0.0 | 1499 | 0 |
+| no_postcode | 1500 | 1498 | 1498 | 1498 | 0.0 | 1498 | 0 |
+| case | 1500 | 1499 | 1499 | 1499 | 0.0 | 1499 | 0 |
+| number_first | 1500 | 1499 | 1499 | 1499 | 0.0 | 1499 | 0 |
+| alias | 514 | 514 | 514 | 514 | 0.0 | 514 | 0 |
+| unit | 361 | 361 | 361 | 361 | 0.0 | 361 | 0 |
+
+Confirmation has 6,860 within 10 m, 6,865 within both 25 and 50 m and 6,870 within both 100 and 250 m. The p90 and p95 are zero. Top 1, 3 and 5 each contain a correct municipality and position within 25 m for 6,865 inputs. All answers use address points. There is no interpolation. Four misses are in Flanders and one in Brussels. No method change was made after scoring. The development error over 1 km concerns a missing postcode and has a valid alternative among the first five. This highlights residual ranking risk.
+
+### Frozen workerd rerun
+
+With the same 100 warm cases and profiler, 94c33be returned no HTTP errors. Zero injected delay gave cold 84 ms, second 24 ms, p50/p95/p99 13/25/29 ms and mean process CPU 10.4 ms. At 100 ms per read the corresponding numbers were 502, 223, 222/271/299 and 16.6 ms. Warm means were 2 reads and 46,636 bytes in both runs. The 25-input batch used 49 reads and 1,128,328 bytes, with wall/CPU of 320/280 ms and 1,590/180 ms respectively. Maximum observed heap plus backing was 17,400,835 bytes. Process high-water was 168,196 KiB. Runtime contention differed from the initial measurement, so this is not a controlled speedup.
