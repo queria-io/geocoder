@@ -1,0 +1,9 @@
+# Address retrieval
+
+Address evidence belongs to the allocated unit or civic number on a named road, then suburb and town. A territorial authority describes the physical point. It can differ from a postal town. Use only Current LINZ records, including outlying islands as supplied. Keep source spelling and identifiers through every path. AIMS locations do not promise entrance or rooftop precision.
+
+Build one SDB SSTable using two key namespaces. The civic key is the literal compact unit/number and four folded road characters. This shares one lookup with numbered autocomplete, keeps typographic aliases at query time, and avoids enumerating suffix splits over the network. Retain letters, slashes and range hyphens in the number. Normalize Māori vowel length, apostrophes, case and spaces in the text. Compare the complete road and locality evidence after retrieval. Validate abbreviation expansion at road boundaries. Preserve competing localities and deterministic address ID order for ties. Never silently remove a unit. A postcode and RD route alone have no corresponding field. Never geocode a box or private bag. Do not invent numbers between sites or snap to nearby buildings without a source relationship.
+
+Reverse lookup uses 0.003 degree buckets and their eight neighbours. Within NZ extend only to 150 metres, less than the narrowest bucket width there. Use the shared distance approximation. This is nearest-address evidence, not polygon containment.
+
+Plan for roughly five million entries with both keys, below 1 GB at 200 bytes per entry before compression. A warm civic lookup targets one 128 KiB uncompressed block plus metadata on cold requests. Block splits may require additional reads. Per request use a new SDB client and share completed metadata only. Bound batch concurrency at four. Target 14 ms CPU and 128 MB per isolate. See measurements before relying on these estimates.

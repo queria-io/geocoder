@@ -4,3 +4,4 @@ public/
 src/sdb.generated.ts
 src/revision.json
 .sdb/
+src/sdb.generated.ts.tmp
