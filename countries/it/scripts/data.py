@@ -1,5 +1,6 @@
 import lombardy
 import municipal
+import registers
 import csv, io, shutil, zipfile
 from pathlib import Path
 import duckdb, shapefile, shapely
@@ -30,6 +31,7 @@ if __name__=='__main__':
         with z.open(next(x for x in z.namelist() if x.endswith('.csv'))) as raw:
             shutil.copyfileobj(io.TextIOWrapper(raw,encoding='cp1252'),f)
     db=duckdb.connect(config={'memory_limit':'3GB','threads':3})
+    registers.project(db)
     municipal.project(db)
     lombardy.project(db)
     lombardy.roads(db)

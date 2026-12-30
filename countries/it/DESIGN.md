@@ -167,3 +167,9 @@ The ordinary address and reverse rows remain unchanged. The district
 key retains the same source ID, coordinates and level as the base civic.
 A caller omitting the locality can still receive several possible accesses.
 Do not infer a missing district or pick one from the street name.
+
+## Municipal access and street-only data
+
+The three point registers share a projection and feed the existing civic, street and reverse keys. Only Reggio supplies CAP in this group. Its civic display splits at the first slash before indexing. A city-name key for the municipality's own short spelling points to the same ISTAT code and coverage flags. No runtime expansion of other city names is implied.
+
+Genova street keys collapse the range table to unique street identifiers before joining the ISTAT seat. The source ID contains CODVIA followed by the locality ID. A street match returns locality coordinates. Range endpoints never generate a civic key with address precision, a reverse point or an interpolated position.

@@ -13,10 +13,15 @@ from data import boundaries
 db = duckdb.connect(config={"threads":2,"memory_limit":"2GB"})
 cache = Path(".cache")
 project = Transformer.from_crs(4326,32632,always_xy=True).transform
-areas = {code:g for code,_,_,_,g in boundaries() if code in ("034027","082053")}
+towns = {"parma":"034027","palermo":"082053","padova":"028060","reggio":"035033","rimini":"099014"}
+selected = sys.argv[1:] or list(towns)
+areas = {code:g for code,_,_,_,g in boundaries() if code in {towns[t] for t in selected}}
 report = {}
-for name,code in [("parma","034027"),("palermo","082053")]:
+for name in selected:
+    code = towns[name]
     table = f"'.cache/{name}.parquet'"
+    if name in ("padova","reggio","rimini"):
+        table = f"(from '.cache/registers.parquet' where source='{name}')"
     if db.sql(f"select count(*) from {table} where code<>'{code}'").fetchall()[0][0]:
         raise ValueError("Unexpected municipality")
     x,y = db.sql(f"select lon,lat from {table}").fetchnumpy().values()

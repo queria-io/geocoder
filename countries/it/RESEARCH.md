@@ -178,3 +178,12 @@ avoid speculating about where a surname begins or ends.
 
 Both sources are index inputs. Their addresses and positions are useful
 for retrieval tests only. Keep both out of independent evaluation.
+
+## Municipal registers in Veneto, Emilia-Romagna and Liguria
+
+The [source table](README.md#reuse-and-attribution) links to the city resources. On 30 December 2026 two downloads each of Padova, Rimini and Genova produced identical bytes. Reggio Emilia's GeoServer regenerated the archive. Both exports yielded the same sorted extract. The city catalog has a generic attribution label, while the shape resource itself specifies CC0 1.0 (A11_CCO10). Preserve attribution and review both levels on updates.
+
+* Padova supplies WGS84 points with a street code and separate numeric and alphabetic parts. A dash occupies 44,220 empty qualifiers. Use the export ordinal for provenance within this snapshot only.
+* Reggio Emilia supplies WGS84 access points, street IDs and four postal codes. Keep numeric subnumbers after the slash. The municipal publisher uses the short form Reggio Emilia alongside the statistical name Reggio nell'Emilia.
+* Rimini links directly to its cartographic GeoJSON export on ArcGIS Open Data. The resource contains municipal features with ID_CIVICO. No geocoding service is involved in extraction. The measurement methods for these three registers are insufficiently documented for independent evaluation.
+* Genova has 10,515 range records for 4,002 street codes. The colour flag distinguishes red numbering in 3,634 records. Even and odd series have their own bounds and qualifiers. Without a georeferenced segment or access, the range cannot locate the entrance. Keep these records for analysis and use only the street identity in search.

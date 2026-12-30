@@ -3,6 +3,7 @@ from collections import Counter
 import json
 from pathlib import Path
 import re
+import sys
 import unicodedata
 
 from score import distance
@@ -46,4 +47,4 @@ def classify(name):
 
 
 if __name__=="__main__":
-    print(json.dumps({p:classify(p) for p in ("parma","parma_order","palermo")},indent=2))
+    print(json.dumps({p:classify(p) for p in sys.argv[1:] or ("parma","parma_order","palermo")},indent=2))

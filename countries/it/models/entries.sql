@@ -53,6 +53,11 @@ select 's:'||code||':'||norm(classe_toponimo||' '||nome_toponimo),
                classe_toponimo||' '||nome_toponimo,'',null)
 from '.cache/brescia.parquet' join labels using(code)
 where source='localita';
+insert into streets
+select 's:'||code||':'||norm(street),
+       rowdata('street','genova',road_id||':'||id,lon,lat,street,'',null)
+from (select distinct code,street,road_id from '.cache/genova.parquet')
+join labels using(code) where source='localita';
 -- Carry negative lookup evidence on the municipality rows already read.
 -- Include street-only registers and terminal numbers promoted to civic keys.
 create table scoped_labels as
@@ -79,6 +84,9 @@ json_array('municipality',code,city,province,region,source,id,round(lon,7),round
 create table directory as
 select distinct 'c:'||norm(alias) k,town(code,city,province,region,source,id,lon,lat,null,coverage) v
 from (select *,unnest(list_prepend(city,string_split(city,'/'))) as alias from scoped_labels)
+union all
+select 'c:reggio emilia',town(code,'Reggio Emilia',province,region,source,id,lon,lat,null,coverage)
+from scoped_labels where code='035033'
 union all
 select 'l:'||code||':'||norm(name),rowdata('locality','localita',id,x,y,name,'',null)
 from places join cities using(code);

@@ -6,6 +6,10 @@ cache = Path(".cache")
 cache.mkdir(exist_ok=True)
 lombardy = json.loads(Path("lombardy.json").read_text())
 sources = {
+    "reggio.csv":"https://geoserver.comune.re.it/geoserver/geo_re/ows?service=WFS&version=1.0.0&request=GetFeature&typeName=geo_re:SIT_CIVICI&outputFormat=shape-zip&srsName=EPSG:4326",
+    "genova.csv":"https://dati.comune.genova.it/dataset/5c2ec9cd-834c-45b2-a465-10a55bb75289/resource/2961ec3d-e8a3-42ef-b5d8-bd6e83e692ee/download/stradario_cittadino.csv",
+    "padova.zip":"https://dati.veneto.it/sites/default/files/metadata_updfile/civici_padova.zip",
+    "rn-geo":"https://opendata.arcgis.com/api/v3/datasets/06ca39f6c4384868b0db882b49d58a47_0/downloads/data?format=geojson&spatialRefId=4326&where=1%3D1",
     "parma.zip":"https://opendata.comune.parma.it/sites/default/files/Numeri_civici_PARMA_2025_RDN2008%20%28SHP%29.zip",
     "palermo.csv":"https://opendata.comune.palermo.it/ws.php?id=2850&fmt=csv",
     "uvs.csv":"https://servizisit.unionevallesavio.it/geoserverckan/Unione_Valle_Savio/OD_OD_UVS_CIVICI_VG_SDO_preview/wfs?service=WFS&version=1.3.0&request=GetFeature&typename=Unione_Valle_Savio_public:OD_OD_UVS_CIVICI_VG_SDO_preview&outputformat=shape-zip",
@@ -52,6 +56,9 @@ def fetch(key,url,expected):
         except urllib.error.HTTPError as e:
             if e.code in (403,429): stop.touch()
             raise
+        if key=="reggio.csv":
+            from registers import project_reggio
+            project_reggio(tmp)
         if key in ("uvs.csv","faentina.csv"):
             from romagna import project
             project(Path(key).stem,tmp)

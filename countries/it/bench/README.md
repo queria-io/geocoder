@@ -219,3 +219,15 @@ save the first result file in .cache/before-district. Compare using
 `python bench/compare.py .cache/{before-district/,}it-district.json`
 and `python bench/municipal.py district`. These rows are a subset of the
 Palermo retrieval panel. They do not constitute new independent references.
+
+### Municipal controls
+
+Run `python bench/registers.py` after the build. Run the commands below on the current snapshot. Preserve the same input files when comparing against another build.
+
+```sh
+node_modules/.bin/tsx bench/run.ts reggio reggio_name reggio_cap padova rimini genova
+python bench/municipal.py reggio reggio_name reggio_cap padova rimini
+python bench/street_identity.py .cache/it-genova.json
+```
+
+The five point panels are same-source lookups. The three Reggio panels reuse the same records with the statistical name, municipal name and postal code alone. Never sum them for coverage. Genova has no independent coordinates. Score ordered street IDs and verify the coordinate level instead of computing distances.

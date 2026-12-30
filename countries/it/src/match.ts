@@ -87,6 +87,26 @@ const sources: Record<string, string[]> = {
     "2026-04-14",
     "Comune di Palermo, CC BY 4.0, extracted municipal access, method 3",
   ],
+  genova: [
+    "Stradario cittadino and ISTAT locality",
+    "2026-12-30",
+    "Comune di Genova 2025 and ISTAT 2021, CC BY 4.0, locality point",
+  ],
+  reggio: [
+    "SIT_CIVICI",
+    "2026-12-30",
+    "Comune di Reggio Emilia, CC0 1.0, extracted civic point",
+  ],
+  padova: [
+    "Numeri civici del Comune di Padova",
+    "2026-12-30",
+    "Comune di Padova, CC BY 4.0, exported civic point by row",
+  ],
+  rimini: [
+    "Civici",
+    "2026-12-30",
+    "Comune di Rimini, CC BY 4.0, extracted civic point",
+  ],
   parma: [
     "Livello cartografico dei numeri civici di Parma",
     "2025-12",
@@ -157,7 +177,7 @@ function result(row: Row, codes: boolean) {
     longitude,
     match_level: level,
     coordinates_level:
-      src === "localita" || src === "brescia" ? "locality" : level,
+      src === "localita" || src === "brescia" || src === "genova" ? "locality" : level,
     source: { dataset, version, attribution, id },
     ...(codes ? { codes: { municipality: code, province, region, cap } } : {}),
   };
