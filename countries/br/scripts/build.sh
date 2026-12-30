@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+python scripts/postal.py
+python scripts/index.py "$@"
+../../worker/node_modules/.bin/sdb build

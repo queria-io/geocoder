@@ -1,0 +1,56 @@
+import { createClient } from "static-db-builder/client";
+import { search } from "./sdb.generated";
+export type Bucket = {
+  get(
+    path: string,
+    options?: { range: { offset: number; length: number } },
+  ): Promise<{ arrayBuffer(): Promise<ArrayBuffer> } | null>;
+};
+export function open(bucket: Bucket) {
+  return createClient(search, {
+    files: async (path) => (await bucket.get(path))?.arrayBuffer() ?? null,
+    range: async (path, offset, length) => {
+      const data = await bucket.get(path, { range: { offset, length } });
+      if (!data) throw Error("Missing index block");
+      return data.arrayBuffer();
+    },
+    memory: new Map(),
+  });
+}
+type DB = Awaited<ReturnType<typeof open>>;
+export const norm = (s: string) =>
+  s
+    .toUpperCase()
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .replace(/[^A-Z0-9]+/g, " ")
+    .trim();
+export function postal(v: string, codes: boolean) {
+  const [cep, name, state, code, latitude, longitude, line] = JSON.parse(v);
+  return {
+    formatted_address: name + " - " + state + ", " + cep.slice(0, 5) + "-" + cep.slice(5),
+    latitude,
+    longitude,
+    coordinates_level: "postal_place",
+    source_record: "BR.txt:" + line,
+    ...(codes ? { codes: { postal_code: cep, state, municipality_code: code } } : {}),
+  };
+}
+export async function forward(db: DB, address: string, codes: boolean, limit: number) {
+  const cep = address.match(/(?:^|\b)(\d{5})-?(\d{3})\s*$/);
+  const name = norm(cep ? address.slice(0, cep.index).replace(/\bCEP\s*:?\s*$/i, "") : address);
+  const key = cep ? "c:" + cep[1] + cep[2] : "n:" + name;
+  const hits = (await db.entries.lookup.many([key]))
+    .filter(({ v }) => {
+      const [, place, uf] = JSON.parse(v);
+      return !cep || !name || name === norm(place) || name === norm(place) + " " + uf;
+    })
+    .sort((a, b) => a.v.localeCompare(b.v));
+  return {
+    address,
+    ambiguous: hits.length > 1,
+    results: hits
+      .slice(0, limit)
+      .map(({ v }) => ({ ...postal(v, codes), match_level: cep ? "postal_code" : "place" })),
+  };
+}
