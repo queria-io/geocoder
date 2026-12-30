@@ -294,3 +294,19 @@ Johns Creek and DeKalb. Run `bash scripts/sites.sh CA` for California.
 These sources are also filtered, normalized and deduplicated. DeKalb uses
 the publisher's FID in the record ID. Include these source links and the
 modification notice when redistributing.
+
+#### Optional alternate keys for local layers
+
+Run `SITE_ALIASES=1 bash scripts/sites.sh WI` to enable two build-time
+changes in the comparison. Neither changes the Worker.
+
+* Preserve the jurisdictional name. If no postal name is available, also
+  accept the unique city listed for that state and ZIP in the U.S. Census
+  Bureau's [2023 ZIP Code Business Patterns](https://www2.census.gov/programs-surveys/cbp/datasets/2023/zbp23totals.zip).
+  This historical statistical label may differ from the mailing city.
+* Keep the literal parcel number and also index a numeric key without its
+  final compass letter only when the street and ZIP have one such record
+  and no literal numeric match. This can still be ambiguous across ZIPs.
+
+The provider text flags these transformations. The original source ID is
+preserved. Use the returned ZIP to trace the statistical label.

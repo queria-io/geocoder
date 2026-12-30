@@ -81,6 +81,12 @@ for table, paths, schema in [
             + ",".join("null::varchar as " + col for col in schema.split())
             + " where false"
         )
+    if table == "points" and os.getenv("LOCAL_SITES") and os.getenv("SITE_ALIASES") == "1":
+        from site_aliases import augment, city_pairs
+
+        augment(db, city_pairs(st))
+        db.execute("copy augmented to '.cache/points.parquet' (format parquet)")
+        continue
     db.execute(f"copy {table} to '.cache/{table}.parquet' (format parquet)")
 print(st, len(points), len(files))
 
