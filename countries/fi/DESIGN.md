@@ -1,0 +1,5 @@
+# Finnish building address search
+
+Postal district and municipality are different constraints. Preserve five digits as text. Build exact SDB keys from each attested street language and the complete house identifier, removing spaces and punctuation except range hyphens. Search nationally even without a postcode. Use postal code and then locality to disambiguate. Never claim delivery, unit, or entrance precision. Keep duplicates as candidates. No interpolation without verified road ranges.
+
+Use separate key namespaces for reverse cells and street suggestions. Geographic cells are 0.005 degrees north and 0.01 east. The surrounding nine cells contain every point within 300 m in Finland. Check distance using the shared function. A four-character prefix bounds the initial suggestion search. Exact house lookup should need one SDB client initialization plus a directory and data read. Plan for about 1 GB per four million 250-byte rows before compression. Bound range reads at 256 KiB. Verify hot keys, cache and isolate usage before deployment.
