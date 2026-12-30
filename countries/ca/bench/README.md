@@ -361,3 +361,67 @@ $run bench/compare.ts roadFresh 3000 roadFresh
 python bench/paired.py roadFresh roadFresh photon-roadFresh
 RECOVERY=28 $run bench/local.ts register 7800 AB,BC,MB,NB,NL,NS,NT,NU,ON,PE,QC,SK,YT roadNational
 ```
+
+### Blockface street coverage
+
+Build the auxiliary index from staged sources. Use the same Photon import
+and assessment data as above. Run recovery 28 with the old index for an
+I/O baseline. The added labels are unused at recovery 28. The diagnostic
+counts exact normalized street and locality combinations in NRN and NAR
+building points. A missing combination can also reflect a naming mismatch.
+The range check only tests numeric containment, before parity or geometry.
+
+```sh
+STAGED=1 LAYERS=AUX REGIONS=MB bash scripts/register.sh
+run=node_modules/.bin/tsx
+RECOVERY=28 $run bench/local.ts test 35918 MB roads28
+RECOVERY=31 $run bench/local.ts test 35918 MB block31
+python bench/deltas.py roads28 block31
+python bench/point_gaps.py "$ASSESSMENTS" "$STATCAN_GEO" test roads28 photon-blocks-repeat block31
+python bench/extent.py "$ASSESSMENTS" test 35918 roads28 block31 photon-blocks-repeat
+python bench/paired.py test block31 photon-blocks-repeat
+sed -n '45001,48000p' .cache/dev.jsonl >.cache/rangeFresh.jsonl
+RECOVERY=28 $run bench/local.ts rangeFresh 3000 MB rangeBase
+RECOVERY=31 $run bench/local.ts rangeFresh 3000 MB rangeFresh
+$run bench/compare.ts rangeFresh 3000 rangeFresh
+python bench/paired.py rangeFresh rangeFresh photon-rangeFresh
+RECOVERY=31 $run bench/local.ts register 7800 AB,BC,MB,NB,NL,NS,NT,NU,ON,PE,QC,SK,YT rangeNational
+```
+
+Development slice SHA-256 is `c0813b66b7d3bf673c097ac5270191bda15f487d0b51da45736b8d115f78dc5d`.
+
+### Thunder Bay building control (Ontario)
+
+Contains information licensed under the [Open Data Licence – The Corporation of the City of Thunder Bay](https://www.thunderbay.ca/city-hall/thunder-bay-open-data/).
+The city's [building footprints](https://www.arcgis.com/home/item.html?id=cc7cb51753384ca99e566834cd48924b)
+come from aerial digitization, LiDAR and legal building plans.
+[Municipal addresses](https://www.arcgis.com/home/item.html?id=edd16d2e45804345a9f3189a2b52f453)
+supply labels only. No address point geometry is requested. Both editions
+were described as updated on 2026-11-24. Keep the downloads and both
+splits outside version control. Do not feed them to an index builder.
+
+```sh
+python bench/thunder_fetch.py "$TB"
+python bench/thunder.py "$TB"
+python bench/thunder_overlap.py "$STATCAN_GEO"
+node_modules/.bin/tsx bench/local.ts tb-dev 29971 ON tbDev
+ROADS_ONLY=1 node_modules/.bin/tsx bench/local.ts tb-dev 29971 ON tbRoads
+```
+
+Use a separate directory for each revision. The downloader pins the edit
+timestamps, checks counts and paginates by object ID. Stop on a STOP file.
+The split builder checks the concatenated page hashes. Require one address
+RSN and one residential building Prop_RSN per key. Use the city's single
+and multi-family classifications. Exclude conflicting address components,
+suffixes, ambiguous joins, invalid polygons and repeated normalized labels
+or locations rounded to six decimals. The reference is a Shapely 2.2.0
+interior point of the footprint, not an entrance. The five-way street split
+uses SHA-256 of `tb1|` plus uppercase alphanumeric street text, reserving
+residue zero for confirmation. The ordering hashes the same seed with
+property, building and address identifiers. The sample excludes residences
+sharing a property ID. Avoid interpreting it as representative of apartments.
+
+| Split | Rows | SHA-256 |
+|---|---:|---|
+| Development | 29,971 | 3f0ebb3aa0e2479f20323693b53c30b86ece4acee6435d989ee8a5681cc0de44 |
+| Reserved | 6,774 | 8d4b330b1351bd5ce34f6519e9b4b770879588eaf61f00011082811b0aba4e0e |

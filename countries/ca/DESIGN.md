@@ -93,3 +93,16 @@ class order and joined words against civic points in the same locality.
 The new road forms retain supplied compass directions. The lookup still
 requires the requested civic number including any suffix. No extra index
 or runtime data source is needed.
+
+### Blockface-only streets in Manitoba
+
+The main street suggestions do not include streets represented only by
+blockface points. In AUX-MB the SDB key `u|locality|prefix` stores distinct
+street labels under their first three characters, with the same 64-label
+limit as the suffix directory. Request it alongside the existing auxiliary
+keys. Only after stronger matches fail, compare the labels with the existing
+street rules. For spacing, accept a split possessive s after the initial
+word. Other word breaks were unreliable on long roads. Resolve at most
+12 candidate labels with the complete civic number and locality against
+the existing blockface keys. Report blockface coordinates and source
+evidence. The old index remains readable with no extra matches.

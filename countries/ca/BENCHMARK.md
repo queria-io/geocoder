@@ -427,3 +427,25 @@ from 1,919 to 1,920. Both runs had 35 errors beyond 1 km. Photon answered
 2,403, with 1,747 within 100 m and 236 beyond 1 km. Median error among
 answers was 31 m before, 30 m after and 29 m for Photon. The answer sets
 differ. Do not extrapolate these figures to other provinces.
+
+### Blockface street labels (2026-12-30)
+
+Of the 178 compact misses where Photon was within 100 m, 177 had no
+exact normalized locality and street pair in NRN and one had no usable
+range. 162 had neither a matching NRN pair nor a matching NAR building
+point street. Recovery 31 recovered 41 of the 178 within 100 m. Of
+those, 33 were possessive variants, six street type changes and two
+spelling changes. They are concentrated in a few streets.
+
+Across all 35,918 repeated Manitoba inputs, answers increased by 57
+to 32,448 and hits within 100 m by 41 to 22,948. Errors beyond 1 km
+remained at 525. On 28,834 compact parcels, answers trailed the local
+Photon import by 508 (26,498 versus 27,006) while 100 m hits led by
+2,031 (22,176 versus 20,145). The AUX-MB build grew by 66,130 bytes.
+
+On 3,000 additional development queries, answers rose from 2,657 to
+2,660, with 1,897 within 100 m and 35 beyond 1 km for both methods.
+Photon answered 2,386, with 1,699 within 100 m and 226 beyond 1 km.
+Photon's median among answers was 30 m versus 32 m for both local
+revisions. The 7,800 register replay retained all answers, 7,752 hits
+within 100 m and six errors beyond 1 km.
