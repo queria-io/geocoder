@@ -314,3 +314,39 @@ test("street-only registers preserve locality precision", async () => {
   assert.equal(r.results[0].coordinates_level, "locality");
   assert.equal(r.results[0].source.id, "road:seat");
 });
+
+test("a final year can be part of a street but cannot absorb a subcivic", async () => {
+  const read: typeof lookup = async (keys) => {
+    const rows = await lookup(keys);
+    if (keys.includes("a:000000:via fittizia 1899"))
+      rows.push([
+        "street",
+        "000000",
+        "Città Fittizia",
+        "ZZ",
+        3,
+        "brescia",
+        "road:seat",
+        11,
+        43,
+        "Via Fittizia 1899",
+        "",
+        null,
+      ]);
+    return rows;
+  };
+  const street = await forward(
+    read,
+    "Via Fittizia 1899, Città Fittizia ZZ",
+    true,
+    1,
+  );
+  assert.equal(street.results[0].match_level, "street");
+  const sub = await forward(
+    read,
+    "Via Fittizia 18/99, Città Fittizia ZZ",
+    true,
+    1,
+  );
+  assert.equal(sub.results[0].match_level, "municipality");
+});

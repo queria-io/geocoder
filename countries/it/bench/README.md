@@ -87,3 +87,13 @@ Run python bench/brescia.py --verify for street identity and preservation
 of the original position and precision. This panel receives no distance
 credit. For the optional coordinate check run python scripts/dbgt.py 108033
 and python bench/monza_crs.py. No DBGT data enters the search index.
+
+For the Lodi sensitivity test, keep the unfiltered ccab423 response as
+.cache/review-additions.json. Run python bench/lodi_quality.py after the
+filtered build. It scores the complete frozen panel in two strata,
+including all withheld rows. Keep the distinction between source ID
+agreement and validation against a different source.
+Use the same commands with the final index and run python bench/brescia.py
+--verify again. For local performance run PROFILE=.cache/additions.json
+SINGLES=50 node bench/local.mjs it 0 and repeat with 100. Redirect the
+outputs to separate JSON files and pass both paths to python bench/perf.py.

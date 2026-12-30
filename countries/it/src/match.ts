@@ -255,11 +255,17 @@ export async function forward(
     for (const level of ["address", "street", "locality"]) {
       const hits = found.filter((r) => {
         if (r[0] !== level) return false;
+        if (level === "street" && parts)
+          return norm(r[9]) === street || norm(r[9]) === rest;
         if (level !== "address" || !parts) return true;
         if (compound && norm(r[10]) !== compound) return false;
         // A numeric subcivic (12/3) and a separate civic (123) share the compact key.
         return r[10].split("/")[0].match(/^\d+/)?.[0] === parts[2];
       });
+      if (level === "street" && parts && best[0].name) {
+        const exact = hits.filter((r) => norm(r[9]) === rest);
+        if (exact.length) return pack(exact, codes, limit);
+      }
       if (level === "locality" && fullPlace && best[0].name) {
         const exact = hits.filter((r) => norm(r[9]) === fullPlace);
         if (exact.length) return pack(exact, codes, limit);

@@ -211,3 +211,39 @@ additional civic and its source ID. The final valley panel contains 23,299
 civic responses and 23,284 first-rank ID matches. The remaining municipal
 fallback contains an uncertain suffix in the source. These figures measure
 same-source matching and cannot establish independent residential accuracy.
+
+## Monza, Lodi and Brescia (2026-12-30)
+
+The civic panel contains 11,321 named Monza entries and 56,586 named,
+numbered Lodi records with a municipal key. All queries omit CAP.
+Every candidate is scored against the input snapshot. A point reused
+from that snapshot can have near-zero error even if the public record
+is stale or ambiguous. These results do not establish residential accuracy.
+
+The cached national run at ccab423 took 173.336 s and produced 145,632,821
+bytes before filtering. There were 63,651 first-rank ID matches and 5,790
+inputs with multiple answers. On this panel, adding the unfiltered views
+improved distances in 67,613 cases and worsened them in 294. The assignment
+of 93 in parts of Lodi warrants a separate sensitivity test. Keep the
+same denominator even when suspect numbers are withheld.
+
+|Build|Rows|Civic %|Median m|Within 100 m %|Over 1 km %|
+|---|---:|---:|---:|---:|---:|
+|e819af2|67,907|0|529.29|4.0924|28.8439|
+|ccab423|67,907|100|0.00|97.4892|0.1649|
+|Source review and numeric streets|67,907|94.3084|0.00|97.7086|0.2135|
+
+All three answered every query in the expected municipality. The final
+index has 3,672,758 civic rows in 931 municipalities and uses 145,537,614
+bytes. Its first answer recovered 62,995 source IDs on the complete
+panel. Of the 3,865 withheld inputs, 3,696 now match a street and 169
+fall back to the municipality. The 64,042 other inputs retained their
+distances. The change reduced error for 2,021 rows and increased it for
+1,844. On withheld rows alone, within 100 m rose from 61.4748% to
+65.3299%, while over 1 km rose from 1.7594% to 2.6132%. The reason
+to withhold is the risk of asserting a specific entrance for a potentially
+ambiguous value. This decision can also suppress real civic numbers.
+
+The separate Brescia control matched 1,385 of 1,387 street codes before
+numeric-ending street retrieval and all 1,387 afterwards. All positions
+and coordinate levels remained equal to the original ISTAT fallback.

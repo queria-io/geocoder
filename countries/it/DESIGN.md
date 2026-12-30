@@ -72,3 +72,20 @@ locality key, separated by a colon. Return street match precision and
 locality coordinate precision, even when a number is supplied. Leave
 civic and reverse point keys empty for these streets. Do not infer a
 street midpoint from the municipal seat.
+
+### Source checks for repeated numbers
+
+In the pinned Lodi view, 93 occurs 3,897 times, compared with 35 records
+for 92 and 37 for 94. Up to 59 different positions share a street and
+number. There is no confirmed publisher definition of a missing-value code.
+Withhold 93 from serving only where it is a modal civic number in that
+view and municipality. Keep these records in the open table and the full
+control panel. Reassess at refresh time. Genuine 93s can lose precision.
+
+### Streets ending in numbers
+
+Write a second SDB key for numeric-ending street names under the existing
+civic prefix. This lets one request retrieve both interpretations of a
+final numeric token. Prefer a matching civic. Otherwise prefer the full
+street name when its normalized tokens match, so a compact subcivic key
+cannot supply a different numeric street.

@@ -12,13 +12,24 @@ from (select *,unnest(list_prepend(city,string_split(city,'/'))) as alias from l
 union all
 select 'l:'||code||':'||norm(name),rowdata('locality','localita',id,x,y,name,'',null)
 from places join cities using(code);
+-- In part of the Lodi export 93 dominates even the first civic numbers.
+-- Keep all raw observations but withhold this ambiguous value where it is modal.
+create table lodi_review as
+with frequencies as (
+    select code,num,count(*) as n from points
+    where source='lombardy' and starts_with(id,'8vuy-6e5d:')
+    group by code,num
+)
+select code from frequencies group by code having max(n) filter (num='93')=max(n);
 create table usable as
 select p.*,city,province,region,norm(street) as road,concat_ws('/',num,nullif(ltrim(suffix,'/'),'')) as civic
 from (
     select p.* replace (coalesce(a.current_code,p.code) as code)
     from points p left join reassigned a on p.source='ascot' and p.id=a.id
 ) p join (select code,city,province,region from cities) using(code)
-where region<>getvariable('omit') and num is not null and num not in ('0','-1') and length(norm(street))>0;
+where not (p.source='lombardy' and starts_with(p.id,'8vuy-6e5d:') and p.num='93'
+           and p.code in (select code from lodi_review))
+and region<>getvariable('omit') and num is not null and num not in ('0','-1') and length(norm(street))>0;
 copy (select region,source,count(*) as indexed,count(distinct code) as municipalities,
 count(distinct (code,road,civic)) as distinct_civics from usable group by all order by region,source)
 to '.cache/indexed.csv' (header);
@@ -53,6 +64,8 @@ union all from streets
 union all select distinct 'z:'||cap,rowdata('municipality',source,id,lon,lat,'','',cap)
 from labels join (select distinct code,cap from usable where regexp_full_match(cap,'[0-9]{5}')) using(code)
 union all select 't:'||substr(k,3,7)||substr(k,10,6),v from streets
+-- A final numeric token may belong to the official street name.
+union all select 'a:'||substr(k,3),v from streets where regexp_matches(k,' [0-9]+$')
 union all select k,v from civic
 union all select 'p:'||substr(k,3,3),v from directory where starts_with(k,'c:')
 union all select 'g:'||floor(lon*10)::int||':'||floor(lat*10)::int,
