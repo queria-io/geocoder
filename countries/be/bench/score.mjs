@@ -76,3 +76,23 @@ export function report(rows) {
       result[key] = summarize(rows.filter((r) => r[dim] === key));
   return result;
 }
+
+// Count abstentions separately from distance changes among paired answers.
+export function transitions(before, after) {
+  const counts = {
+    gainedAnswer: 0,
+    lostAnswer: 0,
+    gained100All: 0,
+    lost100All: 0,
+  };
+  if (before.length !== after.length) throw Error("Unpaired observations");
+  for (let i = 0; i < before.length; i++) {
+    const a = before[i].m ?? Infinity;
+    const b = after[i].m ?? Infinity;
+    if (a === Infinity && b < Infinity) counts.gainedAnswer++;
+    if (a < Infinity && b === Infinity) counts.lostAnswer++;
+    if (a > 100 && b <= 100) counts.gained100All++;
+    if (a <= 100 && b > 100) counts.lost100All++;
+  }
+  return counts;
+}

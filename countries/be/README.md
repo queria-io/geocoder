@@ -94,3 +94,8 @@ Use source.region to select Flanders_postal_street.csv for BE-VLG or
 Wallonia_postal_street.csv for BE-WAL under the SHA-256 in postal.json.
 The locality is evidence for matching a street, not proof of a village boundary.
 Use the postcode where possible and check ambiguous before accepting a result.
+
+Forward results can include `spelling`. Check `street_abbreviation` and
+`municipality_transposition` to see which corrections contributed to a
+match. These flags describe the input transformation. They do not measure
+confidence in the returned coordinates.

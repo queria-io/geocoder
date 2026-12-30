@@ -88,3 +88,21 @@ street plus civic number. Require a registered exact site for this retry.
 Never relax an explicit B- postcode. This handles four-digit house numbers
 and street names containing a year. An ambiguous input can still identify
 another municipality, particularly with no postcode.
+
+### Short street types and locality typos
+
+For a house number with postal or locality context, issue one SDB name
+lookup with the literal key and up to three expanded keys. Identify the
+French leading type before folding whitespace. For attached Dutch and German
+endings, keep both expansions of str and pl. Prefer literal street names
+within the surviving locality tier. A valid literal street can consequently
+hide the intended expansion.
+
+Only when municipality and alias matching fail, allow one adjacent pair of
+distinct Latin letters to trade places in a folded municipality name of
+at least six characters. Short names have fewer unchanged letters to
+corroborate the correction. Require a matching four-digit postcode, even
+when a later parsing attempt would normally ignore a number. Neither
+correction may introduce a missing-house estimate. Shared postcodes can
+still yield an unintended registered site. Return the correction flags
+and retain the ordinary ambiguity signal. There is no new index.

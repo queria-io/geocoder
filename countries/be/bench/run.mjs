@@ -1,6 +1,6 @@
 import { classify } from "./failures.mjs";
 import { readFileSync } from "node:fs";
-import { report, score } from "./score.mjs";
+import { report, score, transitions } from "./score.mjs";
 import { forward, lookup, reads, bytes } from "./local-index.mjs";
 const control = process.argv.includes("--paired")
   ? (await import("../.cache/base.mjs")).forward
@@ -83,7 +83,13 @@ console.log(
       bytes,
       failures,
       ...(Object.keys(locality).length ? { locality } : {}),
-      ...(control ? { paired, baseline: report(baseline) } : {}),
+      ...(control
+        ? {
+            paired,
+            transitions: transitions(baseline, scores),
+            baseline: report(baseline),
+          }
+        : {}),
       ...report(scores),
     },
     null,

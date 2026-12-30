@@ -357,3 +357,45 @@ on address parsing and is neither a population sample nor independent truth.
 
 * Development 12180 SHA-256 2e916d82c8056b7f533bf0c277f507b5594bb095b454d103169ba2edfab093e6
 * Confirmation 9611 SHA-256 6a6a951e56cee37725ee3aeca3bd015ccfabd4ac6439dd7271602dead2d208c8
+
+At 0c4c19a, run `node bench/control.mjs 949fd42` and then
+`node bench/run.mjs .cache/variants-check.json --paired` after freezing
+the method. The control answered the 2,051 full forms. The new version
+also resolved 2,051 abbreviated streets with postcode, 2,051 without,
+1,729 locality transpositions and 1,729 combinations. All 9,611 first
+results matched the expected municipality and house and fell within 25 m
+of the registry point. One input produced an ambiguity flag. The test
+selects supported abbreviations and valid houses by design. It measures
+neither false corrections on arbitrary inputs nor positional accuracy
+against independent surveys.
+
+For development diagnostics, run `node bench/guards.mjs` and
+`node bench/run.mjs .cache/variants-dev.json --mask`. The former deletes
+or changes the postcode on combined inputs. The latter filters point
+candidates by house number and coordinate, leaving the street index intact.
+The `paired` distance counters compare joint answers only.
+`transitions` includes newly answered and newly unanswered inputs when
+counting 100 m gains and losses. The control now bundles the entire
+revision's src directory so subsequent changes to local imports cannot
+leak into the control.
+
+Run `bash bench/profile-variants.sh 949fd42` for a local workerd comparison
+on every 23rd development input, starting at zero and stopping at 500.
+For each version, measure the first request separately, then 100 singles
+and twenty 25-address batches. Repeat the new version with 100 ms per
+storage read and one batch. The singles reuse the start of the batch
+sample. Count the workerd process CPU delta as a proxy, including runtime
+overhead. Process high-water RSS and sampled isolate heap plus backing
+storage are different measures. Neither establishes a production memory limit.
+
+With the target points masked, none of 9,584 transformed development
+inputs returned an estimate. Among 2,596 full forms, 2,535 received an
+estimate and six exceeded 1 km. Removing or changing the postcode on
+2,196 combined inputs yielded no answer in either condition. These tests
+exercise the correction guards with synthetic changes only.
+
+At 0c4c19a local warm singles took 14/26/35 ms at p50/p95/p99, with
+2.03 reads and 50,391 bytes on average. With 100 ms per read the same
+percentiles were 220/239/252 ms. At zero delay the 20 batches averaged
+175 ms of process CPU, up from 110 ms on 949fd42 as more lookups reached
+the address points.

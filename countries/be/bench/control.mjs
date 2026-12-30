@@ -1,17 +1,30 @@
 import { execFileSync } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
 import { build } from "esbuild";
-await build({
-  stdin: {
-    contents: execFileSync(
-      "git",
-      ["show", (process.argv[2] ?? "d47cb4b") + ":countries/be/src/index.ts"],
-      { encoding: "utf8" },
-    ),
-    resolveDir: process.cwd() + "/src",
-    loader: "ts",
-  },
-  bundle: true,
-  format: "esm",
-  platform: "node",
-  outfile: ".cache/base.mjs",
-});
+
+// Pin all local imports, including spelling and estimation, to one revision.
+const revision = execFileSync(
+  "git",
+  [
+    "rev-parse",
+    "--verify",
+    "--end-of-options",
+    (process.argv[2] ?? "d47cb4b") + "^{commit}",
+  ],
+  { encoding: "utf8" },
+).trim();
+const dir = mkdtempSync(".cache/control-");
+try {
+  execFileSync("tar", ["-xf", "-", "-C", dir], {
+    input: execFileSync("git", ["archive", revision, "src"]),
+  });
+  await build({
+    entryPoints: [dir + "/src/index.ts"],
+    bundle: true,
+    format: "esm",
+    platform: "node",
+    outfile: ".cache/base.mjs",
+  });
+} finally {
+  rmSync(dir, { recursive: true, force: true });
+}
