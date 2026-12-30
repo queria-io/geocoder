@@ -80,7 +80,10 @@ export function store(bucket: Bucket, register = true) {
   }
   return async (region: string, keys: string[]) => {
     if (!regions.includes(region) || !keys.length) return [];
-    if (region === "MB" && keys.every((k) => k.startsWith("d|")))
+    if (
+      region === "MB" &&
+      keys.every((k) => k.startsWith("d|") || k.startsWith("h|"))
+    )
       return lookup("GRID-MB", keys);
     if (keys.every((k) => k.startsWith("b|") || k.startsWith("s|")))
       return lookup("AUX-" + region, keys);
@@ -232,13 +235,63 @@ export function ordinal(street: string) {
   if (match[2] && match[2] !== suffix) return;
   return match[1] + (match[2] ? "" : suffix) + match[3];
 }
+function bracket(points: Point[], n: number, codes: boolean) {
+  const candidates = points.filter(
+    (p) => /^\d+$/.test(p[3]) && Number(p[3]) % 2 === n % 2,
+  );
+  const low = Math.max(
+    ...candidates.map((p) => Number(p[3])).filter((v) => v < n),
+  );
+  const high = Math.min(
+    ...candidates.map((p) => Number(p[3])).filter((v) => v > n),
+  );
+  if (!Number.isFinite(high - low)) return;
+  const unique = (value: number) => {
+    const group = candidates.filter((p) => Number(p[3]) === value);
+    const first = group[0];
+    return group.every((p) => p[4] === first[4] && p[5] === first[5])
+      ? first
+      : undefined;
+  };
+  const a = unique(low),
+    b = unique(high);
+  // Stay on one short block and avoid multiple locations at an endpoint.
+  if (
+    !a ||
+    !b ||
+    a[7] !== b[7] ||
+    a[8] !== b[8] ||
+    distanceM(a[4], a[5], b[4], b[5]) > 200
+  )
+    return;
+  const f = (n - low) / (high - low);
+  return {
+    matched_address: [n + " " + a[1], a[2], "MB"].join(", "),
+    city: a[2],
+    region: "MB",
+    latitude: a[4] + f * (b[4] - a[4]),
+    longitude: a[5] + f * (b[5] - a[5]),
+    match_level: "address",
+    coordinates_level: "interpolated",
+    evidence: {
+      dataset: site(a, "MB", false).evidence.dataset,
+      provider: a[8],
+      ids: [a[0], b[0]],
+      first: low,
+      last: high,
+      reference: "address_interval",
+    },
+    ...(codes ? { codes: { province: "MB" } } : {}),
+  };
+}
+
 export async function forward(
   read: Lookup,
   address: string,
   limit = 5,
   codes = false,
   allowOrdinal = true,
-  recovery = 7,
+  recovery = 9,
 ) {
   const q = parse(address);
   if (!q?.number) return { address, results: [], ambiguous: false };
@@ -394,6 +447,7 @@ export async function forward(
         norm,
         codes,
         recovery >= 6,
+        recovery >= 8,
       );
       if (grid.length)
         return {
@@ -401,6 +455,21 @@ export async function forward(
           ambiguous: grid.length > 1,
           results: grid.slice(0, limit),
         };
+    }
+    if (
+      recovery >= 9 &&
+      q.region === "MB" &&
+      q.pairs.length === 1 &&
+      !alias &&
+      !blocks.length &&
+      String(n) === q.number
+    ) {
+      const estimate = bracket(
+        hits.filter((h) => h.key.startsWith("p|")).map((h) => h.data),
+        n,
+        codes,
+      );
+      if (estimate) return { address, ambiguous: false, results: [estimate] };
     }
     if (blocks.length)
       return {

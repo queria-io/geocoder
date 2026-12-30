@@ -37,9 +37,9 @@ done
 done
 if [[ " ${REGIONS:-MB} " == *" MB "* ]]; then
   python scripts/survey.py "$STATCAN_GEO"
-  signature=$(cat scripts/survey.py models/survey.sql sdb.config.ts package-lock.json "$STATCAN_GEO"/openmb/{dls,mun}.ok | sha256sum)
+  signature=$(cat scripts/survey.py scripts/highways.py models/survey.sql models/highways.sql "$STATCAN_GEO/nrn/MB.ok" sdb.config.ts package-lock.json "$STATCAN_GEO"/openmb/{dls,mun}.ok | sha256sum)
   if [[ ! -f public/GRID-MB/manifest.json || ! -f .cache/GRID-MB.done || $(cat .cache/GRID-MB.done) != "$signature" ]]; then
-    python scripts/survey.py "$STATCAN_GEO" --project
+    python scripts/highways.py "$STATCAN_GEO"
     REGION=GRID-MB node_modules/.bin/sdb build
     echo "$signature" >.cache/GRID-MB.done
   fi

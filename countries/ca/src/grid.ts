@@ -47,8 +47,24 @@ export async function gridLookup(
   normalize: (s: string) => string,
   codes: boolean,
   expanded = true,
+  routes = false,
 ) {
-  const keys = gridKeys(street, number, expanded);
+  let keys = gridKeys(street, number, expanded);
+  if (routes && /^\d{4,6}$/.test(number) && Number(number) % 1000 <= 160) {
+    const n = number.padStart(5, "0");
+    const bearing = street.match(/^([ew]) rd (\d+ *n)$/);
+    if (bearing) keys = gridKeys("rd " + bearing[2] + bearing[1], n);
+    else if (!keys.length) keys = gridKeys(street, n);
+    const route = street.match(/^(?:(?:pr|pth|hwy|nw) *)?(\d{1,3})(?: hwy)?$/);
+    if (route && /pr|pth|hwy/.test(street)) {
+      keys = [
+        {
+          key: "h|" + Number(route[1]) + "|" + Math.floor(Number(n) / 1000),
+          f: (Number(n) % 1000) / 160,
+        },
+      ];
+    }
+  }
   if (!keys.length) return [];
   const hits = await read(
     "MB",
@@ -57,7 +73,8 @@ export async function gridLookup(
   return hits.flatMap(({ key, data }) => {
     const [city, municipality, y, x, y1, x1, a, b] = data;
     if (normalize(city) !== town) return [];
-    const f = keys.find((k) => k.key === key)!.f;
+    const fraction = keys.find((k) => k.key === key)!.f;
+    const f = data[8] ? 1 - fraction : fraction;
     return [
       {
         matched_address: [number + " " + street, city, "MB"].join(", "),
@@ -73,6 +90,9 @@ export async function gridLookup(
           municipality_dataset: "OpenMB.MunicipalBoundaries",
           municipality_id: municipality,
           grid_key: key,
+          ...(key.startsWith("h|")
+            ? { road_dataset: "nrn.roadseg", road_fids: data.slice(9) }
+            : {}),
           reference: "estimated_road_access",
         },
         ...(codes ? { codes: { province: "MB" } } : {}),

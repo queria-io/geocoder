@@ -165,3 +165,54 @@ assert.equal(
     .coordinates_level,
   "survey_grid",
 );
+
+const bracketRead = async (_: string, keys: string[]) =>
+  keys
+    .filter((k) => k.startsWith("p|"))
+    .flatMap((key) =>
+      [100, 104].map((n, i) => ({
+        key,
+        data: [
+          n,
+          "Example Street",
+          "Example",
+          String(n),
+          50 + i * 0.001,
+          -100,
+          null,
+          "0000000",
+          "Example",
+          null,
+        ],
+      })),
+    );
+const estimate = await forward(
+  bracketRead,
+  "102 Example St, Example, MB",
+  5,
+  false,
+  true,
+  9,
+);
+assert.equal(estimate.results[0].coordinates_level, "interpolated");
+assert.equal(
+  (await forward(bracketRead, "101 Example St, Example, MB", 5, false, true, 9))
+    .results.length,
+  0,
+);
+assert.equal(
+  (await forward(bracketRead, "106 Example St, Example, MB", 5, false, true, 9))
+    .results.length,
+  0,
+);
+const highway = await gridLookup(
+  gridRead,
+  "10080",
+  "pth 55",
+  "example",
+  (s) => s.toLowerCase(),
+  false,
+  true,
+  true,
+);
+assert.equal(highway[0].evidence.grid_key, "h|55|10");
