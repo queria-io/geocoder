@@ -43,6 +43,10 @@ function safeLabel(label) {
   return true;
 }
 
+function directSite(row) {
+  return ["property","property_access","building","building_access"].includes(levels.get(row.type));
+}
+
 // Only estimate between nearby, uniquely identified primary property points.
 // This is a street position, never evidence that a premise or unit exists.
 async function bracket(read,p,codes) {
@@ -58,7 +62,7 @@ async function bracket(read,p,codes) {
     if (!row.principal || row.region!==p.state || row.postcode!==p.postcode) continue;
     const offset=terms.get(parse(row.address)?.key);
     if (offset===undefined) continue;
-    const direct=["property","property_access","building","building_access"].includes(levels.get(row.type));
+    const direct=directSite(row);
     points.set(offset,!points.has(offset) && direct ? row : null);
   }
   // Prefer the same side of the road when numbering follows odd/even parity.
@@ -132,7 +136,7 @@ export async function forward(read, address, limit=5, codes=false, suggest=false
     }
   }
   // An unmatched residential unit may identify a site, never a confirmed unit.
-  // Require a unique literal primary number and a recorded primary-secondary link.
+  // Only a recorded relationship justifies parent_site.
   let existingSite=false;
   if (!hits.length && !suggest && aliases && p.state && p.postcode && p.unit &&
       (!p.kind || ["UNIT","FLAT","APARTMENT"].includes(p.kind))) {
@@ -148,6 +152,12 @@ export async function forward(read, address, limit=5, codes=false, suggest=false
         return {address,ambiguous:true,unmatched_unit:p.unit,results:[{
           ...parent,evidence:{...parent.evidence,unit_verified:false,
             parent_links_sha256:row.parentDigest}
+        }]};
+      }
+      if (!row.parentDigest && directSite(row)) {
+        const siteHit=result(row,codes,"civic_site");
+        return {address,ambiguous:true,unmatched_unit:p.unit,results:[{
+          ...siteHit,evidence:{...siteHit.evidence,unit_verified:false,parent_verified:false}
         }]};
       }
     }
@@ -182,6 +192,23 @@ export async function forward(read, address, limit=5, codes=false, suggest=false
     const estimate=await bracket(read,p,codes);
     if (estimate) return {address,ambiguous:true,...(p.unit ? {unmatched_unit:p.unit} : {}),
       results:[estimate]};
+    const site=p.unit ? p.key.slice(p.unit.length+1) : p.key;
+    const literal=site.match(/^([1-9]\d{0,5}) (.+)$/);
+    if (literal) {
+      const n=Number(literal[1]);
+      // Probe only short recorded ranges sharing the literal endpoint.
+      const terms=[[n-2,n],[n-1,n],[n,n+1],[n,n+2]]
+        .filter(([lo])=>lo>0).map(([lo,hi])=>lo+"-"+hi+" "+literal[2]);
+      const ranges=await read([...new Set(terms.map(t=>"P:"+t.slice(0,12)))]);
+      const candidates=ranges.filter(row=>row.principal && row.region===p.state &&
+        row.postcode===p.postcode && terms.includes(parse(row.address)?.key));
+      if (candidates.length===1 && directSite(candidates[0])) {
+        const hit=result(candidates[0],codes,"range_site");
+        return {address,ambiguous:true,...(p.unit ? {unmatched_unit:p.unit} : {}),results:[{
+          ...hit,evidence:{...hit.evidence,number_verified:false,...(p.unit ? {unit_verified:false} : {})}
+        }]};
+      }
+    }
   }
   hits.sort((a,b) => Number(b.principal)-Number(a.principal) || a.id.localeCompare(b.id));
   return {address, ...(skipped && hits.length ? {unmatched_prefix:skipped} : {}), ambiguous:hits.length>1, results:hits.slice(0,limit).map(row =>

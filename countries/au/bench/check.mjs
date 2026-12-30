@@ -78,7 +78,13 @@ for(const q of [unitQuery.replace("Unit","SHOP"),unitQuery.replace("0800",""),
   assert.equal((await forward(byKey,q,1,false,false,parentRead)).results.length,0);
 for(const bad of [[base,base],[{...base,principal:false}],[{...base,type:"GG"}]])
   assert.equal((await forward(async()=>bad,unitQuery,1,false,false,parentRead)).results.length,0);
-assert.equal((await forward(async()=>[{...base,parentDigest:undefined}],unitQuery,1,false,false,parentRead)).results.length,0);
+const civic=await forward(async()=>[{...base,parentDigest:undefined}],unitQuery,1,false,false,parentRead);
+assert.equal(civic.results[0].match_level,"civic_site");
+assert.equal(civic.results[0].evidence.parent_verified,false);
+assert.equal(civic.results[0].evidence.unit_verified,false);
+assert.equal(civic.results[0].evidence.parent_links_sha256,undefined);
+assert.ok(civic.ambiguous && civic.unmatched_unit==="99");
+assert.equal(score([{truth,results:civic.results}]).numbered.all,0);
 assert.equal((await forward(byKey,unitQuery,1,false,true,parentRead)).results.length,0);
 assert.equal((await forward(read,row.address,1,false,false,parentRead)).results[0].match_level,"unit");
 const aliasUnit=async ks=>keys(row).some(k=>ks.includes(k))?[{...row,principal:false}]:parentRead(ks);
@@ -141,7 +147,7 @@ for(const q of [input.replace("0800",""),input.replace("NT",""),"Shop 8 "+input,
 assert.equal((await estimate(sides,input,true)).results.length,0);
 assert.equal((await estimate([...sides,base])).results[0].match_level,"number");
 assert.equal((await estimate([...sides,base],unitQuery)).results[0].match_level,"parent_site");
-assert.equal((await estimate([...sides,{...base,parentDigest:null}],unitQuery)).results.length,0);
+assert.equal((await estimate([...sides,{...base,parentDigest:null}],unitQuery)).results[0].match_level,"civic_site");
 const parity=await estimate([...sides,house(9,12),house(11,25)]);
 assert.deepEqual(parity.results[0].evidence.anchor_numbers,[8,12]);
 const wide=await estimate([house(6,-21),house(14,21)]);
@@ -151,3 +157,18 @@ const asymmetric=await estimate([house(9,-10),house(13,30)]);
 assert.ok(Math.abs(asymmetric.results[0].latitude+30)<1e-8);
 assert.equal((await estimate([house(9,-10),house(13,30,{address:"13 OTHER STREET TEST NT 0800"})])).results.length,0);
 assert.equal((await estimate([house(9,-10),house(13,30,{type:"LOC"})])).results.length,0);
+
+const recorded=house("10-12",2);
+const partial=await estimate([recorded],unitQuery);
+assert.equal(partial.results[0].match_level,"range_site");
+assert.equal(partial.results[0].evidence.number_verified,false);
+assert.equal(partial.results[0].evidence.unit_verified,false);
+assert.ok(partial.ambiguous && partial.unmatched_unit==="99");
+assert.equal((await estimate([house("8-10",1)])).results[0].match_level,"range_site");
+assert.equal((await estimate([...sides,recorded])).results[0].match_level,"street_estimate");
+for (const invalid of [[house("9-11",0)],[house("10-14",0)],[recorded,house("8-10",0)],
+  [{...recorded,principal:false}],[{...recorded,postcode:"0900"}],[{...recorded,type:"GG"}]])
+  assert.equal((await estimate(invalid)).results.length,0);
+for (const q of [input.replace("0800",""),"Shop 8 "+input,"Example Hall "+input])
+  assert.equal((await estimate([recorded],q)).results.length,0);
+assert.equal((await estimate([recorded],input,true)).results.length,0);
