@@ -3,7 +3,8 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { setTimeout as wait } from "node:timers/promises";
 const [input, out, mode = "node", delay = "0"] = process.argv.slice(2);
-const truth = JSON.parse(readFileSync(input));
+const serve = input === "--serve";
+const truth = serve ? [] : JSON.parse(readFileSync(input));
 const root = resolve(process.env.INDEX_ROOT ?? "public");
 const moduleName = resolve(process.env.BUNDLE ?? ".cache/worker.mjs");
 let reads = 0,
@@ -49,14 +50,44 @@ async function get(path, { range } = {}) {
     active--;
   }
 }
-let call, mf;
-if (mode === "workerd") {
+let call, mf, inspector;
+async function inspectHeap(mf) {
+  const base = await mf.getInspectorURL();
+  base.protocol = "http:";
+  const targets = await (await fetch(new URL("/json/list", base))).json();
+  const target = targets.find((t) => t.title.includes("local"));
+  if (!target) throw Error("Local isolate unavailable");
+  const socket = new WebSocket(target.webSocketDebuggerUrl);
+  await new Promise((ok, fail) => {
+    socket.onopen = ok;
+    socket.onerror = fail;
+  });
+  let id = 0;
+  return {
+    close: () => socket.close(),
+    sample: () =>
+      new Promise((ok, fail) => {
+        const timeout = setTimeout(() => fail(Error("No heap reading")), 5000);
+        socket.onmessage = (e) => {
+          const data = JSON.parse(e.data);
+          if (data.id !== id) return;
+          clearTimeout(timeout);
+          if (!data.result) return fail(Error("Heap unavailable"));
+          ok({ used: data.result.usedSize, backing: data.result.backingStorageSize });
+        };
+        socket.send(JSON.stringify({ id: ++id, method: "Runtime.getHeapUsage" }));
+      }),
+  };
+}
+if (mode === "workerd" || serve) {
   const { Miniflare, convertV4MiniflareOptions } = await import("miniflare");
   const source = readFileSync(moduleName, "utf8");
   const wrapped = source.replace(/export\s*\{\s*(\w+) as default\s*\};/, "const handler=$1;");
   if (source === wrapped) throw Error("Unexpected bundle format");
   mf = new Miniflare(
     convertV4MiniflareOptions({
+      inspectorPort: process.env.HEAP ? 0 : undefined,
+      ...(serve ? { host: "127.0.0.1", port: Number(process.env.PORT ?? 8787) } : {}),
       workers: [
         {
           name: "local",
@@ -80,7 +111,17 @@ if (mode === "workerd") {
       ],
     }),
   );
-  await mf.ready;
+  const address = await mf.ready;
+  if (serve) {
+    console.log(address.href);
+    await new Promise((done) => {
+      process.once("SIGINT", done);
+      process.once("SIGTERM", done);
+    });
+    await mf.dispose();
+    process.exit(0);
+  }
+  if (process.env.HEAP) inspector = await inspectHeap(mf);
   call = (url, options) => mf.dispatchFetch(url, options);
 } else {
   const worker = (await import(pathToFileURL(moduleName))).default;
@@ -134,6 +175,7 @@ async function request(path, opts) {
     rss: process.memoryUsage().rss,
     status: response.status,
   });
+  if (inspector) stats.at(-1).heap = await inspector.sample();
   if (response.status !== 200) throw Error("Unexpected status " + response.status);
   return data.results;
 }
@@ -167,5 +209,6 @@ try {
     ).length,
   });
 } finally {
+  inspector?.close();
   await mf?.dispose();
 }

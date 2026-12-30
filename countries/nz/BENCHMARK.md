@@ -1,0 +1,62 @@
+# New Zealand benchmark · 30 December 2026 UTC
+
+National search data, regional external evaluation. Matching frozen at 25eedea. The external reference is a council rating parcel, not a verified residential entrance. Address spelling may share a municipal origin with the national register. Consequently **no fully independent national accuracy figure is available**.
+
+## South Taranaki
+
+South Taranaki District Council [Assessment](https://www.arcgis.com/home/item.html?id=9500c6f5a6c14d84a8dc1171b5ab65ba) 1793300477551, CC BY 4.0, adapted by computing centroids. The authority describes boundaries derived from cadastral parcels, sometimes split manually, and its internal rating database. No AIMS point or geocoder output supplies the reference location. No rating record enters the index. Property type is missing for 15,447 of 15,821 features. Use plot size only as plot size.
+
+[Sampling and reproduction](bench/README.md). Retain 10,613 unique numbered single-ring plots with interior centroid and no crossing of the 2 km split grid. Of these, 9,411 are development sites. The unseen 1,202 sites were evaluated only after freezing the search method. Block allocation is deterministic and clusters the sample geographically. Identifiers, private inputs and per-record results are excluded. Only address text is sent to each local engine.
+
+|Run|Inputs|Answered|Authority correct|Number returned|Median / p90 / p95 m|Within 100 m|Over 1 km|
+|---|---:|---:|---:|---:|---:|---:|---:|
+|Development, initial|9,411|9,159|9,159|9,159|12 / 40 / 89|8,761|58|
+|Development, final|9,411|9,179|9,179|9,159|12 / 38 / 80|8,834|4|
+|Held out, NZ Worker|1,202|1,172|1,172|1,165|17 / 90 / 274|1,068|0|
+|Held out, Photon 1.3.0|1,202|1,194|1,192|1,172|18 / 136 / 399|1,056|13|
+
+Photon uses a regional spatial extract of the 2026-12-27 NZ dump (© OpenStreetMap contributors, ODbL). Its narrower candidate pool can reduce collisions. The NZ Worker has national candidates. This is a system comparison, not an isolated test of ranking. No general conclusion about other regions or engines follows. Authority is evaluated against the council name. For Photon an explicit district name in the returned administrative fields is used. A numbered hit means the engine returned a house number, without implying that it is correct. Seven held-out Worker results were interpolated. Photon geometry provenance cannot be inferred from a returned number.
+
+|Held out|≤10 m|≤25 m|≤50 m|≤100 m|≤250 m|Top 3 / 5 within 100 m|
+|---|---:|---:|---:|---:|---:|---:|
+|NZ Worker|255|854|993|1,068|1,112|1,068 / 1,068|
+|Photon|252|829|971|1,056|1,110|1,060 / 1,060|
+
+Within 100 m as a share of all inputs is 88.85% vs 87.85%. Among answers it is 91.13% vs 88.44%. Percentiles use answered records and nearest ranks. Distances use the shared rounded local approximation. Missing replies do not count as far errors. The Worker returned 22 fewer answers, seven fewer numbered hits and 20 fewer correct authority labels. With plots below 1,000 m² it placed 340 of 346 within 100 m. At 1,000 to under 10,000 m² this was 636 of 654. At 10,000 m² and above only 92 of 202 met that threshold. A driveway and the plot centre can be far apart. Large parcels and non-matching locality labels need independent building and access evidence.
+
+## National matching controls
+
+* 1,200 register sites, up to five per authority and number class. The initial and final versions each recovered all source IDs.
+* The same 1,200 after punctuation, case, road type and country variants. Source ID recovery improved from 1,186 to 1,200. Municipality is absent on one source row.
+* 1,200 sites allocated by 2023 census population, with Auckland local boards combined. All source IDs recovered. Population and dwellings supplied by Stats NZ, CC BY 4.0.
+
+These samples have no postcodes. They test retrieval of indexed points. They cannot establish residential accuracy, completeness of unregistered buildings, postal deliverability or resilience to arbitrary errors.
+
+The development road-only control (no address points) returned 59 of 200 sites, 15 within 100 m, nine over 1 km. This fallback is disabled. See [LINZ addressing roads](https://www.arcgis.com/home/item.html?id=09ff3b0ab03f498f96170a8ee7d3ab5f), Crown copyright (c) - Land Information New Zealand, CC BY 4.0, line midpoints derived here.
+
+## Resource measurements
+
+Node 24, SDB 0.22.0. Nationwide point and reverse files used 119,672,903 bytes. Input preparation, SDB build and bundle took 153 s on the initial run after Parquet creation. The separate place ranking index adds 21,860 bytes. Linux workerd via Miniflare 5.20261208.1, 100 single requests, then a separate delayed run. The first input is repeated once. A new process starts for each condition. Linux CPU ticks include runtime overhead and peak resident size includes the entire process.
+
+|Case|First / second ms|p50 / p95 / p99 ms|Mean CPU ms|Mean reads / bytes|Peak KiB|
+|---|---|---|---:|---|---:|
+|NZ|228 / 35|26 / 48 / 228|17.5|1.02 / 36,075|131,688|
+|NZ, 100 ms per read|546 / 127|122 / 157 / 258|14.3|1.02 / 36,075|118,608|
+|NZ, ten batches of 25|702 / 389|286 / 702 / 702|290|25.2 / 888,896|154,952|
+|Japanese town-index fixture|200 / 25|15 / 26 / 45|5.3|2.02 / 293|107,216|
+|Same fixture, 100 ms per read|562 / 229|220 / 263 / 301|7.6|2.02 / 293|104,864|
+
+Zero HTTP errors in these timed requests. The Japanese fixture exercises only the transport and two town records. Equal national speed, production latency, billed CPU and compliance with the isolate memory limit are unverified.
+
+In a separate instrumented run, the largest of ten post-batch V8 used-heap plus backing-store samples was 47,745,548 bytes. These snapshots can miss in-request peaks.
+
+## Additional geographic audit and subsequent change
+
+[TRC Property Rating](https://www.arcgis.com/home/item.html?id=73214348e9a242349384bf18d116618b), revision 1792612237515. Contains data sourced from Taranaki councils and partners and licensed for reuse under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). We computed interior plot centroids. Of 38,441 records intersecting the northern envelope, 31,775 passed the filters in the [protocol](bench/README.md). Boundary and spelling provenance are insufficient for independent evaluation. There is no authority label in this sample.
+
+|Version|Answered|Number returned|Median / p90 / p95 m|Within 100 m|Over 1 km|
+|---|---:|---:|---:|---:|---:|
+|Before inspecting northern results|22,656|22,542|11 / 33 / 69|21,936|5|
+|After adapting number spacing|28,625|28,511|11 / 31 / 64|27,776|8|
+
+The second row is **development** performance. Existing answers were preserved. Of 5,969 additional answers, 5,840 were within 100 m and three were beyond 1 km. The southern development sample gained six answers, all within 100 m. The three national control runs produced byte-identical prediction files. The original southern held-out scores and timing table above apply to the earlier method. A fresh external sample is needed to assess the change.

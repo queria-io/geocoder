@@ -1,6 +1,21 @@
 {
- "name":"nz-geocoder-local","private":true,"type":"module",
- "dependencies":{"static-db-builder":"0.22.0"},
- "devDependencies":{"@duckdb/node-api":"2.0.0-r.1","esbuild":"0.28.2","miniflare":"5.20261208.1","tsx":"4.23.15"},
- "scripts":{"bundle":"esbuild src/index.ts --bundle --format=esm --platform=browser --outfile=.cache/worker.mjs","score":"tsx bench/score.ts"}
+  "name": "nz-geocoder-local",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "bundle": "esbuild src/index.ts --bundle --format=esm --platform=browser --outfile=.cache/worker.mjs",
+    "score": "tsx bench/score.ts",
+    "dev": "node bench/run.mjs --serve",
+    "test": "tsx --test bench/test.ts",
+    "typecheck": "../../worker/node_modules/.bin/tsc"
+  },
+  "dependencies": {
+    "static-db-builder": "0.22.0"
+  },
+  "devDependencies": {
+    "@duckdb/node-api": "2.0.0-r.1",
+    "esbuild": "0.28.2",
+    "miniflare": "5.20261208.1",
+    "tsx": "4.23.15"
+  }
 }

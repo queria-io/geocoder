@@ -28,8 +28,8 @@ function score(rows: typeof records) {
     register: count((r: any) => r.best?.coordinates_level === "address_point"),
     interpolated: count((r: any) => r.best?.coordinates_level === "interpolated"),
     area: count((r: any) => r.t.area && r.best?.area === r.t.area),
-    wrongArea: count((r: any) => r.best?.area && r.best.area !== r.t.area),
-    unknownArea: ok.filter((r: any) => !r.best.area).length,
+    wrongArea: count((r: any) => r.t.area && r.best?.area && r.best.area !== r.t.area),
+    unknownArea: ok.filter((r: any) => !r.t.area || !r.best.area).length,
     over1000: ds.filter((d: number) => d > 1000).length,
   };
   for (const m of [10, 25, 50, 100, 250])

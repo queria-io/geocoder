@@ -19,3 +19,9 @@ Scope follows the NZ register including Chatham Islands across the antimeridian.
 These global search services require separate data imports. No hosted endpoint or third-party prediction feeds the register. No verified open national bulk locator emerged from searches for NZ geocoder, LINZ geocode, wāhitau and Aotearoa ingoa wāhi. Several apparent council services are restricted locator views. Search results are not evidence of permission to run bulk requests.
 
 [Potential biases due to geocoding error](https://doi.org/10.1016/j.healthplace.2008.09.002) motivates stratifying by place. [Emergency dispatch geolocation](https://doi.org/10.1186/s12942-023-00347-2) motivates distinguishing location definitions. Neither supplies an NZ baseline here.
+
+## Rural measurement
+
+The [New Zealand analysis of official records](https://doi.org/10.1016/j.healthplace.2008.09.002) found 91% of urban and 38% of rural offences accurately mappable in the best year studied. These historical source-quality figures are specific to the records examined. [A rural disease surveillance study](https://doi.org/10.1111/j.1440-1584.2002.tb00015.x) reports ratios of unmapped notifications to rural notifications ranging from 1.3 to 10.2. Dropping missing answers can change regional comparisons. Retain all-input counts, stratify by plot size and seek separate evidence for rural access points.
+
+Both [Stats NZ population](https://www.arcgis.com/home/item.html?id=89cdf6b91fe14593889dffbf64fb8bab) and [dwelling counts](https://www.arcgis.com/home/item.html?id=2c6d192fa68e48efb7cfa5ef25cc1282) are 2023 census products. Do not interpret current address counts divided by those dwelling counts as probabilities. Separate units, commercial premises, proposed sites and changes since the census affect this ratio.

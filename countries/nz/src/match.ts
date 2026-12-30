@@ -45,18 +45,18 @@ function result(s: Site, codes: boolean, ambiguous: boolean) {
     ...(codes ? { codes: { address_id: id } } : {}),
   };
 }
+type Point = ReturnType<typeof result>;
+type Match = (
+  | Point
+  | (Omit<Point, "source_id"> & { source_ids: number[]; source_id: undefined })
+) & { number_variant?: string };
 export async function forward(
   read: Read,
   text: string,
   limit: number,
   codes: boolean,
   complete = false,
-): Promise<
-  | ReturnType<typeof result>[]
-  | Array<
-      Omit<ReturnType<typeof result>, "source_id"> & { source_ids: number[]; source_id: undefined }
-    >
-> {
+): Promise<Match[]> {
   const clean = text
     .normalize("NFKC")
     .toLowerCase()
@@ -101,6 +101,20 @@ export async function forward(
       .sort((a, b) => b.score - a.score || a.s[0] - b.s[0]);
   const scored = rank(await read([key(number)]));
   if (!scored.length && !complete) {
+    // Only retry separated unit and suffix tokens after literal evidence failed.
+    // Keep a compact dash as a range. A spaced dash can also separate a unit.
+    const spacedUnit = /^\s*\d+\s+[-–]\s+\d/.test(text);
+    const suffix = body.match(/^([a-z])\s+(.+)$/);
+    const alternative = spacedUnit ? number.replace("-", "/") : number;
+    if (alternative !== number || (suffix && /\d$/.test(number))) {
+      const adjusted = alternative + (suffix?.[1] ?? "") + " " + (suffix?.[2] ?? body);
+      const hits = await forward(read, adjusted, limit, codes);
+      if (hits.length)
+        return hits.map((hit) => ({
+          ...hit,
+          number_variant: spacedUnit ? "unit_separator" : "separated_suffix",
+        }));
+    }
     // A street type can itself be the road name. Only expand before another type.
     const [first, second] = body.split(/\s+/);
     const expansion = Object.keys(types).find((k) => types[k] === first);

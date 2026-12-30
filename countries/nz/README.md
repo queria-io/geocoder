@@ -5,3 +5,39 @@ Experimental national physical-address lookup. Scope and caveats are in [researc
 The input contract is LINZ NZ Addresses, current and proposed rows retained in Parquet. Required fields are address_id, full_address_number, full_road_name, territorial_authority, suburb_locality, town_city, address_lifecycle, latitude, longitude and source_revision. Coordinates are WGS84 degrees. Preserve OBJECTID and source_sha256 in the input for audit. Never supply a benchmark file as input.
 
 Crown copyright (c) - Land Information New Zealand. [NZ Addresses](https://www.arcgis.com/home/item.html?id=3632c8130f034ff8bbfb122a50533550), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Fields selected, coordinates transformed, search keys normalized. No endorsement implied.
+
+## Local build and run
+
+Use Linux, Bash, Node 24, Python 3.12 with DuckDB 2.0.1 and the dependencies in the ingestion project. Install the Japanese Worker dependencies in worker/ following its lockfile. Then, from this folder:
+
+```sh
+npm ci
+NZ_ADDRESSES=/absolute/path/addresses.parquet bash scripts/update.sh
+npm run typecheck
+npm test
+npm run dev
+```
+
+The standalone ingestion project has not been released. With access to its checkout, use `NZ_DATASET=/absolute/path/to/ingestion bash scripts/update.sh` instead of specifying a Parquet. That command includes acquisition, receipt checks, dbt and the national build. Use a clean checkout per release. Keep the previous verified release intact until the new build passes all checks. See [benchmark](BENCHMARK.md) and [design](DESIGN.md).
+
+## HTTP interface
+
+Development listens on loopback port 8787 by default. The local server omits the key service. Never expose it directly to public traffic.
+
+|Method and route|Parameters|
+|---|---|
+|GET /v1/forward|address (1–250 characters)|
+|GET /v1/forward/batch|Repeat address 1–25 times|
+|POST /v1/forward/batch|JSON object with addresses array, 1–25 entries|
+|GET /v1/reverse|latitude and longitude in decimal degrees, nearest within 150 m|
+|GET /v1/autocomplete|address starting with a civic number and at least four folded road characters for effective retrieval|
+
+Set limit from 1 to 10 (default 1) and optionally include=codes. For POST put options in the body. Batch results preserve input order and each contains a results array. No match yields an empty array. Invalid input returns an HTTP 400 error. A source block applies to every result in the response. source_id is LINZ address_id. For interpolation source_ids identifies both endpoints. area is the source territorial authority. include=codes adds the allocated address ID on point hits. No official postcode or numeric council code is supplied. Ambiguous point matches may share coordinates. Request multiple results to inspect them.
+
+## Worker packaging
+
+Use the bundled ES module at .cache/worker.mjs with nodejs_compat and compatibility date 2026-10-01. Bind INDEX to the range-capable R2 reader rooted at the release folder, exposing exactly public/sdb and public/places under keys beginning sdb/ and places/. Never upload the whole working directory. Keep the manifests, versioned files and Worker bundle together, and use isolated immutable release roots. Check cold and warm reads against a new release before switching traffic. Bind KEYS for authenticated use. There are no deployment commands or live bindings here.
+
+## Number interpretation
+
+After a literal miss, a result may carry `number_variant` equal to `separated_suffix` or `unit_separator`. The latter can also include a joined suffix. Spaced dashes can denote ranges, so check the returned number before relying on a unit match.
