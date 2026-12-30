@@ -153,9 +153,12 @@ API のバージョンは、仕様書の `info.version` と GeoJSON の `result_
 | 404 | `not_found` | コードがデータに無い、またはパスが無い |
 | 405 | `method_not_allowed` | 使えない HTTP メソッド（`Allow` ヘッダーに使えるものを書く） |
 | 401 | `invalid_key` | キーが無いか、正しくない |
+| 401 | `key_expired` | キーの有効期限が切れた |
 | 403 | `key_suspended`・`origin_not_allowed` | 止めたキーか、キーに登録していない Origin |
+| 403 | `api_not_allowed` | キーでこの API を許可していない |
 | 413 | `payload_too_large` | `POST /v1/forward/batch` の本文が 1 MiB を超えた |
-| 429 | `rate_limited` | 呼び出しの回数が上限を超えた |
+| 429 | `rate_limited` | 呼び出しの回数が上限を超えた（`Retry-After` に待つ秒数） |
+| 429 | `quota_exceeded` | アカウントの月間枠を使い切った（`Retry-After` に翌月 1 日までの秒数） |
 | 500 | `internal` | 住所や境界のデータを読めない |
 
 ## 変更履歴
