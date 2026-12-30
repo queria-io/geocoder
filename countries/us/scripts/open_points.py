@@ -95,18 +95,20 @@ sources = {
 }
 
 # Esri Community Maps releases under CC BY 4.0, before any downstream imports.
-for code, state, county, item in [
-    ("13117", "GA", "Forsyth", "0641b86ab0f449d990278a5df8066036"),
-    ("42029", "PA", "Chester", "eafffc5ac75e47a1a29716341ffa5f26"),
+for code, state, county, place, item in [
+    ("13117", "GA", "Forsyth", "Forsyth County", "0641b86ab0f449d990278a5df8066036"),
+    ("42029", "PA", "Chester", "Chester County", "eafffc5ac75e47a1a29716341ffa5f26"),
+    ("06107", "CA", "Tulare", "Visalia", "6654118947a347ef902fb723bb815709"),
+    ("13179", "GA", "Liberty", "Hinesville", "e28584a6611d4c759e1427324472d223"),
 ]:
     notices[item] = "ca9f76a3009d4dfad678dd030047a824b47f75c0969a95e077c875493209b95f"
-    sources[county.lower()] = {
+    sources[place.removesuffix(" County").lower()] = {
         "state": state,
         "county": county,
         "code": code,
         "revision": 1623361751453,
         "terms": "Creative Commons by Attribution (CC BY 4.0)",
-        "credit": f"Esri Community Maps Contributors; {county} County, {state} (CC BY 4.0, filtered and normalized)",
+        "credit": f"Esri Community Maps Contributors; {place}, {state} (CC BY 4.0, filtered and normalized)",
         "number": "addr_housenumber",
         "street": "addr_street",
         "city": "addr_city",

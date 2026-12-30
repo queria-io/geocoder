@@ -291,6 +291,8 @@ Johns Creek and DeKalb. Run `bash scripts/sites.sh CA` for California.
 | dekalb | [DeKalb County GIS, Georgia](https://www.arcgis.com/home/item.html?id=4e2dcd52f44945ba8ee47bdd49a25391), current primary addresses | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | forsyth | [Esri Community Maps Contributors, Forsyth County, GA](https://www.arcgis.com/home/item.html?id=0641b86ab0f449d990278a5df8066036), 2021 snapshot | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | chester | [Esri Community Maps Contributors, Chester County, PA](https://www.arcgis.com/home/item.html?id=eafffc5ac75e47a1a29716341ffa5f26), 2021 snapshot | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| visalia | [Esri Community Maps Contributors, Visalia, CA](https://www.arcgis.com/home/item.html?id=6654118947a347ef902fb723bb815709), city only, 2021 snapshot | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| hinesville | [Esri Community Maps Contributors, Hinesville, GA](https://www.arcgis.com/home/item.html?id=e28584a6611d4c759e1427324472d223), city only, 2021 snapshot | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | napa | [Napa County GIS, California](https://www.arcgis.com/home/item.html?id=6b07e11378474ba0b45b38d71677af87), current main addresses | [PDDL 1.0](https://opendatacommons.org/licenses/pddl/1-0/) |
 
 These sources are also filtered, normalized and deduplicated. DeKalb uses
