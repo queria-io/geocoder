@@ -524,3 +524,19 @@ ranges per object, and `repeatedBytes` counts all additional transfers of
 those bytes. Their sum equals `bytes`. A batch is one request. This measures
 transfers, including partial overlaps, and cannot count block decodes.
 The report omits object paths and offsets.
+
+### Compact regional values
+
+Set `COMPACT_ROWS=1` when running `scripts/index.sh` for a regional build
+to try the compact address and road values. The default still writes JSON
+objects. This option changes the final dbt projection only. SDB still indexes
+the same text keys and stores a text value. No SDB file format changes are
+required. The national catalog, route measures and companion indexes keep
+their existing representation.
+
+Use a reader that supports both representations before switching a region.
+The compact values have a version tag followed by fixed JSON slots. Missing
+optional fields use null. Keep the slot order in `models/entries.sql` and
+`src/payload.ts` synchronized and use a new tag if the layout changes.
+Run `python -m unittest bench/payload_test.py` from this directory to check
+the dbt projection against the TypeScript reader.

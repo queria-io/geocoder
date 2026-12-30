@@ -1,3 +1,4 @@
+import { payload } from "./payload";
 import { createClient } from "static-db-builder/client";
 import { search, type Database } from "./sdb.generated";
 export type Bucket = {
@@ -44,7 +45,7 @@ export function store(bucket: Bucket, regions?: string) {
       clients.set(region, client);
     }
     return (await (await client).entries.lookup.many([...new Set(keys)])).map(({ k, v }) => ({
-      ...JSON.parse(v),
+      ...payload(v),
       key: k,
       region,
     }));
