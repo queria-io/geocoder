@@ -359,3 +359,64 @@ assert.equal(
   (await forward(villages, "100 Pinewood Rd, Example, MB")).results.length,
   0,
 );
+
+// A single distant point in this band indicates a discontinuous street.
+const otherEnd = [...distant];
+otherEnd[3] = "198";
+assert.equal(
+  (
+    await forward(
+      civicNeighbours(site, otherEnd),
+      "101 Example St, Example, MB",
+    )
+  ).results.length,
+  0,
+);
+const nextSite = [...site];
+nextSite[3] = "102";
+nextSite[4] = 50.0005;
+const nearBand = civicNeighbours(site, nextSite);
+assert.equal(
+  (await forward(nearBand, "112 Example St, Example, MB")).results[0]
+    .match_level,
+  "street",
+);
+assert.equal(
+  (await forward(nearBand, "113 Example St, Example, MB")).results.length,
+  0,
+);
+
+const parts = async (_region: string, keys: string[]) =>
+  keys.flatMap((key) => {
+    const match = key.match(/^p\|example (n|s|part)\|example st\|1$/);
+    if (!match) return [];
+    const label =
+      match[1] === "n"
+        ? "Example (North)"
+        : match[1] === "s"
+          ? "Example (South)"
+          : "Example Part";
+    return [
+      {
+        key,
+        data: [
+          match[1],
+          site[1],
+          label,
+          "100",
+          match[1] === "n" ? 50 : 51,
+          -100,
+          ...site.slice(6),
+        ],
+      },
+    ];
+  });
+const divided = await forward(parts, "100 Example St, Example, MB", 5, true);
+assert.equal(divided.ambiguous, true);
+assert.equal(divided.results.length, 2);
+assert.equal(divided.results[0].city, "Example");
+assert.equal(divided.results[0].alias, "census_qualifier");
+assert.equal(
+  (await forward(parts, "101 Example St, Example, MB")).results.length,
+  0,
+);

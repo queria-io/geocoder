@@ -290,13 +290,23 @@ function bracket(points: Point[], n: number, codes: boolean) {
   };
 }
 
+function municipalSite(p: Point, codes: boolean) {
+  const base: Point = [...p];
+  base[2] = base[2].replace(/ \((North|South|Part)\)$/i, "");
+  const result = site(base, "MB", codes);
+  return {
+    ...result,
+    evidence: { ...result.evidence, subdivision_label: p[2] },
+  };
+}
+
 export async function forward(
   read: Lookup,
   address: string,
   limit = 5,
   codes = false,
   allowOrdinal = true,
-  recovery = 15,
+  recovery = 19,
 ) {
   const q = parse(address);
   if (!q?.number) return { address, results: [], ambiguous: false };
@@ -584,7 +594,15 @@ export async function forward(
       const a = closest[0];
       if (
         a &&
-        delta <= 4 &&
+        (recovery < 16 ||
+          points.every((p) => distanceM(a[4], a[5], p[4], p[5]) <= 1000)) &&
+        (delta <= 4 ||
+          (recovery >= 17 &&
+            (recovery === 17 || delta <= 10) &&
+            points.some((p) => p[3] !== a[3]) &&
+            points.every(
+              (p) => p[7] === a[7] && distanceM(a[4], a[5], p[4], p[5]) <= 200,
+            ))) &&
         closest.every(
           (p) =>
             p[7] === a[7] &&
@@ -619,6 +637,24 @@ export async function forward(
         };
       }
     }
+    // A single Manitoba municipality can have several qualified census subdivisions.
+    if (
+      recovery >= 19 &&
+      q.region === "MB" &&
+      q.pairs.length === 1 &&
+      !hits.length
+    ) {
+      const [street, town] = q.pairs[0];
+      const keys = ["n", "s", "part"].map(
+        (suffix) =>
+          "p|" + town + " " + suffix + "|" + street + "|" + Math.floor(n / 100),
+      );
+      hits = (await read("MB", keys)).filter(({ data: p }) => {
+        const label = p[2].match(/^(.+) \((North|South|Part)\)$/i);
+        return label && norm(label[1]) === town && p[3] === q.number;
+      });
+      for (const h of hits) reasons.set(h.key, "census_qualifier");
+    }
   }
   const candidates = hits
     .flatMap<{
@@ -637,7 +673,10 @@ export async function forward(
               q.code && p[6]?.toUpperCase().replace(/\s/g, "") === q.code
                 ? -1
                 : 0,
-            result: site(p, q.region, codes),
+            result:
+              reasons.get(key) === "census_qualifier"
+                ? municipalSite(p, codes)
+                : site(p, q.region, codes),
           },
         ];
       }
