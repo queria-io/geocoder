@@ -126,8 +126,12 @@ export async function forward(
 ) {
   const empty = pack([], codes, limit);
   if (/\bcasella\s+postale\b/i.test(q)) return empty;
+  const cap = q.match(/\b\d{5}\b/)?.[0];
   const filtered = q
-    .replace(/\b(interno|int|scala|piano)\b\.?\s+[a-z0-9]+\b/gi, " ")
+    .replace(
+      /(\d(?:[/\-]?[a-z0-9]+)?)\s*,?\s+(?:(?:interno|int|scala|piano)\b\.?\s+[a-z0-9]+\b\s*)+/gi,
+      "$1 ",
+    )
     .replace(/\b\d{5}\b/g, " ")
     .replace(
       /\b(p\.zza|v\.le|c\.so)\b/gi,
@@ -149,6 +153,7 @@ export async function forward(
   }
   const first = q.includes(",") ? norm(q.split(",")[0]) : "";
   if (first) keys.push("c:" + first);
+  if (cap) keys.push("z:" + cap);
   const cities = await read(keys);
   const candidates = cities
     .flatMap((row) =>
@@ -164,6 +169,16 @@ export async function forward(
       }),
     )
     .sort((a, b) => b.name.length - a.name.length);
+  // Only trust a CAP on its own when an observed civic supplies that CAP.
+  if (
+    !candidates.length &&
+    cap &&
+    /\d/.test(clean) &&
+    /^.*\d[ a-z0-9]{0,3}$/.test(clean)
+  ) {
+    for (const row of cities)
+      if (row[11] === cap) candidates.push({ row, name: "", rest: clean });
+  }
   if (!candidates.length) return empty;
   const best = candidates.filter((a) => a.name === candidates[0].name);
   const rest = best[0].rest;
@@ -193,9 +208,12 @@ export async function forward(
         // A numeric subcivic (12/3) and a separate civic (123) share the compact key.
         return r[10].split("/")[0].match(/^\d+/)?.[0] === parts[2];
       });
-      if (hits.length) return pack(hits, codes, limit);
+      const postal = cap ? hits.filter((r) => r[11] === cap) : [];
+      if (postal.length) return pack(postal, codes, limit);
+      if (hits.length && best[0].name) return pack(hits, codes, limit);
     }
   }
+  if (!best[0].name) return empty;
   return pack(
     best.map((c) => c.row),
     codes,

@@ -86,3 +86,15 @@ test("reject conflicting province and PO boxes", async () => {
   for (const q of ["Citta Fittizia AB", "Casella postale 1 Citta Fittizia"])
     assert.deepEqual((await forward(lookup, q, false, 1)).results, []);
 });
+test("a floor or stair label can be part of a municipality", async () => {
+  for (const name of ["Piano Fittizio", "Scala Fittizia", "Isola del Piano"]) {
+    const read = async (keys: string[]) =>
+      keys.includes("c:" + norm(name))
+        ? ([[city[0], city[1], name, ...city.slice(3)]] as Awaited<
+            ReturnType<typeof lookup>
+          >)
+        : [];
+    const response = await forward(read, name + " ZZ", false, 1);
+    assert.equal(response.results[0]?.match_level, "municipality");
+  }
+});

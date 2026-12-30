@@ -2,3 +2,5 @@
 node_modules/
 .venv/
 .sdb/
+src/sdb.generated.ts.tmp
+.tmp/

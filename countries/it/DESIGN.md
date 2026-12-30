@@ -15,3 +15,9 @@ Replace the interior point with the 2021 census seat where a region and municipa
 The Parquet input contains text keys and JSON row values. SDB alone sorts and serves the index. City keys use c: followed by the official name or a bilingual component. Scoped keys start with a: (civic), s: (street), or l: (locality), then municipality code and label. Exact suffixes are kept including the Tuscan r. Municipality prefixes use p: plus the first three normalized characters. Spatial buckets use floor of degrees times 1000 for civic points (r:) or times 10 for municipal proxies (g:). These are candidate sets, without boundary containment semantics. A separate point source is required for a precise access outside the four imported regions.
 
 CAP is returned where supplied. It does not override municipal evidence. Ambiguous road names and multiple equal keys are exposed through the response. Numeric slash qualifiers need their separator. Concatenating a numeric suffix to a civic can collide with an unrelated number and must be tested.
+
+### Qualifiers and units
+
+Convert only the civic field whose source exports integers with a decimal zero. Normalize leading separator slashes before concatenation. Check the numeric stem again after a compact-key hit so 12/3 cannot collide with 123. Remove marked internal units only following a number. A bare Scala or Piano may be a place name.
+
+A postal lookup (z:) can supply a municipality scope only when observed CAP records exist. Without a named municipality require a full civic hit in the requested CAP. Within a named municipality prefer CAP agreement and permit fallback on mismatch. Street prefixes (t:) include the six-digit municipality code and the first six normalized street characters. The generated region list skips reads in regions without civic data.

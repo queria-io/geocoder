@@ -13,7 +13,7 @@ union all
 select 'l:'||code||':'||norm(name),rowdata('locality','localita',id,x,y,name,'',null)
 from places join cities using(code);
 create table usable as
-select p.*,city,province,region,norm(street) as road,concat_ws('/',num,nullif(suffix,'')) as civic
+select p.*,city,province,region,norm(street) as road,concat_ws('/',num,nullif(ltrim(suffix,'/'),'')) as civic
 from points p join (select code,city,province,region from cities) using(code)
 where region<>getvariable('omit') and num is not null and num not in ('0','-1') and length(norm(street))>0;
 copy (select region,source,count(*) as indexed,count(distinct code) as municipalities,
@@ -33,6 +33,9 @@ from usable;
 copy (
 select * from directory
 union all from streets
+union all select distinct 'z:'||cap,rowdata('municipality',source,id,lon,lat,'','',cap)
+from labels join (select distinct code,cap from usable where regexp_full_match(cap,'[0-9]{5}')) using(code)
+union all select 't:'||substr(k,3,7)||substr(k,10,6),v from streets
 union all select k,v from civic
 union all select 'p:'||substr(k,3,3),v from directory where starts_with(k,'c:')
 union all select 'g:'||floor(lon*10)::int||':'||floor(lat*10)::int,

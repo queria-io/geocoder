@@ -6,21 +6,28 @@ import {
   closeSync,
 } from "node:fs";
 import { reader, forward, type Bucket } from "../src/match";
+const handles = new Map<string, number>();
 const bucket: Bucket = {
   async get(p, opts) {
-    const path = ".cache/index/" + p;
+    const path = (process.env.INDEX_PATH ?? ".cache/index") + "/" + p;
     try {
-      if (!opts) return new Response(readFileSync(path));
+      if (!opts)
+        return {
+          async arrayBuffer() {
+            return Uint8Array.from(readFileSync(path)).buffer;
+          },
+        };
       const { length, offset } = opts.range;
-      const data = Buffer.alloc(length);
-      const fd = openSync(path, "r");
-      try {
-        if (readSync(fd, data, 0, length, offset) !== length)
-          throw Error("Short read");
-      } finally {
-        closeSync(fd);
-      }
-      return new Response(data);
+      const data = new Uint8Array(length);
+      const fd = handles.get(path) ?? openSync(path, "r");
+      handles.set(path, fd);
+      if (readSync(fd, data, 0, length, offset) !== length)
+        throw Error("Short read");
+      return {
+        async arrayBuffer() {
+          return data.buffer;
+        },
+      };
     } catch (e: any) {
       if (e.code === "ENOENT") return null;
       throw e;
@@ -28,10 +35,14 @@ const bucket: Bucket = {
   },
 };
 const read = reader(bucket);
-for (const name of process.argv.slice(2)) {
-  const rows = JSON.parse(readFileSync(".cache/" + name + ".json", "utf8"));
-  for (const r of rows)
-    r.answers = (await forward(read, r.address, true, 5)).results;
-  writeFileSync(".cache/it-" + name + ".json", JSON.stringify(rows));
-  console.log(name, rows.length);
+try {
+  for (const name of process.argv.slice(2)) {
+    const rows = JSON.parse(readFileSync(".cache/" + name + ".json", "utf8"));
+    for (const r of rows)
+      r.answers = (await forward(read, r.address, true, 5)).results;
+    writeFileSync(".cache/it-" + name + ".json", JSON.stringify(rows));
+    console.log(name, rows.length);
+  }
+} finally {
+  for (const fd of handles.values()) closeSync(fd);
 }
