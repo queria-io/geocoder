@@ -171,3 +171,11 @@ export function routePointNames(road: string, state: string) {
       .filter((name) => name !== road);
   return [];
 }
+
+// Some address feeds replace the slash in a mixed number with a space.
+// Require a proper fraction and keep every digit and the street type.
+export function fractionalStreet(road: string) {
+  const parts = road.match(/^(\d+) ([1-9]\d*) ([1-9]\d*) (ST|AVE)$/);
+  if (!parts || Number(parts[2]) >= Number(parts[3])) return;
+  return parts[1] + " " + parts[2] + "/" + parts[3] + " " + parts[4];
+}

@@ -454,3 +454,10 @@ For unmatched numbered routes, point lookup also accepts the expanded
 United States Highway name and state abbreviations followed by a number
 and Highway. Leading compass directions and Old remain part of the key.
 The route lookup requires one point and never interpolates an alias.
+
+When the ordinary lookup fails, a three-part numeric street or avenue
+can represent a mixed number with a missing fraction slash. The fallback
+preserves every digit, requires a positive numerator smaller than the
+denominator and accepts one matching point with the input ZIP or, when
+absent, the input city. It never changes the house number or estimates
+a position along a road. Look for `fractional_street_point` in evidence.

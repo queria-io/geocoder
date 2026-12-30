@@ -1,7 +1,7 @@
 import { expand, missingTypes } from "./relax";
 import { crossings } from "./intersection";
 import { distanceM } from "../../../worker/src/nearby";
-import { clean, parse, civicVariants, routeNames, routePointNames, street } from "./parse";
+import { clean, parse, civicVariants, fractionalStreet, routeNames, routePointNames, street } from "./parse";
 import type { store } from "./store";
 export type Read = ReturnType<typeof store>;
 export type Row = {
@@ -449,19 +449,22 @@ export async function forward(
       best.push(points[0]);
     }
   }
-  // Preserve the number and direction. Never interpolate a route alias.
+  // Preserve the number and direction. Never interpolate a point alias.
   if (
     !best.length && !scored.length && !streets.length && !alternatives.length && !q.urb &&
     q.st && q.house && q.ways.length === 1 && (q.zip || q.city) && !unincorporated
   ) {
-    const keys = routePointNames(q.ways[0].road, q.st).map((name) => "P:" + q.house + " " + name);
+    const road = q.ways[0].road;
+    const fraction = fractionalStreet(road);
+    const names = fraction ? [fraction] : routePointNames(road, q.st);
+    const keys = names.map((name) => "P:" + q.house + " " + name);
     if (keys.length) {
       const hits = (await read(q.st, keys)).filter((r: Row) =>
         r.kind === "address" && (q.zip ? r.zip === q.zip :
           [r.city, r.postal].some((x) => x && clean(x) === q.city)),
       );
       if (hits.length === 1) {
-        hits[0].strategy = "route_point";
+        hits[0].strategy = fraction ? "fractional_street_point" : "route_point";
         best.push(hits[0]);
       }
     }

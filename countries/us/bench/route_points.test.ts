@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { routePointNames, street } from "../src/parse";
+import { fractionalStreet, routePointNames, street } from "../src/parse";
 import { forward, type Read } from "../src/forward";
 
 test("state names preserve jurisdiction, number suffix and direction", () => {
@@ -71,4 +71,11 @@ test("an area hint recovers one parcel without displacing an existing match", as
   assert.equal(parcel.codes?.zip_code, undefined);
   assert.deepEqual((await run(2, false)).results, []);
   assert.equal((await run(1, true)).results[0].evidence.id, "road");
+});
+
+test("a mixed-number street retains its numerator, denominator and type", () => {
+  assert.equal(fractionalStreet("4 3 8 AVE"), "4 3/8 AVE");
+  assert.equal(fractionalStreet("4 1 2 ST"), "4 1/2 ST");
+  for (const road of ["4 1/2 ST", "4 2 1 ST", "4 1 0 ST", "4 1 2 HWY", "4 1 2 ST N"])
+    assert.equal(fractionalStreet(road), undefined);
 });
