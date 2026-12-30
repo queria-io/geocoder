@@ -93,3 +93,14 @@ const uncertain = await forward(mixed, "100 Example St, Example, NL", 5, true);
 assert.equal(uncertain.ambiguous, true);
 assert.equal(uncertain.results[0].evidence.dataset, "oda.addresses");
 assert.equal(uncertain.results[0].codes?.csd_year, 2016);
+
+// Unit labels can also start a street name or be part of a locality name.
+assert.equal(
+  parse("10 Rue Applewood, Example, QC")?.pairs[0][0],
+  "rue applewood",
+);
+assert.equal(parse("10 Example Street, Unit Z, SK")?.pairs[0][1], "unit z");
+assert.equal(
+  parse("10 Example Street Apt B2, Example, MB")?.pairs[0][0],
+  "example st",
+);

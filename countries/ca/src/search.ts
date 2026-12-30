@@ -116,7 +116,10 @@ export function parse(input: string) {
   line = line
     .slice(0, -2)
     .replace(/[, ]+$/, "")
-    .replace(/[, ]+(?:apt|unit|app|suite|bureau|#)\.?\s*[\da-z-]+(?=,|$)/i, "");
+    .replace(
+      /[, ]+(?:apt|unit|app|suite|bureau|#)\.?\s*(?=[a-z-]*\d)[\da-z-]+(?=,|$)/i,
+      "",
+    );
   const match = line.match(
     /^(?:(?:unit|apt|suite|app)\.?\s*\w+[, ]+|\d+\s*-\s*)?(\d+[a-z]?)\s+(.+)$/i,
   );
