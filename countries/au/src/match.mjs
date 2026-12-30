@@ -47,9 +47,9 @@ function directSite(row) {
   return ["property","property_access","building","building_access"].includes(levels.get(row.type));
 }
 
-// Only estimate between nearby, uniquely identified primary property points.
+// Prefer interpolation between nearby unique primary points.
 // This is a street position, never evidence that a premise or unit exists.
-async function bracket(read,p,codes) {
+async function streetPosition(read,p,codes) {
   const site=p.unit ? p.key.slice(p.unit.length+1) : p.key;
   const number=site.match(/^([1-9]\d{0,5}) (.+)$/);
   if (!number) return;
@@ -89,6 +89,29 @@ async function bracket(read,p,codes) {
       ...(codes ? {codes:{state:p.state,postcode:p.postcode}} : {})
     };
   }
+  // With evidence on one side only, report the centre of a compact group.
+  // Never extend the road past the observed points or select a neighbour's PID.
+  const steps=[...points.keys()].sort((a,b)=>Math.abs(a)-Math.abs(b));
+  if (steps.length<2 || Math.abs(steps[0])>2 || steps.some(i=>i*steps[0]<0)) return;
+  const rows=steps.map(i=>points.get(i));
+  if (rows.some(r=>!r) || new Set(rows.map(r=>r.id)).size!==rows.length) return;
+  let span=0;
+  for (const a of rows) for (const b of rows) {
+    if (a===b) continue;
+    const d=distance(a.latitude,a.longitude,b);
+    if (!(d>0 && d<=50)) return;
+    span=Math.max(span,d);
+  }
+  return {
+    address:site+" "+p.state+" "+p.postcode,
+    latitude:rows.reduce((s,r)=>s+r.latitude,0)/rows.length,
+    longitude:rows.reduce((s,r)=>s+r.longitude,0)/rows.length,
+    match_level:"street_vicinity",coordinates_level:"vicinity",method:"centroid",
+    evidence:{anchor_pids:rows.map(r=>r.id),anchor_numbers:steps.map(i=>n+i),
+      manifest_sha256:rows[0].sha,span_m:Math.round(span*10)/10,number_verified:false,
+      ...(p.unit ? {unit_verified:false} : {})},
+    ...(codes ? {codes:{state:p.state,postcode:p.postcode}} : {})
+  };
 }
 
 /** @param {null | ((keys:string[])=>Promise<any[]>)} [aliases] */
@@ -189,8 +212,8 @@ export async function forward(read, address, limit=5, codes=false, suggest=false
   }
   if (!hits.length && !suggest && aliases && !skipped && !existingSite && p.state && p.postcode &&
       (!p.kind || ["UNIT","FLAT","APARTMENT"].includes(p.kind))) {
-    const estimate=await bracket(read,p,codes);
-    if (estimate) return {address,ambiguous:true,...(p.unit ? {unmatched_unit:p.unit} : {}),
+    const estimate=await streetPosition(read,p,codes);
+    if (estimate?.method==="interpolation") return {address,ambiguous:true,...(p.unit ? {unmatched_unit:p.unit} : {}),
       results:[estimate]};
     const site=p.unit ? p.key.slice(p.unit.length+1) : p.key;
     const literal=site.match(/^([1-9]\d{0,5}) (.+)$/);
@@ -208,6 +231,8 @@ export async function forward(read, address, limit=5, codes=false, suggest=false
           ...hit,evidence:{...hit.evidence,number_verified:false,...(p.unit ? {unit_verified:false} : {})}
         }]};
       }
+      if (!candidates.length && estimate) return {address,ambiguous:true,
+        ...(p.unit ? {unmatched_unit:p.unit} : {}),results:[estimate]};
     }
   }
   hits.sort((a,b) => Number(b.principal)-Number(a.principal) || a.id.localeCompare(b.id));

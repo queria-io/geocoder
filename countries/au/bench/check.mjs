@@ -136,7 +136,7 @@ const unknown=await estimate(sides,unitQuery);
 assert.equal(unknown.unmatched_unit,"99");
 assert.equal(unknown.results[0].evidence.unit_verified,false);
 for(const rows of [
-  [sides[0]],[sides[0],house(9,-10)],[sides[0],house(12,60)],
+  [sides[0]],[sides[0],house(12,60)],
   [...sides,sides[0]],[sides[0],house(12,20,{type:"GG"})],
   [sides[0],house(12,20,{region:"WA"})],[sides[0],house(12,20,{postcode:"0900"})],
   [sides[0],house(12,20,{principal:false})],[sides[0],house(12,20,{id:"p8"})]
@@ -172,3 +172,25 @@ for (const invalid of [[house("9-11",0)],[house("10-14",0)],[recorded,house("8-1
 for (const q of [input.replace("0800",""),"Shop 8 "+input,"Example Hall "+input])
   assert.equal((await estimate([recorded],q)).results.length,0);
 assert.equal((await estimate([recorded],input,true)).results.length,0);
+
+// A compact cluster on one side is a vicinity, never a civic or unit hit.
+const cluster=[house(8,-20),house(9,-10)];
+const vicinity=await estimate(cluster,unitQuery);
+const centre=vicinity.results[0];
+assert.ok(vicinity.ambiguous && vicinity.unmatched_unit==="99");
+assert.equal(centre.match_level,"street_vicinity");
+assert.equal(centre.method,"centroid");
+assert.equal(centre.evidence.number_verified,false);
+assert.equal(centre.evidence.unit_verified,false);
+assert.equal(centre.evidence.address_detail_pid,undefined);
+assert.deepEqual(centre.evidence.anchor_numbers,[9,8]);
+assert.ok(Math.abs(centre.latitude-(-30-15/111195))<1e-8);
+assert.equal(score([{truth,results:[centre]}]).numbered.all,0);
+assert.deepEqual(await estimate(cluster.toReversed(),unitQuery),vicinity);
+assert.equal((await estimate([...cluster,recorded])).results[0].match_level,"range_site");
+assert.equal((await estimate([house(12,15),house(14,29)])).results[0].match_level,"street_vicinity");
+for(const invalid of [[house(6,10),house(7,20)], [...cluster,house(7,65)],
+  [...cluster,house(12,100)], [...cluster,house(7,0,{type:"GG"})], [...cluster,cluster[0]],
+  [house(8,1),house(9,1)], [house(8,1),house(9,2,{id:"p8"})],
+  [house(8,1),house(9,2,{principal:false})]])
+  assert.equal((await estimate(invalid)).results.length,0);
