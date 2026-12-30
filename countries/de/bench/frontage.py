@@ -117,3 +117,27 @@ for panel, size in [("dev", 300), ("check", 600), ("audit", 600)]:
         len({fold(r["street"]) for r in sample}),
         hashlib.sha256(dest.read_bytes()).hexdigest(),
     )
+
+# Reserve streets never used in the original experiments. Keep each street
+# in its original partition, including the unused audit pool.
+if "--reserve" in sys.argv:
+    used = {
+        fold(row["street"])
+        for p in buckets
+        for row in json.loads(Path(".cache", "front-" + p + ".json").read_text())
+    }
+    for panel, size in [("dev", 1000), ("check", 3000), ("audit", 3000)]:
+        pool = [row for row in buckets[panel] if fold(row["street"]) not in used]
+        sample = sorted(pool, key=lambda r: digest("reserve2:" + r["oid"]))[:size]
+        assert len(sample) == size
+        roads = {fold(row["street"]) for row in sample}
+        used.update(roads)
+        dest = Path(".cache", "front-new-" + panel + ".json")
+        dest.write_text(json.dumps(sample, ensure_ascii=False))
+        print(
+            panel,
+            len(pool),
+            len(sample),
+            len(roads),
+            hashlib.sha256(dest.read_bytes()).hexdigest(),
+        )
