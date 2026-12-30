@@ -1,3 +1,4 @@
+import { distanceM } from "../../../worker/src/nearby";
 import type { Database } from "./sdb.generated";
 
 const states = new Set(
@@ -18,8 +19,11 @@ type Query = { street: string; city: string; uf: string; number: number };
 type Row = [number, number, number, number, number, number, number, number];
 
 export function parsePoint(name: string): Query | undefined {
-  const match = name.match(/^(.+?) (?:N |NUMERO )?(\d{1,9}) (.+) ([A-Z]{2})$/);
-  if (!match || !states.has(match[4]) || Number(match[2]) === 0) return;
+  if (/^(?:CAIXA POSTAL|CP )|\b(?:S N|SEM NUMERO)\b/.test(name)) return;
+  const match = name.match(
+    /^(.+?) (?:N |NUMERO )?(\d{1,9}) ((?:(?:APTO|AP|BLOCO|SALA) [A-Z0-9]+ )*[A-Z ]+) ([A-Z]{2})$/,
+  );
+  if (!match || /\bKM$/.test(match[1]) || !states.has(match[4]) || Number(match[2]) === 0) return;
   return {
     street: match[1].replace(/^[A-Z]+/, (w) => types[w] ?? w),
     number: Number(match[2]),
@@ -53,10 +57,138 @@ function result(q: Query, row: Row, codes: boolean) {
   };
 }
 export async function points(db: Database, q: Query, cep: string | undefined, codes: boolean) {
-  const hits = await db.entries.lookup.many([pointKey(q)]);
-  const rows: Row[] = hits.flatMap(({ v }) => JSON.parse(v));
-  return rows
-    .filter((r) => r[0] === q.number && (!cep || r[1] === Number(cep)))
-    .sort((a, b) => b[4] - a[4] || a[5] - b[5] || a[6] - b[6])
+  const keys = [pointKey(q)];
+  // Include the next band at a boundary so close neighbours stay eligible.
+  const edge = q.number % 500;
+  if ((edge < 50 && q.number >= 500) || edge >= 450)
+    keys.push(pointKey({ ...q, number: q.number + (edge < 50 ? -500 : 500) }));
+  const hits = await db.entries.lookup.many(keys);
+  const rows: Row[] = hits
+    .flatMap(({ v }) => JSON.parse(v))
+    .filter((r: Row) => !cep || r[1] === Number(cep));
+  if (!rows.length && !hits.length) {
+    const alternatives = aliases(q.street);
+    if (alternatives.length) {
+      const prefix = q.city.length + 1;
+      const names = await db.entries.lookup.many(
+        alternatives.map((street) => pointKey({ ...q, street })),
+      );
+      const matches = names.flatMap<ReturnType<typeof rank>[number]>(({ k, v }) => {
+        const selected: Row[] = JSON.parse(v).filter((r: Row) => !cep || r[1] === Number(cep));
+        return rank({ ...q, street: k.slice(prefix, k.lastIndexOf("|")) }, selected, codes).map(
+          (item) => ({ ...item, street_variant: true }),
+        );
+      });
+      return matches.sort(
+        (a, b) =>
+          Number(b.coordinates_level === "address_point") -
+          Number(a.coordinates_level === "address_point"),
+      );
+    }
+  }
+  return rank(q, rows, codes);
+}
+const replacements: Record<string, string> = {
+  JUNIOR: "JR",
+  JR: "JUNIOR",
+  DOUTOR: "DR",
+  DR: "DOUTOR",
+  PROF: "PROFESSOR",
+  PROFESSOR: "PROF",
+  GENERAL: "GAL",
+  GAL: "GENERAL",
+  CORONEL: "CEL",
+  CEL: "CORONEL",
+  SAO: "S",
+  SOUZA: "SOUSA",
+  SOUSA: "SOUZA",
+  LUIZ: "LUIS",
+  LUIS: "LUIZ",
+  VIANNA: "VIANA",
+  VIANA: "VIANNA",
+  MANOEL: "MANUEL",
+  MANUEL: "MANOEL",
+};
+function aliases(street: string) {
+  const [type, ...parts] = street.split(" ");
+  if (!parts.length || parts.join("").length < 4 || parts.includes("SEM")) return [];
+  const variants = new Set<string>();
+  const clean = street.replace(/ (?:DE|DA|DO|DAS|DOS) /g, " ");
+  variants.add(clean);
+  if (clean === street && parts.length === 1)
+    for (const link of ["DE", "DA", "DO", "DAS", "DOS"])
+      variants.add([type, link, ...parts].join(" "));
+  variants.add(street.replace(/[A-Z]+/g, (w) => replacements[w] ?? w));
+  variants.delete(street);
+  return [...variants];
+}
+function rank(q: Query, rows: Row[], codes: boolean) {
+  const support = new Map<number, number>();
+  for (const row of rows) support.set(row[1], (support.get(row[1]) ?? 0) + 1);
+  const exact = rows
+    .filter((r) => r[0] === q.number)
+    .sort(
+      (a, b) =>
+        a[5] - b[5] || support.get(b[1])! - support.get(a[1])! || b[4] - a[4] || a[6] - b[6],
+    )
     .map((row) => result(q, row, codes));
+  if (exact.length) return exact;
+  return estimate(q, rows, codes);
+}
+
+function estimate(q: Query, rows: Row[], codes: boolean) {
+  const n = q.number;
+  const candidates = [];
+  for (const group of Object.values(Object.groupBy(rows, (r) => r[1]))) {
+    if (!group) continue;
+    const near = group.sort((a, b) => Math.abs(a[0] - n) - Math.abs(b[0] - n));
+    for (const same of [true, false]) {
+      const eligible = same ? near.filter((r) => r[0] % 2 === n % 2) : near;
+      const a = eligible.find((r) => r[0] < n),
+        b = eligible.find((r) => r[0] > n);
+      if (!a || !b) continue;
+      const span = distanceM(a[2] / 1e6, a[3] / 1e6, b[2] / 1e6, b[3] / 1e6);
+      // Limit interpolation to a short segment in the same postal area.
+      if (span > 200) continue;
+      const fraction = (n - a[0]) / (b[0] - a[0]);
+      const pos = (i: 2 | 3) => (a[i] + fraction * (b[i] - a[i])) / 1e6;
+      const base = result(q, a, codes);
+      candidates.push({
+        formatted_address: q.street + ", " + n + ", " + q.city + " - " + q.uf,
+        latitude: pos(2),
+        longitude: pos(3),
+        match_level: "house_number",
+        coordinates_level: "interpolation",
+        source_record: base.source_record,
+        second_source_record: result(q, b, codes).source_record,
+        range: [a[0], b[0]],
+        ...(codes ? { codes: base.codes } : {}),
+      });
+      break;
+    }
+  }
+  // A short, one-sided cluster can estimate the street near a missing
+  // number. Do not present this as a verified number or extrapolate.
+  if (!candidates.length && rows.length >= 2 && rows.every((row) => row[1] === rows[0][1])) {
+    const [a, b] = rows.sort((a, b) => Math.abs(a[0] - n) - Math.abs(b[0] - n));
+    if (
+      a[1] === b[1] &&
+      Math.abs(n - a[0]) <= 25 &&
+      distanceM(a[2] / 1e6, a[3] / 1e6, b[2] / 1e6, b[3] / 1e6) <= 100
+    ) {
+      const base = result(q, a, codes);
+      candidates.push({
+        formatted_address: q.street + ", " + q.city + " - " + q.uf,
+        latitude: base.latitude,
+        longitude: base.longitude,
+        match_level: "street",
+        coordinates_level: "nearby_number",
+        source_record: base.source_record,
+        second_source_record: result(q, b, codes).source_record,
+        range: [a[0], b[0]],
+        ...(codes ? { codes: base.codes } : {}),
+      });
+    }
+  }
+  return candidates.sort((a, b) => a.range[1] - a.range[0] - (b.range[1] - b.range[0]));
 }

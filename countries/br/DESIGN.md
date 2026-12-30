@@ -52,7 +52,7 @@ The band groups nearby numbers for a single exact read. Values preserve
 number, CEP, latitude and longitude in millionths, observation count,
 rounded dispersion in metres, release row and IBGE municipality code.
 Use SIRGAS 2000 coordinates as an approximation to WGS84 at building scale.
-Prefer explicit CEP, then larger support, lower dispersion and source order.
+The initial baseline used explicit CEP, larger support, lower dispersion and source order.
 Return multiple candidates for homonyms. Municipal roads remain the fallback
 in Porto Alegre. Reverse and autocomplete still operate at postal granularity.
 Clients share up to five recently used directories per bucket between calls.
@@ -62,3 +62,29 @@ Full build on the development machine used 698,585,038 manifest bytes across
 27 state indexes and 3,155,170 keys. Largest encoded list was 144,628 bytes.
 State timers totalled 279.05 s excluding acquisition and initial validation.
 Resume by running the same command. Completed files are digest checked.
+
+## Ranking revision
+
+The national matcher accepts a municipality and explicit UF after the
+number. Skip unit tokens, an explicitly separated district and trailing
+Brasil. Keep street numerals. Reject a highway kilometre without a separate
+number, S/N and PO boxes. Check the neighbouring band within 50 numbers
+of a boundary to avoid truncating short brackets. A supplied CEP must agree.
+Try a limited second lookup only for empty street bands, using Portuguese
+particles, title abbreviations and spelling variants. Mark these matches
+with street_variant. Different streets can share a variant.
+
+This revision supersedes the initial count-first ordering. For exact numbers
+prefer smaller dispersion, then more numbers in the same CEP within the
+retrieved bands, then observation count and stable source row. This reduces
+the tendency to choose large residential complexes for homonyms. Check
+ambiguous even with limit=1. Request a CEP to distinguish distant ties.
+
+For absent numbers, bracket within each CEP and prefer equal parity.
+Interpolate linearly between locations within 200 m of each other to bound
+the segment to twice the evaluation radius. Prefer narrower number ranges.
+When there is no bracket, use the nearest number only if the retrieved
+rows share a CEP, the nearest two are within 100 m of each other and the
+number gap to the nearest is at most 25 (a conservative local window).
+Report this as street / nearby_number. Both methods identify both anchors.
+These are approximations. The constraints do not bound real-world error.

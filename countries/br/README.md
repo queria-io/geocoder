@@ -48,7 +48,7 @@ of the build.
 Use limit from 1 to 20. An empty results array means no supported match.
 Check ambiguous before accepting a first result. Each result distinguishes
 match_level from coordinates_level. A postal_place is an estimate. A
-house_number may use an aggregate address_point or interpolation. Neither verifies occupancy.
+house_number may use an aggregate address_point or interpolation. Neither verifies occupancy. A street match with nearby_number uses a neighbouring address as a proxy.
 Apartment numbers do not change its coordinates. include=codes exposes
 available identifiers, including nullable municipality codes.
 

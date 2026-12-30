@@ -1,6 +1,7 @@
-"""Offline geocodebr comparator for the Rio development split."""
+"""Offline geocodebr comparator for the Rio split."""
 
 import os
+import hashlib
 import importlib
 import json
 from pathlib import Path
@@ -14,7 +15,16 @@ base = Path(".cache/control")
 folder = base / "rio" / "geocodebr_data_release_v0.5.0"
 folder.mkdir(exist_ok=True, parents=True)
 con = duckdb.connect(config={"memory_limit": "4GB", "threads": 2})
-for src in base.glob("*.parquet"):
+digests = {
+    "municipio": "f94a545fdab4956aa559b9aafee0b25a39f59d9d85974ae5a382504cc93467ab",
+    "municipio_logradouro_localidade": "73c382e4384f3961207c476ae9e7b207361842dd1c8b4f588648e5b025fdcb13",
+    "municipio_logradouro_numero_localidade": "4439e8dfedf37be5b26c80da7079f93e9045be670b0fb9abb2c69ab7b3720d34",
+}
+for name, expected in digests.items():
+    src = base / (name + ".parquet")
+    with src.open("rb") as f:
+        if hashlib.file_digest(f, "sha256").hexdigest() != expected:
+            raise ValueError("Incorrect control file")
     con.execute(
         f"copy (select * from '{src}' where code_muni=3304557) to '{folder / src.name}' (format parquet)"
     )
@@ -31,8 +41,9 @@ def bounded(**kw):
 
 module.create_geocodebr_db = bounded
 module.download_cnefe = lambda *args, **kw: folder.parent.resolve()
+split = "check" if os.getenv("RIO_SPLIT") == "check" else "dev"
 rows = []
-for i, line in enumerate(Path(".cache/rio/dev.jsonl").read_text().splitlines()):
+for i, line in enumerate(Path(f".cache/rio/{split}.jsonl").read_text().splitlines()):
     street, num, region = json.loads(line)["address"].rsplit(", ", 2)
     city, uf = region.split(" - ")
     rows.append(dict(idx=i, street=street, num=num, city=city, uf=uf))
@@ -47,7 +58,7 @@ out = geocode(
 )
 print(out.column_names)
 assert sorted(out["idx"].to_pylist()) == list(range(len(rows)))
-(base / "predictions.json").write_text(
+(base / f"{split}.json").write_text(
     json.dumps(
         out.select(
             [

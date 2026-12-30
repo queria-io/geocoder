@@ -2,7 +2,7 @@
 
 This local evaluation uses the municipal mapping program of Instituto Pereira
 Passos, Prefeitura da Cidade do Rio de Janeiro. It is independent of the
-Brazil index built from GeoNames postal records and Porto Alegre road ranges.
+Brazil index built from GeoNames postal records and Porto Alegre road ranges. The new search layer uses Ipea aggregates of the IBGE 2022 census. Neither the 2013 municipal footprints nor their street lookup is an input to the search build.
 **Reserve both Rio sources for evaluation.** Reassess overlap before using
 this panel with any other index. Do not publish residential rows.
 
@@ -124,7 +124,7 @@ malformed keys can also bias coverage against informal settlements.
 |Check|7,893|0bbd9be22c236e52681510df6bff8777aaebd6aa091cad7e53e45c8b63383457|
 
 The split checks for overlap of site, building, lot, canonical address and
-formatted address identifiers. The holdout has not been scored.
+formatted address identifiers. Use the holdout only after freezing the search implementation and data.
 
 ## Development results, 2026-12-30
 
@@ -141,6 +141,6 @@ postal codes or apartment details. The comparison measures segmentation
 on a single address template. It does not compare geocoding accuracy.
 
 The Brazil Worker at 19ebd7f returned no candidates for any of the 31,400
-development inputs. Its only numbered street layer covers Porto Alegre.
+development inputs. Its only numbered street layer covered Porto Alegre.
 Distance percentiles are undefined. Do not turn the Rio reference into a
 search index to close this gap.

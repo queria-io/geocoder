@@ -62,9 +62,17 @@ export async function forward(
   limit: number,
   usePoints = true,
 ) {
-  const cep = address.match(/(?:^|\b)(\d{5})-?(\d{3})\s*$/);
-  const name = norm(cep ? address.slice(0, cep.index).replace(/\bCEP\s*:?\s*$/i, "") : address);
-  const point = parsePoint(name);
+  const domestic = address.replace(/[,\s-]+BRASIL\s*$/i, "");
+  const cep = domestic.match(/(?:^|\b)(\d{5})-?(\d{3})\s*$/);
+  const raw = cep ? domestic.slice(0, cep.index).replace(/\bCEP\s*:?\s*$/i, "") : domestic;
+  const name = norm(raw);
+  // Drop an explicitly delimited district or complement between the
+  // door number and municipality. Do not split a numbered street.
+  const compact = raw.replace(
+    /(,\s*(?:n[º°.]?\s*)?\d{1,9})\s*(?:-|,)\s*[^,]+,\s*([^,]+?[-/]\s*[a-z]{2})[\s,.-]*$/i,
+    "$1, $2",
+  );
+  const point = parsePoint(compact === raw ? name : norm(compact));
   if (point && usePoints) {
     const matches = await points(
       await db(point.uf),

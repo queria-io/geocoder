@@ -52,3 +52,38 @@ assert.equal(
   true,
 );
 assert.equal((await call("reverse?latitude=91&longitude=0")).status, 400);
+
+import { parsePoint, points } from "../src/points";
+import type { Database } from "../src/sdb.generated";
+const q = parsePoint("R 25 DE MARCO 500 APTO 123 EXEMPLO SP")!;
+assert.equal(q.street, "RUA 25 DE MARCO");
+assert.equal(q.number, 500);
+assert.equal(q.city, "EXEMPLO");
+assert.equal(parsePoint("RUA TESTE S N APTO 2 EXEMPLO SP"), undefined);
+assert.equal(parsePoint("CAIXA POSTAL 123 EXEMPLO SP"), undefined);
+function fake(cep: number, lat: number) {
+  return {
+    entries: {
+      lookup: {
+        many: async (keys: string[]) =>
+          keys.map((k, i) => ({
+            k,
+            v: JSON.stringify([
+              i
+                ? [498, 1000000, -23000000, -46000000, 1, 6, 1, 1]
+                : [502, cep, lat, -46000000, 1, 6, 2, 1],
+            ]),
+          })),
+      },
+    },
+  } as unknown as Database;
+}
+const [middle] = await points(fake(1000000, -23001000), q, undefined, true);
+assert.equal(middle.coordinates_level, "interpolation");
+assert.equal(middle.latitude, -23.0005);
+assert.equal(middle.codes?.postal_code, "01000000");
+assert.equal((await points(fake(2000000, -23001000), q, undefined, false)).length, 0);
+assert.equal((await points(fake(1000000, -23500000), q, undefined, false)).length, 0);
+assert.equal((await points(fake(1000000, -23001000), q, "99999999", false)).length, 0);
+assert.equal(parsePoint("ROD EXEMPLO KM 22 EXEMPLO SP"), undefined);
+assert.equal(parsePoint("ROD EXEMPLO KM 22 51 EXEMPLO SP")?.number, 51);

@@ -4,7 +4,15 @@ import { score, type Reference } from "./score";
 import { distanceM } from "../../../worker/src/nearby";
 import { bucket } from "./local";
 const db = open(bucket);
-const input = readFileSync(".cache/rio/dev.jsonl", "utf8")
+import { createHash } from "node:crypto";
+const check = process.env.RIO_SPLIT === "check";
+const split = check ? "check" : "dev";
+const data = readFileSync(".cache/rio/" + split + ".jsonl", "utf8");
+const expected = check
+  ? "0bbd9be22c236e52681510df6bff8777aaebd6aa091cad7e53e45c8b63383457"
+  : "6c17d7bea31b7a994166c89b1402a75c0f6c3719ecf0bd2d2c6a244ab47867c5";
+if (createHash("sha256").update(data).digest("hex") !== expected) throw Error("Split changed");
+const input = data
   .trim()
   .split("\n")
   .map((s, idx) => ({ ...(JSON.parse(s) as Reference), idx }))
@@ -19,7 +27,7 @@ type Prediction = {
 };
 const control: Prediction[] | undefined =
   process.argv[2] === "ipea"
-    ? JSON.parse(readFileSync(".cache/control/predictions.json", "utf8")).sort(
+    ? JSON.parse(readFileSync(".cache/control/" + split + ".json", "utf8")).sort(
         (a: Prediction, b: Prediction) => a.idx - b.idx,
       )
     : undefined;
@@ -55,8 +63,23 @@ for (const ref of input) {
       : null,
   );
 }
-writeFileSync(
-  control ? ".cache/control/errors.json" : ".cache/errors.json",
-  JSON.stringify(errors),
+if (!check)
+  writeFileSync(
+    control ? ".cache/control/errors.json" : ".cache/errors.json",
+    JSON.stringify(errors),
+  );
+const stats = score(rows);
+for (const key of ["postal1", "postal3", "postal5"]) stats[key] = null;
+if (control) stats.top3 = stats.top5 = null;
+const multiple = rows.filter((row) => row.results.length > 1);
+console.log(
+  JSON.stringify(
+    {
+      ...stats,
+      multiple: multiple.length,
+      over1000_multiple: multiple.length ? score(multiple).over1000 : null,
+    },
+    null,
+    2,
+  ),
 );
-console.log(JSON.stringify(score(rows), null, 2));
