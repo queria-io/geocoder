@@ -122,17 +122,19 @@ try {
   const mixed = mode === "mixed-batch";
   const batch = mode === "batch" || mode.endsWith("-batch");
   const inputs = readFileSync(
-    mode.startsWith("variant")
-      ? ".cache/variants.jsonl"
-      : cluster
-        ? ".cache/cluster-test.jsonl"
-        : mixed
-          ? ".cache/national.jsonl"
-          : mode.startsWith("district")
-            ? ".cache/sp/dev.jsonl"
-            : mode.startsWith("point")
-              ? ".cache/rio/dev.jsonl"
-              : ".cache/dev.jsonl",
+    mode.startsWith("interval")
+      ? ".cache/intervals.jsonl"
+      : mode.startsWith("variant")
+        ? ".cache/variants.jsonl"
+        : cluster
+          ? ".cache/cluster-test.jsonl"
+          : mixed
+            ? ".cache/national.jsonl"
+            : mode.startsWith("district")
+              ? ".cache/sp/dev.jsonl"
+              : mode.startsWith("point")
+                ? ".cache/rio/dev.jsonl"
+                : ".cache/dev.jsonl",
     "utf8",
   )
     .trim()

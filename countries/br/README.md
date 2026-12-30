@@ -151,3 +151,8 @@ For competing numbered results on one street without an input CEP,
 `locality_evidence` can also identify the street group used to prioritize
 a postal code associated with the input district. Inspect `ambiguous`
 and the distance between candidates even when this evidence is present.
+
+When a district-supported interpolation outranks a distant same-number
+point, the response remains ambiguous even with `limit=1`. Check
+`coordinates_level`, `range`, `source_record`, `second_source_record`
+and `locality_evidence` to distinguish the estimate from a measured point.

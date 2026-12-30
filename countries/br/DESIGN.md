@@ -260,3 +260,26 @@ candidate because municipal districts and census localities can differ.
 This rule cannot create an answer or change its coordinate source. Attach
 the supporting street group row as `locality_evidence`. Apply the ranking
 before limiting results and before removing unrequested codes.
+
+### Distant same-number conflicts
+
+A house number can exist on a different street of the same name in the
+same municipality. Without an input CEP, an exact number previously
+suppressed all interpolation, even when it belonged to a different
+district. Reuse the already fetched number bands to test other postal
+codes. Keep only two-sided estimates using the existing 200 m segment
+limit. The estimate must be more than 1 km from the first point, the
+threshold for a large error in the benchmark.
+
+Use the same street-group lookup as postal ranking. A single exact point
+needs this lookup only when a distant interval exists. Prefer the estimate
+only if no exact candidate has district support, the supplied district has
+one group on this street and that group's CEP belongs to no other group
+on the street. This is street-specific evidence. It does not imply that
+postal codes and district boundaries generally coincide.
+
+Retain all displaced points as alternatives. The first result then reports
+interpolation, both source rows, the number range and the district evidence
+row. The number-specific locality match still has precedence. Explicit CEP,
+missing district and alias-only queries skip this step. The additional
+work requires no new source data or indexes.

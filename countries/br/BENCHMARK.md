@@ -570,3 +570,45 @@ were unchanged. On local workerd, `node bench/runtime.mjs district-batch
 single requests with 100 ms added to each read, median latency was
 116 ms and the first request took 468 ms. These short samples include
 cache reuse and do not measure production latency.
+
+## Distant number and district conflicts
+
+Search frozen at f4c9831, parent 0cedf17. The [cross sample](bench/RIO.md)
+contains 8,018 Rio buildings with district labels and no input CEP.
+Offline geocodebr Python 8122074 received structured fields, the Worker
+received address strings. Both used the same reference centroids.
+
+| Metric | Worker | geocodebr |
+|---|---:|---:|
+| Answers and correct municipalities | 6842 | 8018 |
+| House number including estimates, % all | 83.97 | 81.70 |
+| Within 100 m, % all | 78.20 | 75.89 |
+| Over 1 km, % all | 3.47 | 15.76 |
+| Median / p90 / p95 m, answered | 18 / 76 / 302 | 22 / 2309 / 4046 |
+| Within 100 m, % answered | 91.64 | 75.89 |
+
+On the identical inputs the parent had 283 errors over 1 km. Five
+moved out of that band, three to within 100 m. No inputs crossed to a
+worse band. All 1,176 unanswered cases remained unanswered. On the 6,308
+inputs where both engines returned a number, 92.58% vs 90.87% fell
+within 100 m and 3.38% vs 3.00% exceeded 1 km (213 vs 189). Coverage
+and this paired tail metric still favor geocodebr. These results do
+not establish national accuracy.
+
+On 26,204 Rio development inputs, 32 errors over 1 km moved to a closer
+band, 25 to within 100 m. Each replaced an address point with an estimate
+in first place. The São Paulo SEHAB district development set (1,250)
+gained one answer within 100 m and had one fewer error over 1 km.
+The nationwide repeated-number check (2,700) retained identical
+aggregates. Index size was unchanged.
+
+On the 32 selected development cases, 33 local workerd requests including
+a repeated first request averaged 3.18 reads and 30,819 bytes, up from
+2.73 and 28,260. Median / p95 latency was 8.88 / 18.30 ms with no added
+delay. Adding 100 ms per read increased the ten-request median from
+116 to 220 ms and the first request from 439 to 880 ms relative to the
+parent. Twelve batches of 25 averaged 91.67 ms process CPU. A separate
+inspector run sampled 19.88 MiB peak used heap. On the broader São Paulo
+district workload, twelve batches averaged 55 reads and 398,371 bytes,
+up from 54.58 and 396,095. These local runs do not establish production
+performance.

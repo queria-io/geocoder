@@ -119,6 +119,7 @@ const rows = [];
 const errors = [];
 const reviewed = [];
 const variants: string[] = [];
+const intervals: string[] = [];
 for (const ref of input) {
   const response = control ? null : await forward(db, ref.address, true, 5);
   const results = response ? response.results : adapt(control![ref.idx]);
@@ -136,6 +137,13 @@ for (const ref of input) {
     "locality_evidence" in p
   )
     variants.push(JSON.stringify({ address: ref.address }));
+  if (
+    panel === "bairro-dev" &&
+    layout === "district" &&
+    p?.coordinates_level === "interpolation" &&
+    results[1]?.coordinates_level === "address_point"
+  )
+    intervals.push(JSON.stringify({ address: ref.address }));
   rows.push({ ref, results });
   errors.push(
     p
@@ -143,8 +151,10 @@ for (const ref of input) {
       : null,
   );
 }
-if (panel === "bairro-dev" && layout === "district" && !paired && !control)
+if (panel === "bairro-dev" && layout === "district" && !paired && !control) {
+  writeFileSync(".cache/intervals.jsonl", intervals.join("\n") + "\n");
   writeFileSync(".cache/variants.jsonl", variants.join("\n") + "\n");
+}
 if (!check && !paired)
   writeFileSync(
     control ? ".cache/control/errors.json" : ".cache/errors.json",

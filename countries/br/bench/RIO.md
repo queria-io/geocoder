@@ -351,3 +351,25 @@ For development transitions use `RIO_SPLIT=bairro-dev
 ../../worker/node_modules/.bin/tsx bench/changes.ts`. That comparison also
 checks the selected row with codes hidden and the result limit set to one
 for responses carrying locality evidence.
+
+## Independent sample for distant intervals
+
+Run `python bench/rio.py --cross` after the lane sample. The 50 windows
+use (16i + 7) / 800 of the FID span. The loader checks the complete set of
+599 windows for overlap before retrieving the new building pages.
+Of 100,000 features, 10,340 passed the initial screens. Exclude 698
+overlaps with the nine previous splits and 1,624 without a unique
+district. The lock pins 7,779 A101 and 239 A102 records.
+
+Run the lane commands with RIO_SPLIT=cross, RIO_LAYOUT=district,
+parent 0cedf17 and .cache/cross-base. Development transitions now
+use this same parent. To replay earlier comparisons check out the
+respective benchmark revision. The local development audit writes
+only development inputs with a promoted interval to the timing file.
+
+```sh
+RIO_SPLIT=bairro-dev RIO_LAYOUT=district ../../worker/node_modules/.bin/tsx bench/audit.ts
+node bench/runtime.mjs interval 0 33
+node bench/runtime.mjs interval-batch 0 12
+node bench/runtime.mjs interval 100 10
+```
