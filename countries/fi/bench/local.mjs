@@ -193,6 +193,19 @@ if (process.env.SERVE) {
     )
       throw Error("Request failed " + res.status);
     const after = counters();
+    if (!jp) {
+      for (const item of batch ? data.results : [data]) {
+        if (
+          !Number.isInteger(item.candidate_count) ||
+          item.candidate_count < item.results.length ||
+          item.ambiguous !== item.candidate_count > 1 ||
+          !Number.isInteger(item.farthest_candidate_distance) ||
+          item.farthest_candidate_distance < 0 ||
+          (item.candidate_count === 1 && item.farthest_candidate_distance !== 0)
+        )
+          throw Error("Invalid candidate summary");
+      }
+    }
     timings.push({
       i,
       ms: Math.round(performance.now() - start),
@@ -223,6 +236,22 @@ if (process.env.SERVE) {
     await check("autocomplete", { address: t.street.slice(0, 5) });
     await check("forward", { address: "" }, 400);
     await check("reverse", { latitude: 100, longitude: 0 }, 400);
+    const q = new URLSearchParams();
+    q.append("address", inputs[0]);
+    q.append("address", "PL 42");
+    const response = await mf.dispatchFetch(
+      "http://localhost/v1/forward/batch?" + q,
+    );
+    const { results } = await response.json();
+    if (
+      !response.ok ||
+      results.length !== 2 ||
+      results[0].candidate_count < 1 ||
+      results[1].candidate_count !== 0 ||
+      results[1].farthest_candidate_distance !== null ||
+      results[1].ambiguous
+    )
+      throw Error("Invalid mixed batch");
   }
   console.log(JSON.stringify(timings));
   ws.close();

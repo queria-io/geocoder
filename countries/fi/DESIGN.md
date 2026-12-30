@@ -13,3 +13,7 @@ Duplicate buildings retain stable address-key order for ties. For a single munic
 If a number fails and fallback=street is explicit, use the r namespace with an exact street and a supplied postal code. Within a street, postal and municipality group pick an observed building nearest the group mean. Do not return its house number as matched. Both precision levels say street. The representative can be far from the request on a long street. Leave this off for delivery. No road interpolation is enabled.
 
 The g namespace uses the complete 3 by 3 neighbourhood and then distance checks. The s namespace deduplicates street, postcode and municipality before indexing. All four namespaces share a single SDB exact index. No secondary database runs in the Worker. Request-scoped clients share only SDB's memory map for a given bucket binding. Replace the binding when changing releases.
+
+## Candidate separation
+
+After ranking, scan the filtered rows once and measure each position from the selected first point using the shared rounded distance in metres. This takes linear time and constant extra space. It adds no lookups and works with the existing SDB snapshot. Distances are approximate, especially over long distances. The reported maximum refers to the first point and can differ from the diameter of the set. No probability, source accuracy or bound on the error to an unknown building follows from this value. The caller chooses a tolerance. The Worker leaves the ordering and number of returned results unchanged.

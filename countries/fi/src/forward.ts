@@ -1,3 +1,4 @@
+import { distanceM } from "../../../worker/src/nearby";
 import type { Read } from "./store";
 export const norm = (s: string) =>
   s
@@ -37,6 +38,29 @@ export function parse(address: string) {
     city: norm(m[5] || ""),
   };
 }
+// Measure the full filtered set before limit hides alternative buildings.
+function candidates(rows: string[][]) {
+  const first = rows[0];
+  let farthest = 0;
+  for (let i = 1; i < rows.length; i++) {
+    const other = rows[i];
+    farthest = Math.max(
+      farthest,
+      distanceM(
+        Number(first[7]),
+        Number(first[8]),
+        Number(other[7]),
+        Number(other[8]),
+      ),
+    );
+  }
+  return {
+    ambiguous: rows.length > 1,
+    candidate_count: rows.length,
+    farthest_candidate_distance: first ? farthest : null,
+  };
+}
+
 export async function forward(
   read: Read,
   address: string,
@@ -68,7 +92,7 @@ export async function forward(
     anchors.sort((a, b) => a[0].localeCompare(b[0]));
     return {
       address,
-      ambiguous: anchors.length > 1,
+      ...candidates(anchors),
       results: anchors.slice(0, limit).map((r) => ({
         ...result(r, codes),
         ...(administrative ? { locality_match: "municipality" } : {}),
@@ -105,7 +129,7 @@ export async function forward(
   }
   return {
     address,
-    ambiguous: rows.length > 1,
+    ...candidates(rows),
     results: rows.slice(0, limit).map((r) => ({
       ...result(r, codes),
       ...(administrative ? { locality_match: "municipality" } : {}),

@@ -41,3 +41,38 @@ assert.equal(
   (await forward(cities, "ÅÄÖväg 10b 00001 Exempel", true, 1)).results.length,
   1,
 );
+
+const distant = [...sample];
+distant[0] = "z";
+distant[7] = "61.01";
+const group = async () => [distant, sample];
+const limited = await forward(group, "ÅÄÖväg 10b", false, 1);
+const complete = await forward(group, "ÅÄÖväg 10b", true, 5);
+assert.equal(limited.results.length, 1);
+assert.equal(limited.candidate_count, 2);
+assert.equal(limited.farthest_candidate_distance, 1112);
+assert.equal(
+  complete.farthest_candidate_distance,
+  limited.farthest_candidate_distance,
+);
+assert.equal(complete.results[0].source_id, limited.results[0].source_id);
+const samePoint = await forward(read, "ÅÄÖväg 10b", false, 1);
+assert.equal(samePoint.farthest_candidate_distance, 0);
+assert.equal(samePoint.ambiguous, true);
+const filtered = await forward(read, "ÅÄÖväg 10b 00002", false, 1);
+assert.equal(filtered.candidate_count, 1);
+assert.equal(filtered.farthest_candidate_distance, 0);
+const none = await forward(read, "ÅÄÖväg 10b 00003", false, 1);
+assert.equal(none.candidate_count, 0);
+assert.equal(none.farthest_candidate_distance, null);
+assert.equal(approx.candidate_count, 1);
+assert.equal(approx.farthest_candidate_distance, 0);
+const streetGroup = await forward(
+  async (keys) => (keys[0].startsWith("r:") ? group() : []),
+  "ÅÄÖväg 10 00001",
+  false,
+  1,
+  true,
+);
+assert.equal(streetGroup.candidate_count, 2);
+assert.equal(streetGroup.farthest_candidate_distance, 1112);

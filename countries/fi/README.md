@@ -36,6 +36,18 @@ The local process listens on loopback, port 8799 by default. The final argument 
 
 Each address is limited to 250 characters. An empty results array means no match. Ambiguity reflects the candidate set before applying limit. A building coordinate does not establish a delivery entrance or an apartment. Return codes only on request. Use source_id with the snapshot version to recover the source row. Always retain attribution.
 
+### Reviewing ambiguous results
+
+Forward and batch responses include the following fields for each input, even when limit is 1.
+
+|Field|Meaning|
+|---|---|
+|candidate_count|Number of candidate records after filtering, before the limit. Several records may share a position.|
+|farthest_candidate_distance|Approximate distance in whole metres from the first candidate to the farthest surviving candidate. Null for no match, zero for a single candidate or positions that round to zero distance.|
+|ambiguous|True when more than one candidate remains, including coincident candidates.|
+
+For a task requiring 100 m precision, inspect results with farthest_candidate_distance above 100 before accepting the first point. Request more candidates using limit. Other errors can still occur when a building is missing, a source point is inaccurate, or the wrong street matched. Street fallback measures the separation of street representatives only. A single representative says nothing about the length of that street.
+
 ## Refresh and staging
 
 Run python scripts/check-source.py to compare published counts. A matching count cannot detect edits. Stage changes in a fresh directory, review terms and hashes, run quality tests and compare the panels before switching snapshots. Install boto3 separately for optional staging. The checkpoint script uses only R2_ENDPOINT, R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY. Run python scripts/checkpoint.py backup after a validated projection, or python scripts/checkpoint.py restore DIGEST before building in a new cache. It tests a temporary object before use. These checkpoints cover the shared address Parquet only.
