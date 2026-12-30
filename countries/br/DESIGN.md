@@ -15,3 +15,20 @@ Budget tens of MB on disk for about 100k short entries, one range per
 uncached block plus directory metadata. Share the client within a batch.
 No interpolation without ranges. Reverse returns nearby postal reference
 points only, never containment. Measure resource costs before deployment.
+
+## Municipal road layer
+
+[Porto Alegre](https://dadosabertos.poa.br/dataset/eixos-de-logradouros),
+USIG/CGIU/SMAMS, Prefeitura Municipal de Porto Alegre, CC BY.
+Transform TM-POA SIRGAS 2000 to longitude and latitude with the supplied
+projection and retain OBJECTID. The 2021 file contains 17 empty geometries.
+Index named lines by official class, preposition, street and thousand-number
+band. The band bounds the candidate list for long corridors. Match explicit
+Porto Alegre with optional RS. A trailing 90 or 91 prefix CEP is only a broad
+filter and never verified. Treat street numbers as ranges on the odd or even
+side. Reject extrapolation. Walk the line by distance from the first vertex,
+using the midpoint for a singleton. Prefer narrower valid ranges and break
+ties by record identifier. Direction is an assumption checked on adjacent
+intervals by bench/ranges.py. Return all alternatives up to the limit.
+These are estimates on a photogrammetric centerline. A building may lie
+well away from it. Neither parcel nor dwelling identity is implied.

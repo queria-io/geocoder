@@ -2,6 +2,12 @@ import { apiApp, reject, rows, type ApiBindings } from "../../../worker/src/api/
 import { rejectUnknown } from "../../../worker/src/api/parameters";
 import { forward, open, type Bucket } from "./search";
 const source = {
+  roads: {
+    dataset: "Eixos de Logradouros",
+    version: "2021-12-21",
+    attribution:
+      "Prefeitura Municipal de Porto Alegre, USIG/CGIU/SMAMS • CC BY • reprojected and interpolated • https://dadosabertos.poa.br/dataset/eixos-de-logradouros",
+  },
   dataset: "GeoNames BR.zip",
   version: "b869f2d498c85759d188ec165818a10e509e4fe585a36387411c01a65af7efe4",
   attribution:

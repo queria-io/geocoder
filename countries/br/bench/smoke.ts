@@ -9,3 +9,29 @@ assert.equal(data.results[0].codes.municipality_code, "3550308");
 assert.equal((await call("forward?address=01000-000")).status, 200);
 assert.equal((await call("forward?address=abc&limit=0")).status, 400);
 assert.equal(((await (await call("forward?address=01000-123")).json()) as any).results.length, 0);
+import { along, interpolate } from "../src/road";
+assert.equal(
+  along(
+    [
+      [0, 0],
+      [1, 0],
+      [3, 0],
+    ],
+    0.5,
+  )?.longitude,
+  1.5,
+);
+const fixture = JSON.stringify([
+  1,
+  "FIXTURE",
+  9,
+  1,
+  2,
+  4,
+  [
+    [0, 0],
+    [1, 0],
+  ],
+]);
+assert.equal(interpolate(fixture, 5, false)[0].longitude, 0.5);
+assert.equal(interpolate(fixture, 6, false).length, 0);

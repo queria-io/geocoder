@@ -5,7 +5,7 @@ export type Reference = Point & {
   kind: string;
   state: string;
   code: string | null;
-  postal_code: string;
+  postal_code: string | null;
   source: string;
 };
 type Candidate = Point & {

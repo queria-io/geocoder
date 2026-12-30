@@ -1,3 +1,4 @@
+import { parseRoad, interpolate } from "./road";
 import { createClient } from "static-db-builder/client";
 import { search } from "./sdb.generated";
 export type Bucket = {
@@ -39,6 +40,17 @@ export function postal(v: string, codes: boolean) {
 export async function forward(db: DB, address: string, codes: boolean, limit: number) {
   const cep = address.match(/(?:^|\b)(\d{5})-?(\d{3})\s*$/);
   const name = norm(cep ? address.slice(0, cep.index).replace(/\bCEP\s*:?\s*$/i, "") : address);
+  const road = parseRoad(name);
+  if (road && (!cep || /^9[01]/.test(cep[1]))) {
+    const hits = (await db.entries.lookup.many([road.key]))
+      .flatMap(({ v }) => interpolate(v, road.number, codes))
+      .sort(
+        (a, b) =>
+          Math.abs(a.range[0] - a.range[1]) - Math.abs(b.range[0] - b.range[1]) ||
+          a.source_record.localeCompare(b.source_record),
+      );
+    return { address, ambiguous: hits.length > 1, results: hits.slice(0, limit) };
+  }
   const key = cep ? "c:" + cep[1] + cep[2] : "n:" + name;
   const hits = (await db.entries.lookup.many([key]))
     .filter(({ v }) => {
