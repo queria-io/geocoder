@@ -1,23 +1,11 @@
 // Offline paired diagnostics. Keep lists intact when changing the requested batch size.
 import { readFileSync, writeFileSync } from "node:fs";
-import { forward, type Bucket } from "../src/index";
+import { forward } from "../src/index";
 import { chunks } from "../../../worker/bench/csv";
 import { distanceM } from "../../../worker/src/nearby";
 import type { Label } from "./score";
-const files = new Map<string, Buffer>();
-const bucket: Bucket = {
-  async get(key, options) {
-    if (!files.has(key)) files.set(key, readFileSync("public/sdb/" + key));
-    const bytes = files.get(key)!;
-    const range = options?.range;
-    const view = range ? bytes.subarray(range.offset, range.offset + range.length) : bytes;
-    return {
-      async arrayBuffer() {
-        return new Uint8Array(view).buffer;
-      },
-    };
-  },
-};
+import { localBucket } from "./local_bucket";
+const bucket = localBucket("public/sdb");
 type Answer = Awaited<ReturnType<typeof forward>>[number];
 function band(row: Label, answer: Answer) {
   const top = answer.results[0];

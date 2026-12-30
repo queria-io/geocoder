@@ -1,5 +1,7 @@
 # Denmark evaluation • 2026-12-30 UTC
 
+See [the latest bare-input comparison](#bare-input-regression-at-bdad7e1) for the rebuilt national index. Earlier measurements describe their named revisions.
+
 Initial Worker method frozen at 0deda16. No independent national accuracy estimate.
 A correct lookup in the source register cannot establish the physical
 accuracy of that register. No address-level predictions are published.
@@ -401,3 +403,111 @@ limit five and output SRID 4326. Count timeouts and parsing failures as
 unanswered. Retain the aggregate scores only. Stop the local cluster
 after comparison. This is a common-input SQL comparison, without the
 public Java request layer, production data or service deployment.
+
+## Bare input regression at bdad7e1
+
+Results from 2026-12-30 UTC. Each engine saw the same strings without
+towns or postcodes. The first panel uses the register on both sides.
+The second uses external SAVE building centroids in Aarhus with possible
+shared address lineage. Both panels were reused after inspection.
+Neither measures independent residential accuracy across Denmark.
+
+Counts use all inputs. House counts reflect the reported match level,
+including wrong houses. Municipality counts require the correct code.
+Distances use the first candidate and median and p95 use answered rows
+only, in metres. Top k requires matching street, number and postal code
+within 100 m. Joint DK uses the declared grouping of up to 25 rows
+without a supplied code. Compare the separate rows for ordinary lookup.
+
+|Panel|Engine|Answered|House|Municipality|≤100 m|>1 km|Top 1/3/5|Median|p95|
+|---|---|---:|---:|---:|---:|---:|---|---:|---:|
+|Register 2450|DK separate|2450|2450|1692|1687|763|1687/2020/2113|0|207208|
+|Register 2450|GSearch SQL|2450|2450|1656|1654|796|1653/1969/2096|0|219444|
+|Register 2450|Photon|2450|2419|1562|1549|896|1522/1874/2009|0|215937|
+|Register 2450|Addok|2450|2054|1410|1315|1068|1249/1601/1729|0|231667|
+|Register 2450|DK joint|2450|2450|2450|2387|63|2387/2448/2450|0|0|
+|SAVE 789|DK separate|785|783|457|457|328|437/573/618|6|155688|
+|SAVE 789|GSearch SQL|779|779|432|432|347|412/578/627|8|156615|
+|SAVE 789|Photon|789|772|493|489|297|469/604/644|3|155539|
+|SAVE 789|Addok|789|721|480|460|317|436/549/601|4|146285|
+|SAVE 789|DK joint|786|776|759|757|27|714/726/727|1|29|
+
+The historical GSearch SQL build took 284.60 s and occupied
+1,945,859,763 bytes including staging. Queries took 293.14 s for
+the register and 106.27 s for SAVE with no query errors. Applying
+client-side intersection to the first five candidates from GSearch,
+Photon and Addok gave 1694, 1577 and 1347 within 100 m on the register
+and 449, 507 and 470 on SAVE. DK can intersect before truncation.
+
+For SAVE, separate DK missed four answers and three hits within 100 m
+relative to Addok. Photon led separate DK by 32 hits. Of 430 detached
+houses, 184 were within 100 m separately and 405 jointly. Of 185
+multifamily buildings, 173 and 183 were within 100 m. Supplying the
+known municipality directly gave 783 hits in 785 answers across SAVE.
+A number can resolve elsewhere when the intended local number is
+missing. A nearby street reference remains a street estimate.
+
+To reproduce the paired changes, build the previous SDB at ccd7504
+using the same Parquet. Preserve public/sdb as .cache/sdb-prefix
+and copy src/sdb.generated.ts to .cache/ before rebuilding at bdad7e1.
+
+```sh
+git show ccd7504:countries/dk/src/index.ts > .cache/before-lists.ts
+git show 28e325f:countries/dk/src/index.ts > .cache/prefix.ts
+bash scripts/index.sh
+for panel in save-dev-bare save-bare save-unlinked-bare; do
+  MODE=joint node_modules/.bin/tsx bench/transitions.ts "$panel"
+done
+```
+
+The joint SAVE run progressed from 642 to 697 to 757 hits within
+100 m. All 642 original hits survived. Relative to the intermediate
+prefix method, 67 rows entered the band, six moved beyond 1 km and
+one lost its answer. Complete membership can reveal multiple districts
+in one municipality. Rejecting an uncertain reference can also invalidate
+the proposed area for the rest of a list. On the 814 development rows
+the same change gained 28 hits and lost 13. With postal information
+intact the SAVE 789 score breakdown was unchanged at 786 within 100 m,
+three between 100 m and 1 km, and zero beyond.
+
+Grouping by two gave 611 SAVE hits but moved one from within 100 m
+to beyond 1 km. Groups of five gave 752. On the register, groups
+of two, five and 25 gave 2184, 2387 and 2387 hits. With a deliberately
+mixed street sort, pairs produced 120 incorrect inferred codes and
+32 near-to-far errors against 19 far-to-near corrections. Mixed groups
+of five produced eight incorrect inferred codes and groups of 25
+produced no inferences. Do not infer scope from list length.
+
+### Rebuilt index and local workerd
+
+Building from 2,609,257 sites took 129.36 s and produced 141,527,991
+bytes (+705,108). Both register modes used 2,190 reads and 47,412,189
+bytes. Separate and joint SAVE used 385 and 403 reads, respectively,
+for 8,888,456 and 9,233,199 bytes.
+
+```sh
+for lag in 0 100; do
+  BARE_TEST=1 CONTEXT_TEST=1 LIST_TEST=1 node bench/local.mjs dk "$lag"
+done
+PROFILE=1 BARE_TEST=1 CONTEXT_TEST=1 LIST_TEST=1 node bench/local.mjs dk 0
+```
+
+All 40 probes passed in each run. Standard forward measurements include
+one initial request then 30 warm calls. The second repeats the first.
+Times in ms. CPU is mean process CPU from kernel ticks.
+
+|Delay per read|First|Second|p50|p95|p99|CPU|Peak process RSS MiB|
+|---|---:|---:|---:|---:|---:|---:|---:|
+|0|223.68|17.73|15.13|88.61|113.05|11.67|165.67|
+|100|461.66|118.22|115.40|148.62|149.60|9.33|161.16|
+
+Each warm request used one read averaging 21,066 bytes. A 25-address
+standard batch used 25 concurrent reads, 526,724 bytes and 230 ms CPU
+without delay. At 100 ms delay, the local list POST took 193 ms in one
+round of 24 reads. The synthetic bare suffix stress batch needed three
+rounds (8, 3, 2 reads) and 393 ms. These are single batch observations.
+The separate inspector run sampled the user isolate between probes.
+Maxima were 26.86 MiB used V8 heap, 42.62 MiB total heap, 0.37 MiB
+embedder heap used and 6.60 MiB backing storage. Sampling misses
+in-request peaks. Process RSS exceeded 128 MiB. Compliance with the
+production isolate limit remains unverified.

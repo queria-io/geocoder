@@ -34,13 +34,13 @@ A comma-delimited trailing locality without a code must match the postal
 town or the supplementary locality. Without it, a missing island can
 silently resolve to a mainland address with the same name and number.
 
-One SDB table stores h/ (forward), g/ (reverse) r/ (street and postcode) and s/ (street prefix)
+One SDB table stores h/ (forward), g/ (reverse), r/ (street and postcode), p/ (postal memberships) and s/ (street prefix)
 keys. A reverse probe checks the containing cell and eight neighbors.
 Cells are 0.002° high and 0.004° wide, both over 200 m across the DK
 latitude range, so a 200 m search cannot skip a closer cell. Suggestions
 store at most five shortest street labels per prefix, starting at two
 folded characters. They carry no coordinates. A batch unions keys before
-one many() call and preserves request order. Only misses with a supplied
+one many() call and preserves request order. Misses with a supplied
 postal code can trigger a second batched read. Select the nearest numeric
 stem on the same folded street and postcode, preserving spelling and
 locality priorities. A changed suffix may refer to another entrance.
@@ -49,8 +49,8 @@ Numeric proximity alone cannot guarantee physical proximity.
 Limit the numeric difference to two. This allows an adjacent number
 of the same parity and prevents long extrapolations beyond known sites.
 Apply this test before folding and scoring the reference candidates.
-Keep the result distinct from interpolation. For a fully specified
-number without a postal code, no road fallback runs.
+Keep the result distinct from interpolation. For a
+number with a locality but no postal code, no road fallback runs.
 
 ### Optional municipality constraint
 
@@ -58,9 +58,29 @@ Before applying ranking or the response limit, gather the municipality
 codes of each row's full exact candidates after normal postal and
 locality filtering. Intersect the sets only under the explicit
 single_municipality batch scope. Any empty row or missing municipality
-code disables the inference. A unique intersection restricts candidates
+code disables this first pass. A unique intersection restricts candidates
 without replacing the tie policy. A street estimate cannot supply a vote.
 The intersection is linear in the number of retrieved candidates and
 requires no extra SDB keys. An incorrect list scope can still bias
 answers, particularly for short lists. The default path never shares
 evidence between rows.
+
+
+### Verifying exceptions
+
+When the first pass fails and every input is bare, count exact candidate
+support once per row per municipality. Test only the unique leader with
+strict majority support. A tie or an evenly split list supplies no basis
+to choose one area. Require a local exact match or a street reference
+within two numbers for every row. A failed proposal must never restrict
+the individual fallback to that hypothetical municipality. A bad list
+assumption can still produce a false positive.
+
+The p/ key stores all distinct (postal code, municipality) pairs for a
+folded street. Unlike the five prefix suggestions this is a complete
+membership list. Use it only when testing an exception or a missing bare
+number. If just one postal district remains, fetch r/ for that street
+and postal district. Filter the reference itself by the applicable
+municipality. At most one postal street is fetched per bare miss. This
+adds two serial lookup rounds in a bare batch with misses. The initial
+exact lookup is sufficient on complete lists with a unique intersection.

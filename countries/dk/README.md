@@ -74,7 +74,12 @@ from that street, a street estimate may be returned. Expect
 `match_level=street`, `coordinates_level=street_reference`, an empty
 house_number and a reference_house_number identifying the nearby
 registered number. Only numeric differences up to two qualify. Require house_number matches for entrance-level work.
-Rebuild the index when upgrading the Worker.
+Without a
+town or postal code, a missing number can receive a street estimate
+only when one postal district remains for the street in the applicable
+area. The estimate cannot identify a particular entrance.
+Rebuild the index when upgrading the Worker. The new p/ membership
+records must be present for this fallback.
 
 Optional private staging requires boto3 plus R2_ENDPOINT, R2_ACCESS_KEY_ID
 and R2_SECRET_ACCESS_KEY. Run `python scripts/stage.py` after a validated
@@ -108,10 +113,18 @@ only if you know that **all** rows belong to one municipality. This is
 useful when you do not know its code. Use 2–25 rows, and omit
 `local_government_code`. POST accepts the same scope value in JSON.
 
-The service intersects exact candidate municipalities across all rows.
+The service first intersects exact candidate municipalities across all rows.
 If one common code remains, each row reports `municipality_inferred=true`
 and results are ranked within that municipality. Use `include=codes`
-to see the code. If evidence is missing, conflicting or inconclusive,
-the flag is false and the normal independent lookup runs. Supply
+to see the code. On a bare list with no unique intersection, it can test a single
+municipality supported by more than half of all rows and strictly more
+rows than any other. Every exception must be verified by a registered
+reference within two numbers on the same street and in that municipality.
+Such a result is still a street estimate. When evidence remains
+inconclusive, the flag is false and ordinary independent lookup runs. Supply
 `ambiguity=reject` to withhold unresolved ties. A mixed list can share
 a spurious common code. Leave scope unset for mixed or unknown lists.
+
+A pair can agree on the wrong municipality even for a local list.
+Prefer a verified municipality code when available. On the SAVE stress
+panel, one result within 100 m moved over 1 km away in pair mode.

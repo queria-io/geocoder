@@ -104,6 +104,7 @@ function counters() {
   };
 }
 const output = [];
+let profiling;
 async function probe(path, init, check) {
   reads = bytes = 0;
   times = [];
@@ -122,11 +123,13 @@ async function probe(path, init, check) {
     hwm_kib: after.hwm_kib,
     status: response.status,
     valid,
+    ...(profiling ? { heap: await profiling.sample() } : {}),
     starts: times.map((t) => Math.round(t - start)),
   });
   if (!valid) throw Error("Probe failed " + response.status + " at " + output.length);
 }
 try {
+  if (process.env.PROFILE) profiling = await (await import("./heap.mjs")).sampler(mf);
   const one = (x) =>
     probe(
       "forward?" + new URLSearchParams({ address: x.address, include: "codes" }),
@@ -195,6 +198,29 @@ try {
         ),
     );
   }
+  if (!jp && process.env.BARE_TEST) {
+    const group = JSON.parse(readFileSync(".cache/save-dev-bare.json")).slice(0, 25);
+    const send = async (addresses) =>
+      probe(
+        "forward/batch",
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ addresses, scope: "single_municipality", limit: 1 }),
+        },
+        (b) =>
+          b.results.length === 25 &&
+          b.results.every(
+            (x) =>
+              typeof x.municipality_inferred === "boolean" &&
+              (!x.results.length ||
+                x.results[0].match_level === "house_number" ||
+                x.results[0].coordinates_level === "street_reference"),
+          ),
+      );
+    await send(group.map((x) => x.address));
+    await send(group.map((x) => x.street + " " + parseInt(x.house_number, 10) + "Z"));
+  }
   if (!jp && process.env.LIST_TEST) {
     const group = JSON.parse(readFileSync(".cache/lists-dev.json")).slice(0, 25);
     const addresses = group.map((x) => x.address);
@@ -229,5 +255,6 @@ try {
   }
   console.log(JSON.stringify(output));
 } finally {
+  profiling?.close();
   await mf.dispose();
 }
