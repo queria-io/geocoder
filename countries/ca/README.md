@@ -1,0 +1,30 @@
+# Canadian geocoder
+
+Experimental Worker for Canadian civic addresses. Run separately from the other country Workers. Returns empty results when it cannot resolve a number. Read [the design](DESIGN.md) and [research](RESEARCH.md) before interpreting a match.
+
+## Rebuild
+
+Use Node 24, pnpm, an activated Python 3.12 environment with DuckDB 2.0.1 and Shapely 2.2.0, and a sibling checkout of [dataset-statcan](https://github.com/queria-io/dataset-statcan/pull/10) at fca2618. From this folder run
+
+```sh
+pnpm --dir ../../worker install --frozen-lockfile
+npm ci
+bash scripts/build.sh
+../../worker/node_modules/.bin/tsc -p .
+node_modules/.bin/tsx bench/api.ts
+```
+
+The build stages pinned ODA and NRN files in .cache/data, projects each region through DuckDB and generates SDB files in public/REGION. STATCAN_GEO can point to an existing stage. Resume with the same command. Use REGIONS="NT MB" for a subset. Use a separate checkout for region omission experiments, setting OMIT=MB and REGIONS=MB to withhold Manitoba points. Do not mix evaluation and serving indexes. The Worker expects INDEX to expose these paths relative to the bucket root. Supply KEYS for access control outside isolated local tests. No deployment is configured.
+
+## Examples
+
+* GET /v1/forward?address=510%20Main%20Street%2C%20Winnipeg%2C%20MB&include=codes
+* POST /v1/forward/batch with JSON `{"addresses":["510 Main Street, Winnipeg, MB"]}`. One to 25 addresses. GET accepts repeated address parameters.
+* GET /v1/reverse?latitude=49.9&longitude=-97.14&province=MB searches nearby address points in nine cells, not boundaries. Province is optional for a full build.
+* GET /v1/autocomplete?address=Mai%2C%20Winnipeg%2C%20MB suggests streets with a normalized prefix of at least three characters.
+
+Supply a two-letter province or territory. Use commas between the civic line, locality and province. A six-character postal code can follow. Forward and suggestion limits are 1–20, default 1. Use include=codes for additional geographic identifiers when available. The city returned for a point is the 2016 census subdivision. An interpolated address is an estimate on the street. Unit numbers do not locate separate entrances.
+
+## Attribution
+
+Contains information licensed under the [Open Government Licence – Canada](https://open.canada.ca/en/open-government-licence-canada). Statistics Canada [Open Database of Addresses](https://www.statcan.gc.ca/en/lode/databases/oda) version 1 and [National Road Network](https://open.canada.ca/data/en/dataset/3d282116-e556-400c-9306-ca1a3cada77f). Preserve the ODA Data_Sources.csv provider statements for redistribution. Resolve evidence using region and id for addresses or region and fid for roads together with the archive hash in the pinned dataset checkout.

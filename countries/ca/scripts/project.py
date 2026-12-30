@@ -1,0 +1,42 @@
+"""Build only the search projection. All raw data belongs to dataset-statcan."""
+import csv
+import json
+import os
+from pathlib import Path
+import re
+import unicodedata
+
+import duckdb
+
+region = os.environ["REGION"]
+root = Path(os.environ["STATCAN_GEO"]).resolve()
+if region not in "NT NU NL YT PE MB NB SK BC NS AB QC ON".split():
+    raise ValueError(region)
+db = duckdb.connect(config={"threads":3,"memory_limit":"5GB",
+                            "extension_directory":os.getenv("EXT_DIR",str(root/"ext"))})
+db.execute("load spatial; set preserve_insertion_order=false")
+forms = json.loads(Path("src/forms.json").read_text())
+
+
+def norm(name):
+    clean = "".join(ch for ch in unicodedata.normalize("NFD",name.lower()) if not unicodedata.combining(ch))
+    return " ".join(forms.get(t,t) for t in re.findall("[a-z0-9]+",clean))
+
+
+roads = root / "nrn" / (region+".parquet")
+db.execute(f"create view roads as select * from read_parquet('{roads}')")
+points = root / "oda" / (region+".parquet")
+if points.exists() and os.getenv("OMIT") != region:
+    db.execute(f"create view points as select * from read_parquet('{points}')")
+else:
+    db.execute("create view points as select * from read_parquet(?) limit 0".replace("?", "'"+str(root/"oda/NT.parquet")+"'"))
+names = db.execute("""select distinct unnest([street,city,csdname]) from points
+                       union select distinct unnest([l_stname_c,r_stname_c,l_placenam,r_placenam]) from roads""").fetchall()
+with open(".cache/names.csv","w") as f:
+    writer=csv.writer(f)
+    for (s,) in names:
+        if s and s.lower() not in ("unknown","none","not applicable") and norm(s):
+            writer.writerow([s,norm(s)])
+db.execute("""create table names as select * from read_csv('.cache/names.csv',header=false,
+              columns={'original':'varchar','label':'varchar'}, delim=',',quote='"',escape='"')""")
+db.execute(Path("models/entries.sql").read_text())

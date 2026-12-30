@@ -1,0 +1,111 @@
+import { Miniflare, convertV4MiniflareOptions } from "miniflare";
+import { build } from "esbuild";
+import { readFileSync, writeFileSync, readdirSync } from "node:fs";
+import { bucket, stats } from "./local";
+import { setTimeout as wait } from "node:timers/promises";
+const [count = "25", latency = "0", region = "MB", dataset = "variants"] =
+  process.argv.slice(2);
+const inputs = readFileSync(".cache/" + dataset + ".jsonl", "utf8")
+  .trim()
+  .split("\n")
+  .map((s) => JSON.parse(s))
+  .filter((t) => t.region === region)
+  .map((t) => t.address);
+if (inputs.length < 25) throw Error("Need 25 inputs");
+await build({
+  entryPoints: ["bench/bridge.ts"],
+  format: "esm",
+  bundle: true,
+  outfile: ".cache/bridge.mjs",
+});
+let active = 0,
+  stages = 0;
+const mf = new Miniflare(
+  convertV4MiniflareOptions({
+    workers: [
+      {
+        name: "ca",
+        modules: true,
+        scriptPath: ".cache/bridge.mjs",
+        compatibilityDate: "2026-01-01",
+        serviceBindings: {
+          FILES: async (req) => {
+            const url = new URL(req.url);
+            if (!active++) stages++;
+            const result = await bucket.get(
+              url.pathname.slice(1),
+              url.search
+                ? {
+                    range: {
+                      offset: Number(url.searchParams.get("o")),
+                      length: Number(url.searchParams.get("n")),
+                    },
+                  }
+                : undefined,
+            );
+            if (+latency) await wait(+latency);
+            active--;
+            return new Response(await result!.arrayBuffer());
+          },
+        },
+      },
+    ],
+  }),
+);
+function usage() {
+  const children = readdirSync("/proc").filter((id) => /^\d+$/.test(id));
+  for (const id of children) {
+    try {
+      const stat = readFileSync("/proc/" + id + "/stat", "utf8").split(" ");
+      if (+stat[3] !== process.pid || stat[1] !== "(workerd)") continue;
+      const kb = Number(
+        readFileSync("/proc/" + id + "/status", "utf8").match(
+          /VmHWM:\s+(\d+)/,
+        )?.[1],
+      );
+      return { ms: (+stat[13] + +stat[14]) * 10, kb };
+    } catch {}
+  }
+  return { ms: NaN, kb: NaN };
+}
+const times = [];
+try {
+  await mf.ready;
+  for (let i = 0; i <= +count; i++) {
+    const batch = i === +count;
+    stats.reads = stats.bytes = stages = 0;
+    const before = usage(),
+      start = performance.now();
+    const response = batch
+      ? await mf.dispatchFetch("https://local/v1/forward/batch", {
+          method: "POST",
+          body: JSON.stringify({ addresses: inputs.slice(0, 25) }),
+          headers: { "content-type": "application/json" },
+        })
+      : await mf.dispatchFetch(
+          "https://local/v1/forward?address=" +
+            encodeURIComponent(inputs[Math.max(0, i - 1)]),
+        );
+    const body = (await response.json()) as { results: unknown[] };
+    const elapsed = performance.now() - start,
+      after = usage();
+    times.push({
+      batch,
+      elapsed,
+      cpu: after.ms - before.ms,
+      peakKB: after.kb,
+      stages,
+      ...stats,
+      status: response.status,
+      results: body.results?.length,
+    });
+  }
+  writeFileSync(
+    ".cache/perf-" + region + "-" + latency + ".json",
+    JSON.stringify(times, null, 2),
+  );
+  console.log(times[0], times[1], times.at(-1));
+  if (times.some((t) => t.status !== 200)) throw Error("Request failed");
+} finally {
+  await mf.dispose();
+}
