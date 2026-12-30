@@ -251,3 +251,35 @@ assert.equal((await estimate([house(8,-54),house(7,-45),house(12,39)])).results[
 for (const invalid of [[house(8,-45),house(12,45)], [house(9,-51),house(12,51)],
   [house(8,-55),house(9,-54),house(12,55)], [house(8,-55),house(9,-34),house(12,70)]])
   assert.equal((await estimate(invalid)).results.length,0);
+
+const sequence=[house(14,15),house(16,30),house(18,45)];
+for(const group of [sequence,[house(7,-15),house(5,-30),house(3,-45)]]) {
+  const r=await estimate(group);
+  assert.ok(r.ambiguous && r.results[0].evidence.extended_group);
+  assert.equal(r.results[0].evidence.number_verified,false);
+}
+for(const group of [sequence.slice(0,2),[...sequence,house(17,23)],
+  [...sequence,house(18,46)], [...sequence.slice(0,2),house(18,85)]])
+  assert.equal((await estimate(group)).results.length,0);
+assert.equal((await estimate(sequence,omit(input))).results.length,0);
+
+import {residentialPoint} from "../src/residence.mjs";
+const labelTAS="10 EXAMPLE STREET TEST TAS 7000";
+const property={address:labelTAS,latitude:-42,longitude:147,method:"point",
+  coordinates_level:"property",match_level:"number",evidence:{alias:false,
+  geocode_type_code:"PC",address_detail_pid:"p",manifest_sha256:"m"}};
+const homeQuery={address:labelTAS,results:[property]};
+const homeData={manifest:"m",receipt:"r",records:{p:{label:labelTAS,
+  original:[-42,147],point:[-42.001,147],area_m2:12000,shift_m:111,building:1,parcel:2}}};
+const adjusted=residentialPoint(homeQuery,homeData).results[0];
+assert.equal(adjusted.coordinates_level,"building");
+assert.equal(adjusted.latitude,-42.001);
+assert.equal(adjusted.evidence.residential_centroid.original_latitude,-42);
+for(const patch of [{ambiguous:true},{address:labelTAS.slice(0,-5)},{address:"1/"+labelTAS},
+  {address:labelTAS.replace("7000","7001")},{results:[{...property,latitude:-42.01}]},
+  {results:[{...property,evidence:{...property.evidence,alias:true}}]}]){
+  const query={...homeQuery,...patch};
+  assert.equal(residentialPoint(query,homeData),query);
+}
+for(const data of [null,{...homeData,manifest:"other"},{...homeData,records:{}}])
+  assert.equal(residentialPoint(homeQuery,data),homeQuery);

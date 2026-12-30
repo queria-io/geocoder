@@ -57,3 +57,9 @@ A national forward result marked `street_vicinity` is a rough location near the 
 ### Missing postcodes and lettered addresses
 
 With an explicit state and no postcode, the national forward API can recover a unique street initial expansion, a linked parent or an interpolated point. These fallbacks set `evidence.postcode_inferred`. For an unresolved lettered number with a supplied postcode, `base_site` is an ambiguous result for the underlying number. Read `evidence.unmatched_suffix` and `evidence.number_verified: false`. The PID belongs to the base address. The requested subdivision and any supplied unit remain unverified.
+
+### Optional residential centroids
+
+A local TAS experiment can refine a property centroid on a large parcel with one identified home. Forward and batch responses report `coordinates_level: building` and `evidence.residential_centroid` with the original point, parcel and building identifiers, displacement and attribution. The G-NAF code PC describes the original point. This location represents the footprint centre. Entrances and delivery points can differ.
+
+Default builds contain no supplement. For local evaluation with an authorised, release-matched `.cache/residences.json`, run `npm run bundle -- --inject:./scripts/inject-residences.mjs` and likewise for `npm run bench:bundle`. Keep injected bundles private. Autocomplete and reverse retain the original index.

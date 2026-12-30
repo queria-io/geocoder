@@ -55,21 +55,25 @@ async function streetPosition(read,p,codes) {
   if (!number) return;
   const n=Number(number[1]);
   const offsets=[-4,-3,-2,-1,1,2,3,4].filter(i=>n+i>0);
-  const terms=new Map(offsets.map(i=>[(n+i)+" "+number[2],i]));
-  const keys=[...new Set([...terms.keys()].map(t=>"P:"+t.slice(0,12)))];
   const points=new Map();
   let postcode=p.postcode;
-  for (const row of await read(keys)) {
-    if (!row.principal || row.region!==p.state || (p.postcode && row.postcode!==p.postcode)) continue;
-    const offset=terms.get(parse(row.address)?.key);
-    if (offset===undefined) continue;
-    if (!p.postcode) {
-      if (!/^\d{4}$/.test(row.postcode) || (postcode && postcode!==row.postcode)) return;
-      postcode=row.postcode;
+  async function collect(offsets) {
+    const terms=new Map(offsets.map(i=>[(n+i)+" "+number[2],i]));
+    const keys=[...new Set([...terms.keys()].map(t=>"P:"+t.slice(0,12)))];
+    for (const row of await read(keys)) {
+      if (!row.principal || row.region!==p.state || (p.postcode && row.postcode!==p.postcode)) continue;
+      const offset=terms.get(parse(row.address)?.key);
+      if (offset===undefined) continue;
+      if (!p.postcode) {
+        if (!/^\d{4}$/.test(row.postcode) || (postcode && postcode!==row.postcode)) return false;
+        postcode=row.postcode;
+      }
+      const direct=directSite(row);
+      points.set(offset,!points.has(offset) && direct ? row : null);
     }
-    const direct=directSite(row);
-    points.set(offset,!points.has(offset) && direct ? row : null);
+    return true;
   }
+  if (!await collect(offsets)) return;
   // Prefer the same side of the road when numbering follows odd/even parity.
   // Exhaust nearby pairs before widening. Rank by parity, then number gap.
   const lower=[-2,-1,-4,-3],upper=[2,1,4,3];
@@ -98,14 +102,24 @@ async function streetPosition(read,p,codes) {
   if (!p.postcode) return;
   // Keep the complete group, including any conflicting observations.
   // Never extend the road past the observed points or select a neighbour's PID.
-  const steps=[...points.keys()].sort((a,b)=>Math.abs(a)-Math.abs(b) || a-b);
-  if (steps.length<2 || Math.abs(steps[0])>2) return;
+  const ordered=()=>[...points.keys()].sort((a,b)=>Math.abs(a)-Math.abs(b) || a-b);
+  let steps=ordered();
+  if (!steps.length) return;
+  const extended=steps.length===1 || Math.abs(steps[0])>2;
+  if (extended) {
+    if (steps.some(i=>!points.get(i) || i*steps[0]<0)) return;
+    const direction=Math.sign(steps[0]);
+    const more=[5,6,7,8].map(i=>direction*i).filter(i=>n+i>0);
+    if (!more.length || !await collect(more)) return;
+    steps=ordered();
+    if (steps.length<3 || steps.some((v,i)=>i && Math.abs(v-steps[i-1])!==2)) return;
+  }
   const mixed=steps.some(i=>i*steps[0]<0);
   // For a group outside the compact limits require both directions and
   // constrain every site relative to the returned centre.
   const pair=steps.length===2;
   if (mixed && pair && Math.abs(steps[0])!==1) return;
-  const maxSpan=mixed ? (pair ? 100 : 120) : (pair ? 60 : 80);
+  const maxSpan=extended ? 60 : mixed ? (pair ? 100 : 120) : (pair ? 60 : 80);
   const rows=steps.map(i=>points.get(i));
   if (rows.some(r=>!r) || new Set(rows.map(r=>r.id)).size!==rows.length) return;
   let span=0;
@@ -122,6 +136,7 @@ async function streetPosition(read,p,codes) {
     address:site+" "+p.state+" "+p.postcode,latitude,longitude,
     match_level:"street_vicinity",coordinates_level:"vicinity",method:"centroid",
     evidence:{anchor_pids:rows.map(r=>r.id),anchor_numbers:steps.map(i=>n+i),
+      ...(extended ? {extended_group:true} : {}),
       manifest_sha256:rows[0].sha,span_m:Math.round(span*10)/10,number_verified:false,
       ...(p.unit ? {unit_verified:false} : {})},
     ...(codes ? {codes:{state:p.state,postcode:p.postcode}} : {})

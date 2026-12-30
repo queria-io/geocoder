@@ -53,3 +53,11 @@ Reuse the primary point lookup for interpolation. After existing matches fail, r
 On national forward lookups, preserve all supplied postcode checks. When a postcode is absent, allow expansion of ST or MT only for a unique principal with a postcode, and a linked parent only for a unique literal site in the state with direct evidence. Interpolation requires a single valid postcode across all matching primary numbers in the eight-number window. Reuse the existing bracket and span checks. No one-sided estimates, civic_site, range_site or base_site are authorised by inferred codes. Mark each new path with postcode_inferred.
 
 For an unresolved positive numeric civic number followed by one letter, try the unsuffixed key once when the full state and postcode are supplied. Require one direct principal. Return its own source label and PID at base_site level. Do not assert that the lettered address or unit exists. This rule never applies to ranges or autocomplete.
+
+## Additional evidence for sparse sequences
+
+If the regular vicinity window finds sites in just one direction and has only one site or the closest is more than two numbers away, check up to four extra prefix keys in that direction (offsets five through eight). Require a supplied postcode, at least three unique direct sites spaced by exactly two numbers and a maximum pairwise distance of 60 m. Preserve every conflict in the group. Mark the mean as an ambiguous street_vicinity with extended_group and number_verified false.
+
+## Local large-parcel experiment
+
+The injected object has manifest and receipt digests and records keyed by address detail PID. The trusted preparation step checks single non-strata parcel and address, unique contained residential footprint with an interior centroid, and a property point inside the plot within 10 m of its centroid. Sheds are allowed. Reject other uses, overlapping homes and uncertain shapes. Require at least one hectare and a shift of at least 50 m. The Worker checks the release, PID, original [latitude, longitude], exact primary label, input key, state and postcode. Only an unambiguous property centroid can move. The source geometry comes from theLIST © State of Tasmania (Land Tasmania), CC BY 3.0 AU. Keep the source receipt and transformation record with each local build.

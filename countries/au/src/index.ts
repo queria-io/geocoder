@@ -7,6 +7,11 @@ import {search as aliasSearch} from "./aliases.generated";
 import release from "../models/release.json";
 import { forward, reverse, unpack } from "./match.mjs";
 
+import { residentialPoint } from "./residence.mjs";
+
+declare const AU_RESIDENCES: unknown;
+const residences = typeof AU_RESIDENCES==="undefined" ? null : AU_RESIDENCES;
+
 interface Bucket {
   get(path:string, options?:{range:{offset:number,length:number}}):
     Promise<{arrayBuffer():Promise<ArrayBuffer>} | null>;
@@ -65,7 +70,8 @@ for (const route of ["/v1/forward","/v1/autocomplete"]) {
     const q = c.req.query(), input = address(q.address);
     const {limit,codes} = options(q);
     const item = await forward(reader(c.env.INDEX),input,limit,codes,route.endsWith("autocomplete"),national ? reader(c.env.INDEX,true) : undefined);
-    return c.json({...item,source});
+    const output=route==="/v1/forward" ? residentialPoint(item,residences) : item;
+    return c.json({...output,source});
   });
 }
 app.on(["GET","POST"],batch,async c=>{
@@ -83,7 +89,7 @@ app.on(["GET","POST"],batch,async c=>{
   const read = reader(c.env.INDEX);
   const aliases = national ? reader(c.env.INDEX,true) : undefined;
   const results = await mapLimit(inputs,4,item=>forward(read,item,limit,codes,false,aliases));
-  return c.json({results,source});
+  return c.json({results:residences ? results.map(r=>residentialPoint(r,residences)) : results,source});
 });
 app.get("/v1/reverse",async c=>{
   rejectUnknown(new URL(c.req.url).searchParams,["latitude","longitude","include"]);
