@@ -136,3 +136,53 @@ test("district evidence alone cannot justify interpolation", async () => {
   const [hit] = await forward(lookup, "8 Example Road, Sample District", 1, false);
   assert.equal(hit.coordinates_level, "interpolated");
 });
+test("a unique road body needs explicit authority and one numbered point", async () => {
+  const hint: Site = [90, "road", "Bay Road", null, null, "Example District", 0, 0];
+  const point: Site = [9, "7", "Bay Road", "West", null, "Example District", -40, 175];
+  const lookup: Read = async (keys) => {
+    if (keys.includes("tRbay:exampledistrict")) return [hint];
+    return keys.includes("n7:bayr") ? [point] : [];
+  };
+  const q = "7 Bay, Example District";
+  const [r] = await forward(lookup, q, 1, false);
+  assert.equal(r.road_variant, "road_name_body");
+  assert.equal(r.road_id, 90);
+  assert.equal(r.source_id, 9);
+  for (const text of ["7 Bay", "7 Bay, Other District", "7 Bay West, Example District"])
+    assert.deepEqual(await forward(lookup, text, 1, false), []);
+  const duplicate: Read = async (keys) => keys.includes("n7:bayr") ? [point, point] : lookup(keys);
+  assert.deepEqual(await forward(duplicate, q, 1, false), []);
+  assert.deepEqual(await forward(lookup, q, 1, false, true), []);
+});
+test("additional names require the registered locality and authority", async () => {
+  const hint: Site = [92, "locality", "", "West", null, "Example District", 0, 0];
+  const point: Site = [12, "7", "Bay Road", "West", null, "Example District", -40, 175];
+  const lookup: Read = async (keys) => {
+    if (keys.includes("tLoldwest:exampledistrict")) return [hint];
+    return keys.includes("n7:bayr") ? [point] : [];
+  };
+  const text = "7 Bay Road, Old West, Example District";
+  const [r] = await forward(lookup, text, 1, false);
+  assert.equal(r.locality_id, 92);
+  assert.equal(r.area_variant, "additional_name");
+  assert.deepEqual(await forward(lookup, "7 Bay Road, Old West", 1, false), []);
+  assert.equal((await forward(lookup, "7 Bay Road, West, Example District", 1, false))[0].area_variant, undefined);
+  point[3] = "East";
+  assert.deepEqual(await forward(lookup, text, 1, false), []);
+});
+test("competing official road types are resolved only by a unique point", async () => {
+  const hints: Site[] = ["Road", "Street"].map((t, i) =>
+    [30 + i, "road", "Example " + t, null, null, "Test District", 0, 0]);
+  const points: Site[] = hints.map((h, i) =>
+    [10 + i, "7", h[2], "North", null, "Test District", -40, 175]);
+  const lookup: Read = async (keys) => {
+    if (keys.includes("tRexample:testdistrict")) return hints;
+    return keys.includes("n7:exam") ? points : [];
+  };
+  const text = "7 Example, Test District";
+  assert.deepEqual(await forward(lookup, text, 1, false), []);
+  points.shift();
+  const [r] = await forward(lookup, text, 1, false);
+  assert.equal(r.road_id, 31);
+  assert.equal(r.source_id, 11);
+});

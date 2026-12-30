@@ -8,6 +8,8 @@ if [ -z "${NZ_ADDRESSES:-}" ]; then
   dataset=${NZ_DATASET:?Set NZ_DATASET to the LINZ ingestion directory}
   bash "$dataset/build.sh" "$PWD/.cache/inputs"
   NZ_ADDRESSES=$(cat .cache/inputs/current)
+  export NZ_LOCALITIES=$(cat .cache/inputs/current-localities)
+  export NZ_ROADS=$(cat .cache/inputs/current-roads)
 fi
 python scripts/entries.py "$NZ_ADDRESSES"
 node_modules/.bin/sdb build

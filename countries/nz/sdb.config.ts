@@ -15,5 +15,5 @@ export default defineConfig({
   }),
   indexes: { entries: { lookup: exact("k") } },
   host: { ...local(`./public/${name}`), maxFile: 4294967296, range: true },
-  limits: { buildMemoryBytes: 4000000000, maxReadBytes: name === "sdb" ? 16384 : 262144 },
+  limits: { buildMemoryBytes: 4000000000, maxReadBytes: name === "roads" ? 262144 : 16384 },
 });

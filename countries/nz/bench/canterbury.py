@@ -1,9 +1,9 @@
 """External geographic confirmation. Build and score without index joins."""
 
+import argparse
 import json
 import hashlib
 import re
-import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 
@@ -11,10 +11,16 @@ from pyproj import Transformer
 from shapely import Polygon, Point
 from waimakariri import features, kinds, key, project, save
 
-districts = ("Kaikoura", "Mackenzie", "Waimate")
-if "--reserve" in sys.argv:
-    sys.argv.remove("--reserve")
-    districts = ("Ashburton", "Hurunui")
+
+parser = argparse.ArgumentParser()
+parser.add_argument("--round", choices=["J", "K"], default="J")
+parser.add_argument("--reserve", action="store_true")
+parser.add_argument("files", nargs="*")
+args = parser.parse_args()
+districts = {
+    "J": (("Kaikoura", "Mackenzie", "Waimate"), ("Ashburton", "Hurunui")),
+    "K": (("Timaru",), ("Selwyn", "Waitaki")),
+}[args.round][args.reserve]
 
 
 def cohort():
@@ -99,7 +105,7 @@ def score(file, predictions):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) == 1:
+    if not args.files:
         cohort()
     else:
-        score(*sys.argv[1:])
+        score(*args.files)

@@ -32,6 +32,10 @@ function reader(bucket: Bucket): Read {
 }
 const source = {
   dataset: "LINZ NZ Addresses",
+  context_sources: {
+    road_id: "https://www.arcgis.com/home/item.html?id=09ff3b0ab03f498f96170a8ee7d3ab5f",
+    locality_id: "https://www.arcgis.com/home/item.html?id=cfe52bdf2a76491d86c4f433957f2460",
+  },
   ...revision,
   url: "https://www.arcgis.com/home/item.html?id=3632c8130f034ff8bbfb122a50533550",
   attribution:

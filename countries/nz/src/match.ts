@@ -49,7 +49,7 @@ type Point = ReturnType<typeof result>;
 type Match = (
   | Point
   | (Omit<Point, "source_id"> & { source_ids: number[]; source_id: undefined })
-) & { number_variant?: string; road_variant?: string; area_variant?: string };
+) & { number_variant?: string; road_variant?: string; area_variant?: string; road_id?: number; locality_id?: number };
 export async function forward(
   read: Read,
   text: string,
@@ -109,6 +109,36 @@ export async function forward(
   const scored = rank(sites);
   const spacedUnit = /^\s*\d+\s+[-–]\s+\d/.test(text);
   if (!scored.length && !complete) {
+    // Preserve field boundaries. Never guess a missing authority or direction.
+    const fields = body.split(",").map(fold);
+    if ((fields.length === 2 || fields.length === 3) && fields.every(Boolean)) {
+      const road = fields[0], area = fields.at(-1)!;
+      const alias = fields.length === 3;
+      const lookup = alias ? "tL" + fields[1] : "tR" + road;
+      const hints = await read([lookup + ":" + area]);
+      if (hints.length && hints.every((h) =>
+        h[1] === (alias ? "locality" : "road") && fold(h[5] ?? "") === area
+      )) {
+        const prefix = (alias ? road : fold(hints[0][2])).slice(0, 4);
+        const candidates = input.slice(0, 4) === prefix
+          ? sites : await read(["n" + number + ":" + prefix]);
+        const matches = hints.flatMap((hint) =>
+          candidates.filter((s) =>
+            fold(s[2]) === (alias ? road : fold(hint[2])) && fold(s[5] ?? "") === area &&
+            (!alias || (s[3] && s[3] === hint[3])),
+          ).map((s) => ({ s, hint })),
+        );
+        if (matches.length === 1) {
+          const [{ s, hint }] = matches;
+          return [{
+            ...result(s, codes, false),
+            ...(alias
+              ? { area_variant: "additional_name", locality_id: hint[0] }
+              : { road_variant: "road_name_body", road_id: hint[0] }),
+          }];
+        }
+      }
+    }
     // Some rating rolls annotate a road with its status or route section.
     // Reuse the literal candidates and require explicit place evidence.
     const plain = body.replace(/\s+\((pvt|sh\s*\d+[a-z]?)\)(?:\s+\([a-z]+-[a-z]+\))?(?=,|\s|$)/, "");
