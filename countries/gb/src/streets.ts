@@ -17,6 +17,10 @@ const sources: Record<string, [string, string]> = {
     os +
       " Stirling Council. Contains Ordnance Survey data © Crown copyright and database right 2014.",
   ],
+  SEG: [
+    "OS Locator 2014 via OpenAddressesUK",
+    "Contains Ordnance Survey data © Crown copyright and database right 2014.",
+  ],
   LOC: [
     "OS Locator 2014 via OpenAddressesUK",
     "Contains Ordnance Survey data © Crown copyright and database right 2014.",
@@ -32,7 +36,10 @@ export function selectStreet(matches: Rows["streets"][], keys: string[], codes: 
   const ranked = matches.sort((a, b) => keys.indexOf(a.k) - keys.indexOf(b.k));
   const sites = ranked.filter((x) => x.k.startsWith("H:"));
   const qualified = ranked.filter((x) => x.k.startsWith("D:"));
-  const pool = sites.length ? sites : qualified.length ? qualified : ranked;
+  // Do not allow a synthetic centre to suppress or replace a direct observation.
+  // Conflicting observations still abstain, even when an estimate is available.
+  const direct = ranked.filter((x) => !x.reference.startsWith("SEG/"));
+  const pool = sites.length ? sites : qualified.length ? qualified : direct.length ? direct : ranked;
   const row = pool[0];
   if (
     sites.length > 1 ||
@@ -66,6 +73,7 @@ export function selectStreet(matches: Rows["streets"][], keys: string[], codes: 
       ROS: "road_link_midpoint",
       ONM: "named_road_point",
       LOC: "historical_street_centre",
+      SEG: "connected_street_extents",
       BUS: "street_bus_stop",
     }[tag],
     source: { dataset, attribution, record: row.reference, archive_sha256: digest },

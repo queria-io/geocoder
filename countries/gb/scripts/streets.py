@@ -6,6 +6,7 @@ from pathlib import Path
 import duckdb
 from pyproj import Transformer
 from shapely.geometry import LineString, Polygon
+from segments import centre
 from listings import FILES, ROOT, acquire
 
 files = json.loads(Path(__file__).with_suffix(".json").read_text())
@@ -30,6 +31,7 @@ def text(s):
 
 def records():
     local = defaultdict(list)
+    segments = defaultdict(list)
     n = 0
     for f in sorted(paths):
         if not f.startswith("OS_"):
@@ -49,12 +51,19 @@ def records():
                     local[street].append((place, x, y))
                 span = math.ceil(math.hypot(x1 - x0, y1 - y0))
                 ref = "LOC/" + f[-5] + "/" + str(i)
+                segments[street, place].append((x, y, x0, x1, y0, y1, ref))
                 yield street, place, "", x, y, span, 3, ref
                 district = clean(cols[9])
                 if district != place and text(district):
                     yield street, district + "|" + place, "", x, y, span, 5, ref
     if n != 869833:
         raise ValueError("Locator count")
+    for (street, place), parts in segments.items():
+        result = centre(parts)
+        if result:
+            x, y, span, ref = result
+            yield street, place, "", x, y, span, 6, ref
+    segments.clear()
     # Only attach a road link to a unique nearby place with the same street name.
     for name, p in paths.items():
         if not name.startswith("road"):

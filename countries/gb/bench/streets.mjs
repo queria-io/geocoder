@@ -32,5 +32,13 @@ for (const r of rows) {
   }
 }
 assert.equal(sites, 454);
-assert.equal(tags.size, 5);
+assert(tags.has("SEG"));
+assert.equal(tags.size, 6);
 console.log({ sites, sources: tags.size });
+
+const proxy = rows.find((r) => r.reference.startsWith("SEG/"));
+const observed = rows.find((r) => r.reference.startsWith("LOC/") && r.k.startsWith("S:"));
+const keys = [proxy.k, observed.k];
+assert.equal(selectStreet([proxy], keys, true).evidence, "connected_street_extents");
+assert.deepEqual(selectStreet([proxy, observed], keys, true), selectStreet([observed], keys, true));
+assert(!selectStreet([proxy, observed, { ...observed, latitude: observed.latitude + 1 }], keys, true));
