@@ -35,3 +35,10 @@ The local endpoint listens on port 8799. Keep the three source receipts with eac
 * GET /v1/autocomplete?address=Wetstra returns street suggestions without coordinates. Supply at least four normalized letters or digits.
 
 Use limit=1 through 20 (default 10). Include codes with include=codes. No hit returns an empty results array. Inspect ambiguous and truncated flags before using the first result. A street coordinate is a representative address on that street. Units are stripped and never certified. Credentials, public routes and production policies are outside this local Worker.
+
+For an unmatched numeric house number, a single localized street may return
+`match_level=street` and `coordinates_level=interpolation`. This is a midpoint
+derived from two BeSt sites identified by `source.anchor_address_ids`.
+It does not establish that the requested address exists. Street representatives
+use `source.address_id` for the selected point. Require `match_level=house_number`
+when street estimates are unsuitable.

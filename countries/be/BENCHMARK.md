@@ -112,3 +112,34 @@ Select one numeric site with a single position per sampled street from groups wi
 Intercept SDB point lookups before matching to remove that civic number in all candidate streets and all other points sharing the target coordinates. Leave street metadata available. Never use this diagnostic as independent accuracy. Empty groups are unanswered.
 Development 7500 SHA-256 ae27495b5bcaeab284033329d817e52dcf7318fd9fe7b030a96dfeb8b49bb06f.
 Confirmation 6206 SHA-256 847a6264e8da8ad63d516068291b983cc3ae13e40c2348d3a6887dbd2e19bac8.
+
+### Paired fallback experiment (2026-12-30)
+
+Freeze 304f4c2 against d47cb4b. With both commits available, run
+`node bench/control.mjs`, then `node bench/run.mjs .cache/gap-check.json --mask --paired`.
+The control sees the same masked SDB records. Rates use all inputs and distances use answered inputs.
+The original matching development set (6871) had no distance changes.
+
+|Split|N|Answered|Median m before → after|Within 100 m|Over 1 km|Midpoints|
+|---|---:|---:|---:|---:|---:|---:|
+|Development|7500|7499|68.6 → 8.3|4805 → 6931|100 → 12|4075|
+|Confirmation|6206|6206|71.8 → 9.5|3825 → 5683|84 → 17|3329|
+
+In confirmation, 1891 gained and 33 lost the 100 m threshold. Two newly exceeded 1 km.
+Within 100 m by region was 1182/1206 in Brussels, 2271/2500 in Flanders and 2230/2500 in Wallonia.
+No omitted number was reported as an exact match. Sampling streets with surviving neighbors
+overrepresents recoverable omissions. These rates cannot be applied to real missing positions.
+
+For a separate coverage audit run `python bench/unlocated.py` then `node bench/unlocated.mjs`.
+Of 96372 Walloon civic groups without usable coordinates, 11583 returned a midpoint,
+80046 a street representative and 4669 no answer. Review the 48 different groups
+and 26 apparent exact matches separately. No positional truth is available for this audit.
+
+Local workerd on every 937th unlocated row from offset zero (100 warm singles,
+then 25 in a batch) used 1.95 reads and 44561 bytes on average. Without added
+latency the cold/second requests took 131/46 ms, warm p50/p95/p99 were
+16/39/49 ms and average process CPU was 13.2 ms. With 100 ms per read the
+corresponding figures were 485/225 ms, 220/255/280 ms and 16.1 ms.
+Batch CPU was 120 and 150 ms, respectively. No HTTP errors. Maximum sampled
+heap plus backing storage was 17.92 MB, process high water reached 167400 KiB.
+Neither measures peak isolate memory. These are local diagnostics, not live R2 results.

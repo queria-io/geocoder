@@ -2,7 +2,7 @@
 
 The three regions share BeSt, including stable region-qualified record references and national coordinates. Separate current civic sites (street ID, municipality, postcode and full number) from boxes. Choose the base record before a unit, then the lexical ID. Do not infer unit precision. Sites without a usable position never supply coordinates. A representative point may be a building point and need not locate an entrance.
 
-Use an SDB exact catalog of folded street names and a second SDB lookup for the selected street groups. Keep all official languages on a group. Drop accents, punctuation and spacing, expand sharp s, preserve numbers and directions. Postcodes constrain candidates. Compare locality against both administrative and postal names. Prefer full numbers. Missing numbers can only produce an explicitly labelled street representative. No interpolation without verified segments and number ranges. Retain ties.
+Use an SDB exact catalog of folded street names and a second SDB lookup for the selected street groups. Keep all official languages on a group. Drop accents, punctuation and spacing, expand sharp s, preserve numbers and directions. Postcodes constrain candidates. Compare locality against both administrative and postal names. Prefer full numbers. Unmatched numbers retain street-level certainty. See missing civic positions below. Retain ties.
 
 Plan for one manifest, directory and data blocks for two dependent lookups. Budget a few hundred MB on disk for millions of grouped points. Inspect long streets and duplicate names. Bound candidate expansion and batch concurrency. Target under 128 MB per isolate. Local process memory is not isolate heap.
 
@@ -15,3 +15,9 @@ The g keys group points into 0.005 degree cells. A 3 by 3 neighborhood covers th
 One manifest and SDB directory are needed on a cold lookup. Warm forward requires two sequential key reads in the measured case. The latest local build has 3 files and 126,440,252 bytes. Four concurrent forward operations per batch window bound request fanout. High-ambiguity batches still need production load tests.
 
 A street group may contain different postal locality labels. Preserve all alias records for filtering, then deduplicate qualified groups by ID. Use a total order on metadata and a sorted single-threaded final Parquet write so parallel execution does not change tied rows. Keep the civic number strings unchanged for lookup. Strip an explicit unit marker only as a suffix, prefer the last standalone four-digit postcode, and use commas to distinguish reversed civic numbers from numeric street names.
+
+## Missing civic positions
+
+When only one street group remains with a postcode or locality and an integer house number has no exact match, look for n−2 and n+2. This keeps parity and avoids assuming a continuous sequence across a large gap. If both have distinct positions no more than 200 m apart, return their midpoint. The limit keeps each anchor within approximately 100 m of the estimate. It does not bound the error to the requested location. Curved streets, renumbering and rural properties can violate this model.
+
+Otherwise prefer the lower adjacent same-parity point, then the upper, as a street representative. If neither exists, or the input is ineligible, retain the middle record in index order. This uses the existing point block and up to two additional linear scans. No road geometry, extrapolation, extra index or extra lookup is involved. Never infer a number or box from this estimate.

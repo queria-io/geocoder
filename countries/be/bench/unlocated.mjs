@@ -27,6 +27,24 @@ for (const row of JSON.parse(readFileSync(".cache/unlocated.json"))) {
           )
         ? "different_group"
         : first.coordinates_level;
+  if (key === "different_group" || key === "address_point") {
+    const issue =
+      key === "different_group"
+        ? ["region_code", "municipality_id", "postcode", "street_id"].find(
+            (k) => row[k] !== first.codes[k],
+          )
+        : first.formatted_address
+              .toLowerCase()
+              .includes(
+                " " + row.house_number.toLowerCase() + " " + row.postcode + " ",
+              )
+          ? "case_equivalent"
+          : /\s/.test(row.house_number)
+            ? "split_number"
+            : "other_number";
+    const flags = (group.review ??= {});
+    flags[issue] = (flags[issue] || 0) + 1;
+  }
   group[key] = (group[key] || 0) + 1;
 }
 console.log(JSON.stringify(counts, null, 2));
