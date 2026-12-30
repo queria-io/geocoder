@@ -94,6 +94,29 @@ sources = {
     },
 }
 
+# Esri Community Maps releases under CC BY 4.0, before any downstream imports.
+for code, state, county, item in [
+    ("13117", "GA", "Forsyth", "0641b86ab0f449d990278a5df8066036"),
+    ("42029", "PA", "Chester", "eafffc5ac75e47a1a29716341ffa5f26"),
+]:
+    notices[item] = "ca9f76a3009d4dfad678dd030047a824b47f75c0969a95e077c875493209b95f"
+    sources[county.lower()] = {
+        "state": state,
+        "county": county,
+        "code": code,
+        "revision": 1623361751453,
+        "terms": "Creative Commons by Attribution (CC BY 4.0)",
+        "credit": f"Esri Community Maps Contributors; {county} County, {state} (CC BY 4.0, filtered and normalized)",
+        "number": "addr_housenumber",
+        "street": "addr_street",
+        "city": "addr_city",
+        "zip": "addr_postcode",
+        "where": f"addr_state='{state}'",
+        "item": item,
+        "owner": "dkensok_osm",
+        "layer": 0,
+    }
+
 # WLIP V12 schema, Recommended Citation section, declares public domain.
 for code, county in {
     "55049": "Iowa",
