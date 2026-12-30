@@ -113,3 +113,21 @@ The new primary and alias SDBs contain 868,303,036 and 32,127,613 bytes. The 54-
 For a same-source stress test run `python bench/initials.py`, then `node bench/offline.mjs initials`. The generator samples at most 100 numeric addresses per region and initial, orders them by a hash of the PID and abbreviates the first street word. On the same 935 queries in eight regions, exact PID recovery went from 0 to 935 (326 SAINT and 609 MOUNT). This synthetic panel cannot measure real-world prevalence or independent accuracy.
 
 On 2026-12-30 UTC, alternating local workerd runs on the same 54 parent hits (old/new/new/old/old/new) gave median batch-set elapsed times of 1,367 ms before and 1,178 ms after. Individual runs varied from 1,103 to 2,073 ms before and 731 to 1,532 ms after. Read counts were constant in all three repetitions per version. Total index size increased by 4,206,756 bytes. Storage and timing tradeoffs should be checked on the target runtime.
+
+## Bounded estimates, 2026-12-30 UTC
+
+Compare 59e357e to eea8c67 using the same first-hit scoring and the Data61 Lucene adapter described above. Each row uses 10,000 Brisbane official locations. The second panel was used to compare search radii. The third was scored after freezing the implementation. Each additional panel excludes previously sampled street names and property IDs, so it changes the mix of addresses. The last panel contains just 386 unit queries compared with 3,523 on the original. All three use the same council source with unresolved independence.
+
+| Panel | Worker answers | Within 100 m before → after | Data61 within 100 m | Worker over 1 km before → after | Data61 over 1 km |
+|---|---:|---:|---:|---:|---:|
+| Original development | 9,889 | 9,811 → 9,852 | 9,824 | 3 → 3 | 20 |
+| Additional development | 9,911 | 9,825 → 9,874 | 9,875 | 4 → 4 | 10 |
+| Held-out streets | 9,864 | 9,777 → 9,819 | 9,882 | 1 → 1 | 12 |
+
+Each additional response is a street estimate. The 143 estimates produced 132 hits within 100 m, without any new error over 1 km. No previous first candidates were lost or replaced. These figures do not establish that future estimates are safe from large errors. The Worker led on the original panel and trailed on both additional panels. Its direct number and unit counts did not increase.
+
+All 49 original Data61-only hits within 100 m had been unanswered. Of these, 16 are now within 100 m, one is between 100 and 250 m and 32 remain unanswered. Another 25 improvements came from inputs that neither system previously located within 100 m. For 38 of the 49, no indexed label at the comparator's returned point had the same civic number token as the input. A nearby coordinate need not identify the right property.
+
+On each private development panel, log a fresh run with PAIR_LOG and compare against the prior run using bench/paired.mjs. The newFar count measures individual transitions to over 1 km, including previously unanswered queries. The Melbourne residential, Melbourne structure, SA heritage and national spelling development panels had no new answers, lost answers, changed first PIDs or new distant errors. To replay estimated responses locally, run `npm run bench:bundle` followed by `node bench/run.mjs check-estimates PATH_TO_LOG`. Use DELAY=100 to model remote read latency.
+
+The interpolation-heavy path is expensive. Local workerd verified all 143 added estimates, using 435, 512 and 444 reads for the three groups. In the original 44-estimate replay, two batches took 2.79 s without delay and 5.53 s with 100 ms per read. Peak process RSS reached 153,756 KiB across the groups. This includes runtime overhead and cannot verify compliance with a production isolate memory limit. The mixed 200-query benchmark measured p50/p95 of 19.06/52.17 ms, 14.65 ms mean process CPU and peak RSS of 113,756 KiB. Production resource limits remain unverified.
