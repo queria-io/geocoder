@@ -3,6 +3,7 @@ from pathlib import Path
 import duckdb, shapefile, shapely
 from pyproj import Transformer
 from sources import cache
+from regions import convert
 
 def boundaries():
     with zipfile.ZipFile(cache/'lim') as z:
@@ -15,6 +16,7 @@ def boundaries():
             yield r.PRO_COM_T,r.COMUNE,provinces[r.COD_UTS],r.COD_REG,shapely.geometry.shape(item.shape.__geo_interface__)
 
 if __name__=='__main__':
+    convert()
     transform=Transformer.from_crs(32632,4326,always_xy=True).transform
     with (cache/'cities.csv').open('w') as f:
         out=csv.writer(f)

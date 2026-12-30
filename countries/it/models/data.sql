@@ -10,14 +10,20 @@ union all
 select 'ascot',id,istat_comu,denominaz2,num_civico,esponente_,null,
 regexp_extract(the_geom,'[(]([0-9.]+) ([0-9.]+)',1)::double,
 regexp_extract(the_geom,'[(]([0-9.]+) ([0-9.]+)',2)::double
-from read_csv('.cache/fvg*',all_varchar=true);
+from read_csv('.cache/fvg*',all_varchar=true)
+union all
+select 'iternet',cod_civ,cod_istat,indirizzo,civico,nullif(concat(esponente,colore),''),null,x::double,y::double
+from read_csv('.cache/tuscany.csv',all_varchar=true)
+union all
+select 'ctn',code||':'||feature,code,street,num,suffix,null,lon::double,lat::double
+from read_csv('.cache/sicily.csv',all_varchar=true,quote='"',escape='"');
 select if(count(distinct code)=count(*) and count(distinct region)=20,true,error('Boundary keys')) from cities;
 select if(count(distinct loc_id)=count(*) and count(distinct cod_reg)=20,true,error('Locality keys')) from localita;
 select if(count(*)=count(distinct (source,id)) and countif(id is null or lon is null or lat is null or lon not between 5 and 19 or lat not between 35 and 48)=0,true,error('Invalid civic points')) from points;
 copy (with totals as (
 select cod_reg,sum(pop21) population,sum(abi21) dwellings,sum(edi21) buildings from localita group by all
 ), evidence as (
-select case when source='ascot' then 6 else 8 end region,count(*) points,count(distinct (code,street,num,suffix)) addresses from points group by 1
+select case source when 'ascot' then 6 when 'iternet' then 9 when 'ctn' then 19 else 8 end region,count(*) points,count(distinct (code,street,num,suffix)) addresses from points group by 1
 )
 select totals.*,coalesce(points,0) points,coalesce(addresses,0) addresses,0 as indexed_road_ranges,
 coalesce(points,0)/dwellings per_dwelling,coalesce(points,0)/buildings per_building

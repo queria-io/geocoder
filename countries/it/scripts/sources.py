@@ -5,6 +5,8 @@ from pathlib import Path
 cache = Path(".cache")
 cache.mkdir(exist_ok=True)
 sources = {
+    "tus.zip":"https://www502.regione.toscana.it/geoscopio/download/grafo_stradale/iternet.zip",
+    "sic.zip":"https://dati.regione.sicilia.it/dataset/2049b673-dd05-497a-884f-2048b1f99502/resource/dc1cfe2f-199b-48e5-aa5d-c0f7f3cf2f7e/download/numeri_civici_ctn2000.zip",
     "lim":"https://www.istat.it/storage/cartografia/confini_amministrativi/generalizzati/2026/Limiti01012026_g.zip",
     "loc":"https://www.istat.it/storage/cartografia/basi_territoriali/2021/LocalitaPuntuali_21.zip",
     "bcsv":"https://opendata.comune.bologna.it/api/explore/v2.1/catalog/datasets/rifter_civici_pt/exports/csv",

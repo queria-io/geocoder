@@ -50,7 +50,23 @@ export const norm = (s: string) =>
     .replace(/\p{M}/gu, "")
     .replace(/[^a-z0-9]+/g, " ")
     .trim();
+import { civicRegions } from "./regions.generated";
 const sources: Record<string, string[]> = {
+  localita: [
+    "ISTAT Località",
+    "2021",
+    "ISTAT, CC BY 4.0, transformed locality point",
+  ],
+  iternet: [
+    "ITER.NET",
+    "4.48",
+    "Regione Toscana, CC BY 4.0, transformed access point",
+  ],
+  ctn: [
+    "CTN 1:2000",
+    "2017",
+    "Regione Siciliana, CC BY 4.0, extracted civic point",
+  ],
   istat: [
     "ISTAT Confini",
     "2026-01-01",
@@ -90,7 +106,7 @@ function result(row: Row, codes: boolean) {
     latitude,
     longitude,
     match_level: level,
-    coordinates_level: level,
+    coordinates_level: src === "localita" ? "locality" : level,
     source: { dataset, version, attribution, id },
     ...(codes ? { codes: { municipality: code, province, region, cap } } : {}),
   };
@@ -110,19 +126,29 @@ export async function forward(
 ) {
   const empty = pack([], codes, limit);
   if (/\bcasella\s+postale\b/i.test(q)) return empty;
-  const clean = norm(
-    q
-      .replace(/\b(interno|int\.?|scala|piano)\s*\w+\b/gi, " ")
-      .replace(/\b\d{5}\b/g, " "),
-  ).replace(/ (italia|italy|it)$/, "");
+  const filtered = q
+    .replace(/\b(interno|int|scala|piano)\b\.?\s+[a-z0-9]+\b/gi, " ")
+    .replace(/\b\d{5}\b/g, " ")
+    .replace(
+      /\b(p\.zza|v\.le|c\.so)\b/gi,
+      (x) =>
+        ({ "p.zza": "piazza", "v.le": "viale", "c.so": "corso" })[
+          x.toLowerCase()
+        ] ?? x,
+    )
+    .replace(/(\d)\s*[/\-]\s*([a-z0-9]+)\b/gi, "$1~$2");
+  const clean = norm(filtered).replace(/ (italia|italy|it)$/, "");
   if (!clean) return empty;
   const words = clean.split(" ");
   const keys: string[] = [];
+  // Index municipality candidates in one request, including an optional province.
   for (const end of [words.length, words.length - 1]) {
     if (end !== words.length && words.at(-1)?.length !== 2) continue;
     for (let i = Math.max(0, end - 10); i < end; i++)
       keys.push("c:" + words.slice(i, end).join(" "));
   }
+  const first = q.includes(",") ? norm(q.split(",")[0]) : "";
+  if (first) keys.push("c:" + first);
   const cities = await read(keys);
   const candidates = cities
     .flatMap((row) =>
@@ -130,26 +156,45 @@ export async function forward(
         const text = clean.endsWith(" " + row[3].toLowerCase())
           ? clean.slice(0, -3)
           : clean;
-        if (text !== name && !text.endsWith(" " + name)) return [];
-        return [{ row, name, rest: text.slice(0, -name.length).trim() }];
+        if (text === name || text.endsWith(" " + name))
+          return [{ row, name, rest: text.slice(0, -name.length).trim() }];
+        if (name === first && text.startsWith(name + " "))
+          return [{ row, name, rest: text.slice(name.length).trim() }];
+        return [];
       }),
     )
     .sort((a, b) => b.name.length - a.name.length);
   if (!candidates.length) return empty;
   const best = candidates.filter((a) => a.name === candidates[0].name);
   const rest = best[0].rest;
-  const parts = rest.match(/^(.+?) (\d+)(?: ?([a-z]))?$/);
+  const parts =
+    (filtered.includes("~") && rest.match(/^(.+?) (\d+) ([a-z0-9]+)$/)) ||
+    rest.match(/^(.+?) (\d+)(?: ?([a-z]+))?$/);
   const street = parts?.[1] ?? rest;
   if (street) {
-    const keys = best.flatMap(({ row }) => [
-      "s:" + row[1] + ":" + street,
-      ...(parts
-        ? ["a:" + row[1] + ":" + street + " " + parts[2] + (parts[3] ?? "")]
-        : []),
-    ]);
+    const place = street.replace(/^(frazione|localita|borgata|regione) /, "");
+    const keys = best.flatMap(({ row }) => {
+      const hasPoints = civicRegions.has(row[4]);
+      return [
+        ...(hasPoints ? ["s:" + row[1] + ":" + street] : []),
+        ...(/^(frazione|localita|borgata|regione) /.test(street) || !parts
+          ? ["l:" + row[1] + ":" + place]
+          : []),
+        ...(hasPoints && parts
+          ? ["a:" + row[1] + ":" + street + " " + parts[2] + (parts[3] ?? "")]
+          : []),
+      ];
+    });
     const found = await read(keys);
-    const exact = found.filter((r) => r[0] === "address");
-    if (found.length) return pack(exact.length ? exact : found, codes, limit);
+    for (const level of ["address", "street", "locality"]) {
+      const hits = found.filter((r) => {
+        if (r[0] !== level) return false;
+        if (level !== "address" || !parts) return true;
+        // A numeric subcivic (12/3) and a separate civic (123) share the compact key.
+        return r[10].split("/")[0].match(/^\d+/)?.[0] === parts[2];
+      });
+      if (hits.length) return pack(hits, codes, limit);
+    }
   }
   return pack(
     best.map((c) => c.row),

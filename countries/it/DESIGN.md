@@ -7,3 +7,11 @@ One SDB SSTable exact index over tagged keys. A city-name suffix (also each offi
 Strip combining marks, lowercase, tokenize punctuation and retain words and numbers. Strip a trailing country and marked unit. Expand abbreviated road types only at road boundaries. Preserve distinct suffixes. Never choose a regional special case by address. Request up to five alternatives for ties.
 
 Build from shared Parquet. Batch candidate keys using many(). Limit geographic and prefix buckets before serving. Target about 1 million entries at 200 bytes before compression and a manifest plus two block lookups for a typical forward call. Aim for under 10 ms of computation and under 128 MiB including the isolate. Measure uncached and cached behavior separately. The national directory does not imply national street coverage.
+
+## National build
+
+Replace the interior point with the 2021 census seat where a region and municipality code agree. This assumes stable identifiers between 2021 and 2026. Do not attach older locality codes across region changes. The returned coordinate level for this match is locality. A named frazione may likewise supply a locality point. The source ID for a street is the representative observed civic. The proxy can be far away on long roads.
+
+The Parquet input contains text keys and JSON row values. SDB alone sorts and serves the index. City keys use c: followed by the official name or a bilingual component. Scoped keys start with a: (civic), s: (street), or l: (locality), then municipality code and label. Exact suffixes are kept including the Tuscan r. Municipality prefixes use p: plus the first three normalized characters. Spatial buckets use floor of degrees times 1000 for civic points (r:) or times 10 for municipal proxies (g:). These are candidate sets, without boundary containment semantics. A separate point source is required for a precise access outside the four imported regions.
+
+CAP is returned where supplied. It does not override municipal evidence. Ambiguous road names and multiple equal keys are exposed through the response. Numeric slash qualifiers need their separator. Concatenating a numeric suffix to a civic can collide with an unrelated number and must be tested.
