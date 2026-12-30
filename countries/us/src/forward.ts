@@ -436,9 +436,21 @@ export async function forward(
       best[0].postalEvidence = postalHint.id;
     } else best.length = 0;
   }
+  // The mailing name may differ from both local names on the point.
+  if (!scored.length && postalHint && q.ways.length === 1 && !q.urb) {
+    const key = "P:" + q.house + " " + q.ways[0].road;
+    const points = candidates.filter((r) =>
+      r.kind === "address" && r.key === key && r.zip === postalHint?.zip,
+    );
+    if (points.length === 1) {
+      points[0].strategy = "postal_city_point";
+      points[0].postalEvidence = postalHint.id;
+      best.push(points[0]);
+    }
+  }
   // Preserve the number and direction. Never interpolate a route alias.
   if (
-    !best.length && !streets.length && !alternatives.length &&
+    !best.length && !scored.length && !streets.length && !alternatives.length && !q.urb &&
     q.st && q.house && q.ways.length === 1 && (q.zip || q.city) && !unincorporated
   ) {
     const keys = routePointNames(q.ways[0].road, q.st).map((name) => "P:" + q.house + " " + name);
