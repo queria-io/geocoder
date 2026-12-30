@@ -49,3 +49,7 @@ Forward and batch lookups can return a single approximate result after all direc
 ### Partial sites
 
 A residential unit lookup can return `civic_site` when a unique primary property or building point matches the full civic address without the unit. The response sets `evidence.parent_verified` and `evidence.unit_verified` to false. A `range_site` identifies a recorded address range sharing the requested endpoint. Its `evidence.number_verified` is false. Both return the source address and PID, mark the response ambiguous and retain any unmatched unit. Neither counts as a confirmed unit or number. Use `match_level` to distinguish these points from a verified address.
+
+### Street vicinity
+
+A national forward result marked `street_vicinity` is a rough location near the requested number. Its coordinates are the mean of nearby primary points on the same street. The returned label is derived from the input. The response sets `ambiguous: true`, `method: centroid`, `coordinates_level: vicinity` and `evidence.number_verified: false`. Anchor IDs identify the neighbours only. Any unit is unverified. Exclude vicinity results from delivery, property identification and premise-level metrics.

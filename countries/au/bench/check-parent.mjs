@@ -3,7 +3,7 @@ import {readFileSync} from "node:fs";
 import assert from "node:assert/strict";
 export async function checkParent(request,path,partial=false){
   const rows=readFileSync(path,"utf8").trim().split("\n").map(JSON.parse)
-    .filter(r=>partial ? ["civic_site","range_site"].includes(r.results[0]?.match_level) :
+    .filter(r=>partial ? ["civic_site","range_site","street_vicinity"].includes(r.results[0]?.match_level) :
       r.results[0]?.match_level==="parent_site");
   assert.ok(rows.length);
   for(let i=0;i<rows.length;i+=25){

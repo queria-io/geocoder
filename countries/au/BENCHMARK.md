@@ -143,3 +143,9 @@ On the same Brisbane panels the site rules added 28 civic sites and nine short r
 | Previously held-out streets | 9,819 → 9,827 | 9,882 | 1 / 12 |
 
 The pooled difference was one hit in 30,000 (140 Worker-only and 139 comparator-only). The third panel was reused for evaluation after freezing these rules. It still favors the comparator by 55 hits. This does not establish general superiority or independence from the source data.
+
+### Street vicinity follow-up
+
+Across the three Brisbane panels, the Data61 component alone answered 298 inputs and both systems missed one. Of the 298, 132 comparator answers were within 100 m and 25 exceeded 1 km. The vicinity rule added 9, 11 and 23 responses respectively, all within 100 m. The combined response count rose from 29,701 to 29,744. Hits within 100 m rose from 29,582 to 29,625 against 29,581 for the comparator. Errors over 1 km remained at eight against 42. The previously held-out panel still trailed by 32 hits within 100 m. The aggregate includes development data.
+
+After freezing the rule, 407 unique inputs remained after excluding previously sampled street names and property IDs. All lacked units. Responses rose from 395 to 396, with 391 within 100 m and one over 1 km. The comparator returned 407, 397 and three respectively. One additional hit gives little evidence about generalisation. No new number or unit verification was obtained. Existing answers were preserved. Local workerd replay of the 43 new answers took 499 reads and 17,893,169 bytes in two batches. The vicinity calculation reused reads from the previous fallback path. Production resource limits remain unverified.
