@@ -26,7 +26,14 @@ def norm(name):
 roads = root / "nrn" / (region+".parquet")
 db.execute(f"create view roads as select * from read_parquet('{roads}')")
 points = root / "oda" / (region+".parquet")
-if os.getenv("REGISTER")=="1":
+if os.getenv("REGISTER")=="2":
+    db.read_parquet(str(root/"nar"/(region+".parquet"))).create_view("raw_register")
+    db.execute("""create view civic as select * replace
+        (bf_reppoint_latitude as bg_latitude,bf_reppoint_longitude as bg_longitude)
+        from raw_register where bg_latitude is null
+        and bf_reppoint_latitude between 40 and 85 and bf_reppoint_longitude between -142 and -50""")
+    db.execute("create view points as "+Path("models/nar.sql").read_text())
+elif os.getenv("REGISTER")=="1":
     db.read_parquet(str(roads)).limit(0).create_view("roads", replace=True)
     db.read_parquet(str(root/"nar"/(region+".parquet"))).create_view("civic")
     db.execute("create view points as "+Path("models/nar.sql").read_text())
@@ -46,4 +53,5 @@ with open(".cache/names.csv","w") as f:
             writer.writerow([s,norm(s)])
 db.execute("""create table names as select * from read_csv('.cache/names.csv',header=false,
               columns={'original':'varchar','label':'varchar'}, delim=',',quote='"',escape='"')""")
-db.execute(Path("models/entries.sql").read_text())
+model = "secondary" if os.getenv("REGISTER")=="2" else "entries"
+db.execute(Path(f"models/{model}.sql").read_text())

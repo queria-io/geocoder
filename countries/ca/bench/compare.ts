@@ -20,6 +20,7 @@ for (const t of inputs) {
       t,
       features.map(({ properties: p, geometry: g }: any) => ({
         city: p.city ?? "",
+        returnedNumber: p.housenumber ?? "",
         region: p.countrycode === "CA" || p.countrycode === "ca" ? "MB" : "",
         latitude: g.coordinates[1],
         longitude: g.coordinates[0],
@@ -29,7 +30,9 @@ for (const t of inputs) {
             ? "interpolated"
             : p.osm_type === "ODA" || p.osm_type === "NAR"
               ? "address"
-              : "unknown",
+              : p.osm_type === "BF"
+                ? "blockface"
+                : "unknown",
       })),
     ),
   );

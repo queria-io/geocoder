@@ -1,3 +1,5 @@
+import { gridLookup } from "./grid";
+import { alternatives, similarity } from "./alternatives";
 import { createClient } from "static-db-builder/client";
 import { search, type Database } from "./sdb.generated";
 import notices from "../.cache/notices.json";
@@ -78,6 +80,10 @@ export function store(bucket: Bucket, register = true) {
   }
   return async (region: string, keys: string[]) => {
     if (!regions.includes(region) || !keys.length) return [];
+    if (region === "MB" && keys.every((k) => k.startsWith("d|")))
+      return lookup("GRID-MB", keys);
+    if (keys.every((k) => k.startsWith("b|") || k.startsWith("s|")))
+      return lookup("AUX-" + region, keys);
     const extra = register ? keys.filter((key) => !key.startsWith("r|")) : [];
     if (!extra.length) return lookup(region, keys);
     const [base, added] = await Promise.all([
@@ -232,6 +238,7 @@ export async function forward(
   limit = 5,
   codes = false,
   allowOrdinal = true,
+  recovery = 7,
 ) {
   const q = parse(address);
   if (!q?.number) return { address, results: [], ambiguous: false };
@@ -254,8 +261,190 @@ export async function forward(
       alias = true;
     }
   }
+  const reasons = new Map<string, string>();
+  const usable = ({ key, data }: (typeof hits)[number]) =>
+    key.startsWith("p|")
+      ? data[3] === q.number
+      : String(n) === q.number &&
+        interpolate(data, n, q.region, codes)?.match_level === "address";
+  if (recovery && q.pairs.length === 1 && !hits.some(usable)) {
+    const [street, town] = q.pairs[0];
+    const choices = alternatives(street, ordinal);
+    if (recovery >= 6 && q.region === "MB") {
+      const highway = street.match(/^(pr|pth) *(\d+)$/);
+      if (highway) {
+        const [, type, id] = highway;
+        for (const label of type === "pr"
+          ? [
+              "provincial rd " + id,
+              "provincial " + id + " rd",
+              id + " rd",
+              "pr " + id,
+            ]
+          : [
+              "provincial trunk hwy " + id,
+              "provincial trunk " + id + " hwy",
+              id + " hwy",
+              "pth " + id,
+            ]) {
+          if (label !== street) choices.set(label, "highway");
+        }
+      }
+      const road = street.match(
+        /^(?:rd |mun |mile )?(\d{1,3})(?: rd)? *([new])(?: rd)?$/,
+      );
+      if (road) {
+        const [, id, d] = road;
+        for (const label of [
+          id + " rd " + d,
+          id + d + " rd",
+          id + " " + d,
+          "mun " + id + d,
+          "rd " + id + d,
+          "rd " + id + " " + d,
+        ]) {
+          if (label !== street) choices.set(label, "mile_road");
+        }
+      }
+    }
+    if (recovery >= 2 && street.length >= 3) {
+      const near = await read(q.region, [
+        "a|" + town + "|" + street.slice(0, 3),
+      ]);
+      for (const { data } of near) {
+        const why = similarity(street, data[0]);
+        if (why && !choices.has(data[0])) choices.set(data[0], why);
+      }
+    }
+    // Skip broad candidate sets rather than selecting an arbitrary sublist.
+    if (choices.size && choices.size <= 12) {
+      for (const [name, reason] of choices) {
+        reasons.set(
+          "p|" + town + "|" + name + "|" + Math.floor(n / 100),
+          reason,
+        );
+        reasons.set("r|" + town + "|" + name, reason);
+      }
+      const more = (await read(q.region, [...reasons.keys()])).filter(usable);
+      if (more.length) {
+        if (
+          recovery >= 7 &&
+          q.region === "MB" &&
+          more.every((h) => reasons.get(h.key) === "mile_road")
+        ) {
+          const grid = await gridLookup(
+            read,
+            q.number,
+            street,
+            town,
+            norm,
+            codes,
+          );
+          if (grid.length)
+            return {
+              address,
+              ambiguous: grid.length > 1,
+              results: grid.slice(0, limit),
+            };
+        }
+        hits = more;
+      }
+    }
+  }
+  if (recovery >= 3 && !hits.some(usable)) {
+    const auxKeys = q.pairs.flatMap(([s, t]) => [
+      "b|" + t + "|" + s + "|" + q.number,
+      "s|" + t + "|" + s,
+    ]);
+    const fallback = new Map<string, string>();
+    if (recovery >= 6) {
+      for (const [key, why] of reasons)
+        if (key.startsWith("r|"))
+          fallback.set("b" + key.slice(1) + "|" + q.number, why);
+    }
+    const aux = await read(q.region, [...auxKeys, ...fallback.keys()]);
+    const exactBlock = aux.some(
+      (h) => h.key.startsWith("b|") && !fallback.has(h.key),
+    );
+    const blocks = aux
+      .filter(
+        (h) => h.key.startsWith("b|") && (!exactBlock || !fallback.has(h.key)),
+      )
+      .map(({ key, data }) => {
+        const result = site(data, q.region, codes);
+        return {
+          ...result,
+          alias: fallback.get(key),
+          coordinates_level: "blockface",
+          evidence: { ...result.evidence, reference: "blockface_centroid" },
+        };
+      });
+    if (
+      (!blocks.length || (recovery >= 7 && !exactBlock)) &&
+      recovery >= 5 &&
+      q.region === "MB" &&
+      q.pairs.length === 1
+    ) {
+      const [street, town] = q.pairs[0];
+      const grid = await gridLookup(
+        read,
+        q.number,
+        street,
+        town,
+        norm,
+        codes,
+        recovery >= 6,
+      );
+      if (grid.length)
+        return {
+          address,
+          ambiguous: grid.length > 1,
+          results: grid.slice(0, limit),
+        };
+    }
+    if (blocks.length)
+      return {
+        address,
+        ambiguous: blocks.length > 1,
+        results: blocks.slice(0, limit),
+      };
+    if (
+      recovery >= 4 &&
+      !hits.some(
+        (h) =>
+          h.key.startsWith("r|") &&
+          String(n) === q.number &&
+          interpolate(h.data, n, q.region, codes),
+      )
+    ) {
+      const streets = aux
+        .filter((h) => h.key.startsWith("s|"))
+        .map(({ data: [fid, street, city, latitude, longitude] }) => ({
+          matched_address: [street, city, q.region].join(", "),
+          city,
+          region: q.region,
+          latitude,
+          longitude,
+          match_level: "street",
+          coordinates_level: "street",
+          evidence: {
+            dataset: "nrn.roadseg",
+            fid,
+            reference: "short_street_midpoint",
+          },
+          ...(codes ? { codes: { province: q.region } } : {}),
+        }));
+      if (streets.length)
+        return {
+          address,
+          ambiguous: streets.length > 1,
+          results: streets.slice(0, limit),
+        };
+    }
+  }
   const candidates = hits
     .flatMap<{
+      reason?: string;
       priority: number;
       result:
         ReturnType<typeof site> | NonNullable<ReturnType<typeof interpolate>>;
@@ -265,6 +454,7 @@ export async function forward(
         if (p[3] !== q.number) return [];
         return [
           {
+            reason: reasons.get(key),
             priority:
               q.code && p[6]?.toUpperCase().replace(/\s/g, "") === q.code
                 ? -1
@@ -276,7 +466,13 @@ export async function forward(
       if (String(n) !== q.number) return [];
       const road = interpolate(data, n, q.region, codes);
       return road
-        ? [{ priority: 1 + Math.abs(data[4] - data[5]), result: road }]
+        ? [
+            {
+              reason: reasons.get(key),
+              priority: 1 + Math.abs(data[4] - data[5]),
+              result: road,
+            },
+          ]
         : [];
     })
     .sort((a, b) => a.priority - b.priority);
@@ -293,7 +489,11 @@ export async function forward(
     ambiguous: unique.length > 1 && unique[0].priority === unique[1].priority,
     results: unique
       .slice(0, limit)
-      .map((r) => (alias ? { ...r.result, alias: "ordinal" } : r.result)),
+      .map((r) =>
+        r.reason || alias
+          ? { ...r.result, alias: r.reason ?? "ordinal" }
+          : r.result,
+      ),
   };
 }
 export async function autocomplete(

@@ -15,6 +15,9 @@ type Result = {
   region: string;
   match_level: string;
   coordinates_level: string;
+  returnedNumber?: string;
+  matched_address?: string;
+  alias?: string;
 };
 const clean = (s: string) =>
   s
@@ -31,8 +34,20 @@ export function row(t: Truth, results: Result[]) {
   const success = results.findIndex(
     (r, i) => same(r) && d[i] <= 100 && r.match_level === "address",
   );
+  const number = String(
+    first?.returnedNumber ?? first?.matched_address?.split(" ")[0] ?? "",
+  );
+  const requested = t.address.match(/^(?:[0-9]+-)?([0-9]+[a-z]?)\s/i)?.[1];
   return {
     source: t.source,
+    requestedNumber:
+      first?.match_level === "address" &&
+      !!requested &&
+      requested.toUpperCase() === number.toUpperCase(),
+    grid: first?.coordinates_level === "survey_grid",
+    blockface: first?.coordinates_level === "blockface",
+    street: first?.match_level === "street",
+    method: first?.alias ?? first?.coordinates_level ?? "unanswered",
     kind: t.kind,
     region: t.region,
     answered: !!first,
@@ -56,7 +71,17 @@ export function score(rows: Row[]) {
     all: n / rows.length,
     answered: errors.length ? n / errors.length : null,
   });
-  const flags = ["city", "wrong", "number", "point", "road"] as const;
+  const flags = [
+    "city",
+    "wrong",
+    "number",
+    "point",
+    "road",
+    "requestedNumber",
+    "blockface",
+    "street",
+    "grid",
+  ] as const;
   return {
     n: rows.length,
     answered: errors.length,

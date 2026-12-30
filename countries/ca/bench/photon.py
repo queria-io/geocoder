@@ -38,6 +38,17 @@ if "--register" in sys.argv[3:]:
         select 'NAR', 'n'||id, street_no, street, csdname, latitude, longitude
         from locations where regexp_full_match(street_no, '[0-9]+[a-zA-Z]?')
         and street is not null and csdname is not null""")
+if "--blockface" in sys.argv[3:]:
+    c.read_parquet(str(root / "nar/MB.parquet")).create_view("raw_register")
+    c.execute("""create or replace view civic as select * replace
+          (bf_reppoint_latitude as bg_latitude,bf_reppoint_longitude as bg_longitude)
+          from raw_register where bg_latitude is null and bf_reppoint_latitude between 40 and 85
+          and bf_reppoint_longitude between -142 and -50""")
+    c.execute("create view blocks as " + Path("models/nar.sql").read_text())
+    c.execute("""insert into candidates
+        select 'BF', 'b'||id, street_no, street, csdname, latitude, longitude
+        from blocks where regexp_full_match(street_no, '[1-9][0-9]*[a-zA-Z]?')
+        and street is not null and csdname is not null""")
 print(c.sql("select src,count(*) from candidates group by all").fetchall())
 with out.open("w") as f:
     print(json.dumps(dict(type="NominatimDumpFile",content=dict(version="0.1.0",generator="canada-reference",features=dict(has_addresslines=False)))),file=f)

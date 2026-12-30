@@ -104,3 +104,64 @@ assert.equal(
   parse("10 Example Street Apt B2, Example, MB")?.pairs[0][0],
   "example st",
 );
+
+import { gridKeys, gridLookup } from "../src/grid";
+import { similarity } from "../src/alternatives";
+assert.equal(similarity("10 st", "11 st"), undefined);
+assert.equal(similarity("example st n", "example st s"), undefined);
+assert.equal(similarity("example st", "exampel st"), undefined);
+assert.equal(similarity("example st", "exampl st"), "spelling");
+assert.deepEqual(gridKeys("rd 12e", "10080"), [{ key: "d|y|12|10", f: 0.5 }]);
+assert.equal(gridKeys("rd 12w", "10161").length, 0);
+assert.equal(gridKeys("rd 12n", "10080").length, 2);
+assert.equal(gridKeys("rd 12nw", "10080")[0].key, "d|x|-11|12");
+const gridRead = async (_: string, keys: string[]) =>
+  keys.map((key) => ({
+    key,
+    data: ["Example", 1, 50, -99, 51, -99, [1], [2]],
+  }));
+assert.equal(
+  (
+    await gridLookup(
+      gridRead,
+      "10080",
+      "rd 12e",
+      "elsewhere",
+      (s) => s.toLowerCase(),
+      false,
+    )
+  ).length,
+  0,
+);
+assert.equal(
+  (
+    await gridLookup(
+      gridRead,
+      "10080",
+      "rd 12e",
+      "example",
+      (s) => s.toLowerCase(),
+      false,
+    )
+  )[0].latitude,
+  50.5,
+);
+
+const mileRead = async (region: string, keys: string[]) =>
+  keys[0].startsWith("d|")
+    ? gridRead(region, keys)
+    : keys
+        .filter((k) => k === "b|example|12 rd e|10080")
+        .map((key) => ({
+          key,
+          data: [
+            ...registerPoint.slice(0, 3),
+            "10080",
+            ...registerPoint.slice(4),
+          ],
+        }));
+assert.equal(
+  (await forward(mileRead, "10080 Road 12E, Example, MB")).results[0]
+    .coordinates_level,
+  "survey_grid",
+);

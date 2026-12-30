@@ -50,8 +50,12 @@ Before release, check all provider notices, including the records with missing s
 
 ## Register supplement
 
-Use the linked dataset-statcan revision containing `pipelines/nar.py` for the supplemented build. The full command also produces public/NAR-REGION for all 13 regions. For a complete existing base run `bash scripts/register.sh` to add the register separately. The default Worker requires both layers. In an omission experiment use the local evaluator with REGISTER=0. Never serve an omission build.
+Use the linked dataset-statcan revision containing `pipelines/nar.py` for the supplemented build. The full command also produces public/NAR-REGION for all 13 regions. For a complete existing base run `bash scripts/register.sh` to add the register separately. The default Worker requires the base, NAR, AUX and the Manitoba grid. In an omission experiment use the local evaluator with REGISTER=0 RECOVERY=0. Never serve an omission build.
 
 The register adds 2026 CSD identifiers and postal localities. Records with building coordinates can represent access points. A returned identifier is an example source address at the location and does not validate a unit. Do not link data to identify persons, businesses or organizations. Preserve the [Statistics Canada Open Licence](https://www.statcan.gc.ca/en/terms-conditions/open-licence) terms.
 
 Adapted from Statistics Canada, National Address Register, December 2026. This does not constitute an endorsement by Statistics Canada of this product.
+
+The build also produces AUX-REGION for each region and GRID-MB. Allow for 40 active manifests in a full build. The Manitoba estimates use two pinned OpenMB downloads in scripts/survey.py. Contains information from the Government of Manitoba, licensed under the [OpenMB Information and Data Use License](https://manitoba.ca/asset_library/en/legal/OpenMB-Information-Data-Use-Licence.pdf) (Manitoba.ca/OpenMB).
+
+For address matches, inspect coordinates_level. A blockface result locates the blockface representative point. A survey_grid result estimates an access position on a theoretical mile line from the supplied number. Neither establishes occupancy, the existence of a driveway or a rooftop position. Street matches can return a short street segment midpoint without validating a civic number. Use the alias field to identify alternate street forms.

@@ -7,6 +7,7 @@ import re
 from zipfile import ZipFile
 
 from yukon import LAYERS
+from survey import LAYERS as SURVEY
 
 
 def digest(path):
@@ -32,7 +33,9 @@ def check_stage(root, statcan):
         extracts["nar/" + region] = (name, sha, nar_pin.with_suffix(".py"))
     for layer, (name, sha) in LAYERS.items():
         extracts["yukon/" + layer] = (name, sha, Path("scripts/yukon.py"))
-    if len(extracts) != 38:
+    for name, (_, sha) in SURVEY.items():
+        extracts["openmb/" + Path(name).stem] = ("openmb/" + name, sha, Path("scripts/survey.py"))
+    if len(extracts) != 40:
         raise ValueError("Check the expected distribution set")
     results = {}
     verified = set()
@@ -54,7 +57,7 @@ def check_stage(root, statcan):
 def check_indexes(folder):
     inventory = {}
     regions = "AB BC MB NB NL NS NT NU ON PE QC SK YT".split()
-    for region in regions + ["NAR-" + r for r in regions]:
+    for region in regions + [p + r for p in ("NAR-", "AUX-") for r in regions] + ["GRID-MB"]:
         root = folder / region
         manifest = root / "manifest.json"
         doc = json.loads(manifest.read_bytes())
