@@ -300,3 +300,44 @@ The new index is 127637784 bytes. On the same local 100 mixed singles
 p50/p95 were 12/24 ms with no added delay and 221/267 ms with 100 ms per
 read. Mean workerd CPU was 9.5 and 17.3 ms. Mean reads were 2.01 and
 44388 bytes. This sample does not isolate locality queries.
+
+### Matched-source Addok control for locality queries
+
+Build the national civic index and create the private locality split as above.
+Use the same isolated Addok environment as the original control. Set ADDOK_ENV
+to that virtual environment and BE_DATA to the registry cache. Run from
+countries/be with a private .cache directory.
+
+```sh
+bash bench/addok.sh .cache/localities-check.json --postal
+node bench/paired_controls.mjs .cache/localities-check.json .cache/predictions.ndjson .cache/adapter.ndjson
+```
+
+The optional --postal export includes every available street metadata record
+and supplies the individual Flemish postal names and Walloon city parts as city
+alternatives. The original default export retains the first record only.
+Both controls share the same positioned civic records with the Worker.
+Addok does not receive the separate road estimate blocks. Compare the original
+input against the leading-number adapter separately. The latter only moves
+a numeric civic token to the start of the query. The paired report labels
+outcomes using observed distance and municipality. A correct result within
+25 m in the first five after a distant first hit indicates a ranking issue.
+Other distant results do not identify the underlying cause on their own.
+
+On 2026-12-30 the national export had 145109 positioned street groups.
+The frozen confirmation panel contained 6000 inputs from 3000 streets.
+All three runs answered all inputs. Median distance uses the registry
+coordinates used to build the index and cannot measure real-world precision.
+
+|Method|Correct municipality|House level|Median m|Within 100 m|Over 1 km|Top 3 within 25 m and correct municipality|
+|---|---:|---:|---:|---:|---:|---:|
+|Addok 1.3.2, original order|5983|0|64.26|3740|132|1528|
+|Addok 1.3.2, number first|5981|5968|0|5960|26|5982|
+|Belgian Worker logic, 9496c28|5999|6000|0|5999|1|6000|
+
+Moving the number first in Addok brought 2222 queries within 100 m and
+moved two outside. The original order yielded street results throughout.
+The number-first control was closer to the Worker results. Its largest
+100 m count difference was on Walloon city parts without a postcode
+(1478 vs 1500). These are specific parser and ranking comparisons.
+No claim about independent residential accuracy or all Belgian inputs follows.
