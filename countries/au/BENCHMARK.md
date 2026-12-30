@@ -149,3 +149,16 @@ The pooled difference was one hit in 30,000 (140 Worker-only and 139 comparator-
 Across the three Brisbane panels, the Data61 component alone answered 298 inputs and both systems missed one. Of the 298, 132 comparator answers were within 100 m and 25 exceeded 1 km. The vicinity rule added 9, 11 and 23 responses respectively, all within 100 m. The combined response count rose from 29,701 to 29,744. Hits within 100 m rose from 29,582 to 29,625 against 29,581 for the comparator. Errors over 1 km remained at eight against 42. The previously held-out panel still trailed by 32 hits within 100 m. The aggregate includes development data.
 
 After freezing the rule, 407 unique inputs remained after excluding previously sampled street names and property IDs. All lacked units. Responses rose from 395 to 396, with 391 within 100 m and one over 1 km. The comparator returned 407, 397 and three respectively. One additional hit gives little evidence about generalisation. No new number or unit verification was obtained. Existing answers were preserved. Local workerd replay of the 43 new answers took 499 reads and 17,893,169 bytes in two batches. The vicinity calculation reused reads from the previous fallback path. Production resource limits remain unverified.
+
+### Missing postcodes and unverified suffixes
+
+The same 30,000 Brisbane queries were replayed with and without the final four-digit postcode. Count these as paired scenarios on one sample. No prior answer changed.
+
+| Scenario | Answers before → after | Within 100 m before → after | Over 1 km before → after |
+|---|---:|---:|---:|
+| Supplied postcode | 29,744 → 29,759 | 29,625 → 29,638 | 8 → 8 |
+| Removed postcode | 29,317 → 29,664 | 29,214 → 29,545 | 8 → 8 |
+
+All 15 new supplied-code answers are partial base sites. The largest new error was 361 m rounded. The response gap to the Data61 component fell to 240. For removed codes, 138 expansions, 66 linked parents and 143 interpolations were added. All 347 recovered codes agreed with the original input. The largest new error was 425 m rounded. The comparison component uses postcode partitions for Brisbane and was excluded from the removed-code scenario.
+
+On 407 further inputs there were two additional base sites within 100 m and no change without codes. On naturally missing-code panels the SA heritage diagnostic gained 16 responses including 13 within 100 m. Inner Sydney remained unchanged. A local replay of the 380 new answers via `node bench/run.mjs check-changed PATH_TO_LOG` used 2,208 reads and peak process RSS of 170,596 KiB. Deployment memory compliance remains unverified.

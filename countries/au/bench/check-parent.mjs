@@ -1,10 +1,10 @@
 // Replay partial answers in workerd, with the same batch size as the evaluator.
 import {readFileSync} from "node:fs";
 import assert from "node:assert/strict";
-export async function checkParent(request,path,partial=false){
+export async function checkParent(request,path,partial=false,changed=false){
   const rows=readFileSync(path,"utf8").trim().split("\n").map(JSON.parse)
-    .filter(r=>partial ? ["civic_site","range_site","street_vicinity"].includes(r.results[0]?.match_level) :
-      r.results[0]?.match_level==="parent_site");
+    .filter(r=>changed || (partial ? ["civic_site","range_site","street_vicinity"].includes(r.results[0]?.match_level) :
+      r.results[0]?.match_level==="parent_site"));
   assert.ok(rows.length);
   for(let i=0;i<rows.length;i+=25){
     const batch=rows.slice(i,i+25);
@@ -15,6 +15,11 @@ export async function checkParent(request,path,partial=false){
     assert.equal(results.length,batch.length);
     results.forEach((r,j)=>{
       const hit=r.results[0];
+      if (changed) {
+        assert.deepEqual(r,batch[j]);
+        assert.ok(hit.evidence.postcode_inferred || hit.match_level==="base_site");
+        return;
+      }
       if (partial) {
         assert.ok(r.ambiguous && r.results.length===1);
         assert.deepEqual(r,batch[j]);

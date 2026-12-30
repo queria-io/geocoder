@@ -53,3 +53,7 @@ A residential unit lookup can return `civic_site` when a unique primary property
 ### Street vicinity
 
 A national forward result marked `street_vicinity` is a rough location near the requested number. Its coordinates are the mean of nearby primary points on the same street. The returned label is derived from the input. The response sets `ambiguous: true`, `method: centroid`, `coordinates_level: vicinity` and `evidence.number_verified: false`. Anchor IDs identify the neighbours only. Any unit is unverified. Exclude vicinity results from delivery, property identification and premise-level metrics.
+
+### Missing postcodes and lettered addresses
+
+With an explicit state and no postcode, the national forward API can recover a unique street initial expansion, a linked parent or an interpolated point. These fallbacks set `evidence.postcode_inferred`. For an unresolved lettered number with a supplied postcode, `base_site` is an ambiguous result for the underlying number. Read `evidence.unmatched_suffix` and `evidence.number_verified: false`. The PID belongs to the base address. The requested subdivision and any supplied unit remain unverified.
