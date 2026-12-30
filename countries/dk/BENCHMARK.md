@@ -339,3 +339,32 @@ the correct municipality. Top three and five strict counts for joint
 were 2,448 and 2,450. No assertion about arbitrary mixed lists or
 single-address improvement follows. For local HTTP checks use
 `COUNT=0 SINGLE=1 LIST_TEST=1 node bench/local.mjs dk 0`.
+
+### Repeating the list comparisons
+
+Run `python bench/save_bare.py` to remove the town, district and
+postcode from the old Aarhus building regression set. Group rows in
+their existing property-split file order. The resulting requests are
+a stress test derived from the labels, not original user queries.
+Alongside the standard list sample run:
+
+```sh
+NATIONAL=1 python bench/streets.py
+NATIONAL=1 NUMBER_FIRST=1 LISTS=1 /path/to/addok-venv/bin/python bench/comparator.py
+ADDOK=1 node_modules/.bin/tsx bench/external.ts lists-test save-bare
+# With the separate local Photon extract described above
+python bench/photon.py lists-test save-bare
+node_modules/.bin/tsx bench/external.ts lists-test save-bare
+node_modules/.bin/tsx bench/run.ts save-bare
+MODE=joint node_modules/.bin/tsx bench/run.ts save-bare
+MODE=municipality node_modules/.bin/tsx bench/run.ts save-bare
+node_modules/.bin/tsx bench/list_sizes.ts lists-test
+node_modules/.bin/tsx bench/list_sizes.ts save-bare
+```
+
+Report the untouched comparator ranks separately from the experimental
+intersection of their first five results. The latter is a client-side
+control, not native list support. Candidate truncation may eliminate
+the true municipality before any intersection. The list-size diagnostics
+subdivide each existing 25-row list, leaving singleton tails independent.
+They count changes in distance bands without exporting individual sites.

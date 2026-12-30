@@ -30,10 +30,15 @@ def compare(root):
     results = []
     national = os.getenv("NATIONAL") == "1"
     save = os.getenv("SAVE") == "1"
-    data = json.loads(
-        Path(".cache/save-check.json" if save else ".cache/dev.json").read_text()
-    )
-    if national and not save:
+    lists = os.getenv("LISTS") == "1"
+    if lists and (save or not national):
+        raise ValueError("Use NATIONAL=1 and unset SAVE for the list comparison")
+    panel = "lists-test" if lists else "save-check" if save else "dev"
+    data = json.loads(Path(f".cache/{panel}.json").read_text())
+    split = len(data)
+    if lists:
+        data.extend(json.loads(Path(".cache/save-bare.json").read_text()))
+    if national and not save and not lists:
         chosen = {}
         data = [
             r
@@ -70,7 +75,11 @@ def compare(root):
                 }
             )
         results.append(hits)
-    Path(".cache/comparator.json").write_text(json.dumps(results))
+    if lists:
+        Path(".cache/addok-save-bare.json").write_text(json.dumps(results[split:]))
+        results = results[:split]
+    dest = "addok-lists-test" if lists else "comparator"
+    Path(f".cache/{dest}.json").write_text(json.dumps(results))
 
 
 with tempfile.TemporaryDirectory() as d:
