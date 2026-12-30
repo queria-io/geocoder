@@ -1,7 +1,7 @@
 """Build a research-only reference panel from reviewed municipal source files."""
 
 import json
-import sys
+import argparse
 import re
 import unicodedata
 from collections import Counter, defaultdict
@@ -9,7 +9,7 @@ from pathlib import Path
 
 from pyproj import Transformer
 from reference import digest, split
-from rio_fetch import CACHE, buildings, streets
+from rio_fetch import CACHE, PANELS, OFFSETS, buildings, streets
 from shapely.geometry import Polygon
 
 
@@ -40,16 +40,10 @@ def center(rings):
     return point.x, point.y
 
 
-def main(
-    extra=False,
-    lowrise=False,
-    refresh=False,
-    bairro=False,
-    offset=False,
-    bridge=False,
-    lane=False,
-):
-    if bairro or offset or bridge or lane:
+def main(panel="rio"):
+    has_district = panel == "bairro" or panel in OFFSETS
+    lowrise = panel == "lowrise"
+    if has_district:
         from bairros import districts
 
         lookup = districts()
@@ -57,23 +51,6 @@ def main(
         from land_use import residential_screen
 
         observe, keep = residential_screen()
-    panel = (
-        "lane"
-        if lane
-        else "bridge"
-        if bridge
-        else "offset"
-        if offset
-        else "bairro"
-        if bairro
-        else "refresh"
-        if refresh
-        else "lowrise"
-        if lowrise
-        else "extra"
-        if extra
-        else "rio"
-    )
     streets_by_code = defaultdict(set)
     seen = set()
     for page in streets():
@@ -90,15 +67,7 @@ def main(
     keys = Counter()
     candidates = []
     ids = set()
-    for page in buildings(
-        extra,
-        lowrise=lowrise,
-        refresh=refresh,
-        bairro=bairro,
-        offset=offset,
-        bridge=bridge,
-        lane=lane,
-    ):
+    for page in buildings(panel):
         for feature in page["features"]:
             stats["input"] += 1
             a = feature["attributes"]
@@ -147,11 +116,7 @@ def main(
                 raise ValueError("Unexpected Rio coordinate")
             candidates.append(
                 {
-                    **(
-                        {"district": lookup.get(code[:6])}
-                        if bairro or offset or bridge or lane
-                        else {}
-                    ),
+                    **({"district": lookup.get(code[:6])} if has_district else {}),
                     "record": str(fid),
                     "site": "rio-" + str(a["cod_unico"]),
                     "building": str(a["cod_projec"]),
@@ -183,7 +148,7 @@ def main(
         rows = [r for r in rows if keep(r)]
         stats["outside_screen"] = stats["selected"] - len(rows)
         stats["selected"] = len(rows)
-    if extra or lowrise or refresh or bairro or offset or bridge or lane:
+    if panel != "rio":
         # Use identifiers only for the overlap audit. Never send old
         # coordinates or labels to the scorer for the new panel.
         fields = (
@@ -202,8 +167,8 @@ def main(
                 "0bbd9be22c236e52681510df6bff8777aaebd6aa091cad7e53e45c8b63383457",
             ),
         ]
-        earlier = ["extra", "lowrise", "refresh", "bairro", "offset", "bridge", "lane"]
-        for previous in earlier[: earlier.index(panel)]:
+        earlier = PANELS[: PANELS.index(panel)]
+        for previous in earlier[1:]:
             previous_lock = Path(__file__).with_name(previous + ".lock.json")
             sources.append((previous, json.loads(previous_lock.read_text())["sha256"]))
         for name, sha in sources:
@@ -220,19 +185,7 @@ def main(
         missing_ids = blocked["record"].copy()
         from itertools import chain
 
-        for page in chain(
-            buildings(),
-            buildings(True)
-            if lowrise or refresh or bairro or offset or bridge or lane
-            else (),
-            buildings(lowrise=True)
-            if refresh or bairro or offset or bridge or lane
-            else (),
-            buildings(refresh=True) if bairro or offset or bridge or lane else (),
-            buildings(bairro=True) if offset or bridge or lane else (),
-            buildings(offset=True) if bridge or lane else (),
-            buildings(bridge=True) if lane else (),
-        ):
+        for page in chain.from_iterable(buildings(name) for name in earlier):
             for feature in page["features"]:
                 a = feature["attributes"]
                 if str(a["FID"]) in blocked["record"]:
@@ -247,7 +200,7 @@ def main(
         stats["selected"] = len(rows)
         if not rows:
             raise ValueError("Empty refresh")
-    if bairro or offset or bridge or lane:
+    if has_district:
         rows = [r for r in rows if r["district"]]
         stats["no_unique_district"] = stats["selected"] - len(rows)
         stats["selected"] = len(rows)
@@ -260,9 +213,7 @@ def main(
         "lowrise": ("lowrise-", "res-"),
         "refresh": ("refresh-",),
         "bairro": ("zone-", "bairro-"),
-        "lane": ("lane-", "bairro-"),
-        "bridge": ("bridge-", "bairro-"),
-        "offset": ("offset-", "bairro-"),
+        **{name: (name + "-", "bairro-") for name in OFFSETS},
     }
     receipts = {
         p.stem: json.loads(p.read_text())
@@ -278,17 +229,12 @@ def main(
         "kinds": Counter(r["kind"] for r in rows),
     }
     (
-        CACHE
-        / (
-            panel + "-inventory.json"
-            if extra or lowrise or refresh or bairro or offset or bridge or lane
-            else "inventory.json"
-        )
+        CACHE / (panel + "-inventory.json" if panel != "rio" else "inventory.json")
     ).write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
     print(stats, report["kinds"], digest(body))
     if not pin.exists() or json.loads(pin.read_text()) != report:
         raise SystemExit("Review municipal snapshot before splitting")
-    if extra or lowrise or refresh or bairro or offset or bridge or lane:
+    if panel != "rio":
         (CACHE / (panel + ".jsonl")).write_bytes(body)
         return
     review = {
@@ -321,12 +267,10 @@ def main(
 
 
 if __name__ == "__main__":
-    main(
-        "--extra" in sys.argv,
-        "--lowrise" in sys.argv,
-        "--refresh" in sys.argv,
-        "--bairro" in sys.argv,
-        "--offset" in sys.argv,
-        "--bridge" in sys.argv,
-        "--lane" in sys.argv,
-    )
+    parser = argparse.ArgumentParser()
+    options = parser.add_mutually_exclusive_group()
+    for name in PANELS[1:]:
+        options.add_argument(
+            "--" + name, action="store_const", dest="panel", const=name
+        )
+    main(parser.parse_args().panel or "rio")

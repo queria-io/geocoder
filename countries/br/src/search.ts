@@ -1,7 +1,15 @@
 import { distanceM } from "../../../worker/src/nearby";
 import { parseRoad, interpolate } from "./road";
 import { createClient } from "static-db-builder/client";
-import { cluster, unnumbered, parsePoint, points, recover, resolveLocality } from "./points";
+import {
+  cluster,
+  unnumbered,
+  parsePoint,
+  pointRows,
+  rankDistrict,
+  recover,
+  resolveLocality,
+} from "./points";
 import { search, type Database } from "./sdb.generated";
 export type Bucket = {
   get(
@@ -127,8 +135,8 @@ export async function forward(
   if (point && usePoints) {
     const state = db(point.uf);
     const useDistrict = !!locality && !postalCode;
-    const lookup = state.then((index) => points(index, point, postalCode, codes || useDistrict));
-    const [direct, local] = locality
+    const lookup = state.then((index) => pointRows(index, point, postalCode, codes || useDistrict));
+    const [{ direct, rows }, local] = locality
       ? await Promise.all([
           lookup,
           db("districts").then((index) =>
@@ -157,23 +165,7 @@ export async function forward(
       );
     }
     if (useDistrict && direct.length) {
-      if (direct.length > 1 && direct.every((p) => !("street_variant" in p))) {
-        const key = [point.uf, point.city, point.street].join("|");
-        const entries = await (await db("clusters")).entries.lookup.many([key]);
-        const rows: [string, string, number, number, number, number, number][] = entries.flatMap(
-          ({ v }) => JSON.parse(v),
-        );
-        // Keep unsupported candidates in their previous order. A municipal
-        // district can differ from the locality recorded by the census.
-        const proof = new Map(rows.filter((r) => r[0] === locality).map((r) => [r[1], r[6]]));
-        const line = (p: (typeof direct)[number]) => proof.get(p.codes?.postal_code ?? "");
-        direct.sort((a, b) => Number(!!line(b)) - Number(!!line(a)));
-        for (const p of direct)
-          if (line(p))
-            Object.assign(p, {
-              locality_evidence: "municipio_logradouro_cep_localidade.parquet:" + line(p),
-            });
-      }
+      await rankDistrict(point, locality, direct, rows, () => db("clusters"));
       if (!codes) for (const p of direct) delete p.codes;
     }
     if (matches.length || !hasRoads) return numbered(address, matches, limit);

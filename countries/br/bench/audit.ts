@@ -18,10 +18,12 @@ if (
     "offset",
     "bridge",
     "lane",
+    "cross",
   ].includes(panel)
 )
   throw Error("Unknown split");
 const extra =
+  panel === "cross" ||
   panel === "lane" ||
   panel === "bridge" ||
   panel === "offset" ||
@@ -45,6 +47,7 @@ const layout = process.env.RIO_LAYOUT ?? "plain";
 if (
   !["plain", "district", "unit", "sn"].includes(layout) ||
   (!panel.startsWith("bairro") &&
+    panel !== "cross" &&
     panel !== "lane" &&
     panel !== "bridge" &&
     panel !== "offset" &&

@@ -84,77 +84,31 @@ def window(i):
     return 1 + int((slot + 0.5) * N / (5 * BLOCKS)) - SIZE // 2
 
 
-def buildings(
-    extra=False,
-    *,
-    lowrise=False,
-    refresh=False,
-    bairro=False,
-    offset=False,
-    bridge=False,
-    lane=False,
-):
-    # A fixed systematic sample of 200 windows. Preserve the original 40
-    # center-window receipts when adding four more windows per stratum.
-    if sum((extra, lowrise, refresh, bairro, offset, bridge, lane)) > 1:
-        raise ValueError("Choose one panel")
-    for i in range(
-        49
-        if bairro
-        else 50
-        if (extra or lowrise or refresh or offset or bridge or lane)
-        else 5 * BLOCKS
+# Keep the historical order of receipts and reject overlapping samples
+# before making any request. The fractions are measured along the FID span.
+OFFSETS = {"offset": 1, "bridge": 3, "lane": 5, "cross": 7}
+PANELS = ("rio", "extra", "lowrise", "refresh", "bairro", *OFFSETS)
+
+
+def windows(panel):
+    if panel == "rio":
+        return [window(i) for i in range(5 * BLOCKS)]
+    if panel in OFFSETS:
+        return [1 + (16 * i + OFFSETS[panel]) * N // 800 - SIZE // 2 for i in range(50)]
+    first = {"extra": 2, "lowrise": 1, "refresh": 3, "bairro": 4}[panel]
+    return [1 + j * N // 200 - SIZE // 2 for j in range(first, 200, 4)]
+
+
+def buildings(panel="rio"):
+    prior = PANELS[: PANELS.index(panel) + 1]
+    starts = sorted(start for name in prior for start in windows(name))
+    if (
+        starts[0] < 1
+        or starts[-1] + SIZE - 1 > N
+        or any(b - a < SIZE for a, b in zip(starts, starts[1:]))
     ):
-        # Sample previously unused gaps between original windows.
-        start = 1 + (4 * i + 2) * N // 200 - SIZE // 2 if extra else window(i)
-        if offset or bridge or lane:
-            start = (
-                1
-                + (16 * i + (5 if lane else 3 if bridge else 1)) * N // 800
-                - SIZE // 2
-            )
-            if lane and any(
-                abs(start - (1 + (16 * j + 3) * N // 800 - SIZE // 2)) < SIZE
-                for j in range(50)
-            ):
-                raise ValueError("Overlap with bridge panel")
-            if (bridge or lane) and any(
-                abs(start - (1 + (16 * j + 1) * N // 800 - SIZE // 2)) < SIZE
-                for j in range(50)
-            ):
-                raise ValueError("Overlap with offset panel")
-            if any(
-                abs(start - (1 + j * N // 200 - SIZE // 2)) < SIZE
-                for j in range(1, 200)
-            ):
-                raise ValueError("Overlap with earlier panels")
-        if bairro:
-            start = 1 + 4 * (i + 1) * N // 200 - SIZE // 2
-            if any(
-                abs(1 + (4 * j + k) * N // 200 - SIZE // 2 - start) < SIZE
-                for j in range(50)
-                for k in (1, 2, 3)
-            ):
-                raise ValueError("Overlap with earlier panels")
-        if refresh:
-            start = 1 + (4 * i + 3) * N // 200 - SIZE // 2
-            if any(
-                abs(1 + (4 * j + k) * N // 200 - SIZE // 2 - start) < SIZE
-                for j in range(50)
-                for k in (1, 2)
-            ):
-                raise ValueError("Overlap with earlier panels")
-        if lowrise:
-            start = 1 + (4 * i + 1) * N // 200 - SIZE // 2
-            if any(
-                abs(1 + (4 * j + 2) * N // 200 - SIZE // 2 - start) < SIZE
-                for j in range(50)
-            ):
-                raise ValueError("Overlap with second panel")
-        if (extra or lowrise or refresh or bairro or offset or bridge or lane) and any(
-            abs(window(j) - start) < SIZE for j in range(200)
-        ):
-            raise ValueError("Overlapping FID window")
+        raise ValueError("Invalid FID intervals")
+    for i, start in enumerate(windows(panel)):
         params = {
             "where": f"FID BETWEEN {start} AND {start + SIZE - 1}",
             "outFields": "FID,cod_unico,cod_projec,COD_LOTE,CLNP,Tipo",
@@ -163,22 +117,8 @@ def buildings(
             "resultRecordCount": SIZE,
             "f": "json",
         }
-        prefix = (
-            "zone"
-            if bairro
-            else "refresh"
-            if refresh
-            else "extra"
-            if extra
-            else "footprints"
-        )
-        if offset:
-            prefix = "offset"
-        if bridge:
-            prefix = "bridge"
-        if lane:
-            prefix = "lane"
-        if lowrise:
+        prefix = {"rio": "footprints", "bairro": "zone"}.get(panel, panel)
+        if panel == "lowrise":
             params["outFields"] += ",ALTURA"
             prefix = "lowrise"
         p = fetch(f"{prefix}-{i:03d}", B + "/query?" + urlencode(params))

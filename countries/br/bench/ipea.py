@@ -29,6 +29,7 @@ bairro = not sp and os.getenv("RIO_SPLIT") in (
     "offset",
     "bridge",
     "lane",
+    "cross",
 )
 if sp or bairro:
     digests.update(
@@ -69,7 +70,16 @@ split = os.getenv("SP_SPLIT" if sp else "RIO_SPLIT", "dev")
 if split not in ("dev", "check", "extra") and not (
     not sp
     and split
-    in ("lowrise", "refresh", "bairro-dev", "bairro", "offset", "bridge", "lane")
+    in (
+        "lowrise",
+        "refresh",
+        "bairro-dev",
+        "bairro",
+        "offset",
+        "bridge",
+        "lane",
+        "cross",
+    )
 ):
     raise ValueError("Unknown split")
 rows = []

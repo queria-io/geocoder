@@ -57,7 +57,7 @@ function result(q: Query, row: Row, codes: boolean) {
       : {}),
   };
 }
-export async function points(db: Database, q: Query, cep: string | undefined, codes: boolean) {
+export async function pointRows(db: Database, q: Query, cep: string | undefined, codes: boolean) {
   const keys = [pointKey(q)];
   // Include the next band at a boundary so close neighbours stay eligible.
   const edge = q.number % 500;
@@ -80,14 +80,66 @@ export async function points(db: Database, q: Query, cep: string | undefined, co
           (item) => ({ ...item, street_variant: true }),
         );
       });
-      return matches.sort(
-        (a, b) =>
-          Number(b.coordinates_level === "address_point") -
-          Number(a.coordinates_level === "address_point"),
-      );
+      return {
+        rows,
+        direct: matches.sort(
+          (a, b) =>
+            Number(b.coordinates_level === "address_point") -
+            Number(a.coordinates_level === "address_point"),
+        ),
+      };
     }
   }
-  return rank(q, rows, codes);
+  return { rows, direct: rank(q, rows, codes) };
+}
+
+type Ranked = Array<ReturnType<typeof rank>[number]>;
+export async function rankDistrict(
+  q: Query,
+  locality: string,
+  direct: Ranked,
+  rows: Row[],
+  groups: () => Promise<Database>,
+) {
+  if (!direct.length || !rows.length) return;
+  // Keep estimates from other CEPs only when an exact number would
+  // otherwise suppress them. Reuse the rows already read for this band.
+  const first = direct[0];
+  const remaining =
+    first.coordinates_level === "address_point"
+      ? rows.filter((r) => r[0] !== q.number && r[1] !== Number(first.codes?.postal_code))
+      : [];
+  const estimates =
+    remaining.length >= 2
+      ? estimate(q, remaining, true).filter(
+          (p) =>
+            p.coordinates_level === "interpolation" &&
+            distanceM(p.latitude, p.longitude, first.latitude, first.longitude) > 1000,
+        )
+      : [];
+  if (direct.length === 1 && !estimates.length) return;
+  const key = [q.uf, q.city, q.street].join("|");
+  const entries = await (await groups()).entries.lookup.many([key]);
+  const streets: ClusterRow[] = entries.flatMap(({ v }) => JSON.parse(v));
+  const local = streets.filter((r) => r[0] === locality);
+  const proof = new Map(local.map((r) => [r[1], r[6]]));
+  const line = (p: Ranked[number]) => proof.get(p.codes?.postal_code ?? "");
+  direct.sort((a, b) => Number(!!line(b)) - Number(!!line(a)));
+  // Never displace a supported number. For a distant alternative, the
+  // district and CEP must identify each other on this street.
+  if (
+    !line(direct[0]) &&
+    local.length === 1 &&
+    streets.filter((r) => r[1] === local[0][1]).length === 1
+  ) {
+    const alternate = estimates.find(line);
+    if (alternate) direct.unshift(alternate);
+  }
+  for (const p of direct)
+    if (line(p))
+      Object.assign(p, {
+        locality_evidence: "municipio_logradouro_cep_localidade.parquet:" + line(p),
+      });
 }
 const replacements: Record<string, string> = {
   JUNIOR: "JR",

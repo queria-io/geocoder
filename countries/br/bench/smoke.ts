@@ -53,7 +53,7 @@ assert.equal(
 );
 assert.equal((await call("reverse?latitude=91&longitude=0")).status, 400);
 
-import { parsePoint, points } from "../src/points";
+import { parsePoint, pointRows } from "../src/points";
 import type { Database } from "../src/sdb.generated";
 const q = parsePoint("R 25 DE MARCO 500 APTO 123 EXEMPLO SP")!;
 assert.equal(q.street, "RUA 25 DE MARCO");
@@ -409,4 +409,53 @@ for (const [input, localities, postal, expected] of [
     const fixed = await forward(db, "Rua Fantasia, 502, Centro, Exemplo - SP 01000-000", codes, 1);
     assert.equal(fixed.results[0].source_record, "municipio_logradouro_numero_cep.parquet:1");
   }
+}
+
+async function points(...args: Parameters<typeof pointRows>) {
+  return (await pointRows(...args)).direct;
+}
+
+// A district-specific interval can outrank a distant, unsupported number.
+// Preserve both candidates, independent of output projection.
+{
+  const { forward } = await import("../src/search");
+  const make =
+    (conflict = false, near = false) =>
+    async (prefix?: string) => {
+      const rows =
+        prefix === "SP"
+          ? [
+              [502, 1000000, near ? -23000000 : -23100000, -46000000, 1, 0, 1, 1],
+              [500, 1000001, -23000000, -46000000, 1, 0, 2, 1],
+              [504, 1000001, -23001000, -46000000, 1, 0, 3, 1],
+            ]
+          : prefix === "clusters"
+            ? [
+                ["CENTRO", "01000001", 0, 0, 3, 0, 4, 1],
+                ...(conflict ? [["SUL", "01000001", 0, 0, 3, 0, 5, 1]] : []),
+              ]
+            : [];
+      return {
+        entries: { lookup: { many: async () => [{ v: JSON.stringify(rows) }] } },
+      } as unknown as Database;
+    };
+  const input = "Rua Fantasia, 502, Centro, Exemplo - SP";
+  for (const codes of [true, false]) {
+    const r = await forward(make(), input, codes, 5);
+    assert.deepEqual(
+      r.results.map((p) => p.coordinates_level),
+      ["interpolation", "address_point"],
+    );
+    assert.equal(r.ambiguous, true);
+    assert.ok(r.results.every((p) => "codes" in p === codes));
+    const first = r.results[0];
+    assert.ok("second_source_record" in first && first.second_source_record.endsWith(":3"));
+    assert.ok("locality_evidence" in first && String(first.locality_evidence).endsWith(":4"));
+  }
+  for (const db of [make(true), make(false, true)]) {
+    const r = await forward(db, input, true, 1);
+    assert.equal(r.results[0].coordinates_level, "address_point");
+  }
+  const fixed = await forward(make(), input + " 01000-000", true, 1);
+  assert.equal(fixed.results[0].coordinates_level, "address_point");
 }
