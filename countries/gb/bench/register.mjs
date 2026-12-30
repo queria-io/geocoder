@@ -15,7 +15,7 @@ for await (const line of createInterface({
   if (names) r.title = r.title.split(",")[0];
   rows.set(r.ref, r);
 }
-assert.equal(rows.size, names ? 3863 : 37920);
+assert.equal(rows.size, names ? 3863 : 38082);
 const dir = mkdtempSync(".cache/test-");
 try {
   const path = join(dir, "queries.jsonl");

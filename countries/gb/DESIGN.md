@@ -28,4 +28,10 @@ Revision 92f699a extends the same two tables to 85,593 numbered records. The 25,
 
 The property export keeps one row per accepted UPRN without lookup aliases. The SDB projection adds 3,863 secondary keys for multi-word building names that are unique with the street town among all 38,259 input records. Exclude properties with a primary number or secondary label from that shorter lookup. Keep unit labels and building names separated by commas for the full lookup. A number is never interpolated. Treat a property point shared by several units as a property-level location.
 
-Keys beginning with Q encode the complete compound label. Keys beginning with N include both the building name and town. Neither route can omit the town. The original numbered route can use the postcode proximity check. Each source label remains inspectable on the result. The final five-file index occupies 92,627,091 bytes.
+Keys beginning with Q encode the complete compound label. Keys beginning with N include both the building name and town. Neither route can omit the town. The original numbered route can use the postcode proximity check. Each source label remains inspectable on the result. The initial five-file index occupied 92,627,091 bytes.
+
+## Recorded ranges and two localities
+
+Retain ascending, unsuffixed primary ranges as literal Q labels, including any unit. Reject secondary ranges. The 162 additional records include 50 with a secondary label. The five files total 92,636,195 bytes. The projection has 98,330 source records and 3,863 aliases.
+
+A failed full-label lookup can incur one further exact read for a number and street followed by two distinct place names without a postcode. Both places compete against the same key. Require exactly one matching row across both places and require that row to come from the local register. The unmatched place is unverified. A unique result in a partial index does not imply a unique national match.

@@ -55,6 +55,8 @@ export function house(address, parsed) {
 export function compound(address, parsed) {
   const parts = clean(parsed ? parsed.before : address).replace(/[, ]+$/, "").split(/\s*,\s*/);
   const place = parts.pop();
+  if (parts.length === 1 && /^\d+-\d+ [\p{L} -]+$/u.test(parts[0]) &&
+      /^[\p{L} -]+$/u.test(place)) return { k: "Q:" + parts[0], place };
   if (parts.length === 1 && /^[A-Z][A-Z -]* [A-Z][A-Z -]*$/.test(parts[0]) &&
       /^[A-Z][A-Z -]*$/.test(place) && !/^(FLAT|UNIT|APT|APARTMENT|ROOM|PO BOX)\b/.test(parts[0]))
     return { k: "N:" + parts[0] + "|" + place, place };
@@ -63,4 +65,16 @@ export function compound(address, parsed) {
   if (parts.some((s) => !/^[\p{L}\d &/-]+$/u.test(s) || !/[\p{L}\d]/u.test(s)))
     return null;
   return { k: "Q:" + parts.join(", "), place };
+}
+
+// A second locality is not evidence in its own right. Require the number,
+// street and one of the two localities to select a single council point.
+export function twoPlaces(address) {
+  const parts = clean(address).split(/\s*,\s*/);
+  if (parts.length !== 3 || parts[1] === parts[2]) return null;
+  const places = parts.slice(1);
+  if (places.some((p) => !/^\p{L}[\p{L} -]*$/u.test(p) ||
+    /\b(FLAT|UNIT|APT|APARTMENT|ROOM|PO BOX|FLOOR|SUITE|BLOCK)\b/.test(p))) return null;
+  const input = house(parts[0] + ", " + parts[1], null);
+  return input && { k: input.k, places };
 }

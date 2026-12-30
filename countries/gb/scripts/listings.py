@@ -160,14 +160,18 @@ def properties(transform):
                    and names[name_pair(r)]==1],out)
     for r in rows:
         if not r["UPRN"] or ids[r["UPRN"]]!=1: continue
-        if r["PAO_TO"] or r["PAO_TO_SUFF"] or r["SAO_TO"] or r["SAO_TO_SUFF"]: continue
+        if r["PAO_TO_SUFF"] or r["SAO_TO"] or r["SAO_TO_SUFF"]: continue
         number=r["PAO_FROM"]
         unit=(r["SAON"] or "").strip()
         name=(r["PAO_NAME"] or "").strip()
         town=(r["STREET_TOWN"] or "").strip()
         street=(r["STREET_NAME"] or "").strip()
         if not street or not town or (r["SAO_FROM"] and not unit): continue
-        if number:
+        if r["PAO_TO"]:
+            # One property label, never a set of inferred single numbers.
+            if not number or r["PAO_FROM_SUFF"] or number >= r["PAO_TO"]: continue
+            primary=f"{number}-{r['PAO_TO']} "+street
+        elif number:
             primary=str(number)+(r["PAO_FROM_SUFF"] or "").strip()+" "+street
         elif name and not r["PAO_FROM_SUFF"]:
             primary=name+", "+street

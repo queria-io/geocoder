@@ -1,6 +1,6 @@
 # Experimental UK forward geocoder
 
-The Worker searches 37,920 residential and non-residential property points in the former Copeland district of England and 60,248 numbered listed features across the four UK countries. These are source records. Some properties may appear in both registers. Coverage is selective. For other premises in England, Scotland and Wales it can return a postcode representative point. Northern Ireland has no postcode fallback. See [evidence](RESEARCH.md), [design](DESIGN.md) and [evaluation](BENCHMARK.md).
+The Worker searches 38,082 residential and non-residential property points in the former Copeland district of England and 60,248 numbered listed features across the four UK countries. These are source records. Some properties may appear in both registers. Coverage is selective. For other premises in England, Scotland and Wales it can return a postcode representative point. Northern Ireland has no postcode fallback. See [evidence](RESEARCH.md), [design](DESIGN.md) and [evaluation](BENCHMARK.md).
 
 Use Node 24, Python 3.12 and GDAL with ogr2ogr on Linux. Install the shared Worker dependencies with its frozen pnpm lockfile. From this directory run
 
@@ -51,3 +51,9 @@ For named properties or units, use the complete comma-separated council label fo
 Bundle with `node_modules/.bin/esbuild src/index.ts --bundle --format=esm --platform=browser --outfile=.cache/worker.mjs`. Run `node bench/r2.mjs` after generating the panel. For private address performance runs supply GB_DEV_PANEL as a path to a development JSONL file with at least 3,000 addresses. The performance harness checks request order and response shape for these inputs. Grade coordinates separately.
 
 Rebuild from the same archives and compare every manifest, SST and index digest. Stage under an isolated versioned prefix, verify ranged reads and bind the matching Worker bundle and metadata together. Preserve the previous complete set for rollback. Do not use a remote bucket in the local tests. Before any public release, resolve the source vintage, access terms, production authentication, real storage performance and address coverage gaps described above.
+
+## Register input with additional components
+
+A recorded primary range such as `12-14 Sample Street, Sampleton` is a single premise. Enter the complete range with the hyphen, street and town. Individual numbers within the range cannot resolve to the range.
+
+For a single number and street with two comma-separated locality names and no postcode, the Worker first checks the full register label. If that fails, one of the localities can select a unique council point. The response flags this with `number_street_one_of_two_localities`. Check the unmatched locality before accepting this candidate. Omit these candidates where all components must be verified.

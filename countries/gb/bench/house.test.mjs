@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { house, designation, compound } from "../src/house.mjs";
+import { house, designation, compound, twoPlaces } from "../src/house.mjs";
 import { parseUnit } from "../src/postal.mjs";
 
 test("preserve number suffix, saint and directions", () => {
@@ -43,4 +43,22 @@ test("require the full register label and town for named premises and units", ()
   assert.equal(compound("Orchard, Sampleton", null), null);
   assert.equal(compound(text + ", BT1 1AA", null), null);
   assert.equal(compound("Flat 2,, Example Road, Sampleton", null), null);
+});
+
+test("range labels do not expand to single numbers", () => {
+  const label = "12-14 Sample Street, Sampleton";
+  assert.equal(house(label, null), null);
+  assert.equal(compound(label, null).k, "Q:12-14 SAMPLE STREET");
+  assert.equal(compound("12-14 Sample Street", null), null);
+  assert.equal(compound("12 Sample Street, Sampleton", null), null);
+});
+
+test("accept two locality components only for a single numbered street", () => {
+  assert.deepEqual(twoPlaces("12b Sample St, East End, Sampleton"), {
+    k: "12B SAMPLE STREET", places: ["EAST END", "SAMPLETON"],
+  });
+  for (const input of ["Flat 2, 12 Sample St, Sampleton", "12 Sample St, Unit A, Town",
+    "12 Sample St, Town, Town", "12 Sample St, Town, XX1 1AA",
+    "12 Sample St, Town, West, District", "12-14 Sample St, District, Town"])
+    assert.equal(twoPlaces(input), null);
 });

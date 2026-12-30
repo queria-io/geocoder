@@ -6,7 +6,7 @@ import { createClient } from "static-db-builder/client";
 import { search } from "./sdb.generated";
 import snapshot from "./snapshot.generated";
 import { building } from "./designations";
-import { house, compound } from "./house.mjs";
+import { house, compound, twoPlaces } from "./house.mjs";
 import { parseUnit, agrees } from "./postal.mjs";
 
 type Env = ApiBindings & { INDEX: R2Bucket };
@@ -121,6 +121,25 @@ function forward(env: Env, codes: boolean) {
           address,
           results: nearby.slice(0, 5).map((p) => building(p, codes, postal, nearby.length > 1)),
         };
+      }
+    }
+    if (!parsed && query?.k.startsWith("Q:")) {
+      const alternate = twoPlaces(address);
+      if (alternate) {
+        const candidates = (await store.buildings(alternate.k)).filter(
+          (p) => p.locality && alternate.places.includes(p.locality),
+        );
+        if (candidates.length === 1 && candidates[0].reference.startsWith("LLPG/")) {
+          const match = building(candidates[0], codes, undefined, false);
+          return {
+            address,
+            results: [{
+              ...match,
+              evidence: "number_street_one_of_two_localities",
+              ambiguity: "Only one locality verified against the 2023 council register.",
+            }],
+          };
+        }
       }
     }
     return { address, results: postal ? [postal] : [] };

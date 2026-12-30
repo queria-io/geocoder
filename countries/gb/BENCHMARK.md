@@ -126,3 +126,15 @@ A practical linking test used the [conditional planning applications](https://ww
 |7f34dd8|583|24|1,662|25.69%|96.05%|
 
 Both datasets are maintained by the same council and may share records. The planning table was used during development of the shorter name route. It was never imported into the index. Sixty-six input labels have multiple target identifiers. A different ID is a mismatch against that record, even if another record shares the label. The extra coverage comes with more mismatches. Use the evidence field to exclude short-name matches where appropriate. These figures measure local record linkage only.
+
+## Register label changes, December 30, 2026
+
+On the same 2,269 development pairs, the previous Worker reproduced the previous counts on both snapshots. Disabling only the second locality lookup in the new bundle separates the effects.
+
+|Lookup|Correct|Different ID|No ID|Correct / all|Correct / IDs returned|
+|---|---:|---:|---:|---:|---:|
+|Previous|583|24|1,662|25.69%|96.05%|
+|Recorded ranges|589|25|1,655|25.96%|95.93%|
+|Ranges and second locality|690|26|1,553|30.41%|96.37%|
+
+These are identifier matches on same-council planning records. They do not measure independent residential or positional accuracy. The 5,643 confirmation queries across Bradford, Nottingham and Bristol gave byte-identical predictions to the prior runs both with and without postcodes. All 38,082 primary register labels and 3,863 short names returned the indexed identifier and coordinates. That check tests retrieval only.
