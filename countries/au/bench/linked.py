@@ -16,6 +16,9 @@ def audit(samples, results, links):
             totals["unanswered"] += 1
             continue
         evidence = row["results"][0]["evidence"]
+        if row["results"][0].get("method") == "interpolation":
+            totals["interpolation"] += 1
+            continue
         pid = evidence["address_detail_pid"]
         if row["results"][0].get("match_level") == "parent_site":
             totals["parent_site"] += 1
@@ -32,7 +35,7 @@ if __name__ == "__main__":
     panel, log, folder = map(Path, sys.argv[1:])
     predictions = [json.loads(line) for line in log.read_text().splitlines()]
     ids = [r["results"][0]["evidence"]["address_detail_pid"]
-           for r in predictions if r["results"] and r["results"][0]["evidence"]["alias"]]
+           for r in predictions if r["results"] and r["results"][0]["evidence"].get("alias")]
     records = duckdb.execute("""
         select alias_pid, principal_pid from read_parquet(?)
         where alias_pid in (select unnest(?::varchar[]))

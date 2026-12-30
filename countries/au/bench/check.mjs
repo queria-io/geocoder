@@ -105,3 +105,49 @@ for (const flag of [undefined,false,1,"true",true]) {
   assert.equal(unpack(data,"snapshot",false,"digest").parentDigest,flag===true ? "digest" : undefined);
   assert.equal(unpack(data,"snapshot",true,"digest").parentDigest,undefined);
 }
+
+// A street estimate needs two distinct, close, direct, bracketing sites.
+const house=(n,metres,changes={})=>({...base,id:"p"+n,latitude:-30+metres/111195,
+  address:n+" EXAMPLE STREET TEST NT 0800",...changes});
+const sides=[house(8,-20),house(12,20)];
+const estimate=(rows,q=input,suggest=false)=>forward(
+  async ks=>rows.filter(r=>keys(r).some(k=>ks.includes(k))),q,1,true,suggest,async()=>[]);
+const approx=await estimate(sides);
+assert.equal(approx.ambiguous,true);
+const position=approx.results[0];
+assert.equal(position.match_level,"street_estimate");
+assert.equal(position.method,"interpolation");
+assert.equal(position.coordinates_level,"interpolated");
+assert.equal(position.evidence.number_verified,false);
+assert.equal(position.evidence.address_detail_pid,undefined);
+assert.deepEqual(position.evidence.anchor_pids,["p8","p12"]);
+assert.equal(position.codes.state,"NT");
+assert.ok(Math.abs(position.latitude+30)<1e-8);
+const panel=score([{truth,results:[position]}]);
+assert.equal(panel.interpolation.all,1);
+assert.equal(panel.numbered.all,0);
+const unknown=await estimate(sides,unitQuery);
+assert.equal(unknown.unmatched_unit,"99");
+assert.equal(unknown.results[0].evidence.unit_verified,false);
+for(const rows of [
+  [sides[0]],[sides[0],house(9,-10)],[sides[0],house(12,60)],
+  [...sides,sides[0]],[sides[0],house(12,20,{type:"GG"})],
+  [sides[0],house(12,20,{region:"WA"})],[sides[0],house(12,20,{postcode:"0900"})],
+  [sides[0],house(12,20,{principal:false})],[sides[0],house(12,20,{id:"p8"})]
+]) assert.equal((await estimate(rows)).results.length,0);
+for(const q of [input.replace("0800",""),input.replace("NT",""),"Shop 8 "+input,
+  input.replace("10","10A"),input.replace("10","10-20"),"Example Hall "+input])
+  assert.equal((await estimate(sides,q)).results.length,0);
+assert.equal((await estimate(sides,input,true)).results.length,0);
+assert.equal((await estimate([...sides,base])).results[0].match_level,"number");
+assert.equal((await estimate([...sides,base],unitQuery)).results[0].match_level,"parent_site");
+assert.equal((await estimate([...sides,{...base,parentDigest:null}],unitQuery)).results.length,0);
+const parity=await estimate([...sides,house(9,12),house(11,25)]);
+assert.deepEqual(parity.results[0].evidence.anchor_numbers,[8,12]);
+const wide=await estimate([house(6,-21),house(14,21)]);
+assert.deepEqual(wide.results[0].evidence.anchor_numbers,[6,14]);
+assert.equal((await estimate([house(5,-20),house(15,20)])).results.length,0);
+const asymmetric=await estimate([house(9,-10),house(13,30)]);
+assert.ok(Math.abs(asymmetric.results[0].latitude+30)<1e-8);
+assert.equal((await estimate([house(9,-10),house(13,30,{address:"13 OTHER STREET TEST NT 0800"})])).results.length,0);
+assert.equal((await estimate([house(9,-10),house(13,30,{type:"LOC"})])).results.length,0);

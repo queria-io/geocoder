@@ -43,6 +43,50 @@ function safeLabel(label) {
   return true;
 }
 
+// Only estimate between nearby, uniquely identified primary property points.
+// This is a street position, never evidence that a premise or unit exists.
+async function bracket(read,p,codes) {
+  const site=p.unit ? p.key.slice(p.unit.length+1) : p.key;
+  const number=site.match(/^([1-9]\d{0,5}) (.+)$/);
+  if (!number) return;
+  const n=Number(number[1]);
+  const offsets=[-4,-3,-2,-1,1,2,3,4].filter(i=>n+i>0);
+  const terms=new Map(offsets.map(i=>[(n+i)+" "+number[2],i]));
+  const keys=[...new Set([...terms.keys()].map(t=>"P:"+t.slice(0,12)))];
+  const points=new Map();
+  for (const row of await read(keys)) {
+    if (!row.principal || row.region!==p.state || row.postcode!==p.postcode) continue;
+    const offset=terms.get(parse(row.address)?.key);
+    if (offset===undefined) continue;
+    const direct=["property","property_access","building","building_access"].includes(levels.get(row.type));
+    points.set(offset,!points.has(offset) && direct ? row : null);
+  }
+  // Prefer the same side of the road when numbering follows odd/even parity.
+  // Exhaust nearby pairs before widening. Rank by parity, then number gap.
+  const lower=[-2,-1,-4,-3],upper=[2,1,4,3];
+  const pairs=lower.flatMap(lo=>upper.map(hi=>[lo,hi]));
+  const rank=([lo,hi])=>Number(lo< -2 || hi>2)*100+
+    (Math.abs(lo%2)+hi%2)*10+hi-lo;
+  pairs.sort((a,b)=>rank(a)-rank(b));
+  for (const [lo,hi] of pairs) {
+    const a=points.get(lo),b=points.get(hi);
+    if (!a || !b || a.id===b.id) continue;
+    const span=distance(a.latitude,a.longitude,b);
+    if (!(span>0 && span<=60)) continue;
+    const fraction=-lo/(hi-lo);
+    return {
+      address:site+" "+p.state+" "+p.postcode,
+      latitude:a.latitude+(b.latitude-a.latitude)*fraction,
+      longitude:a.longitude+(b.longitude-a.longitude)*fraction,
+      match_level:"street_estimate",coordinates_level:"interpolated",method:"interpolation",
+      evidence:{anchor_pids:[a.id,b.id],anchor_numbers:[n+lo,n+hi],
+        manifest_sha256:a.sha,span_m:Math.round(span*10)/10,number_verified:false,
+        ...(p.unit ? {unit_verified:false} : {})},
+      ...(codes ? {codes:{state:p.state,postcode:p.postcode}} : {})
+    };
+  }
+}
+
 /** @param {null | ((keys:string[])=>Promise<any[]>)} [aliases] */
 export async function forward(read, address, limit=5, codes=false, suggest=false, aliases=null) {
   let p = parse(address);
@@ -89,12 +133,14 @@ export async function forward(read, address, limit=5, codes=false, suggest=false
   }
   // An unmatched residential unit may identify a site, never a confirmed unit.
   // Require a unique literal primary number and a recorded primary-secondary link.
+  let existingSite=false;
   if (!hits.length && !suggest && aliases && p.state && p.postcode && p.unit &&
       (!p.kind || ["UNIT","FLAT","APARTMENT"].includes(p.kind))) {
     const site=p.key.slice(p.unit.length+1);
     const candidates=(await read(["P:"+site.slice(0,12)])).filter(row=>
       row.principal && row.region===p.state && row.postcode===p.postcode &&
       parse(row.address)?.key===site);
+    existingSite=candidates.length>0;
     if (candidates.length===1) {
       const row=candidates[0];
       const parent=result(row,codes,"parent_site");
@@ -130,6 +176,12 @@ export async function forward(read, address, limit=5, codes=false, suggest=false
         }
       }
     }
+  }
+  if (!hits.length && !suggest && aliases && !skipped && !existingSite && p.state && p.postcode &&
+      (!p.kind || ["UNIT","FLAT","APARTMENT"].includes(p.kind))) {
+    const estimate=await bracket(read,p,codes);
+    if (estimate) return {address,ambiguous:true,...(p.unit ? {unmatched_unit:p.unit} : {}),
+      results:[estimate]};
   }
   hits.sort((a,b) => Number(b.principal)-Number(a.principal) || a.id.localeCompare(b.id));
   return {address, ...(skipped && hits.length ? {unmatched_prefix:skipped} : {}), ambiguous:hits.length>1, results:hits.slice(0,limit).map(row =>
