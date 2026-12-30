@@ -18,6 +18,14 @@ class Body(io.BytesIO):
 
 
 class RestoreTest(unittest.TestCase):
+    def test_dbgt_optional(self):
+        default = dict(locked_inputs(False))
+        expanded = dict(locked_inputs(False, True))
+        self.assertEqual(expanded.keys() - default.keys(),
+                         {"dbgt015002.zip", "dbgt015146.zip", "dbgt108033.zip"})
+        for key in expanded.keys() - default.keys():
+            self.assertRegex(expanded[key], "^[0-9a-f]{64}$")
+
     def setUp(self):
         temp = TemporaryDirectory()
         self.addCleanup(temp.cleanup)

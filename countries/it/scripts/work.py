@@ -15,7 +15,14 @@ BUCKET = "geocoder-work"
 RESERVE = 5 * 1024**3
 
 
-def locked_inputs(include_reference):
+def locked_inputs(include_reference, include_dbgt=False):
+    if include_dbgt:
+        from dbgt import CODES
+        pins = json.loads(Path("dbgt.json").read_text())
+        if set(pins) != set(CODES):
+            raise ValueError("Incomplete DBGT lock")
+        for code in CODES:
+            yield f"dbgt{code}.zip", pins[code]["sha256"]
     locks = [(sources, "sources.json")]
     if include_reference:
         locks.extend([(truth, "reference.json"), (extension, "extension.json")])
@@ -58,6 +65,7 @@ def main():
     mode.add_argument("--save", action="store_true")
     mode.add_argument("--restore", action="store_true")
     parser.add_argument("--with-reference", action="store_true")
+    parser.add_argument("--with-dbgt", action="store_true")
     args = parser.parse_args()
     names = ("R2_ENDPOINT", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY")
     if not all(os.getenv(name) for name in names):
@@ -78,7 +86,7 @@ def main():
         raise ValueError("Delete failed")
     if not (args.restore or args.save):
         return
-    inputs = dict(locked_inputs(args.with_reference))
+    inputs = dict(locked_inputs(args.with_reference, args.with_dbgt))
     if args.restore:
         for key, sha in inputs.items():
             try:
@@ -89,6 +97,13 @@ def main():
             print("Verified", key)
         return
     paths = [cache/k for k in inputs]
+    if args.with_dbgt:
+        for code, pin in json.loads(Path("dbgt.json").read_text()).items():
+            for table in pin["tables"]:
+                path = cache / f"{table}-{code}.parquet"
+                if not path.is_file():
+                    raise FileNotFoundError(path)
+                paths.append(path)
     paths += [cache/(k+".parquet") for k in ("cities","points","localita")]
     paths += sorted((cache/"index").rglob("*"))
     for path in paths:

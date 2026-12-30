@@ -63,3 +63,17 @@ scripts/build.sh
 ~~~
 
 Add --with-reference to both commands only when checkpointing the two locked evaluation inputs as well. This does not include geocoding outputs. Restore looks up the exact raw names and SHA-256 values from the selected locks, verifies existing local files and creates missing files only after checking the entire object. It requires 5 GiB free after each download and a local filesystem supporting hard links. Missing objects are reported so the regular build can fetch outstanding inputs where permitted. A changed upstream file will still fail lock validation. Rebuild Parquet and SDB locally. Run python bench/test_work.py for offline tests. The tests do not validate remote credentials or bucket policy.
+
+### Optional Lombardy topography
+
+Run `python scripts/dbgt.py` from this directory with the Python requirements
+and GDAL CLI installed. Supply individual six-digit codes from `dbgt.json`
+to resume. Each archive is checked against its SHA-256 pin. Review changed
+archives and layer lists before updating the lock. This produces separate
+GeoParquet files under `.cache`. The search index does not ingest them.
+Add `--with-dbgt` to the work checkpoint commands to save the archives
+and projections or restore the archives for rebuilding.
+
+Regione Lombardia, DBGT, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+Selected layers, 2D reprojection to longitude and latitude, grouped use codes
+and geometry validation. See [source details](RESEARCH.md#lombardy-topography).

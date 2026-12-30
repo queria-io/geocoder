@@ -43,3 +43,27 @@ The [Veneto open data portal](https://dati.veneto.it/opendata/Numerazione_civica
 [Ferrara ACI](https://dati.comune.fe.it/dataset/opendata-civici) publishes active municipal civic numbers through WFS. The CKAN license label is CC BY 4.0 but its hyperlink points to an ODC category. The [publisher's RDF](https://dati.comune.fe.it/dataset/opendata-civici.rdf) resolves the discrepancy with a direct CC BY 4.0 license URI on the ZIP distribution. The original layer georeferenced telecommunications service locations in 2000 and was updated through censuses and municipal registration. Exclude it from independent evaluation. WFS ZIP packaging and contents can change independently of the catalog date.
 
 [Regione Piemonte BDTRE Edificio](https://www.geoportale.piemonte.it/geonetwork/srv/api/records/r_piemon:753327be-7ef2-4aa6-bf49-19e9eb6e0af4/formatters/xml) publishes building use, type and status under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The evaluation uses spatial association with the access layer from the same publisher. Building attributes provide context, not a second independent position or an official address-to-building link.
+
+### Lombardy topography
+
+Regione Lombardia's [Database Geotopografico](https://www.geoportale.regione.lombardia.it/metadati?p_p_id=detailSheetMetadata_WAR_gptmetadataportlet&p_p_lifecycle=0&p_p_state=normal&p_p_mode=view&_detailSheetMetadata_WAR_gptmetadataportlet_identifier=r_lombar%3A0092b7ba-c697-433b-b5f2-9f9d9b8694e3)
+lists CC BY 4.0. See the [publisher terms](https://www.geoportale.regione.lombardia.it/note-legali)
+and [municipal downloads](https://www.geoportale.regione.lombardia.it/download-pacchetti?p_p_id=dwnpackageportlet_WAR_gptdownloadportlet&p_p_lifecycle=0&p_p_state=normal&p_p_mode=view&_dwnpackageportlet_WAR_gptdownloadportlet_metadataid=r_lombar%3A0092b7ba-c697-433b-b5f2-9f9d9b8694e3&_jsfBridgeRedirect=true).
+The DBGT 2.0 packages (distribution 514) contain mapping of varying ages and
+scales, including aerial photogrammetry. A package timestamp does not date
+the survey. Read the full dbgt.gpkg rather than the planning base. Preserve
+the source layer, municipal scope, OBJECTID, CLASSREF and archive digest.
+The coordinates are transformed from EPSG:7791 to WGS84, dropping Z and M.
+Retain invalid shapes with a flag for filtering.
+
+Milano, Monza and Abbiategrasso have building geometries. Only the latter
+two packages include ACC_PC_ACC_PC_POS. These positions lack a verified
+street and civic key. Assigning a nearby number would introduce unmeasured
+error in dense blocks. Keep these layers separate from both serving and
+evaluation. Counts of shape records need not equal census building counts.
+
+Group EDIFC by CLASSID and the package's COD_CONS or DATA_CONS field
+before joining CLASSREF. Keep distinct use codes at that same grain.
+If multiple distinct attribute combinations remain, report their count
+and leave type, status and scale null. Check geometry counts against the
+original layer. In particular CLASSID alone is non-unique in Milano.

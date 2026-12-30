@@ -1,0 +1,22 @@
+{
+  "015002": {
+    "sha256": "bf15415161c0555b5c6abfdb0a8cb28f2b4ad41cb75020444377e227c5dfda0d",
+    "tables": [
+      "acc_pc_acc_pc_pos",
+      "edifc_cr_edf_is"
+    ]
+  },
+  "015146": {
+    "sha256": "1475a802337160e635053a36ddaa06083ab99cbfa64faf4434acf3ce1f970c70",
+    "tables": [
+      "edifc_cr_edf_is"
+    ]
+  },
+  "108033": {
+    "sha256": "71a7fa1149f00c436ca5cb9d4ae0824d1a3f8f9937a0225ad9ca4e7d4a146171",
+    "tables": [
+      "acc_pc_acc_pc_pos",
+      "edifc_cr_edf_is"
+    ]
+  }
+}
