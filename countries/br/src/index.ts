@@ -5,6 +5,12 @@ import { apiApp, reject, rows, type ApiBindings } from "../../../worker/src/api/
 import { rejectUnknown } from "../../../worker/src/api/parameters";
 import { forward, open, type Bucket } from "./search";
 const source = {
+  address_points: {
+    dataset: "IBGE CNEFE 2022, standardized and aggregated by Ipea",
+    version: "v0.5.0",
+    attribution:
+      "Pereira RH M and Herszenhut D (2025), geocodebr. Copyright (c) 2026 Instituto de Pesquisa Econômica Aplicada (Ipea) and the padronizacao_cnefe authors. MIT https://github.com/ipea/padronizacao_cnefe/blob/b9f437998af74cf565177ef6456c077fdddf6643/LICENSE.md",
+  },
   roads: {
     dataset: "Eixos de Logradouros",
     version: "2021-12-21",
@@ -74,7 +80,7 @@ app.get("/v1/reverse", async (c) => {
     for (let x = -1; x <= 1; x++)
       keys.push("g:" + (Math.floor(lat * 2) + y) + ":" + (Math.floor(lng * 2) + x));
   const db = await open(c.env.INDEX);
-  const hits = (await db.entries.lookup.many(keys))
+  const hits = (await (await db()).entries.lookup.many(keys))
     .map(({ v }) => {
       const point = postal(v, codes);
       return {
@@ -100,7 +106,7 @@ app.get("/v1/autocomplete", async (c) => {
   const prefix = norm(address);
   if (prefix.length < 3) return reject("invalid_request", "Type at least three characters");
   const db = await open(c.env.INDEX);
-  const hits = (await db.entries.lookup.many(["p:" + prefix])).map(({ v }) => ({
+  const hits = (await (await db()).entries.lookup.many(["p:" + prefix])).map(({ v }) => ({
     ...postal(v, codes),
     match_level: "place_prefix",
   }));

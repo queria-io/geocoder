@@ -41,3 +41,24 @@ client for block reads. Reusing metadata reduced the average from 3 to
 Worker invocations. The 0.5 degree cell and its eight neighbors cover a 40 km
 search within Brazilian latitudes. Filter by distance before truncation.
 Prefix entries start at three characters. Neither operation searches roads.
+
+## National number lookup
+
+scripts/points.py verifies the pinned Ipea v0.5.0 file and audits every UF.
+The same Parquet feeds the public table and the search build. Keep UTF-8
+folding and number bands on the search side. One SDB per UF bounds directory
+size. A key joins municipality, street and floor(number / 500) with pipes.
+The band groups nearby numbers for a single exact read. Values preserve
+number, CEP, latitude and longitude in millionths, observation count,
+rounded dispersion in metres, release row and IBGE municipality code.
+Use SIRGAS 2000 coordinates as an approximation to WGS84 at building scale.
+Prefer explicit CEP, then larger support, lower dispersion and source order.
+Return multiple candidates for homonyms. Municipal roads remain the fallback
+in Porto Alegre. Reverse and autocomplete still operate at postal granularity.
+Clients share up to five recently used directories per bucket between calls.
+A missing state index is an operational error. Deploy all UFs together.
+
+Full build on the development machine used 698,585,038 manifest bytes across
+27 state indexes and 3,155,170 keys. Largest encoded list was 144,628 bytes.
+State timers totalled 279.05 s excluding acquisition and initial validation.
+Resume by running the same command. Completed files are digest checked.

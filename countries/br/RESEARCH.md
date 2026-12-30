@@ -27,7 +27,11 @@ dated crosswalks.
   uses enderecobr 0.6.1 and filters distant census-sector outliers. Its
   aggregates share CNEFE lineage. Neither these nor
   [IBGE CNEFE](https://ftp.ibge.gov.br/Cadastro_Nacional_de_Enderecos_para_Fins_Estatisticos/Censo_Demografico_2022/)
-  can validate the other. The software grant alone does not clear the records.
+  can validate the other. The [explicit scope of the MIT grant](https://github.com/ipea/padronizacao_cnefe/blob/b9f437998af74cf565177ef6456c077fdddf6643/LICENSE.md)
+  covers release Parquets. Credit IBGE and cite geocodebr. Ipea aggregates
+  observations and filters outliers. Dispersion describes source uncertainty,
+  not predicted distance to a building. Keep both Rio municipal layers out
+  of search and CNEFE out of the Rio reference.
 * [Pelias parser](https://github.com/pelias/parser/blob/1cd1a23/solver/HouseNumberPositionPenalty.js)
   (MIT) penalizes number-first parses in Portuguese. Keep multiple hypotheses
   for numbered streets. [libpostal](https://github.com/openvenues/libpostal)

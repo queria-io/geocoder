@@ -9,7 +9,10 @@ for (const line of readFileSync(".cache/" + split + ".jsonl", "utf8")
   .trim()
   .split("\n")) {
   const ref: Reference = JSON.parse(line);
-  rows.push({ ref, results: (await forward(db, ref.address, true, 5)).results });
+  rows.push({
+    ref,
+    results: (await forward(db, ref.address, true, 5, process.env.WITHOUT_ROADS !== "1")).results,
+  });
 }
 const groups: Record<string, ReturnType<typeof score>> = { all: score(rows) };
 for (const col of ["kind", "state", "source"] as const) {

@@ -1,25 +1,40 @@
 import { parseRoad, interpolate } from "./road";
 import { createClient } from "static-db-builder/client";
-import { search } from "./sdb.generated";
+import { parsePoint, points } from "./points";
+import { search, type Database } from "./sdb.generated";
 export type Bucket = {
   get(
     path: string,
     options?: { range: { offset: number; length: number } },
   ): Promise<{ arrayBuffer(): Promise<ArrayBuffer> } | null>;
 };
-const memories = new WeakMap<Bucket, Map<string, unknown>>();
+const memories = new WeakMap<Bucket, Map<string, Map<string, unknown>>>();
 export function open(bucket: Bucket) {
-  const memory = memories.get(bucket) ?? new Map<string, unknown>();
-  memories.set(bucket, memory);
-  return createClient(search, {
-    files: async (path) => (await bucket.get(path))?.arrayBuffer() ?? null,
-    range: async (path, offset, length) => {
-      const data = await bucket.get(path, { range: { offset, length } });
-      if (!data) throw Error("Missing index block");
-      return data.arrayBuffer();
-    },
-    memory,
-  });
+  const pool = memories.get(bucket) ?? new Map<string, Map<string, unknown>>();
+  memories.set(bucket, pool);
+  const clients = new Map<string, Promise<Database>>();
+  const connect = (prefix: string) => {
+    const memory = pool.get(prefix) ?? new Map<string, unknown>();
+    pool.delete(prefix);
+    pool.set(prefix, memory);
+    if (pool.size > 5) pool.delete(pool.keys().next().value!);
+
+    return createClient(search, {
+      files: async (path) => (await bucket.get(prefix + path))?.arrayBuffer() ?? null,
+      range: async (path, offset, length) => {
+        const data = await bucket.get(prefix + path, { range: { offset, length } });
+        if (!data) throw Error("Missing index block");
+        return data.arrayBuffer();
+      },
+      memory,
+    });
+  };
+  return (uf = "") => {
+    const prefix = uf ? uf + "/" : "";
+    const pending = clients.get(prefix) ?? connect(prefix);
+    clients.set(prefix, pending);
+    return pending;
+  };
 }
 type DB = Awaited<ReturnType<typeof open>>;
 export const norm = (s: string) =>
@@ -40,12 +55,29 @@ export function postal(v: string, codes: boolean) {
     ...(codes ? { codes: { postal_code: cep, state, municipality_code: code } } : {}),
   };
 }
-export async function forward(db: DB, address: string, codes: boolean, limit: number) {
+export async function forward(
+  db: DB,
+  address: string,
+  codes: boolean,
+  limit: number,
+  usePoints = true,
+) {
   const cep = address.match(/(?:^|\b)(\d{5})-?(\d{3})\s*$/);
   const name = norm(cep ? address.slice(0, cep.index).replace(/\bCEP\s*:?\s*$/i, "") : address);
+  const point = parsePoint(name);
+  if (point && usePoints) {
+    const matches = await points(
+      await db(point.uf),
+      point,
+      cep ? cep[1] + cep[2] : undefined,
+      codes,
+    );
+    if (matches.length || point.city !== "PORTO ALEGRE" || point.uf !== "RS")
+      return { address, ambiguous: matches.length > 1, results: matches.slice(0, limit) };
+  }
   const road = parseRoad(name);
   if (road && (!cep || /^9[01]/.test(cep[1]))) {
-    const hits = (await db.entries.lookup.many([road.key]))
+    const hits = (await (await db()).entries.lookup.many([road.key]))
       .flatMap(({ v }) => interpolate(v, road.number, codes))
       .sort(
         (a, b) =>
@@ -55,7 +87,7 @@ export async function forward(db: DB, address: string, codes: boolean, limit: nu
     return { address, ambiguous: hits.length > 1, results: hits.slice(0, limit) };
   }
   const key = cep ? "c:" + cep[1] + cep[2] : "n:" + name;
-  const hits = (await db.entries.lookup.many([key]))
+  const hits = (await (await db()).entries.lookup.many([key]))
     .filter(({ v }) => {
       const [, place, uf] = JSON.parse(v);
       return !cep || !name || name === norm(place) || name === norm(place) + " " + uf;

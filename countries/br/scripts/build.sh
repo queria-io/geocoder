@@ -5,3 +5,4 @@ python scripts/postal.py
 python scripts/roads.py
 python scripts/index.py "$@"
 ../../worker/node_modules/.bin/sdb build
+python scripts/points.py "$@"

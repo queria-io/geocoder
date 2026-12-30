@@ -1,8 +1,8 @@
 # Brazil
 
-Experimental Worker for **major Brazilian postal codes and places**, with
-**street number interpolation in Porto Alegre only**. It cannot currently
-geocode residential lists nationwide. There is no public endpoint.
+Experimental Worker for numbered Brazilian addresses in all 26 states and
+the Federal District. Supply street, number, municipality and UF. CEP is
+optional. Coverage varies by place. There is no public endpoint.
 
 [Evidence](RESEARCH.md) · [Design](DESIGN.md) · [Evaluation](BENCHMARK.md)
 
@@ -20,7 +20,7 @@ bash scripts/build.sh
 ../../worker/node_modules/.bin/tsx bench/smoke.ts
 ~~~
 
-The build downloads two public archives sequentially, checks SHA256, writes
+The build downloads two archives and a national Parquet sequentially, checks SHA256, writes
 postal.parquet and roads.parquet under .cache and builds public/data using
 SDB 0.22.0. No database service or geocoding account is needed. An optional
 list of UFs after the script name restricts the index. Omit it to build all
@@ -30,7 +30,7 @@ schema, counts and digests, then update the pins and API source metadata
 together. Never reuse an old manifest for new files.
 
 The Worker entry is src/index.ts. Bind INDEX to an isolated R2 root
-containing data/ as laid out under public/. Bind KEYS for authentication
+containing data/ and the UF/data/ directories as laid out under public/. Bind KEYS for authentication
 before exposing the service. Local tests omit KEYS. No deployment is part
 of the build.
 
@@ -48,7 +48,7 @@ of the build.
 Use limit from 1 to 20. An empty results array means no supported match.
 Check ambiguous before accepting a first result. Each result distinguishes
 match_level from coordinates_level. A postal_place is an estimate. A
-house_number result is interpolated on a street, without checking occupancy.
+house_number may use an aggregate address_point or interpolation. Neither verifies occupancy.
 Apartment numbers do not change its coordinates. include=codes exposes
 available identifiers, including nullable municipality codes.
 
@@ -61,3 +61,10 @@ removed, names normalized for search, source line counted from one.
 Eixos de Logradouros, Creative Commons Attribution as listed by the provider.
 Geometry reprojected and rounded for interpolation. OBJECTID refers to the
 pinned shapefile. Preserve these credits and change notices on redistribution.
+
+
+[IBGE CNEFE 2022, processed by Ipea](https://github.com/ipea/padronizacao_cnefe/releases/tag/v0.5.0).
+Pereira, Rafael H. M. and Herszenhut, Daniel (2025), geocodebr,
+Geolocalização de Endereços Brasileiros. Include [the MIT notice](IPEA-LICENSE.md)
+with copies of these data or substantial extracts. The national source is
+municipio_logradouro_numero_cep.parquet. Source rows are one-based.

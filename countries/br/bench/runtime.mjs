@@ -1,6 +1,6 @@
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import { build } from "esbuild";
-import { readFileSync } from "node:fs";
+import { openSync, closeSync, readSync, readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { setTimeout as wait } from "node:timers/promises";
 const mode = process.argv[2],
@@ -59,8 +59,16 @@ const mf = new Miniflare(
                 ? path.replace(/^.*\/builds\/[^/]+\//, "/").replace(/^\/v2\//, "/")
                 : path;
               const start = Number(req.headers.get("start"));
-              const raw = readFileSync(root + file);
-              buf = raw.subarray(start, start + Number(req.headers.get("size") ?? raw.length));
+              if (req.headers.has("size")) {
+                const fd = openSync(root + file, "r");
+                try {
+                  buf = Buffer.alloc(Number(req.headers.get("size")));
+                  if (readSync(fd, buf, 0, buf.length, start) !== buf.length)
+                    throw Error("Short read");
+                } finally {
+                  closeSync(fd);
+                }
+              } else buf = readFileSync(root + file);
             }
             reads++;
             bytes += buf.length;
@@ -98,8 +106,12 @@ try {
   }
   const before = cpu(),
     times = [];
-  let errors = 0;
-  const inputs = readFileSync(".cache/dev.jsonl", "utf8")
+  let errors = 0,
+    misses = 0;
+  const inputs = readFileSync(
+    mode.startsWith("point") ? ".cache/rio/dev.jsonl" : ".cache/dev.jsonl",
+    "utf8",
+  )
     .trim()
     .split("\n")
     .map((x) => JSON.parse(x).address);
@@ -107,7 +119,7 @@ try {
     const start = performance.now(),
       j = i < 2 ? 0 : (i * 37) % inputs.length;
     const resp =
-      mode === "batch"
+      mode === "batch" || mode === "point-batch"
         ? await mf.dispatchFetch("http://local/v1/forward/batch", {
             method: "POST",
             body: JSON.stringify({
@@ -118,7 +130,8 @@ try {
             "http://local/v1/forward?address=" + encodeURIComponent(inputs[j]),
           );
     const body = await resp.json();
-    if (!resp.ok || !(jp ? body.n : body.results?.length)) errors++;
+    if (!resp.ok || !(jp ? body.n : Array.isArray(body.results))) errors++;
+    else if (!jp && !body.results.length) misses++;
     times.push(performance.now() - start);
   }
   const ms = (cpu() - before) / n;
@@ -130,6 +143,7 @@ try {
       n,
       lag,
       errors,
+      misses,
       first: times[0],
       second: times[1],
       p50: q(0.5),
