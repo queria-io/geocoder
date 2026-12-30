@@ -1,3 +1,4 @@
+import math
 import json
 import re
 import sys
@@ -18,7 +19,10 @@ with open(".cache/entries.jsonl","w") as out:
             continue
         key = normalize(name)
         value = json.dumps([cep,name,uf,code,lat,lng,line],ensure_ascii=False)
-        for k in ["c:"+cep,"n:"+key,"n:"+key+" "+uf]:
+        keys = ["c:"+cep,"n:"+key,"n:"+key+" "+uf,
+                f"g:{math.floor(lat*2)}:{math.floor(lng*2)}"]
+        keys.extend("p:"+key[:i] for i in range(3,len(key)+1) if key[i-1]!=" ")
+        for k in keys:
             print(json.dumps(dict(k=k,v=value)),file=out)
     if len(sys.argv)==1 or "RS" in sys.argv:
         streets = db.execute("""select objectid,cdidecat,nmidepre,nmidelog,

@@ -35,3 +35,9 @@ const fixture = JSON.stringify([
 ]);
 assert.equal(interpolate(fixture, 5, false)[0].longitude, 0.5);
 assert.equal(interpolate(fixture, 6, false).length, 0);
+const post=(addresses:string[])=>call("forward/batch",{method:"POST",body:JSON.stringify({addresses})})
+assert.equal((await post(Array(26).fill("01000000"))).status,400)
+assert.equal((await (await post(["01000000","invalid"])).json() as any).results[1].results.length,0)
+assert.equal((await (await call("reverse?latitude=-23.627&longitude=-46.635")).json() as any).results[0].distance,0)
+assert.equal((await (await call("autocomplete?address=Sao%20Pau")).json() as any).results.length>0,true)
+assert.equal((await call("reverse?latitude=91&longitude=0")).status,400)
