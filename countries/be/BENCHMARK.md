@@ -242,3 +242,13 @@ reads and 45395 bytes on average. Without added latency p50/p95/p99 were
 12/21/35 ms, mean workerd CPU was 8.2 ms and batch CPU was 230 ms.
 With 100 ms per read these were 224/289/310 ms, 15.7 ms and 190 ms.
 No HTTP errors. These mixed requests do not isolate the cost of a range hit.
+
+### Repeated batch protocol
+
+For two builds use the same bench/local.mjs harness with a separate public/
+index and Worker source per build. From the private unlocated audit array,
+take every 181st input starting at index zero, filter out missing address
+strings and retain the first 500. Run
+`PROFILE=.cache/batch-sample.json SINGLES=5 BATCHES=20 node bench/local.mjs be 0`.
+The final 20 rows represent disjoint consecutive groups of 25 inputs.
+Compute nearest-rank p50 and p95 on those rows. Never publish the input array.

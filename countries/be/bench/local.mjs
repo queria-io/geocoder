@@ -155,10 +155,14 @@ if (process.env.PROFILE) {
   const n = Number(process.env.SINGLES ?? 20);
   if (!Number.isInteger(n) || n < 1 || n > inputs.length || inputs.length < 25)
     throw Error("Invalid profile sample");
-  for (let i = 0; i < n + 2; i++) {
+  const batches = Number(process.env.BATCHES ?? 1);
+  if (!Number.isInteger(batches) || batches < 1 || batches * 25 > inputs.length)
+    throw Error("Invalid number of disjoint batches");
+  for (let i = 0; i < n + 1 + batches; i++) {
     reads = bytes = 0;
     const start = performance.now();
-    const batch = i === n + 1;
+    const batch = i > n;
+    const offset = (i - n - 1) * 25;
     const before = counters();
     const res = await mf.dispatchFetch(
       "http://localhost/v1/forward" +
@@ -169,7 +173,9 @@ if (process.env.PROFILE) {
         ? {
             method: "POST",
             headers: { "content-type": "application/json" },
-            body: JSON.stringify({ addresses: inputs.slice(0, 25) }),
+            body: JSON.stringify({
+              addresses: inputs.slice(offset, offset + 25),
+            }),
           }
         : undefined,
     );
