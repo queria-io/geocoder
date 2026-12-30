@@ -192,3 +192,36 @@ Among 95 remaining errors beyond 1 km, 43 had different recorded settlement IDs,
 Of the 19 regressions from within 100 m, two went beyond 250 m and one of those went beyond 1 km. The 25,287 regular development inputs and 2,600 stress inputs changed 268 and 37 lower-candidate rows respectively, with unchanged first results and no top-3 or top-5 threshold crossings. Section-only and omitted-region results remained byte-identical. The SDB files are unchanged.
 
 Local workerd with the same 50 regular inputs and 0 / 100 ms per read reported p50 of 20 / 121 ms, p95 of 52 / 145 ms and p99 of 59 / 221 ms. Both runs averaged 13.8 ms sampled CPU, 1.4 reads and 14,946 bytes, with zero HTTP failures. The regular panel does not isolate the missing-number path. This small sample cannot establish a production CPU improvement.
+
+## Explicit locality replay, 2026-12-30 UTC
+
+Use the original development panel only. Its canonical form supplies a municipality without a separate settlement field. Select 2,137 of the 7,380 numeric cases across 50 provincial prefixes with a distinct normalized settlement. Insert the recorded settlement name before the postal block. This synthetic enrichment gives the matcher extra information that may be absent in actual user input. It cannot establish independent accuracy. The old matcher (2d74b65) answered zero of the enriched inputs. The more informative control below omits the extra field on those same records.
+
+|Input|Answers|Confirmed numbers|Within 100 m|Over 1 km|Answered p95 (m)|
+|---|---:|---:|---:|---:|---:|
+|Municipality|2,135|2,135|2,110|20|0.06|
+|With settlement|2,135|2,135|2,134|0|0.06|
+|Municipality, masked|2,125|0|1,865|48|299.89|
+|With settlement, masked|2,095|0|1,918|3|153.92|
+
+All counts refer to the same 2,137 inputs. The mask removes the original portal ID and every occurrence of the number in both street index paths. On paired answers, 72 entered and 12 left the 100 m radius. Of the 30 newly unanswered inputs, seven had been within 100 m and five beyond 1 km. No hidden ID appeared in a masked result or its interpolation endpoints.
+
+After building, run the following in order with the existing development set.
+
+```sh
+node_modules/.bin/tsx bench/run.ts dev
+node_modules/.bin/tsx bench/run.ts gaps
+python bench/localities.py
+for p in locality locality-gaps; do
+  node_modules/.bin/tsx bench/run.ts "$p"
+  python bench/score.py ".cache/$p.json" ".cache/$p-plain.json"
+  python bench/score.py ".cache/$p.json" ".cache/$p-output.json"
+done
+python bench/locality_report.py
+```
+
+Of 43 earlier errors over 1 km with conflicting settlement IDs, five lacked a distinct label for this experiment. Among the other 38, the explicit label put 30 within 100 m, four more within 1 km, left one beyond 1 km and led to three abstentions. The original dev, stress, gaps, sections and omitted panel outputs remained byte-identical without the added label.
+
+The locality SDB added 82,221,724 bytes to 555,004,044 bytes. It contains 5,077,141 portal references in 448,220 groups under 432,453 keys. These are references to existing source rows. They do not increase national address coverage. Generating provincial inputs took 24.7 seconds and building the index took 44.3 seconds locally.
+
+Run `PROFILE=.cache/locality.json SINGLES=50 node bench/local.mjs es 0` and repeat with 100 ms per read. Warm local workerd p50/p95/p99 were 21/81/151 and 115/138/148 ms. Both runs averaged 1.08 reads and 10,177 bytes. Mean sampled CPU varied from 18.6 to 10.0 ms across runs, so this sample does not demonstrate a consistent CPU target or production performance. No HTTP failures occurred.

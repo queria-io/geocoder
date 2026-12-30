@@ -336,3 +336,53 @@ test("larger gaps require a bracket and retain an observed sample", async () => 
     assert.equal(r.latitude, latitude);
   }
 });
+
+test("explicit locality is part of the lookup and the source evidence", async () => {
+  const scoped: Read = async (keys) => {
+    assert.ok(keys.every((k) => k.startsWith("l:")));
+    return keys.includes("l:ejemplo:aldea norte:prueba")
+      ? [
+          {
+            k: "l:ejemplo:aldea norte:prueba",
+            value: [
+              "Ejemplo",
+              "00000",
+              "CALLE",
+              "Prueba",
+              "Portal",
+              [low, high],
+              "Aldea Norte",
+              "abc",
+            ],
+          },
+        ]
+      : [];
+  };
+  const input = "Calle Prueba 2, Aldea Nórte, 00000 Ejemplo";
+  const r = (await forward(scoped, input, true, 1)).results[0];
+  assert.equal(r.match_level, "number");
+  assert.equal(r.matched_address, "CALLE Prueba 2, Aldea Norte, Ejemplo");
+  assert.ok(r.codes && "id_pob" in r.codes);
+  assert.equal(r.codes.id_pob, "abc");
+  assert.equal(
+    (await forward(scoped, input, false, 1)).results[0].codes,
+    undefined,
+  );
+  const gap = (await forward(scoped, input.replace("2,", "4,"), false, 1))
+    .results[0];
+  assert.equal(gap.coordinates_level, "interpolation");
+  assert.equal(gap.match_level, "street");
+  for (const bad of [
+    input.replace("Nórte", "Sur"),
+    input.replace("00000", "00001"),
+  ])
+    assert.deepEqual((await forward(scoped, bad, true, 1)).results, []);
+});
+
+test("a locality label may begin with a district number", () => {
+  const q = parse("Calle Prueba 4, 12. Aldea Norte, 00000 Ejemplo");
+  assert.equal(q?.locality, "12 aldea norte");
+  assert.equal(q?.num, "4");
+  assert.equal(parse("Calle Prueba 4, 2º B, 00000 Ejemplo")?.locality, "");
+  assert.equal(parse("Calle Prueba 4, 00000 Ejemplo, Norte")?.locality, "");
+});

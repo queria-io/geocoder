@@ -1,5 +1,3 @@
-create or replace macro norm(s) as trim(regexp_replace(
-    strip_accents(replace(lower(s),'ñ','nxxn')), '[^a-z0-9]+', ' ', 'g'));
 create or replace table streets as
 with groups as (
 select municipio,ine_mun,tipo_vial,nombre_via,tipo,

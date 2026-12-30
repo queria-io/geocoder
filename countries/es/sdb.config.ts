@@ -3,6 +3,7 @@ import { exact } from "static-db-builder/engine/sstable";
 import { parquet } from "static-db-builder/source/parquet";
 import { local } from "static-db-builder/host/local";
 const ine = process.env.INE === "1";
+const locality = process.env.LOCALITY === "1";
 const rev = process.env.REVERSE === "1";
 const regions: string[] =
   process.env.REGIONS?.split(",") ??
@@ -12,12 +13,21 @@ export default defineConfig({
     ? "./src/ine.generated.ts"
     : rev
       ? "./src/reverse.generated.ts"
-      : "./src/sdb.generated.ts",
+      : locality
+        ? "./src/locality.generated.ts"
+        : "./src/sdb.generated.ts",
   source: parquet({
     entries: ine
       ? [".cache/ine/entries.parquet"]
       : regions.map(
-          (r) => (rev ? ".cache/grid/" : ".cache/entries/") + r + ".parquet",
+          (r) =>
+            (rev
+              ? ".cache/grid/"
+              : locality
+                ? ".cache/locality/"
+                : ".cache/entries/") +
+            r +
+            ".parquet",
         ),
   }),
   indexes: { entries: { lookup: exact("k") } },
@@ -27,7 +37,7 @@ export default defineConfig({
         ? ".cache/index/ine/data"
         : ".cache/" +
             (process.env.REGIONS ? "pilot" : "index") +
-            (rev ? "/reverse/data" : "/data"),
+            (rev ? "/reverse/data" : locality ? "/locality/data" : "/data"),
     ),
     range: true,
     maxFile: 1073741824,

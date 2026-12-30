@@ -1,6 +1,7 @@
 import { createClient } from "static-db-builder/client";
 import { search } from "./sdb.generated";
 import { search as gridSearch } from "./reverse.generated";
+import { search as localitySearch } from "./locality.generated";
 import { search as ineSearch } from "./ine.generated";
 export type Bucket = {
   get(
@@ -8,18 +9,25 @@ export type Bucket = {
     options?: { range: { offset: number; length: number } },
   ): Promise<{ arrayBuffer(): Promise<ArrayBuffer> } | null>;
 };
-const pools = [
-  new WeakMap<Bucket, Map<string, unknown>>(),
-  new WeakMap<Bucket, Map<string, unknown>>(),
-  new WeakMap<Bucket, Map<string, unknown>>(),
-];
-function clientReader(bucket: Bucket, grid = false, ine = false) {
-  const caches = pools[ine ? 2 : grid ? 1 : 0],
-    prefix = ine ? "ine/" : grid ? "reverse/" : "";
+const indexes = {
+  primary: search,
+  reverse: gridSearch,
+  ine: ineSearch,
+  locality: localitySearch,
+};
+const pools = new Map<
+  keyof typeof indexes,
+  WeakMap<Bucket, Map<string, unknown>>
+>();
+function clientReader(bucket: Bucket, index: keyof typeof indexes) {
+  const caches =
+    pools.get(index) ?? new WeakMap<Bucket, Map<string, unknown>>();
+  pools.set(index, caches);
+  const prefix = index === "primary" ? "" : index + "/";
   const memory = caches.get(bucket) ?? new Map();
   caches.set(bucket, memory);
   const start = () =>
-    createClient(ine ? ineSearch : grid ? gridSearch : search, {
+    createClient(indexes[index], {
       memory,
       files: async (p) => (await bucket.get(prefix + p))?.arrayBuffer() ?? null,
       range: async (p, offset, length) => {
@@ -42,12 +50,14 @@ function clientReader(bucket: Bucket, grid = false, ine = false) {
 }
 export type Read = ReturnType<typeof clientReader>;
 export function reader(bucket: Bucket, grid = false): Read {
-  const primary = clientReader(bucket, grid);
-  let ine: Read | undefined;
+  const primary = clientReader(bucket, grid ? "reverse" : "primary");
+  let ine: Read | undefined, locality: Read | undefined;
   return (keys) =>
     keys[0]?.startsWith("i:")
-      ? (ine ??= clientReader(bucket, false, true))(keys)
-      : primary(keys);
+      ? (ine ??= clientReader(bucket, "ine"))(keys)
+      : keys[0]?.startsWith("l:")
+        ? (locality ??= clientReader(bucket, "locality"))(keys)
+        : primary(keys);
 }
 export function norm(s: string) {
   return s
@@ -90,9 +100,18 @@ export function parse(input: string) {
     : separator
       ? separator.index! + separator[0].length - 1
       : q.lastIndexOf(",");
-  const head = (split < 0 ? q : q.slice(0, split)).trim().replace(/,\s*$/, "");
+  let head = (split < 0 ? q : q.slice(0, split)).trim().replace(/,\s*$/, "");
   const city = split < 0 ? "" : norm(q.slice(split + (zip ? 5 : 1)));
   if (!zip && !city) return;
+  // An explicit locality sits between a numbered street and the postal block.
+  const qualified =
+    zip && city && /,\s*$/.test(q.slice(0, split))
+      ? head.match(
+          /^(.+\s\d+(?:[a-z]|bis|acc[a-z]?)?)\s*,\s*(\d*\.?\s*\p{L}.*)$/iu,
+        )
+      : null;
+  const locality = qualified ? norm(qualified[2]) : "";
+  if (qualified) head = qualified[1];
   const number = head.match(
     /[\s,]+(?:(km|pk|n[º°.]?)\s*)?(\d+)(?:\s*([a-z]|bis|acc[a-z]?|[a-z]\d+))?$/i,
   );
@@ -110,6 +129,7 @@ export function parse(input: string) {
   ].filter(Boolean);
   return {
     zip: zip?.[0],
+    locality,
     city,
     kind: types[kind] ?? kind,
     names: [...new Set(names)],
@@ -119,7 +139,16 @@ export function parse(input: string) {
 }
 type Query = NonNullable<ReturnType<typeof parse>>;
 type Point = [string, string | null, number, number, string];
-type Street = [string, string, string | null, string, string, Point[]];
+type Street = [
+  string,
+  string,
+  string | null,
+  string,
+  string,
+  Point[],
+  string?,
+  string?,
+];
 const source = {
   dataset: "queria/es_ign",
   version: "2026-11-11",
@@ -133,6 +162,7 @@ export function result(s: Street, p: Point, level: string, codes: boolean) {
       [kind, street, level === "street" ? null : number]
         .filter(Boolean)
         .join(" "),
+      ...(s[6] ? [s[6]] : []),
       city,
     ].join(", "),
     latitude: y / 1e6,
@@ -148,7 +178,15 @@ export function result(s: Street, p: Point, level: string, codes: boolean) {
       id_porpk: string;
       endpoint_ids?: string[];
     },
-    ...(codes ? { codes: { ine_mun: ine, cod_postal: zip } } : {}),
+    ...(codes
+      ? {
+          codes: {
+            ine_mun: ine,
+            cod_postal: zip,
+            ...(s[7] ? { id_pob: s[7] } : {}),
+          },
+        }
+      : {}),
   };
 }
 async function cities(read: Read, q: Query) {
@@ -343,6 +381,7 @@ export async function forward(
   if (!q) return { results: [], ambiguous: false };
   let places = await cities(read, q);
   let names = q.names;
+  if (q.locality && (suggest || q.pk)) return { results: [], ambiguous: false };
   if (suggest) {
     const prefixes = names.filter((n) => n.length >= 3);
     names = (
@@ -357,10 +396,20 @@ export async function forward(
       .slice(0, 20);
   }
   const lookup = (cs: string[]) =>
-    read(cs.flatMap((c) => names.map((n) => "s:" + c + ":" + n)).slice(0, 96));
+    read(
+      cs
+        .flatMap((c) =>
+          names.map((n) =>
+            q.locality
+              ? "l:" + c + ":" + q.locality + ":" + n
+              : "s:" + c + ":" + n,
+          ),
+        )
+        .slice(0, 96),
+    );
   let hits = await lookup(places);
   let repaired = false;
-  if (!hits.length && q.city) {
+  if (!hits.length && q.city && !q.locality) {
     // These lookups only depend on the original query. Preserve precedence.
     const repair = q.zip && q.num && !suggest;
     const [aliases, towns, section] = await Promise.all([

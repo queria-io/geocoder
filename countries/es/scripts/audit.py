@@ -32,6 +32,17 @@ for name, glob in [
             raise ValueError("Reverse rows omitted")
     receipt[name] = n
     print(name, n, flush=True)
+db.sql(Path("models/norm.sql").read_text())
+eligible = db.sql(f"""select count(*) from '{ready.parent}/*/*.parquet'
+    where tipo='Portal' and norm(poblacion)<>'' and norm(poblacion)<>norm(municipio)
+    and nombre_via is not null""").fetchall()[0][0]
+localities = db.sql("""select count(*),count(distinct k),sum(json_array_length(v,'$[5]'))
+    from '.cache/locality/*.parquet'""").fetchall()[0]
+if localities != (448220, 432453, 5077141) or eligible != localities[2]:
+    raise ValueError("Review locality groups and coverage")
+receipt["locality_groups"], receipt["locality_keys"], receipt["locality_points"] = (
+    localities
+)
 for table, expected in {"vias": 906194, "tram": 1527547, "sections": 36669}.items():
     stats = db.sql(
         f"select count(*),count(distinct row_id),count(distinct archive_sha256) from '.cache/ine/{table}.parquet'"
@@ -56,7 +67,12 @@ receipt["line_evidence"] = dict(
         """select coalesce(json_extract_string(v,'$[12][0]'),'section'),count(*) from '.cache/ine/entries.parquet' group by 1"""
     ).fetchall()
 )
-for path in [root / "index/data", root / "index/reverse/data", root / "index/ine/data"]:
+for path in [
+    root / "index/data",
+    root / "index/reverse/data",
+    root / "index/ine/data",
+    root / "index/locality/data",
+]:
     manifest = json.loads((path / "manifest.json").read_text())
     receipt[str(path)] = {
         k: manifest[k] for k in ["sourceVersion", "revision", "bytes", "files"]

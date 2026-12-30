@@ -36,9 +36,9 @@ const read: Read = (keys) =>
     ? Promise.resolve([])
     : lookup(keys);
 // Hide every occurrence of the requested number in every candidate street.
-const gaps = panel === "gaps";
+const gaps = panel === "gaps" || panel === "locality-gaps";
 if (gaps && pilot) throw Error("Use the national index for gaps");
-if (gaps) {
+if (panel === "gaps") {
   const dev = JSON.parse(readFileSync(".cache/dev.json", "utf8"));
   writeFileSync(
     ".cache/gaps.json",
@@ -55,11 +55,11 @@ const inputs = JSON.parse(
   readFileSync(".cache/" + panel + ".json", "utf8"),
 ).filter((x: any) => !pilot || pilot.includes(x.ine_mun.slice(0, 2)));
 const rows = [];
-for (const { address, id } of inputs) {
-  const num = gaps ? parse(address)!.num : "";
+for (const { address, id, mask_number } of inputs) {
+  const num = gaps ? (mask_number ?? parse(address)!.num) : "";
   const masked: Read = async (keys) =>
     (await read(keys)).flatMap((row) => {
-      if (!row.k.startsWith("s:")) return [row];
+      if (!row.k.startsWith("s:") && !row.k.startsWith("l:")) return [row];
       const street = row.value.slice();
       street[5] = street[5].filter(
         (point: string[]) =>
