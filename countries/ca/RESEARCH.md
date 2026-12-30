@@ -1,0 +1,27 @@
+# Canadian address evidence
+
+Scope is ISO CA, all ten provinces and three territories. Use provincial or territorial codes as partitions. Census subdivisions (CSDs) are geographic units, while postal municipalities describe delivery. Annexations and former municipalities make the relationship many-to-many. Preserve both source names and dates. The first three postal characters describe a forward sortation area. Even the whole code can serve multiple properties. A rural route, general delivery or PO box alone cannot identify a building.
+
+[Canada Post](https://www.canadapost-postescanada.ca/cpc/en/support/articles/addressing-guidelines/civic-address.page) distinguishes a unit before a hyphen from the civic number and its suffix. Keep direction, numbered street and civic suffix distinct. The street type often precedes the name in French and follows it in English. Ouest and West can denote the same direction. Saint and Street can both appear as St. Keep French articles and allow accent folding. Do not translate names or infer a building from a floor, intersection, lot description or postal code. Indigenous syllabics need attested aliases for transliteration.
+
+## Data selection
+
+* Statistics Canada [ODA](https://www.statcan.gc.ca/en/lode/databases/oda), [BDOA](https://www.statcan.gc.ca/fr/ecdo/bases-donnees/bdoa), [methods](https://www.statcan.gc.ca/en/lode/databases/oda/metadata). Early 2021 municipal, regional and provincial open data, WGS84 with five decimal places. The compiler harmonized, hashed and deduplicated records and spatially assigned 2016 CSDs. Coordinates can differ by provider. Retain the supplied Data_Sources.csv attribution statements and the [Open Government Licence – Canada](https://open.canada.ca/en/open-government-licence-canada). No NL, YT or NU archive.
+* [National Road Network / Réseau routier national](https://open.canada.ca/data/en/dataset/3d282116-e556-400c-9306-ca1a3cada77f) has 13 separate packages, side names, direction flags and house bounds. Prefer the current GeoPackage series over archived GeoBase shapefiles. A range cannot establish existence or the distance from a driveway to a house.
+* [National Address Register](https://www150.statcan.gc.ca/n1/pub/46-26-0002/462600022026002-eng.htm) is a stronger residential candidate. Its building point can be a driveway. The catalogue links the guide. Bulk data access and redistribution of mailing fields need separate verification. Do not infer rights from the manual.
+* [Education](https://www.statcan.gc.ca/en/lode/databases/odef) includes a geocoding source field. [Health](https://www.statcan.gc.ca/en/lode/databases/odhf) includes geocoded gaps. Neither establishes independent surveyed truth across the file. Municipal permit and assessment points also need a lineage check against the source municipalities behind ODA and NRN. Building footprints alone lack a verified civic link.
+
+## Methods reviewed
+
+Source revisions are short Git hashes. No reference code or database is bundled.
+
+|Project|Evidence and implications|
+|---|---|
+|[BC Address Geocoder](https://github.com/bcgov/ols-geocoder/tree/2de8286), Apache 2.0|BlockFaceInterpolator looks up access points on a block face and narrows interpolation bounds using nearby sites. Preserve segment orientation. Running the Java service needs the matching BC site and street export. Its bundled examples cannot measure provincial coverage.|
+|[Pelias API](https://github.com/pelias/api/tree/48f7c88), MIT|middleware/confidenceScore.js combines relative search scores and parsed components. A sole candidate still needs locality evidence. Elasticsearch and separate interpolation data are offline reference dependencies.|
+|[Nominatim](https://github.com/osm-search/Nominatim/tree/d871eb6), Python GPLv3+|search/db_search_builder.py combines token assignment penalties and optional postcode searches. PostGIS and an OSM import are required. Keep ODbL data outside the pipeline.|
+|[Photon](https://github.com/komoot/photon/tree/1b102de), Apache 2.0|PhotonDoc preserves a separate house number. Prefix search over an imported multilingual OpenSearch index is useful for suggestions. A prefix hit does not confirm a number.|
+|[libpostal](https://github.com/openvenues/libpostal/tree/25099c5), MIT|src/address_parser.c loads trained sequence models including CRF. This is a parser with no coordinates. Avoid model loading on each isolate.|
+|[OpenAddresses](https://github.com/openaddresses/openaddresses)|Source discovery by jurisdiction. Individual upstream terms and lineage matter. The same applies to Overture addresses.|
+
+[Accuracy and Repeatability of Commercial Geocoding](https://doi.org/10.1093/aje/kwh310) motivates testing positional error independently of repeatability. [Spelling variants from queries](https://doi.org/10.5220/0007685700530059) suggests evaluating aliases on unseen inputs. Neither supplies a Canadian baseline for these releases. Resource requirements and relative accuracy of the above systems have not been measured here.
