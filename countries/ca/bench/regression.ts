@@ -597,3 +597,34 @@ assert.equal(
   (await forward(otherBand, "101 Example Ave, Example, MB")).results.length,
   0,
 );
+
+// A blockface spelling match must not become a building coordinate.
+const blockOnly = async (_: string, keys: string[]) =>
+  keys.flatMap((key) => {
+    if (key === "u|example|exa")
+      return [
+        { key, data: ["example s way"] },
+        { key, data: ["exam ple rd"] },
+      ];
+    if (
+      key === "b|example|example s way|100" ||
+      key === "b|example|exam ple rd|100"
+    )
+      return [{ key, data: [1, "Example's Way", ...site.slice(2)] }];
+    return [];
+  });
+const blockAnswer = (await forward(blockOnly, "100 Examples Way, Example, MB"))
+  .results[0];
+assert.equal(blockAnswer.coordinates_level, "blockface");
+assert.equal(blockAnswer.alias, "spacing");
+assert.equal(
+  (blockAnswer.evidence as { reference?: string }).reference,
+  "blockface_centroid",
+);
+for (const query of [
+  "101 Examples Way, Example, MB",
+  "100 Example Rd, Example, MB",
+  "100 Examples Way, Example, ON",
+]) {
+  assert.equal((await forward(blockOnly, query)).results.length, 0);
+}

@@ -75,6 +75,47 @@ def report(assessments, stage, sample, before, comparator, after):
         where h<=sin(100.0/12742000)^2
         qualify row_number() over(partition by i order by h,id)=1
     """).fetchall()
+    db.read_parquet(str(Path(stage) / "nrn/MB.parquet")).create_view("roads")
+    db.create_function("normalize_label", norm, ["VARCHAR"], "VARCHAR")
+    db.execute("""
+        create temp table names as
+        select s, normalize_label(s) as key from (
+          select distinct unnest([street,city,csdname]) s from pts
+          union select unnest([l_stname_c,r_stname_c,l_placenam,r_placenam]) from roads
+        ) where s is not null
+    """)
+    ranges = db.sql("""
+        with sides as (
+          select unnest([l_stname_c,r_stname_c]) street,
+                 unnest([l_placenam,r_placenam]) city,
+                 unnest([l_hnumf,r_hnumf]) a, unnest([l_hnuml,r_hnuml]) b
+          from roads
+        )
+        select i, bool_or(a>0 and b>0),
+               bool_or(a>0 and b>0 and try_cast(num as bigint)
+                       between least(a,b) and greatest(a,b))
+        from sides join names s on s.s=street join names c on c.s=city
+        join misses on label=s.key and town=c.key group by i
+    """).fetchall()
+    road = {i: "in_range" if inside else "outside" if valid else "unaddressed"
+            for i,valid,inside in ranges}
+    points = db.sql("""
+        select i, min(abs(try_cast(num as bigint)-try_cast(street_no as bigint))),
+          min(sin(radians(y-latitude)/2)^2 +
+              cos(radians(y))*cos(radians(latitude))*sin(radians(x-longitude)/2)^2)
+        from pts join names s on s.s=street
+        left join names c on c.s=city left join names d on d.s=csdname
+        join misses on label=s.key and (town=c.key or town=d.key)
+        group by i
+    """).fetchall()
+    import math
+    same = {i: "exact" if gap==0 else "near_100m" if h<=math.sin(100/12742000)**2
+            else "far" for i,gap,h in points}
+    nearby = {i for i,*_ in records}
+    audit = Counter()
+    for i,*_ in cases:
+        group = "nearby_number" if i in nearby else "no_nearby_number"
+        audit[group+"/"+road.get(i,"no_road")+"/"+same.get(i,"no_points")] += 1
     categories = Counter()
     differences = Counter()
     for _, street, town, source, csd, mail in records:
@@ -97,6 +138,7 @@ def report(assessments, stage, sample, before, comparator, after):
     categories["no_nearby_number"] = len(cases) - len(records)
     return {
         "transitions": changes,
+        "road_and_street_points": audit,
         "nearest_register": categories,
         "same_locality_street_differences": differences,
     }

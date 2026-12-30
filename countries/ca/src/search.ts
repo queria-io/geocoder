@@ -97,7 +97,11 @@ export function store(bucket: Bucket, register = true) {
       return lookup("GRID-MB", keys);
     if (
       keys.every(
-        (k) => k.startsWith("b|") || k.startsWith("s|") || k.startsWith("t|"),
+        (k) =>
+          k.startsWith("b|") ||
+          k.startsWith("u|") ||
+          k.startsWith("s|") ||
+          k.startsWith("t|"),
       )
     )
       return lookup("AUX-" + region, keys);
@@ -323,7 +327,7 @@ export async function forward(
   limit = 5,
   codes = false,
   allowOrdinal = true,
-  recovery = 28,
+  recovery = 31,
 ) {
   const q = parse(address);
   if (!q?.number) return { address, results: [], ambiguous: false };
@@ -509,23 +513,31 @@ export async function forward(
       (!hits.length || otherNumbers) &&
       /^[a-z]{5,}$/.test(head);
     if (tail) auxKeys.push("t|" + q.pairs[0][1] + "|" + head.slice(-3));
+    const useBlocks =
+      recovery >= 29 &&
+      q.region === "MB" &&
+      q.pairs.length === 1 &&
+      /^[a-z]{3}/.test(q.pairs[0][0]);
+    if (useBlocks)
+      auxKeys.push("u|" + q.pairs[0][1] + "|" + q.pairs[0][0].slice(0, 3));
     const aux = await read(q.region, [...auxKeys, ...fallback.keys()]);
     const exactBlock = aux.some(
       (h) => h.key.startsWith("b|") && !fallback.has(h.key),
     );
+    const blockSite = (data: Point, alias?: string) => {
+      const result = site(data, q.region, codes);
+      return {
+        ...result,
+        alias,
+        coordinates_level: "blockface",
+        evidence: { ...result.evidence, reference: "blockface_centroid" },
+      };
+    };
     const blocks = aux
       .filter(
         (h) => h.key.startsWith("b|") && (!exactBlock || !fallback.has(h.key)),
       )
-      .map(({ key, data }) => {
-        const result = site(data, q.region, codes);
-        return {
-          ...result,
-          alias: fallback.get(key),
-          coordinates_level: "blockface",
-          evidence: { ...result.evidence, reference: "blockface_centroid" },
-        };
-      });
+      .map(({ key, data }) => blockSite(data, fallback.get(key)));
     if (
       (!blocks.length || (recovery >= 7 && !exactBlock)) &&
       recovery >= 5 &&
@@ -751,6 +763,39 @@ export async function forward(
         reasons.set(k, reason);
       }
       if (keys.length) hits = (await read("MB", keys)).filter(usable);
+    }
+    // Prefix suggestions for blockface-only streets use the same comparison
+    // as civic points. Resolve the entire number before returning any result.
+    if (useBlocks && !hits.length) {
+      const [street, town] = q.pairs[0];
+      const labels = new Map<string, string>();
+      for (const { key, data } of aux) {
+        if (!key.startsWith("u|")) continue;
+        const why =
+          similarity(street, data[0]) ?? civicVariation(street, data[0]);
+        if (!why || (recovery === 29 && why !== "spacing")) continue;
+        if (
+          recovery >= 31 &&
+          why === "spacing" &&
+          street.replace(/^([a-z]+) s /, "$1s ") !==
+            data[0].replace(/^([a-z]+) s /, "$1s ")
+        )
+          continue;
+        labels.set("b|" + town + "|" + data[0] + "|" + q.number, why);
+      }
+      if (labels.size && labels.size <= 12) {
+        const matches = (await read("MB", [...labels.keys()])).filter(
+          (h) => h.data[3] === q.number,
+        );
+        if (matches.length)
+          return {
+            address,
+            ambiguous: matches.length > 1,
+            results: matches
+              .slice(0, limit)
+              .map(({ data, key }) => blockSite(data, labels.get(key))),
+          };
+      }
     }
   }
   const candidates = hits
