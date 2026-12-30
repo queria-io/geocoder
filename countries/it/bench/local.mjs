@@ -146,9 +146,9 @@ if (process.env.SERVE) {
       };
       ws.send(JSON.stringify({ method: "Runtime.getHeapUsage", id: ++id }));
     });
-  const inputs = JSON.parse(readFileSync(process.env.PROFILE, "utf8")).map(
-    (x) => x.address,
-  );
+  const panel = JSON.parse(readFileSync(process.env.PROFILE, "utf8"));
+  // Walk a source-sorted sample of 10,000 with a coprime stride.
+  const inputs = panel.map((_, i) => panel[(i * 2713) % panel.length].address);
   const timings = [];
   const n = Number(process.env.SINGLES ?? 20);
   if (!Number.isInteger(n) || n < 1 || n > inputs.length || inputs.length < 25)
@@ -190,12 +190,24 @@ if (process.env.SERVE) {
   await mf.dispose();
 } else {
   try {
+    const invalid = await mf.dispatchFetch(
+      "http://localhost/v1/forward/batch",
+      {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ addresses: Array(26).fill("Roma") }),
+      },
+    );
+    if (invalid.status !== 400) throw Error("Batch size check failed");
     const query = encodeURIComponent("Piazza Maggiore 6 Bologna BO");
     for (const [route, status] of [
       ["/forward?address=" + query + "&include=codes", 200],
       ["/forward/batch?address=" + query + "&address=" + query, 200],
       ["/reverse?latitude=44.4944&longitude=11.3426", 200],
       ["/autocomplete?address=bolo", 200],
+      ["/autocomplete?address=piazza%20mag%2C%20bologna", 200],
+      ["/forward/batch?address=", 400],
+      ["/forward?address=x&extra=1", 400],
       ["/forward", 400],
       ["/reverse?latitude=91&longitude=0", 400],
       ["/forward?address=x&limit=0", 400],

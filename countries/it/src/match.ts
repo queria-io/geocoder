@@ -1,3 +1,4 @@
+import { distanceM } from "../../../worker/src/nearby";
 import { createClient } from "static-db-builder/client";
 import { search } from "./sdb.generated";
 export type Bucket = {
@@ -219,4 +220,68 @@ export async function forward(
     codes,
     limit,
   );
+}
+
+export async function suggest(
+  read: Read,
+  q: string,
+  codes: boolean,
+  limit: number,
+) {
+  if (q.includes(",")) {
+    const [street, city] = q.split(",").map(norm);
+    if (!city || street.length < 6) return pack([], codes, limit);
+    const towns = await read(["c:" + city]);
+    const rows = await read(
+      towns.map((r) => "t:" + r[1] + ":" + street.slice(0, 6)),
+    );
+    return pack(
+      rows.filter((r) => norm(r[9]).startsWith(street)),
+      codes,
+      limit,
+    );
+  }
+  const prefix = norm(q);
+  if (prefix.length < 3) return pack([], codes, limit);
+  const rows = await read(["p:" + prefix.slice(0, 3)]);
+  const hits = rows.filter((r) =>
+    [r[2], ...r[2].split("/")].some((n) => norm(n).startsWith(prefix)),
+  );
+  hits.sort((a, b) => a[2].length - b[2].length || a[1].localeCompare(b[1]));
+  return pack(hits, codes, limit);
+}
+
+export async function reverse(
+  read: Read,
+  lat: number,
+  lon: number,
+  codes: boolean,
+  limit: number,
+) {
+  if (lat < 35 || lat > 48 || lon < 5 || lon > 19)
+    return pack([], codes, limit);
+  function keys(prefix: string, scale: number) {
+    const x = Math.floor(lon * scale),
+      y = Math.floor(lat * scale);
+    return [-1, 0, 1].flatMap((dx) =>
+      [-1, 0, 1].map((dy) => prefix + ":" + (x + dx) + ":" + (y + dy)),
+    );
+  }
+  const hits = await read([...keys("r", 1000), ...keys("g", 10)]);
+  const ranked = hits
+    .map((row) => ({ row, distance: distanceM(lat, lon, row[8], row[7]) }))
+    // At 48 degrees latitude a cell is at least 74 m wide.
+    .filter(
+      ({ row, distance }) => distance <= (row[0] === "address" ? 70 : 7000),
+    )
+    .sort((a, b) => a.distance - b.distance);
+  const level = ranked[0]?.row[0];
+  const nearby = ranked.filter((x) => x.row[0] === level);
+  return {
+    ambiguous: nearby.length > 1,
+    results: nearby.slice(0, limit).map(({ row, distance }) => ({
+      ...result(row, codes),
+      distance_m: Math.round(distance),
+    })),
+  };
 }

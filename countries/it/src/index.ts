@@ -6,7 +6,7 @@ import {
 } from "../../../worker/src/api/app";
 import { rejectUnknown } from "../../../worker/src/api/parameters";
 import { mapLimit } from "../../../worker/src/limit";
-import { forward, reader, type Bucket } from "./match";
+import { forward, reader, reverse, suggest, type Bucket } from "./match";
 type Env = ApiBindings & { INDEX: Bucket };
 const batch = "/v1/forward/batch";
 const app = apiApp<{ Bindings: Env }>("geocoder", undefined, {
@@ -41,5 +41,56 @@ app.get("/v1/forward", async (c) => {
     { limit, codes } = options(p);
   const q = validate(p.address);
   return c.json(await forward(reader(c.env.INDEX), q, codes, limit));
+});
+app.on(["GET", "POST"], batch, async (c) => {
+  const query = new URL(c.req.url).searchParams;
+  const post = c.req.method === "POST";
+  rejectUnknown(query, post ? [] : ["address", "limit", "include"]);
+  const body = post ? await c.req.json().catch(() => null) : c.req.query();
+  if (!body || typeof body !== "object" || Array.isArray(body))
+    return reject("invalid_request", "Expected an object");
+  if (post) rejectUnknown(body, ["addresses", "limit", "include"]);
+  const list = post ? body.addresses : query.getAll("address");
+  if (!Array.isArray(list) || !rows(list, 25))
+    return reject("invalid_request", "Pass 1 to 25 addresses");
+  const { codes, limit } = options(body);
+  const read = reader(c.env.INDEX);
+  const addresses: string[] = list.map(validate);
+  return c.json({
+    results: await mapLimit(addresses, 4, (q) =>
+      forward(read, q, codes, limit),
+    ),
+  });
+});
+app.get("/v1/reverse", async (c) => {
+  rejectUnknown(new URL(c.req.url).searchParams, [
+    "latitude",
+    "longitude",
+    "include",
+    "limit",
+  ]);
+  const p = c.req.query(),
+    { codes, limit } = options(p);
+  const lat = Number(p.latitude),
+    lon = Number(p.longitude);
+  if (
+    !p.latitude?.trim() ||
+    !p.longitude?.trim() ||
+    !(Math.abs(lat) <= 90 && Math.abs(lon) <= 180)
+  )
+    return reject("invalid_request", "Invalid coordinates");
+  return c.json(await reverse(reader(c.env.INDEX), lat, lon, codes, limit));
+});
+app.get("/v1/autocomplete", async (c) => {
+  rejectUnknown(new URL(c.req.url).searchParams, [
+    "address",
+    "include",
+    "limit",
+  ]);
+  const p = c.req.query(),
+    { codes, limit } = options(p);
+  return c.json(
+    await suggest(reader(c.env.INDEX), validate(p.address), codes, limit),
+  );
 });
 export default app;

@@ -21,3 +21,9 @@ CAP is returned where supplied. It does not override municipal evidence. Ambiguo
 Convert only the civic field whose source exports integers with a decimal zero. Normalize leading separator slashes before concatenation. Check the numeric stem again after a compact-key hit so 12/3 cannot collide with 123. Remove marked internal units only following a number. A bare Scala or Piano may be a place name.
 
 A postal lookup (z:) can supply a municipality scope only when observed CAP records exist. Without a named municipality require a full civic hit in the requested CAP. Within a named municipality prefer CAP agreement and permit fallback on mismatch. Street prefixes (t:) include the six-digit municipality code and the first six normalized street characters. The generated region list skips reads in regions without civic data.
+
+## Runtime
+
+The standalone Worker imports the shared Hono API, batch concurrency limit and distance function. Each request uses a fresh SDB reader with the version cache keyed by bucket. One batch shares the reader with four lanes and a maximum of 25 inputs. Bind INDEX to an immutable release with data/manifest.json and its matching revision directory. No live database or outbound address service is involved.
+
+Reverse asks SDB for the query cell and eight neighbours at both scales. Within Italy even the shortest east-west cell span exceeds 70 m at the finer scale. Discard more distant civic candidates and apply 7 km at the coarser scale. Return the nearest candidate and peers of that level. This is proximity, not polygon containment. Results near a border can come from the other side. Autocomplete supports municipality prefixes from three characters or a six-character street prefix followed by a comma and the municipality.
