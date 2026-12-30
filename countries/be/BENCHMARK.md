@@ -210,3 +210,35 @@ Do not load municipal address or building panels for this experiment.
 
 * Development 30097 SHA-256 de5b8d4cb3d43c294b48d09e0008895411217386cf220b0db26cf06518046fa2
 * Confirmation 10668 SHA-256 ee07443af3c37d9a340bad103e048022c0978751ddd57bd0bdba7e15448486cb
+
+### Road geometry results (34b1e76, 2026-12-30)
+
+With NAMUR_ROADS set to the directory containing the 2021-08-29 road
+Parquet, run `python scripts/roads.py .cache/roads-dev.json` then
+`node bench/roads.mjs .cache/road-output.json`. Substitute roads-check.json
+only for frozen confirmation. The script compares the section midpoint with
+the range method on the same selected sections. It uses only street identity,
+name, postcode and house number for prediction. Distances are conditional
+on a unique range. Threshold counts use all inputs.
+
+|Split|Inputs|Unique range|Median m before → after|Within 100 m|Over 1 km|
+|---|---:|---:|---:|---:|---:|
+|Development|30097|22912|42.01 → 23.20|18937 → 21537|1 → 1|
+|Confirmation|10668|8088|42.83 → 21.70|6669 → 7688|0 → 0|
+
+In confirmation 1203 crossed into 100 m and 184 moved out. The remaining
+2580 inputs had no unique eligible range. Neither independent truth nor
+nationwide accuracy can be inferred. These estimates use older municipal
+geometry and may be on the wrong side of an intersection.
+
+With both optional supplements the nationwide SDB is 126648813 bytes.
+On the 96372 unlocated inputs, 290 used a road range and 16 used a long
+section midpoint. Unanswered decreased from 4558 to 4550. The 6871 standard
+development inputs retained identical grouped scores with 3394 reads and
+77137379 bytes.
+
+The same local 100 warm singles with both municipal supplements used 2.01
+reads and 45395 bytes on average. Without added latency p50/p95/p99 were
+12/21/35 ms, mean workerd CPU was 8.2 ms and batch CPU was 230 ms.
+With 100 ms per read these were 224/289/310 ms, 15.7 ms and 190 ms.
+No HTTP errors. These mixed requests do not isolate the cost of a range hit.

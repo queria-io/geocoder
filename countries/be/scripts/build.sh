@@ -19,6 +19,7 @@ if [[ -n ${NAMUR_ROADS:-} ]]; then
 fi
 python scripts/coverage.py
 python scripts/entries.py
+if [[ -n ${NAMUR_ROADS:-} ]]; then python bench/road_audit.py; fi
 if [[ -n ${VERVIERS_DATA:-} ]]; then python bench/municipal.py; fi
 node_modules/.bin/sdb build
 node_modules/.bin/tsc

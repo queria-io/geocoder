@@ -20,7 +20,7 @@ A street group may contain different postal locality labels. Preserve all alias 
 
 When only one street group remains with a postcode or locality and an integer house number has no exact match, look for n−2 and n+2. This keeps parity and avoids assuming a continuous sequence across a large gap. If both have distinct positions no more than 200 m apart, return their midpoint. The limit keeps each anchor within approximately 100 m of the estimate. It does not bound the error to the requested location. Curved streets, renumbering and rural properties can violate this model.
 
-Otherwise prefer the lower adjacent same-parity point, then the upper, as a street representative. If neither exists, or the input is ineligible, retain the middle record in index order. This uses the existing point block and up to two additional linear scans. No road geometry, extrapolation, extra index or extra lookup is involved. Never infer a number or box from this estimate.
+If no municipal road estimate applies, prefer the lower adjacent same-parity point, then the upper, as a street representative. If neither exists, or the input is ineligible, retain the middle record in index order. This uses the existing point block and up to two additional linear scans. The neighbor rule itself needs no road geometry or extrapolation. Never infer a number or box from this estimate.
 
 ## Spaced civic suffixes
 
@@ -51,3 +51,22 @@ for missing positions. Never replace a usable registered point. Attach the
 CSV receipt to the internal reference in both point lists and spatial cells.
 Restore the original BeSt ID in responses and expose the municipal provenance
 separately. Neither this file nor the registry is independent evaluation data.
+
+## Municipal road fallback
+
+For unlocated, current numeric sites in Namur, require the same ICAR street
+reference, trimmed lowercased NFC name and postcode. Accept exactly one
+matching section side with positive endpoints of matching parity. Divide
+the polyline length into equal shares for the same-parity numbers. Place
+each number at the center of its share, preserving descending order.
+Approximate segment lengths with longitude scaled by cosine of mean latitude.
+On sections longer than 1 km use the midpoint to limit errors near the ends
+when the direction is uncertain. Never infer a lateral offset.
+
+Precompute the estimates as separate SDB entries keyed by r plus street
+group. A street flag gates at most one additional dependent read, only for a
+single localized street and an unmatched numeric request without a usable
+two-point bracket. Use the exact civic string within this range block.
+No estimated coordinate can be a reverse result, an interpolation anchor,
+or an exact house match. A road record may supply a position even if the
+street has no located registry sites.

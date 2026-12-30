@@ -37,7 +37,7 @@ The local endpoint listens on port 8799. Keep the three source receipts with eac
 Use limit=1 through 20 (default 10). Include codes with include=codes. No hit returns an empty results array. Inspect ambiguous and truncated flags before using the first result. A street coordinate is a representative address on that street. Units are stripped and never certified. Credentials, public routes and production policies are outside this local Worker.
 
 For an unmatched numeric house number, a single localized street may return
-`match_level=street` and `coordinates_level=interpolation`. This is a midpoint
+`match_level=street` and `coordinates_level=interpolation`. Without a road section this is a midpoint
 derived from two BeSt sites identified by `source.anchor_address_ids`.
 It does not establish that the requested address exists. Street representatives
 use `source.address_id` for the selected point. Require `match_level=house_number`
@@ -60,3 +60,21 @@ supplies the address identity. When a position comes from the city,
 `source.coordinate_sources` identifies the BeSt address ID, city, CSV SHA-256
 and one-based data record number after the header. This includes municipal
 anchors used for midpoint estimates. The position may differ from an entrance.
+
+### Optional Namur road ranges
+
+Set NAMUR_PROJECT to the absolute municipal project path and NAMUR_ROADS to
+a separate private cache. The full build runs roads.py only for this source.
+For a cached build set NAMUR_ROADS before scripts/entries.py and run
+`python bench/road_audit.py` before the SDB build. Keep the voiries.json receipt.
+Do not import the city's address or building files into this pipeline.
+
+Credit Ville de Namur, [Namur - Filaire des voiries par section](https://data.namur.be/explore/dataset/namur-filaire-des-voiries-par-section/),
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), alongside BeSt.
+Changes include linking, interpolation on the road centerline and rounding.
+The result is not an entrance or certified house location. When
+`source.road_section` is present it gives the municipal CSV record, hash, side
+and method. The BeSt address_id identifies the unlocated registration.
+Midpoint estimates use street coordinate level. Other range estimates use
+interpolation. Both retain street match level. Only two-point civic
+interpolation has anchor_address_ids.
