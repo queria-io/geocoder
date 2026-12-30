@@ -23,7 +23,7 @@ The build stages pinned ODA and NRN files in .cache/data, projects each region t
 * GET /v1/reverse?latitude=49.9&longitude=-97.14&province=MB searches nearby address points in nine cells, not boundaries. Province is optional for a full build.
 * GET /v1/autocomplete?address=Mai%2C%20Winnipeg%2C%20MB suggests streets with a normalized prefix of at least three characters.
 
-Supply a two-letter province or territory. Use commas between the civic line, locality and province. A six-character postal code can follow. Forward and suggestion limits are 1–20, default 1. Use include=codes for additional geographic identifiers when available. The city returned for a point is the 2016 census subdivision. An interpolated address is an estimate on the street. If only the opposite side spans that number, the street result carries road_segment coordinates and no confirmed number. Unit numbers do not locate separate entrances.
+Supply a two-letter province or territory. Use commas between the civic line, locality and province. A six-character postal code can follow. Forward and suggestion limits are 1–20, default 1. Use include=codes for additional geographic identifiers when available. For ODA points the city is the 2016 census subdivision. NAR uses 2026 subdivisions. GeoYukon uses the local address authority name. An interpolated address is an estimate on the street. If only the opposite side spans that number, the street result carries road_segment coordinates and no confirmed number. Unit numbers do not locate separate entrances.
 
 ## Attribution
 

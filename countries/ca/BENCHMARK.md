@@ -1,6 +1,6 @@
 # Canadian evaluation, 2026-12-30 UTC
 
-The index spans all 13 provinces and territories. **No national accuracy estimate is available.** The principal residential check covers part of Manitoba. It compares road estimates with interior points of assessment polygons. The second test measures spelling recovery against records already in the index.
+The index spans all 13 provinces and territories. **No national accuracy estimate is available.** The [supplement results](#assessment-and-comparator-repeat) cover the current build. The initial residential check covers part of Manitoba. It compares road estimates with interior points of assessment polygons. The second test measures spelling recovery against records already in the index.
 
 ## Reproduction
 
@@ -74,3 +74,94 @@ Use the Linux harness in [bench](bench/README.md) with Miniflare. Each row inclu
 |JP fixture|100|506 / 242|218 / 262 / 506|10.8|2.04 / 346|—|3.25|
 
 No HTTP failures occurred in 300 singles and four batches. The mean count of distinct periods of active reads at 100 ms delay was 0.88 in MB and 0.98 in ON, including cached responses. The first MB request needed three periods and four reads. The repeat needed none. Maximum process high-water memory was 160.54 MiB including runtime overhead. Inspector samples include heap and backing storage after responses. They can miss transient peaks. These runs establish neither a production CPU charge nor compliance with a 128 MiB isolate limit.
+
+## Register supplement, 2026-12-30 UTC
+
+Revision f7ce667 adds a second SDB per region. It uses dataset-statcan 3a5f657. The ZIP SHA-256 is 1dd3f189be90e9bcde68ebb972fb5e3071d022aea5f1337980922fa0c301afa3. The national stage took 289 seconds from a local ZIP. It retained 17,358,235 address records, of which 16,155,991 had building coordinates. The sum of per-region distinct location counts with those coordinates was 10,719,777. Units may share a location. The supplemental SDB build took 615 seconds, adding 937,904,135 bytes to the 591,444,487-byte base. The active set contains 78 objects, 1,529,348,622 bytes in all. A repeated register build reused its checkpoints in 19 seconds.
+
+Use the [register diagnostic](bench/README.md). The input SHA-256 is a624245584ddcb8edd98db4af631f5327db018eb353e7f319cf3341aaa94041a. The initial experiment returned 4,807 answers without the register and 7,796 with it, across 7,800 queries from 3,900 records in 13 regions. The 100 m counts were 4,495 and 7,748. These are source recovery tests. A separate ODA control retained 5,926 of 6,000 within 100 m.
+
+On the first 5,000 Manitoba development queries, answers increased from 1,477 to 2,735, including 2,586 point matches. The median fell from 46 to 15 m. Of the 2,454 within 100 m, 1,315 were new successes. Another 66 fell outside 100 m. Of 22 initial errors beyond 1 km, 12 disappeared and 10 new ones appeared. We did not use individual confirmation records for analysis. The original confirmation set is now a repeat test. Neither upstream independence nor national generalization can be inferred from it.
+
+### Supplement performance
+
+Revision b20b0d6. Same workerd harness and ODA inputs as above. There were no HTTP errors in 200 singles and four warm batches.
+
+|Index|Delay ms|First / second ms|p50 / p95 / p99 ms|Mean CPU ms|Reads / bytes mean|Batch CPU ms|Max sampled V8 MiB|
+|---|---:|---|---|---:|---|---:|---:|
+|MB|0|196 / 37|19 / 66 / 196|20.4|2.26 / 54623|140|21.37|
+|MB|100|391 / 34|117 / 140 / 391|19.0|2.26 / 54623|190|21.36|
+|ON|0|114 / 39|15 / 88 / 114|19.0|2.18 / 55353|270|16.65|
+|ON|100|394 / 34|118 / 143 / 394|16.6|2.18 / 55353|140|17.57|
+
+The MB cold request with delayed reads used seven reads and three active periods. Average periods for the delayed runs were 0.94 and 0.98. The maximum process high-water mark was 172.36 MiB. The same limitations about inspector samples, process overhead, and warm request order apply. In particular, process CPU exceeded 13.8 ms on average. No production load test was performed.
+
+Adapted from Statistics Canada, National Address Register, December 2026. This does not constitute an endorsement by Statistics Canada of this product.
+
+### Assessment and comparator repeat
+
+Matching revision b20b0d6 retains place names resembling unit designators. These scores reuse the original assessment split and are **not a second blind test**. The register may also have upstream links to provincial data. The same assessment coordinates were used throughout. The control import used Photon 1.3.0, Java 21, -Xmx3g and import -j 3. It took 364 seconds and used about 246 MiB on disk. It includes 357,569 NAR candidates in addition to the previous ODA and NRN candidates.
+
+|Sample|N|Answered|City|Number|p50 / p90 / p95 m|≤100 m|>1 km|
+|---|---:|---:|---:|---:|---|---:|---:|
+|MB repeat|35918|20761|18795|20701|21 / 191 / 347|17029|261|
+|First 500 repeat|500|293|275|292|18 / 221 / 434|245|3|
+|Photon repeat|500|384|340|384|32 / 4191 / 39543|269|52|
+|First 500 development|500|277|277|275|19 / 108 / 221|246|3|
+|Photon development|500|374|355|374|30 / 9647 / 54514|272|59|
+
+In the MB repeat, 19,337 answers were points, 1,364 interpolated and 60 segment-only. 47.41% of all queries and 82.02% of answers were within 100 m. 0.73% of all queries and 1.26% of answers exceeded 1 km. Of 34,933 single-dwelling records, 20,357 received answers and 16,685 were within 100 m. Of 985 multi-dwelling records, the corresponding counts were 404 and 344. CSD and mailing names can disagree even for a correct physical match. There were 6,785 / 11,135 / 14,389 / 19,202 first results within 10 / 25 / 50 / 250 m. Top 1 / 3 / 5 hit counts were 15,628 / 16,761 / 16,762.
+
+Compared with Photon on the same 500 repeat inputs, the Worker trailed by 18.2 percentage points on response, 18.4 on numbered candidates, 13 on city agreement per input and 4.8 on the all-input 100 m rate. The within-100 m rates among answers were 83.62% and 70.05%. The Worker had 49 fewer errors over 1 km. The control can match across localities, uses a different interpolation model and does not verify the requested house number. No accuracy lead is established.
+
+To reproduce, import the augmented control as described in the [harness instructions](bench/README.md). Keep it separate from the original control. With the server running, use
+
+```sh
+run=node_modules/.bin/tsx
+$run bench/local.ts dev 500 MB registerPaired
+$run bench/compare.ts dev 500 augmented-dev
+$run bench/local.ts test 35918 MB registerRepeat
+$run bench/local.ts test 500 MB registerRepeat500
+$run bench/compare.ts test 500 augmented-test
+```
+
+### Final register round trips
+
+After the unit-label change the four missed inputs at two sites were recovered. All 7,800 queries got point answers. Of these 7,752 were within 100 m and six exceeded 1 km. The within-100 m rates were 99.38% under equal regional weighting and 99.24% after weighting each region by its 2021 Census population. Neither rate can be used as an estimate of national residential accuracy. Both exclude records without a usable building point, numeric civic number, mailing locality and postal code. Top 1 / 3 / 5 counts were 7,743 / 7,799 / 7,799. The civic variant reached 3,856 of 3,900 within 100 m and the postal variant 3,896. The two formats change both municipality and postal information.
+
+|Region|Base answers|Base ≤100 m|Supplement ≤100 m|Supplement >1 km|
+|---|---:|---:|---:|---:|
+|AB|424|389|591|0|
+|BC|231|225|596|0|
+|MB|453|437|599|0|
+|NB|242|235|597|3|
+|NL|405|327|600|0|
+|NS|472|461|595|2|
+|NT|354|332|589|0|
+|NU|246|212|596|0|
+|ON|379|368|593|1|
+|PE|283|280|600|0|
+|QC|514|442|600|0|
+|SK|246|244|599|0|
+|YT|558|543|597|0|
+
+Each region has 600 queries. The base columns are the f7ce667 ablation with the register disabled. The supplement columns include the parsing change in b20b0d6.
+
+### Input stress tests
+
+On b20b0d6, the 18,957 synthetic variations in bench/practical.py gave the following results. A conflicting but syntactically valid postal code does not veto a civic match. The lack of recovery for three patterns limits use on uncleaned address lists.
+
+|Change|Inputs|Answers|≤100 m|>1 km|
+|---|---:|---:|---:|---:|
+|No commas|3000|2995|2958|7|
+|Trailing unit|3000|3000|2963|7|
+|Conflicting postal code|3000|3000|2963|7|
+|Abbreviation|916|916|899|4|
+|Accent removal|41|41|41|0|
+|Missing province|3000|0|0|0|
+|Town typo|3000|0|0|0|
+|Leading building label|3000|0|0|0|
+
+The unit fix changed four register scores and no scores among the 6,000 ODA or 5,000 development queries. The prefix and negative tests are synthetic. They do not measure the frequency of these conditions in production.
+
+On the 5,000 development records, `node_modules/.bin/tsx bench/diagnose.ts 5000` found 1,239 misses without a suggestion prefix in the requested locality, 619 with a prefix but no matching name key and 407 with a candidate key but no usable number. A missing suggestion prefix does not prove that the street is absent. Suggestions use the primary locality. Moving direction tokens (491 trials), changing ordinal forms (159) and testing alternate street types (46) recovered no further cases. No extra rules from these probes were enabled.
