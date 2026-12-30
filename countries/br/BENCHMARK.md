@@ -453,3 +453,52 @@ peak used. The old layout missed 300 inputs and the new one missed 23.
 Canonical district batch result hashes matched across builds. With 100 ms
 added per read, twelve single district-unit requests had p50/p95
 110.22/411.60 ms. These short local runs do not establish production limits.
+
+## Compact street groups
+
+Freeze c784205, parent ddaa87a. The [offset panel](bench/RIO.md) is
+independent of the index. All 9,465 addresses in Rio have a district
+label and no CEP. Offline geocodebr Python 8122074 received structured
+fields. The Worker received strings. This sample does not cover ambiguous
+district labels and cannot establish national performance.
+
+| Metric | Parent | With street fallback | geocodebr |
+|---|---:|---:|---:|
+| Answers and correct municipalities | 7794 | 7805 | 9465 |
+| Number matches including estimates, % all | 81.30 | 81.30 | 78.28 |
+| Median / p90 / p95 m, answered | 16 / 60 / 205 | 16 / 61 / 207 | 20 / 2105 / 3382 |
+| Within 100 m, % all | 76.33 | 76.42 | 72.54 |
+| Over 1 km, % all | 2.39 | 2.39 | 17.05 |
+| Within 100 m, % answered | 92.70 | 92.67 | 72.54 |
+
+Eight of 11 additional street answers were within 100 m. Three were
+between 100 m and 1 km. None exceeded 1 km. The method left 1,660
+unanswered and all 226 previous errors beyond 1 km. Among 7,118 inputs
+with numbers returned by both engines, 93.44% versus 90.99% were within
+100 m and 2.46% versus 2.40% exceeded 1 km. For masked numbers the
+Worker returned 297 street answers, 262 within 100 m and 12 over 1 km.
+Coverage on this masking experiment is only 3.14%.
+
+The in-index test (`python bench/clusters.py` followed by
+`../../worker/node_modules/.bin/tsx bench/clusters.ts`) samples 100 eligible
+rows per UF. With both district and CEP, 2,692 of 2,700 S/N queries
+retrieved the original row. Eight kilometre markers were excluded.
+There were no changes to the prior 5,570-row national or 2,700-row
+repeated-number retrieval aggregates.
+
+For the development diagnosis run the plain dev audit, then
+`../../worker/node_modules/.bin/tsx bench/gaps.ts` and `python bench/gaps.py`.
+The exploratory distance check uses local metre-per-degree approximations
+and the mean of the street points. Only the standard scorer is used for
+benchmark distances.
+
+The new SDB contains 894,624 keys and adds 64,317,618 bytes. A cached
+rebuild reproduced 31 manifests totaling 804,108,449 bytes in 137 s.
+Local workerd, 12 batches of 25 in-index S/N requests
+(`node bench/runtime.mjs cluster-batch 0 12`), p50/p95 25.58/158.88 ms,
+mean process CPU 20.83 ms, 14.92 reads, 97,882 bytes and two empty
+answers. A separate inspector run sampled 11.85 MiB peak used.
+With 100 ms per read, 12 single requests had p50/p95 111/424 ms.
+For the existing district-batch workload, mean reads rose from 51.33
+to 53.25 and bytes from 350,848 to 373,599. All HTTP requests succeeded.
+These short runs use local files and do not establish production limits.

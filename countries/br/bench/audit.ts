@@ -63,6 +63,8 @@ type Prediction = {
   estado_encontrado: string;
 };
 const paired = process.argv[2] === "paired";
+if (layout === "sn" && (paired || process.argv[2] === "ipea"))
+  throw Error("Numbered controls cannot score masked inputs");
 const predictions: Prediction[] | undefined =
   paired || process.argv[2] === "ipea"
     ? JSON.parse(

@@ -68,7 +68,7 @@ Resume by running the same command. Completed files are digest checked.
 The national matcher accepts a municipality and explicit UF after the
 number. Skip unit tokens, an explicitly separated district and trailing
 Brasil. Keep street numerals. Reject a highway kilometre without a separate
-number, S/N and PO boxes. Check the neighbouring band within 50 numbers
+number and PO boxes. Route explicit S/N separately. Check the neighbouring band within 50 numbers
 of a boundary to avoid truncating short brackets. A supplied CEP must agree.
 Try a limited second lookup only for empty street bands, using Portuguese
 particles, title abbreviations and spelling variants. Mark these matches
@@ -143,13 +143,13 @@ polygons is used.
 ## SDB block sizing
 
 Use the same 8,192-byte maxReadBytes setting in the base, state, district
-and street configurations. In static-db-builder 0.22.0 the SSTable writer
+and street configurations including clusters. In static-db-builder 0.22.0 the SSTable writer
 bisects oversized compressed multi-row blocks. A large single value,
 directory file or combined range can still exceed the threshold. This
 controls wasted decoding on random lookups, with a cost in metadata and
 sometimes read count. Publish regenerated clients and all prefixes together.
-Retain directory metadata for 30 prefixes across calls. Each request has its own
-clients until it completes. All 30 compressed directories total 1,492,617 bytes before decoding.
+Retain directory metadata for 31 prefixes across calls. Each request has its own
+clients until it completes. All 31 compressed directories total 1,689,771 bytes before decoding.
 
 ## Omitted state in a numbered address
 
@@ -209,3 +209,26 @@ Only after both fail, expand a leading JD, VL, PQ, RES, CONJ, STA or STO
 followed by a name. A postal conflict cannot be resolved by expanding
 another prefix. A missing district match still allows the ordinary
 street path. No municipal evaluation labels are available to the Worker.
+
+## Street evidence for missing numbers
+
+The additional Ipea table aggregates the 2022 census by municipality,
+street, postal code and locality. Keep these records at their original
+grain. A group representative is not a road segment, building or entrance.
+A separate exact SDB maps UF, folded municipality and folded street to a
+list of candidate groups. Preserve the postal code as text. Use only
+groups of at least two observations to avoid treating a singleton's zero
+dispersion as confirmation. The maximum dispersion of 50 m is half the
+100 m evaluation distance, a conservative screening choice and not a
+guarantee of coverage. Drop streets with no eligible groups and those
+with more than 64 groups to bound decoding work. Keep less precise rows
+on all other streets so they can prevent false uniqueness.
+
+For an explicit S/N, require the UF and at least one of district or CEP.
+Reject PO boxes, anonymous streets and kilometre markers. For numbered
+addresses, keep existing results and the Porto Alegre road path intact.
+After the ordinary point and spelling paths abstain, an explicit district
+or CEP permits the same street search. Require all supplied constraints
+and one remaining group before checking precision. The added lookup is
+serial on fallback. No additional request is needed for a successful
+numbered match. Thirty-one prefixes now share directory metadata.

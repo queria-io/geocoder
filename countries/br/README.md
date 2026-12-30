@@ -20,7 +20,7 @@ bash scripts/build.sh
 ../../worker/node_modules/.bin/tsx bench/smoke.ts
 ~~~
 
-The build downloads two archives and two national Parquet files sequentially, checks SHA256, writes
+The build downloads two archives and three national Parquet files sequentially, checks SHA256, writes
 postal.parquet and roads.parquet under .cache and builds public/data using
 SDB 0.22.0. No database service or geocoding account is needed. An optional
 list of UFs after the script name restricts the index. Omit it to build all
@@ -30,7 +30,7 @@ schema, counts and digests, then update the pins and API source metadata
 together. Never reuse an old manifest for new files.
 
 The Worker entry is src/index.ts. Bind INDEX to an isolated R2 root
-containing data/, districts/data/, streets/data/ and the UF/data/ directories as laid out under public/. Bind KEYS for authentication
+containing data/, clusters/data/, districts/data/, streets/data/ and the UF/data/ directories as laid out under public/. Bind KEYS for authentication
 before exposing the service. Local tests omit KEYS. No deployment is part
 of the build.
 
@@ -121,3 +121,22 @@ for example `Rua Exemplo, 25, Apto 12, Jardim Azul, Cidade Exemplo - SP`
 (synthetic). The unit is ignored for positioning. When available, provide
 district, UF and CEP to help distinguish repeated house numbers. The
 district may be absent from census locality data.
+
+### Addresses without a number
+
+For an explicit `S/N` or `sem número` use a comma-separated address with
+UF and either a district or CEP. For example, the synthetic input
+`Rua Exemplo, S/N, Jardim Azul, Cidade Exemplo - SP` is eligible.
+The Worker may also use this fallback after an unresolved house number.
+It requires an exact street and every supplied district and CEP, a unique
+group, at least two observations and dispersion no greater than 50 m.
+It never returns the requested number as matched. Check
+`match_level: "street"` and `coordinates_level: "street_cluster"` before
+using these results. Dispersion describes the source observations. It is
+not an error bound for your address.
+
+Include the new clusters/data/ prefix when staging the Worker. The source
+is the same [Ipea release](https://github.com/ipea/padronizacao_cnefe/releases/tag/v0.5.0),
+file municipio_logradouro_cep_localidade.parquet. The suffix of
+source_record is the one-based source row. The same attribution and
+MIT notice apply as for the other Ipea tables.

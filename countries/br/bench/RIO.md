@@ -286,3 +286,31 @@ the same synthetic apartment token before each district. It tests parsing,
 not apartment location. The changes table compares plain to district
 using the same current Worker. For a parser baseline use b96c5b09 with
 the current benchmark scripts, the same panel and the same indexes.
+
+## Offset sample for street-level fallback
+
+Build all previous splits first, then run `python bench/rio.py --offset`.
+Use 50 further non-overlapping windows of 2,000 features centered at
+(16i + 1) / 800 of the FID span. Apply the district protocol above,
+excluding identifiers from all six earlier splits. From 100,000 features,
+11,829 passed the initial screens. Exclude 765 overlaps and 1,599 without
+one district. Reserve the remaining 9,465 for evaluation. The lock file
+records every page and the reference digest. The sample contains 9,223
+A101 and 242 A102 buildings in one municipality.
+
+```sh
+export RIO_SPLIT=offset RIO_LAYOUT=district
+python bench/ipea.py
+../../worker/node_modules/.bin/tsx bench/audit.ts
+../../worker/node_modules/.bin/tsx bench/audit.ts ipea
+../../worker/node_modules/.bin/tsx bench/audit.ts paired
+RIO_LAYOUT=sn ../../worker/node_modules/.bin/tsx bench/audit.ts
+unset RIO_SPLIT RIO_LAYOUT
+```
+
+The sn variant replaces the number by S/N. This is a masking experiment,
+not a survey of buildings genuinely lacking numbers. For the transitions
+use the earlier archive instructions with ddaa87a and
+.cache/compact-base in place of b97b4eb and .cache/evidence-base.
+The original indexes are unchanged and the additional prefix is ignored
+by that checkout. Run `RIO_SPLIT=offset ../../worker/node_modules/.bin/tsx bench/changes.ts`.

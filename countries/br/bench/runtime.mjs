@@ -118,16 +118,19 @@ try {
     times = [];
   let errors = 0,
     misses = 0;
+  const cluster = mode.startsWith("cluster");
   const mixed = mode === "mixed-batch";
   const batch = mode === "batch" || mode.endsWith("-batch");
   const inputs = readFileSync(
-    mixed
-      ? ".cache/national.jsonl"
-      : mode.startsWith("district")
-        ? ".cache/sp/dev.jsonl"
-        : mode.startsWith("point")
-          ? ".cache/rio/dev.jsonl"
-          : ".cache/dev.jsonl",
+    cluster
+      ? ".cache/cluster-test.jsonl"
+      : mixed
+        ? ".cache/national.jsonl"
+        : mode.startsWith("district")
+          ? ".cache/sp/dev.jsonl"
+          : mode.startsWith("point")
+            ? ".cache/rio/dev.jsonl"
+            : ".cache/dev.jsonl",
     "utf8",
   )
     .trim()
@@ -135,18 +138,26 @@ try {
     .map((x) => JSON.parse(x))
     .filter((x) => !mode.startsWith("district") || x.district)
     .map((x) =>
-      mixed
-        ? [x.logradouro, x.numero, x.municipio + " - " + x.state, x.cep].join(", ")
-        : mode.startsWith("district")
-          ? x.address.replace(
-              /, São Paulo - SP$/,
-              () =>
-                (mode.startsWith("district-unit") ? ", Apto 25" : "") +
-                ", " +
-                x.district +
-                ", São Paulo - SP",
-            )
-          : x.address,
+      cluster
+        ? [
+            x.k.split("|")[2],
+            "S/N",
+            x.locality,
+            x.k.split("|")[1] + " - " + x.state,
+            x.postal,
+          ].join(", ")
+        : mixed
+          ? [x.logradouro, x.numero, x.municipio + " - " + x.state, x.cep].join(", ")
+          : mode.startsWith("district")
+            ? x.address.replace(
+                /, São Paulo - SP$/,
+                () =>
+                  (mode.startsWith("district-unit") ? ", Apto 25" : "") +
+                  ", " +
+                  x.district +
+                  ", São Paulo - SP",
+              )
+            : x.address,
     );
   for (let i = 0; i < n; i++) {
     const start = performance.now(),
