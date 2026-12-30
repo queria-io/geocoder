@@ -1228,3 +1228,48 @@ All engines answered every input.
 The same top-five adjustment favored DK on both panels. Without the
 additional input the test panel still favored SQL by one hit. Neither
 small panel establishes an overall lead.
+
+### Sensitivity to incorrect type information
+
+Among the 75 municipalities with selected test keys, the number of
+100 m hits increased in 69 and stayed the same in six. Individual
+regressions still occurred. The benefits and risks are asymmetric.
+
+|Selected test type|Inputs|No hint|Supplied|Inverted|
+|---|---:|---:|---:|---:|
+|Detached|11551|272|2495|248|
+|Terraced|2772|96|843|83|
+|Farmhouse|225|3|54|2|
+|Apartment|7501|4411|4425|214|
+
+Incorrectly treating apartment blocks as single-family properties
+lost 4,197 hits relative to the default on this subset. Where the
+type is uncertain, omit the hint. Never label a row single_family
+solely because a door number was omitted.
+
+### All GeoFA test rows
+
+The two full Worker-function passes at 640e383 covered 94,638 bare
+inputs over the national index, sampled from the available GeoFA
+municipalities. No common-district scope was used.
+
+|Mode|Answers|Municipality|House|Within 100 m|Over 1 km|Top 1/3/5|Median / p95 m|
+|---|---:|---:|---:|---:|---:|---:|---:|
+|Default|94281|66725|94264|66269|28001|65913/78455/82450|4 / 208611|
+|Known housing|94281|69708|94264|69304|24965|68948/80406/84075|4 / 204622|
+
+Within 100 m rose from 70.024% to 73.231% of all inputs, or from
+70.289% to 73.508% of answers. Both runs made 94,435 reads totalling
+2,006,007,695 bytes in local batches of up to 25. The default run took
+216.463 seconds and the hinted run took 198.798 seconds in Node.
+The single passes do not establish a latency improvement. The national
+index remained 150,721,136 bytes. The many distant errors still warrant
+requesting postal information when possible.
+
+With HOUSING_TEST=1 and all eight earlier flags, 51 local workerd probes
+passed at each delay. At 0/100 ms simulated read delay the ordinary warm
+p50/p95/p99 timings were 26.13/36.79/39.72 and 122.85/140.68/163.62 ms.
+Mean process CPU was 12.00/13.67 ms. The extra hinted single probe read
+20,710 bytes once. Each hinted batch of 25 read 516,164 bytes in 24
+reads. Peak process RSS was 176.71/212.04 MiB and cannot certify the
+128 MiB isolate target.

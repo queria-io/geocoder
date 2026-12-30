@@ -190,3 +190,8 @@ that preference. It does not verify the building type. Missing labels
 can mean incomplete data. The hint never filters candidates, clears
 `ambiguous` or overrides `ambiguity=reject`. A wrong hint can select
 another municipality. Use an actual postal code when available.
+
+For example, a list known to contain only detached houses can use
+`housing=single_family`. An address string without a floor is insufficient
+evidence on its own. In the [sensitivity test](BENCHMARK.md#sensitivity-to-incorrect-type-information),
+misclassifying apartment buildings caused particularly large losses.
