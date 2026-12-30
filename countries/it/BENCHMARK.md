@@ -56,3 +56,7 @@ The comparison with a municipality-only directory cannot establish a lead over m
 ## Sardinia follow-up
 
 With the 2026 crosswalk and the same 2021 census targets, 377 seat queries and 821 other locality queries all returned the correct municipality. The original build (0bc36f3) returned interior points, with a median distance of 3,299.12 m to the census targets and zero within 100 m. The crosswalk alone recovered 1,193 within 100 m. Looking up complete numbered locality names alongside stripped names recovered four more. The remaining duplicate label has two candidates in one municipality. Both appear in the top three. No access points were added by this change. This is a retrieval test. The independent results above remain tied to the frozen service.
+
+## Verona release
+
+Build 9c1d15a adds 53,008 observations including 53,005 numbered accesses to the Sardinia follow-up. The resulting national build has 4,039,778 source points and 3,464,814 indexed observations in 841 municipalities. Veneto remains sparsely covered. The SDB manifest reports 130,885,799 bytes at revision eac9bb0d8f9426260c701bcdddba9eeed58dd275ee58b584e1cd9b7dd7074690. A verified warm-source build took 201.61 s locally. The original performance table predates this build.
