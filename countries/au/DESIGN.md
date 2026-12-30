@@ -77,3 +77,7 @@ Only a complete miss can trigger one additional primary lookup. Reject an unexpe
 A pair that brackets the requested number without an immediate neighbour cannot produce a vicinity on its own. After normal interpolation fails, require the pair to be within 100 m and check offsets five and six in both directions. Retain all observed conflicts. Require at least three distinct direct points and apply the usual bracket diameter and centre-radius checks. These lookups require an explicit postcode.
 
 For a missing residential unit at a unique civic gap geocode without a parent link, calculate a street position from direct neighbours. Keep it only within 50 m of the gap geocode, matching the reverse lookup radius. A gap geocode never serves as an anchor or proof of a unit. Skip this path on a removed prefix or missing postcode.
+
+## Compact groups with both numbering parities
+
+Reuse the extended one-direction lookup with a supplied postcode. Keep the existing step-two sequence rule and its 60 m limit. For a mixed sequence require at least two odd and two even sites. Within each parity allow one missing step between consecutive observations, so the number difference cannot exceed four. Retain all sites and enforce the existing 80 m diameter for compact groups of three or more. Reject indirect, duplicate and coincident observations. No extra index lookup or extrapolation is involved. Parity alone cannot establish the physical side of a road.

@@ -198,3 +198,9 @@ Across 30,000 development inputs, responses rose from 29,862 to 29,879 and first
 ### Corroborated street estimates
 
 Of 120 comparator-only responses in the Brisbane panels, two unit queries gained unverified street positions within 100 m, one through a wider bracket and one through gap corroboration. Replaying the two queries in workerd increased reads from 21 to 33 and bytes from 889,276 to 1,305,027. Responses across 30,000 queries rose from 29,879 to 29,881 and first results within 100 m from 29,758 to 29,760. Errors beyond 1 km remained at eight. The postcode-partitioned Data61 Lucene component had 29,999 responses, 29,581 within 100 m and 42 beyond 1 km. Both gains came from the first development panel. The other two panels and the extra 407 inputs showed no gains. Existing answers were unchanged.
+
+### Compact odd and even groups
+
+Of 118 comparator-only answers, 34 had numeric labels within four numbers in just one direction. Requiring support from both parities recovered three unverified vicinities, two in the first panel and one in the third. All three were within 100 m. Across 30,000 development queries, responses rose from 29,881 to 29,884 and hits within 100 m from 29,760 to 29,763. Existing responses were unchanged and errors beyond 1 km remained at eight. The postcode-partitioned Data61 Lucene component answered 29,999 with 29,581 hits within 100 m and 42 errors beyond 1 km. The extra 407 queries gained no answers.
+
+In workerd the three changed queries required the same 53 reads and 2,052,722 bytes in each build. Across three 200-query runs, the median of mean CPU times changed from 19.55 to 17.85 ms and the median p95 latency from 57.95 to 63.77 ms. Run-to-run variability limits conclusions about speed.

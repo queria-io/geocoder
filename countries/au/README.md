@@ -77,3 +77,7 @@ The street table adapts [Street Names with Suburbs](https://data.brisbane.qld.go
 ### Corroborated street estimates
 
 A national lookup with a supplied postcode can return an ambiguous estimate for a missing unit even when the civic record has only a gap geocode. The estimate comes from nearby primary points. A gap geocode within 50 m of the estimate sets `evidence.gap_corroborated`. A wider search for a third point around two bracketing numbers sets `evidence.outer_bracket`. Check `number_verified` and `unit_verified` before using partial results.
+
+### Odd and even street numbers
+
+A national `street_vicinity` estimate with `evidence.paired_runs` uses nearby odd and even numbers that all precede or all follow the requested number. The response is ambiguous and any requested unit remains unverified. This estimate uses the centroid of the group and has no premise PID.

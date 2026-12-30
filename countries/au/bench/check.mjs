@@ -353,3 +353,23 @@ for(const bad of [[gapSite],[...sides,house(10,90,{type:"GG"})],
     [...sides,{...gapSite,parentDigest:"links"}],[...sides,gapSite,gapSite]])
   assert.equal((await estimate(bad,unitQuery)).results.length,0);
 assert.equal((await estimate([...sides,gapSite],omit(unitQuery))).results.length,0);
+
+// Separate odd and even runs must support the same compact vicinity.
+const pairedSites=[house(13,12),house(14,20),house(17,60),house(18,83)];
+for (const sign of [1,-1]) {
+  const sites=[3,4,7,8].map((offset,i)=>house(10+sign*offset,sign*[12,20,60,83][i]));
+  const r=await estimate(sites,unitQuery);
+  assert.ok(r.ambiguous && r.unmatched_unit==="99");
+  assert.equal(r.results[0].match_level,"street_vicinity");
+  assert.equal(r.results[0].evidence.paired_runs,true);
+  assert.equal(r.results[0].evidence.number_verified,false);
+  assert.equal(r.results[0].evidence.unit_verified,false);
+  assert.deepEqual(await estimate(sites.toReversed(),unitQuery),r);
+}
+for (const invalid of [pairedSites.slice(0,3),[...pairedSites,house(16,48,{type:"GG"})],
+  [...pairedSites,pairedSites[2]],[...pairedSites.slice(0,3),house(18,95)],
+  [house(11,1),house(15,15),house(16,25),house(18,40),house(17,65,{id:"p11"})],
+  [house(13,1),house(14,1),house(17,18),house(18,31)]])
+  assert.equal((await estimate(invalid)).results.length,0);
+assert.equal((await estimate(pairedSites,omit(input))).results.length,0);
+assert.equal((await estimate(pairedSites,input,true)).results.length,0);
