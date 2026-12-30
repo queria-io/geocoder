@@ -34,3 +34,16 @@ Run SINGLES=50 node bench/local.mjs fi 0 and repeat with 100. The last argument 
 |100|466 / 127|117 / 171 / 185|13.2|160 / 799|123156|
 
 These are local workerd observations. Process measurements cannot establish production isolate memory, billed CPU or network performance. No comparable national Japan run was available.
+
+## Candidate summary regression, 2026-12-30 UTC
+
+The forward response at a5c2959 adds candidate_count and farthest_candidate_distance. Replay against 62dc387 compared 63,272 inputs across four panels. Each replay required the same sequence of SDB keys and identical response fields after excluding the two additions. The panels have different reference sources and should not be pooled for accuracy.
+
+For each revision, run SINGLES=100 node bench/local.mjs fi 0 and repeat with 100. The local harness measured a cold request, 100 warm singles and a final batch of 25 per run. All corresponding requests had identical status, read count and bytes. Warm singles averaged one read and 31,267 bytes. Timings vary between runs and do not establish a speed improvement.
+
+|Revision|Delay ms|Warm p50 / p95 / p99 ms|Mean process CPU ms|Batch CPU / wall ms|Process high water KiB|
+|---|---:|---:|---:|---:|---:|
+|62dc387|0|22 / 38 / 46|17.9|120 / 146|125176|
+|a5c2959|0|16 / 27 / 37|11.0|110 / 138|124368|
+|62dc387|100|124 / 150 / 170|17.2|350 / 841|123592|
+|a5c2959|100|119 / 133 / 162|13.9|140 / 788|123656|
