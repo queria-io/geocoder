@@ -346,3 +346,37 @@ assert.equal((await cluster(streetDB(10, 2, true), testQ, "AZUL", undefined, tru
 assert.equal((await cluster(streetDB(10, 2, true), testQ, "AZUL", "01234000", true)).length, 1);
 assert.equal((await cluster(streetDB(10, 2), testQ, "VERDE", "01234000", true)).length, 0);
 assert.equal((await cluster(streetDB(10, 2), testQ, "", undefined, true)).length, 0);
+
+// Corroboration uses the numbered point's CEP, even when omitted from the input.
+for (const [input, localities, postal, expected] of [
+  ["RUA CAMPO FANTASIA", ["CENTRO"], "01000000", 1],
+  ["RUA CAMPO FANTASIA", ["CENTRO", "SUL"], "01000000", 0],
+  ["RUA CAMPO FANTASIA", ["CENTRO"], "01000001", 0],
+  ["RUA CAMPO FANTASIA", ["SUL"], "01000000", 0],
+  ["RUA CAMPO NOVO", ["CENTRO"], "01000000", 0],
+  ["AVENIDA CAMPO FANTASIA", ["CENTRO"], "01000000", 0],
+] as const) {
+  const groups = async () =>
+    ({
+      entries: {
+        lookup: {
+          many: async (keys: string[]) =>
+            keys.map((k) => ({
+              k,
+              v: JSON.stringify(localities.map((name) => [name, postal, 0, 0, 2, 400, 7, 1])),
+            })),
+        },
+      },
+    }) as unknown as Database;
+  const matches = await recover(
+    singleNumber(1),
+    directoryFor(["RUA CAMPO FORTUNA"]),
+    { ...testQ, street: input },
+    undefined,
+    false,
+    { locality: "CENTRO", groups },
+  );
+  assert.equal(matches.length, expected);
+  if (expected)
+    assert.equal(matches[0].locality_evidence, "municipio_logradouro_cep_localidade.parquet:7");
+}

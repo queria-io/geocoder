@@ -46,7 +46,7 @@ db.execute(
 db.execute("""copy (
 with keyed as (select estado||'|'||fold(municipio)||'|'||fold(logradouro) k,fold(localidade) district,replace(cep,'-','') postal,lat,lon,n_casos,desvio_metros,line,code_muni from p)
 select k,to_json(list(json_array(district,postal,lat,lon,n_casos,desvio_metros,line,code_muni) order by line))::varchar v
-from keyed group by k having count(*)<=64 and bool_or(n_casos>=2 and desvio_metros<=50) order by k
+from keyed group by k having count(*)<=64 order by k
 ) to '.cache/ipea/clusters.parquet' (format parquet,row_group_size 8192)""")
 print(
     db.execute(

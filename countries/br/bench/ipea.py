@@ -23,7 +23,12 @@ digests = {
     "municipio_logradouro_localidade": "73c382e4384f3961207c476ae9e7b207361842dd1c8b4f588648e5b025fdcb13",
     "municipio_logradouro_numero_localidade": "4439e8dfedf37be5b26c80da7079f93e9045be670b0fb9abb2c69ab7b3720d34",
 }
-bairro = not sp and os.getenv("RIO_SPLIT") in ("bairro-dev", "bairro", "offset")
+bairro = not sp and os.getenv("RIO_SPLIT") in (
+    "bairro-dev",
+    "bairro",
+    "offset",
+    "bridge",
+)
 if sp or bairro:
     digests.update(
         municipio_localidade="fbf1c8a6b6804aa12899d67e4073c66cd88c68ce3012eed9ae2af39452a45495",
@@ -61,7 +66,8 @@ module.create_geocodebr_db = bounded
 module.download_cnefe = lambda *args, **kw: folder.parent.resolve()
 split = os.getenv("SP_SPLIT" if sp else "RIO_SPLIT", "dev")
 if split not in ("dev", "check", "extra") and not (
-    not sp and split in ("lowrise", "refresh", "bairro-dev", "bairro", "offset")
+    not sp
+    and split in ("lowrise", "refresh", "bairro-dev", "bairro", "offset", "bridge")
 ):
     raise ValueError("Unknown split")
 rows = []

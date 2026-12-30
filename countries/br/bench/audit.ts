@@ -7,10 +7,21 @@ const db = open(bucket);
 import { createHash } from "node:crypto";
 const panel = process.env.RIO_SPLIT ?? "dev";
 if (
-  !["dev", "check", "extra", "lowrise", "refresh", "bairro", "bairro-dev", "offset"].includes(panel)
+  ![
+    "dev",
+    "check",
+    "extra",
+    "lowrise",
+    "refresh",
+    "bairro",
+    "bairro-dev",
+    "offset",
+    "bridge",
+  ].includes(panel)
 )
   throw Error("Unknown split");
 const extra =
+  panel === "bridge" ||
   panel === "offset" ||
   panel === "extra" ||
   panel === "lowrise" ||
@@ -31,7 +42,7 @@ if (createHash("sha256").update(data).digest("hex") !== expected) throw Error("S
 const layout = process.env.RIO_LAYOUT ?? "plain";
 if (
   !["plain", "district", "unit", "sn"].includes(layout) ||
-  (!panel.startsWith("bairro") && panel !== "offset" && layout !== "plain")
+  (!panel.startsWith("bairro") && panel !== "bridge" && panel !== "offset" && layout !== "plain")
 )
   throw Error("Invalid layout");
 const input = data
@@ -114,7 +125,7 @@ for (const ref of input) {
       : null,
   );
 }
-if (!check && !paired)
+if ((!check || panel === "bairro-dev") && !paired)
   writeFileSync(
     control ? ".cache/control/errors.json" : ".cache/errors.json",
     JSON.stringify(errors),

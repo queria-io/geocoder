@@ -236,6 +236,7 @@ export async function recover(
   q: Query,
   cep: string | undefined,
   codes: boolean,
+  evidence?: { locality: string; groups: () => Promise<Database> },
 ) {
   const name = stem(q.street);
   if (name.length < 4 || /\b(?:SEM NOME|SEM DENOMINACAO)\b/.test(q.street)) return [];
@@ -272,19 +273,63 @@ export async function recover(
       );
     });
   }
+  // Only broaden an empty directory result. Keep one full anchor word
+  // and require matching initials if only two words are available.
+  const corroborate = !alternatives.length;
+  if (corroborate && evidence && keys.length > 1) {
+    const words = spelling(name).split(" ");
+    const candidates = new Set<string>(hits.flatMap(({ v }) => JSON.parse(v)));
+    alternatives = [...candidates].filter((street) => {
+      const other = stem(street);
+      if (name === other) return false;
+      if (!street.startsWith(type + " ") || /\d/.test(other)) return false;
+      const parts = spelling(other).split(" ");
+      return (
+        parts.length === words.length &&
+        words.length > 1 &&
+        words.filter((word, i) => parts[i] !== word).length === 1 &&
+        (words.length >= 3 || words.every((w, i) => w[0] === parts[i][0])) &&
+        words.some((word, i) => word.length >= 4 && parts[i] === word)
+      );
+    });
+  }
   if (!alternatives.length || alternatives.length > 4) return [];
-  const values = await db.entries.lookup.many(
-    alternatives.map((street) => pointKey({ ...q, street })),
-  );
+  const [values, groups] = await Promise.all([
+    db.entries.lookup.many(alternatives.map((street) => pointKey({ ...q, street }))),
+    corroborate && evidence
+      ? evidence
+          .groups()
+          .then((index) => index.entries.lookup.many(alternatives.map((street) => prefix + street)))
+      : undefined,
+  ]);
   const matches = values.flatMap(({ k, v }) => {
     const street = k.split("|")[1];
     const selected: Row[] = JSON.parse(v).filter(
       (r: Row) => r[0] === q.number && (!cep || r[1] === Number(cep)),
     );
-    return selected.map((row) => ({
-      ...result({ ...q, street }, row, codes),
-      street_variant: true,
-    }));
+    const group = groups?.find((entry) => entry.k === prefix + street);
+    const rows: ClusterRow[] = group ? JSON.parse(group.v) : [];
+    return selected.flatMap((row) => {
+      // A CEP shared with another district cannot corroborate this variant.
+      const samePostal = rows.filter((r) => Number(r[1]) === row[1]);
+      if (
+        corroborate &&
+        (!samePostal.length || samePostal.some((r) => r[0] !== evidence?.locality))
+      )
+        return [];
+      return [
+        {
+          ...result({ ...q, street }, row, codes),
+          street_variant: true,
+          ...(corroborate
+            ? {
+                locality_evidence:
+                  "municipio_logradouro_cep_localidade.parquet:" + samePostal[0][6],
+              }
+            : {}),
+        },
+      ];
+    });
   });
   // A weaker spelling link needs a single exact number, even with a result limit of one.
   if (edgeOnly && matches.length !== 1) return [];

@@ -140,7 +140,14 @@ export async function forward(
     const matches =
       direct.length || hasRoads
         ? direct
-        : await recover(await state, () => db("streets"), point, postalCode, codes);
+        : await recover(
+            await state,
+            () => db("streets"),
+            point,
+            postalCode,
+            codes,
+            locality ? { locality, groups: () => db("clusters") } : undefined,
+          );
     if (!matches.length && !hasRoads && (locality || postalCode)) {
       return numbered(
         address,

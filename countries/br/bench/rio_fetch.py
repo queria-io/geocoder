@@ -84,18 +84,35 @@ def window(i):
     return 1 + int((slot + 0.5) * N / (5 * BLOCKS)) - SIZE // 2
 
 
-def buildings(extra=False, *, lowrise=False, refresh=False, bairro=False, offset=False):
+def buildings(
+    extra=False,
+    *,
+    lowrise=False,
+    refresh=False,
+    bairro=False,
+    offset=False,
+    bridge=False,
+):
     # A fixed systematic sample of 200 windows. Preserve the original 40
     # center-window receipts when adding four more windows per stratum.
-    if sum((extra, lowrise, refresh, bairro, offset)) > 1:
+    if sum((extra, lowrise, refresh, bairro, offset, bridge)) > 1:
         raise ValueError("Choose one panel")
     for i in range(
-        49 if bairro else 50 if (extra or lowrise or refresh or offset) else 5 * BLOCKS
+        49
+        if bairro
+        else 50
+        if (extra or lowrise or refresh or offset or bridge)
+        else 5 * BLOCKS
     ):
         # Sample previously unused gaps between original windows.
         start = 1 + (4 * i + 2) * N // 200 - SIZE // 2 if extra else window(i)
-        if offset:
-            start = 1 + (16 * i + 1) * N // 800 - SIZE // 2
+        if offset or bridge:
+            start = 1 + (16 * i + (3 if bridge else 1)) * N // 800 - SIZE // 2
+            if bridge and any(
+                abs(start - (1 + (16 * j + 1) * N // 800 - SIZE // 2)) < SIZE
+                for j in range(50)
+            ):
+                raise ValueError("Overlap with offset panel")
             if any(
                 abs(start - (1 + j * N // 200 - SIZE // 2)) < SIZE
                 for j in range(1, 200)
@@ -124,7 +141,7 @@ def buildings(extra=False, *, lowrise=False, refresh=False, bairro=False, offset
                 for j in range(50)
             ):
                 raise ValueError("Overlap with second panel")
-        if (extra or lowrise or refresh or bairro or offset) and any(
+        if (extra or lowrise or refresh or bairro or offset or bridge) and any(
             abs(window(j) - start) < SIZE for j in range(200)
         ):
             raise ValueError("Overlapping FID window")
@@ -147,6 +164,8 @@ def buildings(extra=False, *, lowrise=False, refresh=False, bairro=False, offset
         )
         if offset:
             prefix = "offset"
+        if bridge:
+            prefix = "bridge"
         if lowrise:
             params["outFields"] += ",ALTURA"
             prefix = "lowrise"
