@@ -6,7 +6,7 @@ Use separate key namespaces for reverse cells and street suggestions. Geographic
 
 ## Resolution and evidence
 
-Postal locality is checked against both language columns. Also accept a Statistics Finland municipal name in either language when its code matches the candidate. Reject a conflicting locality. Keep the hyphen and attached letters. Discard a staircase only when a unit follows it. With no locality and no postcode many street numbers remain ambiguous. Avoid widening a failed postal constraint.
+Postal locality is checked against both language columns. Also accept a Statistics Finland municipal name in either language when its code matches the candidate. Reject a conflicting locality. Keep the hyphen and attached letters. Discard a staircase only when a unit follows it. With no locality and no postcode many street numbers remain ambiguous. Keep a failed postal constraint strict by default.
 
 Duplicate buildings retain stable address-key order for ties. For a single municipality and postal area with three or more matching points, order by distance to the arithmetic mean using longitude scaled by the cosine of latitude. The optional building join promotes candidates reporting at least one dwelling within this same group. It does not add or move points. It supplies the building key when this evidence is present.
 
@@ -17,3 +17,7 @@ The g namespace uses the complete 3 by 3 neighbourhood and then distance checks.
 ## Candidate separation
 
 After ranking, scan the filtered rows once and measure each position from the selected first point using the shared rounded distance in metres. This takes linear time and constant extra space. It adds no lookups and works with the existing SDB snapshot. Distances are approximate, especially over long distances. The reported maximum refers to the first point and can differ from the diameter of the set. No probability, source accuracy or bound on the error to an unknown building follows from this value. The caller chooses a tolerance. The Worker leaves the ordering and number of returned results unchanged.
+
+## Optional locality fallback
+
+Only retry the filtered street and number rows when none has the supplied postcode. Reuse the original SDB block. Require a match in the Finnish or Swedish postal locality field and a single destination postcode and municipality across the surviving rows. Suppress the municipal alias path on retry. This allows a reviewer to examine conflicts without changing existing matches. A locality and number can still identify the wrong place if the input is inaccurate.

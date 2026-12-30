@@ -33,9 +33,10 @@ function options(p: Record<string, unknown>) {
     reject("invalid_request", "Use limit 1 to 20 and include=codes");
   return { codes: p.include === "codes", limit };
 }
-function allowEstimate(p: Record<string, unknown>) {
+function fallbackMode(p: Record<string, unknown>): boolean | "locality" {
+  if (p.fallback === "locality") return "locality";
   if (p.fallback !== undefined && p.fallback !== "street")
-    reject("invalid_request", "Use fallback=street");
+    reject("invalid_request", "Use fallback=street or fallback=locality");
   return p.fallback === "street";
 }
 function validate(s: unknown) {
@@ -54,7 +55,7 @@ app.get("/v1/forward", async (c) => {
       address,
       codes,
       limit,
-      allowEstimate(c.req.query()),
+      fallbackMode(c.req.query()),
     )),
     source,
   });
@@ -74,7 +75,7 @@ app.on(["GET", "POST"], batch, async (c) => {
   if (!Array.isArray(list) || !rows(list, 25))
     return reject("invalid_request", "Pass 1 to 25 addresses");
   const { limit, codes } = options(data);
-  const estimate = allowEstimate(data);
+  const estimate = fallbackMode(data);
   const read = store(c.env.INDEX);
   const results = await mapLimit(list.map(validate), 4, (address) =>
     forward(read, address, codes, limit, estimate),

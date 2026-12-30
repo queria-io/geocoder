@@ -66,21 +66,36 @@ export async function forward(
   address: string,
   codes: boolean,
   limit: number,
-  fallback = false,
+  fallback: boolean | "locality" = false,
 ) {
   const q = parse(address);
-  const matches = q
-    ? (await read([q.key])).filter((r) => !q.pc || r[3] === q.pc)
-    : [];
-  const anchorsFor = !matches.length && fallback && q?.pc;
+  const numbered = q ? await read([q.key]) : [];
+  const matches = numbered.filter((r) => !q?.pc || r[3] === q.pc);
+  const anchorsFor = !matches.length && fallback === true && q?.pc;
+  const retry = !matches.length && fallback === "locality" && q?.pc && q.city;
   const choices = anchorsFor
     ? await read(["r:" + q.key.split(":")[1] + ":" + q.pc])
-    : matches;
+    : retry
+      ? numbered
+      : matches;
   let rows = choices.filter(
     (r) => !q?.city || [r[4], r[5]].some((s) => s && norm(s) === q.city),
   );
+  // A postcode conflict requires a literal postal locality and one destination.
+  if (retry && rows.length) {
+    const [, , , postal, , , municipality] = rows[0];
+    if (
+      !municipality ||
+      !postal ||
+      !/^\d{5}$/.test(postal) ||
+      postal === "00000" ||
+      rows.some((r) => r[3] !== postal || r[6] !== municipality)
+    )
+      rows = [];
+  }
   // A supplied municipality may differ from the postal locality.
-  const administrative = !rows.length && choices.length > 0 && !!q?.city;
+  const administrative =
+    !retry && !rows.length && choices.length > 0 && !!q?.city;
   if (administrative && q) {
     const municipalities = await read(["m:" + q.city]);
     rows = choices.filter((r) =>
@@ -133,6 +148,7 @@ export async function forward(
     results: rows.slice(0, limit).map((r) => ({
       ...result(r, codes),
       ...(administrative ? { locality_match: "municipality" } : {}),
+      ...(retry ? { postal_code_match: false } : {}),
       ...(r[10]
         ? {
             evidence: {

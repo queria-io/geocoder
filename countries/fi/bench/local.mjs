@@ -232,6 +232,29 @@ if (process.env.SERVE) {
         throw Error("No result " + path);
     }
     await check("forward", { address: inputs[0], include: "codes" });
+    await check("forward", { address: inputs[0], fallback: "locality" });
+    await check("forward", { address: inputs[0], fallback: "unknown" }, 400);
+    const altered = [t.street, t.house, "99998", t.locality].join(" ");
+    const retried = await mf.dispatchFetch(
+      "http://localhost/v1/forward/batch",
+      {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          addresses: [altered, inputs[0]],
+          include: "codes",
+          fallback: "locality",
+        }),
+      },
+    );
+    const pair = (await retried.json()).results;
+    if (
+      !retried.ok ||
+      pair?.[0]?.results?.[0]?.postal_code_match !== false ||
+      pair[0].results[0].codes.postal_code !== t.postal ||
+      pair[1].results[0].postal_code_match !== undefined
+    )
+      throw Error("Unexpected postcode fallback");
     await check("reverse", { latitude: t.lat, longitude: t.lng });
     await check("autocomplete", { address: t.street.slice(0, 5) });
     await check("forward", { address: "" }, 400);

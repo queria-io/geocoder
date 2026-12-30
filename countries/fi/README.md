@@ -29,12 +29,18 @@ The local process listens on loopback, port 8799 by default. The final argument 
 
 ## API
 
-* GET /v1/forward accepts address, optional include=codes, limit from 1 to 20 (default 1) and optional fallback=street.
+* GET /v1/forward accepts address, optional include=codes, limit from 1 to 20 (default 1) and optional fallback=street or fallback=locality.
 * POST /v1/forward/batch accepts a JSON object with addresses (1–25 strings), limit, include and fallback. GET accepts repeated address parameters. Results preserve input order.
 * GET /v1/reverse takes latitude and longitude in decimal degrees and returns nearby numbered building points within 300 metres.
 * GET /v1/autocomplete accepts address with at least four normalized street characters. It returns street and postal code suggestions without coordinates.
 
 Each address is limited to 250 characters. An empty results array means no match. Ambiguity reflects the candidate set before applying limit. A building coordinate does not establish a delivery entrance or an apartment. Return codes only on request. Use source_id with the snapshot version to recover the source row. Always retain attribution.
+
+### Postcode conflicts
+
+By default, a supplied postcode must match. For lists with stale postcodes, opt into fallback=locality on forward or batch requests. When the street and house number have no candidate in the requested postcode, both a supplied postcode and an exact normalized postal locality are required. All remaining matches must share one municipality and one valid nonzero five-digit postcode. A municipal alias alone cannot resolve a conflict.
+
+Each recovered result has postal_code_match set to false. With include=codes, codes.postal_code is the candidate postcode. Preserve the original input and review these results before using them. Existing matches omit the flag. This mode never falls back to a street representative.
 
 ### Reviewing ambiguous results
 

@@ -76,3 +76,50 @@ const streetGroup = await forward(
 );
 assert.equal(streetGroup.candidate_count, 2);
 assert.equal(streetGroup.farthest_candidate_distance, 1112);
+
+const local = [...sample];
+local[4] = "Exempel";
+local[5] = "Esimerkki";
+const mismatch = "ÅÄÖväg 10b 00002 Exempel";
+let reads = 0;
+const one = async () => {
+  reads++;
+  return [local];
+};
+const retry = await forward(one, mismatch, true, 1, "locality");
+assert.equal(reads, 1);
+assert.equal(retry.results[0]?.postal_code_match, false);
+assert.equal(retry.results[0]?.codes?.postal_code, "00001");
+assert.equal((await forward(one, mismatch, true, 1)).candidate_count, 0);
+assert.equal(
+  (await forward(one, "ÅÄÖväg 10b 00002 Esimerkki", true, 1, "locality"))
+    .candidate_count,
+  1,
+);
+assert.equal(
+  (await forward(one, "ÅÄÖväg 10b 00002", true, 1, "locality")).candidate_count,
+  0,
+);
+assert.equal(
+  (await forward(one, "ÅÄÖväg 10b 00002 Elsewhere", true, 1, "locality"))
+    .candidate_count,
+  0,
+);
+for (const [field, value] of [
+  [3, "00003"],
+  [6, "002"],
+  [3, "00000"],
+] as const) {
+  const other = [...local];
+  other[field] = value;
+  assert.equal(
+    (await forward(async () => [local, other], mismatch, true, 1, "locality"))
+      .candidate_count,
+    0,
+  );
+}
+const exact = "ÅÄÖväg 10b 00001 Exempel";
+assert.deepEqual(
+  await forward(one, exact, true, 1, "locality"),
+  await forward(one, exact, true, 1),
+);
