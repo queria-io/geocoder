@@ -106,3 +106,12 @@ word. Other word breaks were unreliable on long roads. Resolve at most
 12 candidate labels with the complete civic number and locality against
 the existing blockface keys. Report blockface coordinates and source
 evidence. The old index remains readable with no extra matches.
+
+### Ontario municipality names
+
+If all usable variants would change the street type or infer a direction,
+check the unmodified street against the existing legal municipality forms
+before accepting a variant. Require a compatible address range and the
+existing 1 km segment bound. Keep exact civic points first. Retain the
+variant if no such range exists. This can trade building precision for
+a more reliable street identification.

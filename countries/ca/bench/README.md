@@ -425,3 +425,19 @@ sharing a property ID. Avoid interpreting it as representative of apartments.
 |---|---:|---|
 | Development | 29,971 | 3f0ebb3aa0e2479f20323693b53c30b86ece4acee6435d989ee8a5681cc0de44 |
 | Reserved | 6,774 | 8d4b330b1351bd5ce34f6519e9b4b770879588eaf61f00011082811b0aba4e0e |
+
+For the Ontario comparison, use the already prepared development controls.
+Recovery 31 is the baseline for Thunder Bay. The road-only run restricts
+keys to road ranges and short streets. Kingston measures labels only.
+
+```sh
+run=node_modules/.bin/tsx
+for version in 31 32; do
+  RECOVERY=$version $run bench/local.ts tb-dev 29971 ON tb$version
+  RECOVERY=$version $run bench/local.ts ontario-roads 2000 ON on$version
+  RECOVERY=$version $run bench/kingston.ts
+done
+python bench/deltas.py tb31 tb32
+python bench/deltas.py on31 on32
+RECOVERY=32 $run bench/local.ts register 7800 AB,BC,MB,NB,NL,NS,NT,NU,ON,PE,QC,SK,YT tbNational
+```

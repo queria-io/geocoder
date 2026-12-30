@@ -449,3 +449,25 @@ Photon answered 2,386, with 1,699 within 100 m and 226 beyond 1 km.
 Photon's median among answers was 30 m versus 32 m for both local
 revisions. The 7,800 register replay retained all answers, 7,752 hits
 within 100 m and six errors beyond 1 km.
+
+### Thunder Bay development control (2026-12-30)
+
+Contains information licensed under the [Open Data Licence – The Corporation of the City of Thunder Bay](https://www.thunderbay.ca/city-hall/thunder-bay-open-data/).
+From 107,749 building footprints and 45,164 municipal address records,
+36,745 homes met the building and address filters. The 29,971 development
+references included 28,303 single-family and 1,668 multi-family buildings.
+The other 6,774 remain unscored. No development reference coincided with an
+Ontario ODA, NAR building or blockface point at six decimal places. Shared
+upstream inputs cannot be excluded. These are local development results.
+
+| Method | Answers | Within 100 m | Beyond 1 km | Median among answers |
+|---|---:|---:|---:|---:|
+| Roads only | 28,733 | 21,982 | 26 | 46 m |
+| Recovery 31 | 29,911 | 26,392 | 88 | 31 m |
+| Recovery 32 | 29,911 | 26,402 | 82 | 31 m |
+
+Preferring an exact street in a legal municipality over a changed type or
+inferred direction gained 14 hits within 100 m and lost four. All four
+losses replaced type variants. The additional 2,000 Ontario control cases
+retained 1,947 answers, gained one hit within 100 m (1,660) and lost one
+error beyond 1 km (50). The controls do not establish national performance.
