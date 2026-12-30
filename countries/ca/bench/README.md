@@ -137,3 +137,55 @@ python bench/proximity.py "$STATCAN_GEO"
 The first script checks the assessment digest and representative points. The maximum great-circle distance from the reference to any polygon vertex is a size diagnostic. Each numbered band ends at that many metres and excludes smaller bands. Compact means at most 100 m, matching the benchmark threshold. The groups may contain multipart parcels. This is neither the true building position nor a confidence interval.
 
 The second script measures sensitivity to coordinate reuse. Use the four external check splits and the Manitoba test split with their original run tags. Count each reference once if any staged ODA point, NAR building point or fallback blockface is within 0.2, 1 or 5 m. Source counts can overlap. The test deliberately includes possible neighbors, without requiring an address match. The retained subset is biased against close answers. Coincidence does not establish a shared source and exclusion cannot establish independence. No parcel features or flags are available at search time.
+
+### Spelling replay
+
+Use the December register, grid and original local Photon blockface import. The Manitoba method was frozen at dd95060 before scoring lines 7001 through 10000 of the development municipalities. Repeating previously scored controls measures regression. The extra slice is fresh within the same municipalities. Neither is geographically independent national evidence.
+
+```sh
+run=node_modules/.bin/tsx
+out=.cache
+sed -n '7001,10000p' "$out/dev.jsonl" > "$out/validation3k.jsonl"
+sha256sum "$out/validation3k.jsonl"
+$run bench/local.ts dev 5000 MB evidenceDev
+$run bench/local.ts extension 2000 MB evidenceExtra
+$run bench/local.ts test 35918 MB evidenceRepeat
+$run bench/local.ts validation3k 3000 MB evidence3k
+RECOVERY=9 $run bench/local.ts validation3k 3000 MB baseline3k
+$run bench/compare.ts validation3k 3000 evidence3k
+python bench/deltas.py baseline3k evidence3k
+python bench/paired.py validation3k evidence3k photon-evidence3k
+python bench/paired.py test evidenceRepeat photon-blocks-repeat
+python bench/extent.py .cache/mb test 35918 evidenceRepeat photon-blocks-repeat
+python bench/test_evidence.py
+```
+
+SHA-256 of validation3k.jsonl is e7c62e5025cdbc544e8767c23e35966c6eee5d488037986f3714c5ae0cf98728. Use RECOVERY=9 for the previous matcher. Earlier replay steps 0 through 9 remain available.
+
+### Kingston address coverage
+
+Contains information licensed under the [Open Data Licence – City of Kingston](https://www.cityofkingston.ca/documents/10180/144997/CityofKingston_OpenDataLicense.pdf). Read the [additional terms and data description](https://www.arcgis.com/home/item.html?id=4c2e77dc07614be39db165eeedcad584). The outlines are conceptual and intended for general analysis. Do not use them for building or legal purposes, surveying or precise measurement. This test uses address labels only. Restrict to existing medium and high density residential buildings digitized from imagery. Exclude site plans, invalid or empty polygons, repeated building identifiers, duplicate normalized labels and non-simple civic formats. No name or contact fields are requested. Only the civic label, density class and source IDs enter the local control file. The index never reads this file.
+
+```sh
+python bench/kingston.py .cache/kingston-source
+node_modules/.bin/tsx bench/kingston.ts
+```
+
+The first command verifies the ordered page digest including the terminal page. If the live service changes, review the edition and licensing before repinning. Compare full search, a run filtering ODA points and shared autocomplete keys, and a run restricted to NRN road keys. Removing the mixed suggestions also suppresses some register aliases, so the resulting difference is not an estimate of the pure ODA effect. Kingston supplies data to ODA. This control cannot certify independent accuracy, building occupancy or unit resolution.
+
+### Ontario municipality labels
+
+Run at 3f7054c. The local test uses 1,000 NRN left-side endpoints, ordered by the hash of on1 and the feature ID, with full and shortened names. Endpoints already appear in the index. They test the ability to recover a label. Several roads can claim a number. For independent reproduction of the older proximity audit use the original regional scores from 5debdb2.
+
+```sh
+run=node_modules/.bin/tsx
+python bench/ontario_roads.py "$STATCAN_GEO"
+RECOVERY=11 $run bench/local.ts ontario-roads 2000 ON onBefore
+RECOVERY=12 $run bench/local.ts ontario-roads 2000 ON onAfter
+$run bench/local.ts ontario-roads 2000 ON onBounded
+RECOVERY=11 $run bench/kingston.ts
+$run bench/kingston.ts
+$run bench/local.ts ON-check 3065 ON onReplay
+```
+
+Endpoint input SHA-256 is 98b254009cf4271cf04c6e9446d28074f73cbcecd683eaebe55970cedb1ae404. RECOVERY=12 is the experimental unbounded road variant. The default uses a 1 km bound. For the original register check use `$run bench/local.ts register 7800 AB,BC,MB,NB,NL,NS,NT,NU,ON,PE,QC,SK,YT finalEvidence`.

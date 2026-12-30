@@ -1,6 +1,6 @@
 # Canadian evaluation, 2026-12-30 UTC
 
-The index spans all 13 provinces and territories. **No national accuracy estimate is available.** The [locality results](#locality-and-survey-evaluation) cover the current build. The initial residential check covers part of Manitoba. It compares road estimates with interior points of assessment polygons. The second test measures spelling recovery against records already in the index.
+The index spans all 13 provinces and territories. **No national accuracy estimate is available.** The [spelling replay](#manitoba-spelling-replay) covers the current Manitoba build. The initial residential check covers part of Manitoba. It compares road estimates with interior points of assessment polygons. The second test measures spelling recovery against records already in the index.
 
 ## Reproduction
 
@@ -241,3 +241,65 @@ The separate [regional OSM import](bench/README.md#isolated-osm-comparator) of t
 |Repeated test prefix|500|331|87|25|196|111|74|
 
 Input coverage, regional selection and import conventions change alongside the data. Attributing the difference to search logic alone would be misleading.
+
+## Manitoba spelling replay
+
+Method dd95060, 2026-12-30 UTC. Use the [evaluation commands](bench/README.md#spelling-replay). All references in this section are previously described Manitoba assessment controls. The full test has been scored in previous experiments. It cannot be used as a new blind estimate.
+
+|Run|N|Answers|City|Number|p50 / p90 / p95 m|≤100 m|>1 km|
+|---|---:|---:|---:|---:|---|---:|---:|
+|Prior build|35918|30627|28625|30145|39 / 427 / 541|21265|520|
+|Spelling replay|35918|31696|29694|31214|38 / 423 / 536|22326|523|
+|Photon public-source import|35918|29798|26977|29798|38 / 658 / 5570|20706|2482|
+
+There were 1,069 new answers, 1,061 gains within 100 m with no losses at that threshold, and three more errors beyond 1 km. Ordinal forms accounted for 1,042 new answers. Two municipalities accounted for 974 of the additions. The regional distribution matters. The shared-answer medians were 29 and 34 m. Among all answered rows, 70.44% and 69.49% were within 100 m. Top 1 / 3 / 5 counts were 20,758 / 21,903 / 21,904 versus 19,274 / 20,870 / 20,990 for the local comparator. Municipality resampling gave a 2.5th to 97.5th percentile span of −0.36 to +12.63 percentage points for the response difference and +1.46 to +8.60 for the within-100 m difference. Results use a custom Photon import and reflect differences in candidate sources and search logic.
+
+### Parcel size
+
+|Maximum reference-to-vertex distance|N|Answers CA / Photon|Within 100 m CA / Photon|Answered p50 m CA / Photon|
+|---|---:|---:|---:|---:|
+|≤100 m|28834|25785 / 27006|21566 / 20145|25 / 31|
+|>100 m|7084|5911 / 2792|760 / 561|340 / 291|
+
+On compact parcels, response trails by 1,221. On larger parcels the answered median trails by 49 m. A representative point may be far from an actual driveway or structure. Both strata are needed to interpret the overall comparison.
+
+### Control proximity
+
+Counts below use the **previously frozen** assessment samples, with each reference counted once per radius. They describe proximity to staged address sources, independent of candidate ranking. See [method and caveats](bench/README.md#assessment-geometry-sensitivity).
+
+|Control|N|≤0.2 m|≤1 m|≤5 m|
+|---|---:|---:|---:|---:|
+|Manitoba|35918|13|243|3352|
+|Québec|10000|622|2309|5119|
+|Calgary|10000|0|0|55|
+|Vancouver|10000|2023|2890|9491|
+|Niagara Falls|3065|33|1417|2502|
+
+Neither excluding near-coincident rows nor a low count establishes independence. The 7,800-row register recovery check still had 7,752 within 100 m and six beyond 1 km. Local workerd on 50 MB development requests with zero simulated latency gave p50 33.4 ms, p95 117.7 ms, average CPU 35 ms, 2.46 reads and 62,531 bytes. Warm batch CPU was 350 ms for 25 requests. Peak sampled heap plus backing was 29.4 MiB and process RSS peaked at 194.6 MiB. These are local measurements only.
+
+### New 3,000-row slice
+
+On the first evaluation of this slice from development municipalities, the earlier Canadian search returned 2,574 answers and 1,852 hits within 100 m. With dd95060 there were 26 more answers and 30 more hits at that threshold. Three errors over 1 km were resolved and one appeared. No method was tuned on this slice.
+
+|Method|Answers|City|Number|p50 / p90 / p95 m|≤100 m|>1 km|
+|---|---:|---:|---:|---|---:|---:|
+|Canada|2600|2596|2583|30 / 420 / 515|1882|34|
+|Photon public-source import|2411|2338|2411|28 / 719 / 11918|1754|207|
+
+The median for the 2,244 shared answers was 21 versus 25 m. Across all answers the median was 2 m higher for Canada. The respective 100 m rates among answers were 72.38% and 72.75%. For the response difference and the all-input 100 m difference the municipality bootstrap spans were +2.87 to +10.36 and +2.64 to +5.77 percentage points. The sample is regional and upstream independence remains unverified.
+
+## Ontario legal-name replay
+
+Revision 3f7054c changes only the Ontario road fallback. See [reproduction](bench/README.md#ontario-municipality-labels). With the legal prefix removed from 1,000 NRN endpoint inputs, answers rose from 491 to 947 and 100 m hits from 340 to 741. The over-1-km count increased from 10 to 27. This test reuses indexed road geometry. On 3,065 mixed Niagara Falls parcels answers rose from 2,481 to 2,506 and hits within 100 m from 2,439 to 2,454. One additional error exceeded 1 km. The new survey and road estimates should be distinguished from observed address points.
+
+### Kingston general coverage
+
+Contains information licensed under the [Open Data Licence – City of Kingston](https://www.cityofkingston.ca/documents/10180/144997/CityofKingston_OpenDataLicense.pdf). The [additional conditions](bench/README.md#kingston-address-coverage) limit the test to general address coverage. Of 1,026 existing, imagery-digitized medium or high density residential features with an address, 834 simple unique controls remained. The input SHA-256 was 65ef383b6153d140545c1ba57bc352d3d7681ec52f67a643919d193b480282dd.
+
+|Mode|High, N=382 before / after|Medium, N=452 before / after|Ambiguous after|
+|---|---:|---:|---:|
+|Full|344 / 357|428 / 428|736|
+|Without ODA points or mixed suggestions|322 / 357|425 / 428|3|
+|Roads only|0 / 355|0 / 384|52|
+
+Counts require the supplied city and number in the first answer. In full mode many inputs have multiple source records at equal priority. This does not imply multiple physical buildings. No distance, legal boundary, unit-level or independent accuracy claim follows.
