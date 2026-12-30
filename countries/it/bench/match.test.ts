@@ -153,3 +153,27 @@ test("a numbered locality outranks its shorter locality name", async () => {
     assert.equal(reply.results[0]?.source.id, expected);
   }
 });
+test("preserve a Latin qualifier on a letter suffix", async () => {
+  const keysSeen: string[] = [];
+  const read: typeof lookup = async (keys) => {
+    keysSeen.push(...keys);
+    return lookup(keys);
+  };
+  for (const suffix of ["B bis", "B ter", "B quater"]) {
+    const query = "Via dell'Esempio 12/" + suffix + ", Città Fittizia ZZ";
+    await forward(read, query, true, 1);
+    assert.ok(
+      keysSeen.includes(
+        "a:000000:via dell esempio 12" + suffix.toLowerCase().replace(" ", ""),
+      ),
+    );
+  }
+  keysSeen.length = 0;
+  await forward(
+    read,
+    "Via dell'Esempio 12/B Bisaccia, Città Fittizia ZZ",
+    true,
+    1,
+  );
+  assert.ok(!keysSeen.includes("a:000000:via dell esempio 12bbis"));
+});

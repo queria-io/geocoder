@@ -151,6 +151,8 @@ export async function forward(
           x.toLowerCase()
         ] ?? x,
     )
+    // Preserve a letter followed by a Latin qualifier as one civic suffix.
+    .replace(/(\d\s*[/\-]\s*[a-z])\s+(bis|ter|quater)\b/gi, "$1$2")
     .replace(/(\d)\s*[/\-]\s*([a-z0-9]+)\b/gi, "$1~$2");
   const clean = norm(filtered).replace(/ (italia|italy|it)$/, "");
   if (!clean) return empty;
