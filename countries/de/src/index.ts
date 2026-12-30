@@ -129,8 +129,21 @@ export function norm(s: string) {
     .replace(/[^a-z0-9]/g, "");
 }
 // Only the postal file may propose a locality. Never edit a street or number.
-function singleEdit(a: string, b: string) {
-  if (a.length > b.length) return singleEdit(b, a);
+function singleEdit(a: string, b: string): boolean {
+  if (a.length > b.length) return b.length >= 8 && singleEdit(b, a);
+  // Short inputs only qualify when one letter of an adjacent pair
+  // was omitted from the postal spelling. Keep this direction asymmetric.
+  if (a.length >= 6 && a.length < 8 && b.length === a.length + 1) {
+    for (let i = 1; i < b.length; i++) {
+      if (
+        b[i] === b[i - 1] &&
+        /[a-z]/.test(b[i]) &&
+        b.slice(0, i) + b.slice(i + 1) === a
+      )
+        return true;
+    }
+    return false;
+  }
   if (
     a.length < 8 ||
     b.length - a.length > 1 ||

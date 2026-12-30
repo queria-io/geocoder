@@ -230,3 +230,13 @@ test("postal locality alternatives are opt-in and identify both sources", async 
   for (const bad of ["", "20095", "99999"])
     assert.equal((await query(place, bad, true)).results.length, 0);
 });
+test("omitted repeated letters do not allow arbitrary short edits", () => {
+  assert.equal(localityRule("Hanover", "Hannover"), "spelling");
+  assert.equal(localityRule("Miterau", "Mitterau"), "spelling");
+  assert.equal(localityRule("Mitterau", "Miterau"), undefined);
+  assert.equal(localityRule("Miterau", "Mitarau"), undefined);
+  assert.equal(localityRule("Miterau", "Misterau"), undefined);
+  assert.equal(localityRule("Miterau", "Mitterrau"), undefined);
+  assert.equal(localityRule("Rosen", "Rossen"), undefined);
+  assert.equal(localityRule("Muster5", "Muster55"), undefined);
+});

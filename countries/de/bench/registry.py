@@ -93,6 +93,30 @@ with p.open(encoding="utf-8-sig", newline="") as f:
         st = states[row["Bundesland"]]
         pool.add((st, c, z, s, n))
 print(counts, len(pool))
+if "--doubles" in sys.argv:
+    import duckdb
+
+    db = duckdb.connect(config={"memory_limit": "1GB", "threads": 1})
+    db.execute(Path("models/entries.sql").read_text().split("create macro cell")[0])
+    variants = set()
+    for z, city in db.sql(
+        "select plz, norm(locality) from '.cache/DE.parquet'"
+    ).fetchall():
+        if city and 7 <= len(city) <= 8:
+            for i in range(1, len(city)):
+                if city[i].isalpha() and city[i] == city[i - 1]:
+                    variants.add((z, city[:i] + city[i + 1 :]))
+    names = dict(
+        db.execute(
+            "select c,norm(c) from unnest(?) t(c)", [sorted({r[1] for r in pool})]
+        ).fetchall()
+    )
+    sample = sorted(r for r in pool if (r[2], names[r[1]]) in variants)
+    path = Path(".cache/registry-doubles.json")
+    path.write_text(json.dumps(sample, ensure_ascii=False))
+    print("doubles", len(sample), hashlib.sha256(path.read_bytes()).hexdigest())
+    sys.exit(0)
+
 for part, size in [("dev", 1500), ("check", 3000), ("audit", 3000), ("outside", 1000)]:
     options = []
     for r in pool:
