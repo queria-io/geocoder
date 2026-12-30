@@ -228,7 +228,7 @@ for (const invalid of [[base,base],[{...base,type:"GG"}],[{...base,principal:fal
 for(const bad of [omit(letter),"Shop 3 "+letter,"Example Hall "+letter])
   assert.equal((await estimate([base],bad)).results.length,0);
 
-// Only a third distinct direct site can support a wider vicinity.
+// One-sided pairs retain their original span limit.
 const wider=[house(8,-33),house(9,-30),house(12,40)];
 const corroborated=await estimate(wider);
 assert.equal(corroborated.results[0].match_level,"street_vicinity");
@@ -236,7 +236,18 @@ assert.deepEqual(corroborated.results[0].evidence.anchor_numbers,[9,8,12]);
 assert.equal(corroborated.results[0].evidence.span_m,73);
 assert.equal((await estimate(wider,omit(input))).results.length,0);
 assert.equal((await estimate([house(8,-55),house(9,0)])).results[0].match_level,"street_vicinity");
-for (const invalid of [wider.slice(1),[house(8,-61),house(9,0)],
-  [...wider,house(13,50)],[...wider,house(14,42,{type:"GG"})],
+for (const invalid of [[house(8,-61),house(9,0)],
+  [...wider,house(13,95)],[...wider,house(14,42,{type:"GG"})],
   [house(7,-33),house(8,-30),house(9,40,{id:"p8"})]])
+  assert.equal((await estimate(invalid)).results.length,0);
+
+// The extra radius applies only with lower and upper direct sites.
+const bracketed=[house(9,-45),house(12,45)];
+const centred=await estimate(bracketed);
+assert.equal(centred.results[0].match_level,"street_vicinity");
+assert.ok(centred.ambiguous && !centred.results[0].evidence.number_verified);
+assert.equal((await estimate(bracketed,omit(input))).results.length,0);
+assert.equal((await estimate([house(8,-54),house(7,-45),house(12,39)])).results[0].match_level,"street_vicinity");
+for (const invalid of [[house(8,-45),house(12,45)], [house(9,-51),house(12,51)],
+  [house(8,-55),house(9,-54),house(12,55)], [house(8,-55),house(9,-34),house(12,70)]])
   assert.equal((await estimate(invalid)).results.length,0);

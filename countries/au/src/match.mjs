@@ -96,13 +96,16 @@ async function streetPosition(read,p,codes) {
     };
   }
   if (!p.postcode) return;
-  // A wider group needs a third independent site. Keep the complete group.
+  // Keep the complete group, including any conflicting observations.
   // Never extend the road past the observed points or select a neighbour's PID.
-  const steps=[...points.keys()].sort((a,b)=>Math.abs(a)-Math.abs(b));
+  const steps=[...points.keys()].sort((a,b)=>Math.abs(a)-Math.abs(b) || a-b);
   if (steps.length<2 || Math.abs(steps[0])>2) return;
   const mixed=steps.some(i=>i*steps[0]<0);
-  if (mixed && steps.length<3) return;
-  const maxSpan=steps.length>=3 ? 80 : 60;
+  // For a group outside the compact limits require both directions and
+  // constrain every site relative to the returned centre.
+  const pair=steps.length===2;
+  if (mixed && pair && Math.abs(steps[0])!==1) return;
+  const maxSpan=mixed ? (pair ? 100 : 120) : (pair ? 60 : 80);
   const rows=steps.map(i=>points.get(i));
   if (rows.some(r=>!r) || new Set(rows.map(r=>r.id)).size!==rows.length) return;
   let span=0;
@@ -112,10 +115,11 @@ async function streetPosition(read,p,codes) {
     if (!(d>0 && d<=maxSpan)) return;
     span=Math.max(span,d);
   }
+  const latitude=rows.reduce((s,r)=>s+r.latitude,0)/rows.length;
+  const longitude=rows.reduce((s,r)=>s+r.longitude,0)/rows.length;
+  if (span>80 && rows.some(r=>distance(latitude,longitude,r)>65)) return;
   return {
-    address:site+" "+p.state+" "+p.postcode,
-    latitude:rows.reduce((s,r)=>s+r.latitude,0)/rows.length,
-    longitude:rows.reduce((s,r)=>s+r.longitude,0)/rows.length,
+    address:site+" "+p.state+" "+p.postcode,latitude,longitude,
     match_level:"street_vicinity",coordinates_level:"vicinity",method:"centroid",
     evidence:{anchor_pids:rows.map(r=>r.id),anchor_numbers:steps.map(i=>n+i),
       manifest_sha256:rows[0].sha,span_m:Math.round(span*10)/10,number_verified:false,
