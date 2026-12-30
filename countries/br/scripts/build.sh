@@ -7,3 +7,4 @@ python scripts/index.py "$@"
 ../../worker/node_modules/.bin/sdb build
 python scripts/points.py "$@"
 python scripts/streets/build.py
+python scripts/districts/build.py

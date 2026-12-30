@@ -125,3 +125,30 @@ assert.equal(
   (await recover(fake(1000000, -23001000), directory, testQ, "99999999", false)).length,
   0,
 );
+
+import { resolveLocality } from "../src/points";
+const localDB = {
+  entries: {
+    lookup: {
+      many: async (keys: string[]) => {
+        assert.deepEqual(keys, ["SP|EXEMPLO|RUA FANTASIA|502"]);
+        return [
+          {
+            v: JSON.stringify([
+              ["BAIRRO AZUL", "01234-000", -23000000, -46000000, 2, 7, 10, 1234567],
+              ["AZUL", "01234-999", -23100000, -46100000, 1, 6, 12, 1234567],
+              ["BAIRRO VERDE", "01234-998", -23200000, -46200000, 1, 8, 13, 1234567],
+            ]),
+          },
+        ];
+      },
+    },
+  },
+} as unknown as Database;
+const local = await resolveLocality(localDB, testQ, "BAIRRO AZUL", undefined, true);
+assert.equal(local.length, 1);
+assert.equal(local[0].codes?.postal_code, "01234000");
+assert.equal(local[0].source_record, "municipio_logradouro_numero_cep_localidade.parquet:10");
+assert.equal((await resolveLocality(localDB, testQ, "VERDE", undefined, false))[0].latitude, -23.2);
+assert.equal((await resolveLocality(localDB, testQ, "AZUL", "01234000", false)).length, 0);
+assert.equal((await resolveLocality(localDB, testQ, "LARANJA", undefined, false)).length, 0);

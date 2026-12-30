@@ -1,7 +1,7 @@
 import { distanceM } from "../../../worker/src/nearby";
 import { parseRoad, interpolate } from "./road";
 import { createClient } from "static-db-builder/client";
-import { parsePoint, points, recover } from "./points";
+import { parsePoint, points, recover, resolveLocality } from "./points";
 import { search, type Database } from "./sdb.generated";
 export type Bucket = {
   get(
@@ -67,22 +67,33 @@ export async function forward(
   const cep = domestic.match(/(?:^|\b)(\d{5})-?(\d{3})\s*$/);
   const raw = cep ? domestic.slice(0, cep.index).replace(/\bCEP\s*:?\s*$/i, "") : domestic;
   const name = norm(raw);
-  // Drop an explicitly delimited district or complement between the
-  // door number and municipality. Do not split a numbered street.
-  const compact = raw.replace(
-    /(,\s*(?:n[º°.]?\s*)?\d{1,9})\s*(?:-|,)\s*[^,]+,\s*([^,]+?[-/]\s*[a-z]{2})[\s,.-]*$/i,
-    "$1, $2",
+  // Keep only a separately delimited locality. A trailing unit alone
+  // is a complement and should not cause a district lookup.
+  const parts = raw.match(
+    /^(.+?,\s*(?:n[º°.]?\s*)?\d{1,9})\s*(?:-|,)\s*([^,]+),\s*([^,]+?[-/]\s*[a-z]{2})[\s,.-]*$/is,
   );
-  const point = parsePoint(compact === raw ? name : norm(compact));
+  const point = parsePoint(parts ? norm(parts[1] + " " + parts[3]) : name);
+  const locality = parts ? norm(parts[2]) : "";
   if (point && usePoints) {
-    const state = await db(point.uf);
     const postalCode = cep ? cep[1] + cep[2] : undefined;
-    const direct = await points(state, point, postalCode, codes);
+    const hasLocality =
+      locality && !/^(?:APTO|AP|BLOCO|SALA|ANDAR|CASA|LOJA) [A-Z0-9]+$/.test(locality);
+    const state = db(point.uf);
+    const lookup = state.then((index) => points(index, point, postalCode, codes));
+    const [direct, local] = hasLocality
+      ? await Promise.all([
+          lookup,
+          db("districts").then((index) =>
+            resolveLocality(index, point, locality, postalCode, codes),
+          ),
+        ])
+      : [await lookup, []];
+    if (local.length) return numbered(address, local, limit);
     const hasRoads = point.city === "PORTO ALEGRE" && point.uf === "RS";
     const matches =
       direct.length || hasRoads
         ? direct
-        : await recover(state, () => db("streets"), point, postalCode, codes);
+        : await recover(await state, () => db("streets"), point, postalCode, codes);
     if (matches.length || !hasRoads) return numbered(address, matches, limit);
   }
   const road = parseRoad(name);

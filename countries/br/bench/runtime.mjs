@@ -109,17 +109,27 @@ try {
   let errors = 0,
     misses = 0;
   const inputs = readFileSync(
-    mode.startsWith("point") ? ".cache/rio/dev.jsonl" : ".cache/dev.jsonl",
+    mode.startsWith("district")
+      ? ".cache/sp/dev.jsonl"
+      : mode.startsWith("point")
+        ? ".cache/rio/dev.jsonl"
+        : ".cache/dev.jsonl",
     "utf8",
   )
     .trim()
     .split("\n")
-    .map((x) => JSON.parse(x).address);
+    .map((x) => JSON.parse(x))
+    .filter((x) => !mode.startsWith("district") || x.district)
+    .map((x) =>
+      mode.startsWith("district")
+        ? x.address.replace(/, São Paulo - SP$/, ", " + x.district + ", São Paulo - SP")
+        : x.address,
+    );
   for (let i = 0; i < n; i++) {
     const start = performance.now(),
       j = i < 2 ? 0 : (i * 37) % inputs.length;
     const resp =
-      mode === "batch" || mode === "point-batch"
+      mode === "batch" || mode === "point-batch" || mode === "district-batch"
         ? await mf.dispatchFetch("http://local/v1/forward/batch", {
             method: "POST",
             body: JSON.stringify({

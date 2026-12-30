@@ -257,3 +257,38 @@ export async function recover(
       b.observations - a.observations,
   );
 }
+
+type LocalRow = [string, string, number, number, number, number, number, number];
+
+// Census localities and administrative districts are not interchangeable.
+// Use a positive match on the whole field only, without inferring a CEP.
+export async function resolveLocality(
+  db: Database,
+  q: Query,
+  locality: string,
+  cep: string | undefined,
+  codes: boolean,
+) {
+  const key = [q.uf, q.city, q.street, q.number].join("|");
+  const hits = await db.entries.lookup.many([key]);
+  const rows: LocalRow[] = hits.flatMap(({ v }) => JSON.parse(v));
+  // Bairro may be a literal part of the official name. Prefer it as written.
+  const same = rows.some(([name]) => name === locality);
+  const short = (value: string) => value.replace(/^BAIRRO /, "");
+  return rows
+    .filter(
+      ([name, postal]) =>
+        (same ? name === locality : short(name) === short(locality)) &&
+        (!cep || postal.replace("-", "") === cep),
+    )
+    .sort((a, b) => a[5] - b[5] || b[4] - a[4] || a[6] - b[6])
+    .map(([name, postal, y, x, count, spread, line, city]) => ({
+      ...result(
+        q,
+        [q.number, Number(postal.replace("-", "")), y, x, count, spread, line, city],
+        codes,
+      ),
+      source_record: "municipio_logradouro_numero_cep_localidade.parquet:" + line,
+      locality: name,
+    }));
+}
