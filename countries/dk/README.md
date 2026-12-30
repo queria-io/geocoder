@@ -131,3 +131,20 @@ a spurious common code. Leave scope unset for mixed or unknown lists.
 A pair can agree on the wrong municipality even for a local list.
 Prefer a verified municipality code when available. On the SAVE stress
 panel, one result within 100 m moved over 1 km away in pair mode.
+
+## External building checks
+
+GeoFA building assessments are separate from all search data. From the
+DK directory run `python bench/geofa_fetch.py && python bench/geofa.py`
+with requests, DuckDB, Shapely 2 and pyproj. This also prepares
+`.cache/geofa/assessments.parquet` for a building dataset. Do not serve,
+commit or stage the raw files, individual predictions or evaluation rows
+as Worker assets. The live source is mutable. A rerun verifies the saved
+municipal responses before reuse. For a fresh snapshot preserve the
+original .cache/geofa directory separately first. See BENCHMARK.md for
+the scope of the check.
+
+Credit [@geodanmark](https://www.geodanmark.dk/home/vejledninger/vilkaar-for-data-anvendelse/)
+under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+The projection selects fields and rounds EPSG 25832 geometry to two
+decimals. No GeoFA data is required at request time.

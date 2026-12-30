@@ -205,3 +205,28 @@ raised the SAVE development hit count from 492 to 533 within 100 m,
 but lowered the national dk2 training count from 3,441 to 3,350 and
 the local list development count from 1,697 to 1,672. Municipality
 size alone was even more sensitive to sampling. Neither rule shipped.
+
+## Building assessment geometry
+
+[GeoDanmark's GeoFA view 6205](https://github.com/GeoDanmarkGeoFA/Database/blob/7a4ad6ff0768eaa0c7667784f18ef295c1c76822/_data/meta/fkg.t_6205_bygningsvurdering.json)
+covers buildings assessed for conservation planning. Its instructions
+start with a GeoDanmark building polygon, adjusted as necessary to the
+building or part under assessment. BBR use is recorded at registration.
+An object can be historical and can describe only part of an entrance's
+building. The navigation coordinate columns are excluded.
+
+The same specification identifies the road code as DAR and describes
+automatic address ID completion. Of 349,309 public records on 2026-12-30,
+348,745 had an address registry ID and 345,826 had a road code. Absence
+of an ID is insufficient evidence of independent origin. These polygons
+support a separate external geometry check. No GeoFA rows enter the index.
+The [Copenhagen catalog entry](https://www.opendata.dk/city-of-copenhagen/fredede-og-bevaringsvaerdige-bygninger-save)
+alone supplied a map link without clear dataset terms. It was not
+imported as a separate source.
+
+[Public read API](https://github.com/GeoDanmarkGeoFA/Vejledninger/blob/55d0a9bdc0bab3d5981099453f948f4d3cab0b72/api.md)
+queries are restricted to public fields and use no credentials.
+Source [@geodanmark](https://www.geodanmark.dk/home/vejledninger/vilkaar-for-data-anvendelse/),
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+Changes include column selection, centimetre rounding of projected
+geometry, filtering and conversion of representative points to WGS84.
