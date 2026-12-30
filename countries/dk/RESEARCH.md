@@ -53,3 +53,8 @@ and ranges alone do not establish a registered house.
   motivates stratifying errors and reporting missing responses. Neither
   gives a Danish accuracy estimate. Seek independently surveyed buildings
   with independently assigned address links. Exclude geocoded facility lists.
+
+The Danish [AirGIS study](https://doi.org/10.1016/j.atmosenv.2018.10.036)
+evaluates exposure modelling. That endpoint cannot substitute for surveyed
+entry-point errors. Official [supplementary names](https://danmarksadresser.dk/om-adresser/supplerende-bynavn)
+can identify villages, neighborhoods or islands.
