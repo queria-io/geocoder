@@ -445,3 +445,49 @@ VARIANT=registry LOCALITY=1 BATCH=1 node bench/local.mjs full 0 10
 ```
 
 In local workerd with 100 ms added per storage read, the 40-call development sample had median latency of 235.85 ms with serial locality processing (798f78c) and 123.92 ms with parallel postal lookup (51e478a). Mean reads increased from 1.85 to 2.05. Both had five unanswered queries. For 20 calls selected from the newly answered development rows, median latency changed from 340.53 to 238.00 ms with 3.2 reads in both. The first input is repeated in each single-request run. At zero delay the parallel 40-call run had median 10.75 ms, p95 75.69 ms and 13.75 ms CPU per query. Ten batches of 25 averaged 240 ms CPU per batch. Small local samples cannot establish production latency.
+
+### Paired locality diagnostics (2026-12-30 UTC)
+
+Freeze the base and final registry ID files above at 9543049 and prepare roofs-ni as above. The 14 postal codes in bench/registry_agreement.ts deliberately include clusters with many additions. They cover 31 of the 99 additions, 20 original hits and three misses. The register supplies text only. Its [filing guide](https://www.bundesnetzagentur.de/DE/Fachthemen/ElektrizitaetundGas/E-Mobilitaet/_DL/HandbuchMeldeportal.pdf?__blob=publicationFile&v=6) describes operator input and plausibility checks. Independent surveying is unconfirmed. For positional error use the earlier 23 manually interpreted school roofs. Repeat each school with the original name, an adjacent transposition and a dropped repeated letter. These are reused sites with constructed variants, including a case that motivated development.
+
+Use [BBBike extracts](https://download.bbbike.org/osm/bbbike/) © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL, solely for the local comparator. Frankfurt and Hannover were obtained December 29, the others December 30. Name the five originals City.osm.pbf using the city names in the script. Use the earlier Hannover clip as the third argument. The script checks hashes and uses osmium 1.18.0. Local boxes, tag selection and missing administrative context can change ranking and suppress answers. This is a clipped address import. Keep a fresh ignored cache for each changed import because the candidate filename hashes only the query list.
+
+```sh
+bash bench/registry_osm.sh /path/to/originals /path/to/compare/reg /path/to/ni.osm.pbf
+docker run -d --name de-benchmark-registry --memory 6g --cpus 3 --shm-size=1g \
+  -p 127.0.0.1:18085:8080 -v /path/to/compare:/osm:ro \
+  -e PBF_PATH=/osm/reg/combined.osm.pbf -e THREADS=3 -e IMPORT_STYLE=address mediagis/nominatim:5.2
+# Wait for /status to return OK. Run strict and locality at aec5170.
+for mode in strict locality nominatim; do
+  node_modules/.bin/tsx bench/registry_agreement.ts "$mode"
+done
+python bench/doubled.py
+node_modules/.bin/tsx bench/doubled.ts
+python bench/registry.py /path/to/register.csv --doubles
+node_modules/.bin/tsx bench/registry.ts doubles before
+# With the revision, repeat doubled.ts and use the following tags.
+node_modules/.bin/tsx bench/registry_agreement.ts improved
+node_modules/.bin/tsx bench/registry.ts doubles current
+```
+
+The 123 identical strings hash to 7108ae2d9938fe6968ba94ad55b02fd028b8792191a2ec34efc5ba87a19398c1. Both searches use limit five and score the first result. Nominatim uses free text, countrycodes=de, jsonv2 and addressdetails=1. Compare the lowercased house tag and normalized road, pedestrian or residential field with the input. A local house response already requires the normalized street and number key. Pairwise separation measures agreement only. A shared error is possible.
+
+|Subset|Local strict house|Local with variants, before → after|Nominatim road and number|
+|---|---:|---:|---:|
+|Registry, 54|20|51 → 51|49|
+|Original, 20|20|20 → 20|19|
+|Recovered, 31|0|31 → 31|30|
+|Unanswered, 3|0|0 → 0|0|
+
+Nominatim answered 52 including three without matching numbers. All 49 shared top hits were within 100 m of one another, median 14 m and p95 70 m. The 30 paired additions had median 17 m and p95 88 m, all within 100 m. None of the 51 local points carried their own postcode. Selection by known gains prevents extrapolation to other sites.
+
+|School name input|Within 100 m before → after, locality enabled|Nominatim within 100 m|
+|---|---:|---:|
+|Hannover|23 → 23|23|
+|Hannvoer|23 → 23|0|
+|Hanover|0 → 23|23|
+
+Each row has denominator 23, including misses. Every answered form gave median / p95 roof error of 22 / 59 m locally and 24 / 57 m for Nominatim. The comparison does not identify which alias an engine used.
+
+For an indexed control outside Hannover, bench/doubled.py chooses one nearby house per eligible normalized town and state across eight states, using a seeded hash order. Remove one of a repeated pair from a seven or eight character postal name. Of 226 names, nine shortened labels also occur in the postal index. At b3978fd all nine remained unanswered, the other 217 went from zero to 217 correct first IDs. All 226 originals retained the expected ID and all 226 shortened queries with Berlin code 10115 stayed unanswered. Each output array counts inputs, hits, expected first IDs, spelling responses and state mismatches. This checks retrieval only. In 54,338 distinct eligible registry inputs just one postal pair qualified for this edit. Its house answer changed from absent to present with no point-level postcode. Correctness is unknown.
+All 8,500 top IDs including nulls stayed identical across dev, check, audit and outside. Repeat registry.ts with tag repeated and compare its .ids files with final.
