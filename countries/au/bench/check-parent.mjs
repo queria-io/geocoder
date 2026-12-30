@@ -17,7 +17,7 @@ export async function checkParent(request,path,partial=false,changed=false){
       const hit=r.results[0];
       if (changed) {
         assert.deepEqual(r,batch[j]);
-        assert.ok(hit.evidence.street_form_normalized || hit.evidence.residential_centroid || hit.evidence.postcode_inferred || hit.match_level==="base_site");
+        assert.ok(hit.evidence.road_type_crosswalk || hit.evidence.street_form_normalized || hit.evidence.residential_centroid || hit.evidence.postcode_inferred || hit.match_level==="base_site");
         return;
       }
       if (partial) {

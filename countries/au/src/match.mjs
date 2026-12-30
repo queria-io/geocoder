@@ -1,3 +1,4 @@
+import register from "./road-forms.json" with {type:"json"};
 import names from "./types.json" with {type:"json"};
 const types=new Map(Object.entries(names));
 
@@ -311,6 +312,22 @@ export async function forward(read, address, limit=5, codes=false, suggest=false
         const hit=result(candidates[0],codes,p.unit ? "unit" : "number");
         return {address,ambiguous:false,results:[{...hit,
           evidence:{...hit.evidence,street_form_normalized:true}}]};
+      }
+    }
+  }
+  // Street-level correspondence only. Preserve every supplied identifier
+  // and never use a translated label for estimates or additional fallbacks.
+  if (!hits.length && !suggest && aliases && !skipped && p.state==="QLD" && p.postcode) {
+    const firstSpace=p.key.indexOf(" ");
+    const street=p.key.slice(firstSpace+1)+" QLD "+p.postcode;
+    const mapped=register.forms[street];
+    if (mapped) {
+      const key=p.key.slice(0,firstSpace+1)+mapped;
+      const candidates=(await read(["P:"+key.slice(0,12)])).filter(r=>r.principal && matches(r,key));
+      if (candidates.length===1 && candidates[0].sha===register.manifest && directSite(candidates[0])) {
+        const hit=result(candidates[0],codes,p.unit ? "unit" : "number");
+        return {address,ambiguous:false,results:[{...hit,evidence:{...hit.evidence,
+          road_type_crosswalk:{city_sha256:register.city_sha256,roads_sha256:register.roads_sha256}}}]};
       }
     }
   }

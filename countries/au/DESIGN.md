@@ -65,3 +65,9 @@ The injected object has manifest and receipt digests and records keyed by addres
 ## Street separator fallback
 
 After all existing answers, split a two-part alphabetic street token before a recognised road type. The token can follow MT, ST or OLD. For MT also try MOUNT. Allow OLD MT to expand before a name and road type, and join PARK WAY after a one-word name. Read distinct primary prefixes in one batch, require a single direct principal across all forms and retain the exact locality, state, postcode, civic number and unit comparisons. Reject skipped prefixes. Never split a number range or change the road type based on edit distance.
+
+## Brisbane road type correspondence
+
+Generate the table without reading evaluation queries or reference coordinates. Group all city street names and QLD primary streets by name and locality. Require one unsuffixed type on each side, one G-NAF street ID and one postcode. Check operational current segments on either side of the locality boundary. Require one state road ID, no suffix and agreement with the indexed type. Measure distances to the union of its centreline segments in MGA zone 56. Require three or more distinct principal locations to avoid a single site deciding the mapping. A median within 50 m requires typical sites near the street and a maximum of 100 m excludes dispersed clusters. These checks support a correspondence, without proving street identity.
+
+Only a complete miss can trigger one additional primary lookup. Reject an unexpected release, competing principals, non-direct points and skipped prefixes. Preserve all supplied address components except the registered street type. No crosswalk applies to autocomplete, reverse, interpolation or missing postcodes. Rebuild the table on release changes.

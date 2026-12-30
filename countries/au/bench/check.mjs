@@ -304,3 +304,26 @@ for (const [q,label] of [["10-12 EAST ROAD TEST","10 12 EAST ROAD TEST"],
     ["10 EAST ROAD TWO-TOWNS","10 EAST ROAD TWO TOWNS"],
     ["10 NORTH-EAST ROAD TEST","10 NORTH EAST STREET TEST"]])
   assert.equal((await estimate([house(10,1,{address:label+" NT 0800"})],q+" NT 0800")).results.length,0);
+
+// Exercise the crosswalk with a synthetic street, independent of the live table.
+import register from "../src/road-forms.json" with {type:"json"};
+const testStreet="EXAMPLE CL TEST QLD 4000";
+assert.ok(!Object.hasOwn(register.forms,testStreet));
+register.forms[testStreet]="EXAMPLE CT TEST";
+try {
+  const q="10 "+testStreet;
+  const r={...base,region:"QLD",postcode:"4000",sha:register.manifest,
+    address:"10 EXAMPLE COURT TEST QLD 4000"};
+  const hit=(await estimate([r],q)).results[0];
+  assert.equal(hit.address,r.address);
+  assert.equal(hit.evidence.road_type_crosswalk.roads_sha256,register.roads_sha256);
+  assert.equal((await estimate([r,{...r,address:q,id:"literal"}],q)).results[0].evidence.address_detail_pid,"literal");
+  for(const input of [q.slice(0,-5),q.replace("4000","4001"),"2/"+q,
+    q.replace("QLD","NSW"),q.replace("CL","ST"),q.replace("10","11")])
+    assert.equal((await estimate([r],input)).results.length,0);
+  for(const group of [[r,{...r,id:"other"}],[{...r,sha:"stale"}],[{...r,type:"LOC"}]])
+    assert.equal((await estimate(group,q)).results.length,0);
+  assert.equal((await estimate([r],q,true)).results.length,0);
+} finally {
+  delete register.forms[testStreet];
+}

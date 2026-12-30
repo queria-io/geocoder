@@ -190,3 +190,7 @@ The optional Glenorchy build replayed 385 candidates in workerd. Two city geomet
 ### Street separator follow-up
 
 Of 166 remaining comparator-only queries, 72 lacked a matching street, locality, state and postcode combination. Hyphen handling recovered 27 and PARK WAY handling recovered two. The gains by panel were 6, 12 and 11, including two units. All 29 were within 100 m and replayed in workerd. Previous answers were unchanged. Across 30,000 Brisbane development queries, responses rose from 29,833 to 29,862 and hits within 100 m from 29,712 to 29,741. Errors beyond 1 km held at eight. The postcode-partitioned Data61 Lucene component returned 29,999 answers, 29,581 within 100 m and 42 beyond 1 km. The additional 407 inputs showed no gains. The panels informed rule design and cannot establish performance in new cities.
+
+### Brisbane road type follow-up
+
+Across 30,000 development inputs, responses rose from 29,862 to 29,879 and first results within 100 m from 29,741 to 29,758. All previous responses were unchanged. There were still eight errors over 1 km. The three panels gained 3, 5 and 9 responses. The postcode-partitioned Data61 Lucene component had 29,999 responses, 29,581 within 100 m and 42 errors over 1 km. Of the 20 road type discrepancies, 17 were recovered. Replaying these 17 in workerd increased reads from 218 to 235 and bytes from 7,871,567 to 8,453,380. The extra 407 inputs had no gains. The council street register and evaluation properties share a publisher. These development measurements do not establish independent accuracy.
