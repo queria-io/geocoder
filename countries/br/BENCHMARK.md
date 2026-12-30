@@ -98,3 +98,81 @@ runtime overhead. They do not measure billed CPU or isolate memory. Short
 samples and unequal fixtures preclude production or cross-country claims.
 102,767 entries, 58,177 distinct keys, 3,404,628 bytes. A cached rebuild
 took 13.23 s and reproduced the three Parquet hashes and the SDB manifest.
+
+## National index and independent Rio evaluation
+
+On 2026-12-30 the Brazil search code and data were frozen at 8a1e124
+after tuning on 31,400 development addresses. The development share within
+100 m rose from 67.41% for the exact baseline (0ed2ed3) to 74.50%.
+This supersedes the zero-answer historical result for Rio. Both the
+municipal reference and the street dictionary remain evaluation-only.
+The [Rio sampling notes](bench/RIO.md) describe municipal imagery, joins,
+exclusions and the group split. The reference coordinate is the footprint
+centroid. Neither use type nor the location of a building entrance is known.
+
+The following is the first evaluation of the frozen method on the 7,893
+held-out buildings in Rio city, without CEP. Accuracy percentages use **all**
+inputs unless indicated. Percentiles use answered rows. Municipal accuracy
+uses the returned municipality code or the control's matched city and UF.
+
+|Metric|Brazil Worker|geocodebr Python 8122074|
+|---|---:|---:|
+|Answered and correct municipality|6,608 (83.72%)|7,893 (100%)|
+|Wrong municipality|0|0|
+|Number matched, including interpolation|82.58%|85.96%|
+|Address point|74.53%|73.53%|
+|Interpolation|8.05%|12.43%|
+|Median / p90 / p95 (m)|18 / 150 / 7,573|21 / 21,375 / 31,722|
+|Within 10 / 25 / 50 m|11.97 / 58.03 / 70.54%|11.90 / 56.86 / 69.16%|
+|Within 100 m|5,855 (74.18%)|5,765 (73.04%)|
+|Within 100 m among answers|88.60%|73.04%|
+|Within 250 m|76.60%|76.19%|
+|Over 1 km|447 (5.66%)|1,672 (21.18%)|
+|Over 1 km among answers|6.76%|21.18%|
+|Within 100 m at rank 1 / 3 / 5|74.18 / 75.51 / 75.81%|73.04% / unavailable / unavailable|
+
+The Worker abstained 1,285 times. Of 455 inputs with multiple results,
+286 had a first result over 1 km away. Ask for CEP before relying on a
+single ambiguous result. The control has coarser street and municipality
+fallbacks and receives pre-separated fields from the input string. It uses
+locality aggregates of the same census, while the Worker uses CEP groups.
+The comparison combines these differences and cannot isolate parser effects.
+The difference of 90 additional hits within 100 m is descriptive. This is
+a single-city, single-template sample of buildings with door numbers,
+unsuitable for estimating national or general residential performance.
+
+### Reproduce
+
+Follow bench/RIO.md and the local build instructions. Use the worker's tsx.
+Run bench/audit.ts for development. Set RIO_SPLIT=check only for frozen runs.
+Install the Python package from ipea/geocodebr commit
+8122074618aa94d4aaf94463df8a7cebb9657c30 in a separate environment.
+Download the three v0.5.0 Parquets listed in bench/ipea.py from
+ipea/padronizacao_cnefe into .cache/control, at least one second apart.
+The comparator verifies their hashes and prefilters to the municipality
+explicit in every input. It overrides only file access and the DuckDB memory
+limit. Use the same split for the comparator and the scorer.
+
+~~~sh
+export RIO_SPLIT=check
+../../worker/node_modules/.bin/tsx bench/audit.ts
+python bench/ipea.py
+../../worker/node_modules/.bin/tsx bench/audit.ts ipea
+~~~
+
+### Retrieval and performance
+
+python bench/national.py and tsx bench/national.ts test retrieval against the
+input table, one deterministic record per municipality. The final code
+recovered 5,569/5,570 exact source rows with CEP, 5,553 without, and 5,569
+with CEP plus unit and abbreviation changes. These tests share the index
+source and say nothing about position accuracy.
+
+Local workerd on the development panel during tuning, using a range file
+adapter. node bench/runtime.mjs points 0 100 measured p50/p95 10.46/21.52 ms,
+6.5 ms mean process CPU, 1.15 reads and 37,657 bytes per call. With 100 ms
+per read over 30 calls, p50/p95 rose to 113.76/224.31 ms. Ten 25-input
+point-batch calls averaged 54 ms process CPU. Process high water reached
+138,424 KiB for batch. This includes runtime overhead. Isolate memory and
+production R2 latency remain unverified. The jp 0 30 fixture measured
+12.41/25.25 ms with only 418 bytes per request. The workloads differ.
