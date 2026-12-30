@@ -208,3 +208,39 @@ offline comparator by input index. Report both common subsets separately
 from unconditional rates. The subsets depend on the algorithms.
 For development-only miss categories run both dev audits, then
 `node bench/misses.mjs`.
+
+## Fourth panel
+
+After preparing all the panels above, run `python bench/rio.py --refresh`.
+The 50 windows are centered at (4i + 3) / 200 of the FID span and each
+contains 2,000 features. They do not intersect earlier sampling windows.
+Use the original building screens without the residential land use filter.
+Reconstruct identifiers for dev, check, extra and lowrise. Reject overlap on
+record, building, site, lot, canonical street and number, or address.
+The 100,000 features yielded 10,225 eligible records before the overlap
+audit and 9,917 after it. All are reserved for evaluation. See
+refresh.lock.json for individual source hashes, attrition and panel digest.
+There are 9,061 A101 and 856 A102 features. These are buildings with
+addresses, with no restriction on housing type or occupancy.
+
+Use the comparator setup described above. Run the following from this directory.
+
+```sh
+export RIO_SPLIT=refresh
+../../worker/node_modules/.bin/tsx bench/audit.ts
+python bench/ipea.py
+../../worker/node_modules/.bin/tsx bench/audit.ts ipea
+../../worker/node_modules/.bin/tsx bench/audit.ts paired
+unset RIO_SPLIT
+```
+
+To reproduce the transition table, preserve the complete public directory
+from b97b4eb before rebuilding. Put that tree at
+`.cache/evidence-base/countries/br/public` and extract the previous source
+from the repository root with
+`git archive b97b4eb countries/br | tar -xf - -C countries/br/.cache/evidence-base`.
+Link `.cache/evidence-base/worker` to the repository's worker directory
+and link the nested countries/br/node_modules to the current BR node_modules.
+Then run `RIO_SPLIT=refresh ../../worker/node_modules/.bin/tsx bench/changes.ts`.
+The two searches read separate indexes and emit only aggregate transitions.
+Do not use this panel to tune the method.

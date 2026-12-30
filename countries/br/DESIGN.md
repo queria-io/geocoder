@@ -168,3 +168,28 @@ homonyms without a unique key. Uniqueness applies to the pinned census
 vintage, so municipal changes require a refreshed nationwide directory.
 The additional keys cost 202,190 manifest bytes and one lookup for the
 eligible missing-state path.
+
+## Corroborating a street variant
+
+The national street directory includes two additional SDB key families,
+the first and last four characters of the normalized street stem. They
+are generated from the same Ipea file, separately by municipality and state.
+Long alphabetic stems (at least seven characters, no digits) can survive
+one spelling error on one side while retaining four characters on the
+other side. Groups larger than 64 entries are omitted. Retrieve both keys
+together with the consonant key on the fallback path only.
+
+Retain the existing consonant candidates first. If there are none, require
+the same street type and one spelling edit or a single inserted or omitted
+word with at least two words preserved in order. Never substitute for a
+known exact street. Keep the four-street cap. A supplementary candidate
+must produce exactly one observed row for the requested house number
+and satisfy any supplied CEP. No interpolation is allowed for this path.
+The street_variant flag identifies the spelling adjustment.
+
+A single observation can have zero dispersion without providing independent
+confirmation. For exact numbers within a 25 m dispersion band, rank by the
+number of rows sharing that CEP in the retrieved number bands, breaking
+ties with dispersion then observation count. Beyond 25 m retain the
+dispersion ordering. This can favor longer roads when multiple streets
+have the same name. Preserve alternatives and report their separation.

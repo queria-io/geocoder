@@ -362,3 +362,51 @@ Across all cases, 307 were within 100 m only for the Worker and 80 only
 for geocodebr, including 51 Worker abstentions. Run the paired audit in
 [the reference guide](bench/RIO.md) for the cross-tabs. No ranking
 changes were made from these results.
+
+## Additional Rio holdout and street evidence
+
+Search frozen at bd28644. See [fourth panel](bench/RIO.md) for the IPP
+sample and replay instructions. This is a new set of 9,917 buildings
+from the same city and program. It cannot establish national accuracy.
+Both local Workers received address strings without district or CEP.
+Offline geocodebr Python 8122074 received the same components as structured
+fields, using the verified municipality extract.
+
+| Measure | b97b4eb | bd28644 | geocodebr |
+|---|---:|---:|---:|
+| Answers and correct municipalities | 8238 | 8352 | 9917 |
+| Number matches including estimates | 8112 | 8226 | 8400 |
+| Point / interpolation, % all | 72.82 / 8.97 | 73.97 / 8.97 | 69.69 / 15.01 |
+| Median / p90 / p95 metres, answered | 18 / 6798 / 19575 | 18 / 6957 / 19648 | 23 / 26886 / 35491 |
+| Within 10 / 25 / 50 m, % all | 10.45 / 56.70 / 66.66 | 10.70 / 57.71 / 67.68 | 9.79 / 53.65 / 63.64 |
+| Within 100 m, % all | 69.07 | 70.12 | 66.42 |
+| Within 250 m, % all | 70.76 | 71.79 | 68.64 |
+| Over 1 km, % all | 10.50 | 10.65 | 27.87 |
+| Within 100 m / over 1 km, % answered | 83.15 / 12.64 | 83.26 / 12.64 | 66.42 / 27.87 |
+| Top 3 / 5 within 100 m, % all | 71.16 / 71.76 | 72.14 / 72.88 | unavailable |
+
+The 114 additional answers included 102 within 100 m and 11 over 1 km.
+Across all inputs 122 entered the 100 m band and 18 left. All 18 moved
+beyond 1 km. The total over 1 km increased from 1,041 to 1,056.
+This regression contrasts with development results. Among cases where
+both current engines returned a number (7,816), the Worker had 83.80%
+within 100 m against 82.60%, and 12.09% over 1 km against 11.96%.
+Both medians were 18 m. The overall advantage in large errors depends
+on the control's coarse fallbacks and the Worker's abstentions.
+
+In Rio development (31,400) the change gained 256 answers and 260 net
+within 100 m, with 19 fewer over 1 km. São Paulo development gained three
+within 100 m among 1,250 SEHAB inputs with or without districts. Nationwide
+in-index source matches on 5,570 rows fell by one to 5,552 plain and
+5,023 without UF. CEP variants were unchanged. On the 2,700 repeated
+numbers, district retrieval remained 2,698. Without districts the count
+within 100 m fell from 1,270 to 1,257 and over 1 km rose from 1,019 to
+1,029. The choice of reference among repeated numbers is synthetic.
+
+The street index grew from 24,548,926 to 52,680,319 bytes. In local
+workerd, 80 Rio point requests without added latency had p50/p95
+5.87/14.11 ms before and 5.06/15.26 ms after. Twelve batches of 25 had
+mean process CPU 26.67 to 30.00 ms, reads 13.83 to 17.42, bytes 98,669
+to 125,708, and separately sampled peak used memory 11.69 to 11.97 MiB.
+At 100 ms per read, twelve single queries had p50 110 to 118 ms.
+No HTTP errors occurred. Production performance is unverified.
