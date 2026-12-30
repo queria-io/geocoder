@@ -1,4 +1,4 @@
-"""Build a separate, pre-survey Lyon reader. No transaction files enter this build."""
+"""Build a separate, pre-survey reader. No transaction files enter this build."""
 
 import hashlib
 import os
@@ -12,26 +12,51 @@ import duckdb
 
 root = Path.cwd()
 bridge = "--bridge" in sys.argv
-folder = root / (".cache/bridged" if bridge else ".cache/early")
+brest = "--brest" in sys.argv
+regional = "--regions" in sys.argv or brest
+folder = (
+    root / ".cache/finistere"
+    if brest
+    else (
+        root / ".cache/regions"
+        if regional
+        else root / (".cache/bridged" if bridge else ".cache/early")
+    )
+)
 (folder / ".cache/points").mkdir(parents=True, exist_ok=True)
 (folder / "src").mkdir(exist_ok=True)
-raw = root / ".cache/roof/archive.gz"
-raw.parent.mkdir(exist_ok=True)
-if not raw.exists():
-    urlretrieve(
-        "https://adresse.data.gouv.fr/data/ban/adresses/2023-06-07/csv/adresses-69.csv.gz",
-        raw,
-    )
-digest = hashlib.sha256(raw.read_bytes()).hexdigest()
-if digest != "f78e4b9274a3ac8d59424b21d19c668ece3f1f0627b648ab15c8fed83af8a0ec":
-    raise ValueError("Unexpected archive")
 for name in ["node_modules", "macros"]:
     if not (folder / name).exists():
         (folder / name).symlink_to(root / name, target_is_directory=True)
 for name in ["sdb.config.ts", "package.json"]:
     shutil.copyfile(root / name, folder / name)
 db = duckdb.connect(config={"memory_limit": "1GB", "threads": 1})
-db.execute(f"""create temp table archive as select *,lon::double longitude,lat::double latitude,'69' as department,
+deps = ["29"] if brest else ["08", "53", "61", "971", "974"] if regional else ["69"]
+for dep in deps:
+    raw = (
+        root / f".cache/panel/ban{dep}.gz"
+        if regional
+        else root / ".cache/roof/archive.gz"
+    )
+    raw.parent.mkdir(exist_ok=True)
+    if not raw.exists():
+        if regional:
+            raise ValueError("Run regional_sources.py first")
+        urlretrieve(
+            "https://adresse.data.gouv.fr/data/ban/adresses/2023-06-07/csv/adresses-69.csv.gz",
+            raw,
+        )
+    digest = hashlib.sha256(raw.read_bytes()).hexdigest()
+    print(dep, digest, flush=True)
+    if (
+        dep == "69"
+        and digest != "f78e4b9274a3ac8d59424b21d19c668ece3f1f0627b648ab15c8fed83af8a0ec"
+    ):
+        raise ValueError("Unexpected archive")
+    statement = (
+        "insert into archive" if dep != deps[0] else "create temp table archive as"
+    )
+    db.execute(f"""{statement} select *,lon::double longitude,lat::double latitude,'{dep}' as department,
  date '2023-06-07' updated,row_number() over () source_row,'{digest}' source_sha256
  from read_csv('{raw}',delim=';',quote='"',escape='"',header=true,all_varchar=true,parallel=false)""")
 if bridge:
@@ -61,11 +86,9 @@ if bridge:
         where date_eff=? and archive.code_insee=history.com_av""",
             [day],
         )
-db.execute(f"""copy (from archive order by source_row)
- to '{folder}/.cache/points/69.parquet' (format parquet)""")
-print(
-    db.execute(f"select count(*) from '{folder}/.cache/points/69.parquet'").fetchone()
-)
+for (dep,) in db.execute("select distinct department from archive").fetchall():
+    db.execute(f"""copy (from archive where department='{dep}' order by source_row)
+    to '{folder}/.cache/points/{dep}.parquet' (format parquet)""")
 db.close()
 for script, flag in [("entries", ""), ("aux", "AUXILIARY"), ("places", "LOCALITIES")]:
     env = {

@@ -72,3 +72,10 @@ After the BAN coverage, regional inventory and fiscal directory have been prepar
 The final municipality fallback uses active DGFiP municipality labels or a compact spelling only when the current postal directory and other sources have no result. It requires a single candidate municipality and a matched house number. The returned municipality_match field distinguishes the fiscal source from spelling recovery.
 
 The local December 30 inventory covered 109 departmental exports. RNB contained 44,914,715 records, of which 44,868,291 had constructed status. The WFS reported 4,560,915 numbered sections. Of 903,350 downloaded sections, 458,350 belonged to the 14 nonempty departments with verified full page sets and were eligible for the local DuckLake project. All other road observations remain partial.
+
+For authorized bulk collection of numbered road sections, scripts/complete_roads.py
+uses a shared interval between request starts and bounded pending reads.
+A 403 or 429 creates a persistent stop flag for that provider. Do not
+retry a blocked provider. Run scripts/sections.py offline to validate
+the cached prefix for each department. Only complete departments qualify
+for packaging. Counts do not establish nationwide geometry coverage.

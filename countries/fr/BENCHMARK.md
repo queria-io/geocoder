@@ -152,3 +152,36 @@ python bench/audit.py .cache/reference.json .cache/reader.json
 An address point describes the returned level. In 415 reader results the requested suffix was unresolved. The comparator does not expose a comparable suffix flag. Within 100 m, 613 cases favored the reader, 338 favored Addok, and 46,750 had the same threshold outcome. The municipality bootstrap interval for the difference was +0.43 to +0.72 percentage points. The reader led in 62 departments, tied in 16 and trailed in 19. Of 338 losses, 186 were municipality fallbacks and 71 had a closer candidate within 100 m. The final correction recovered 42 missed queries with a unique postal-area municipality alias or spelling and a house point. On the smaller 2,425-case panel the change was neutral.
 
 For 100 warm singles using the local weighted profile with zero simulated latency, p50 was 12 ms and p95 was 61 ms. Mean process CPU was 15.4 ms. Adding 100 ms per read produced p50 118 ms and p95 652 ms. No HTTP failures occurred. These measurements exclude real object storage and do not establish deployed CPU or memory compliance.
+
+### Regional residential tests
+
+Fetch the transaction inputs listed in survey_sources.py, then run
+`python bench/regional_sources.py` and `python bench/regional_plots.py 974 971 53 61 08`.
+Keep all records local. The 2024–25 transactions supply housing class, address
+and parcel link, never coordinates. Exclude parcels and addresses also sold in
+2022–23 or the 2026 sample. Use the June 2026 DGFiP cadastral building centroid
+only for one building of at least 40 m² fully covered by the parcel, with no
+second intersection of 20 m² or more. Check area in a local metric CRS.
+The small-town flag uses population below 2,500 from the LO 2.0 municipal
+flight coverage table. No flight coordinates are used.
+Report separately the buildings entered after July 1, 2023 with no building
+intersecting that plot in the July snapshot. This date concerns registration,
+not construction. Cadastral and address records may have common ancestors.
+These are diagnostics, not independent survey scores.
+
+Use `python bench/early.py --regions --bridge` for the June 7, 2023 BAN reader.
+The same municipal history updates apply to both engines. Use the existing
+municipality hash split. With Redis and Addok available locally, run
+`python bench/regional_compare.py dev REPORT_FOLDER`, then use check only after
+freezing. Keep the source hashes and aggregate reports outside this repository.
+Use a clean cache for a different release or reference build.
+
+A separate external panel uses [Brest Métropole roof prints](https://geo.brest-metropole.fr/arcgis/rest/services/public/GPB_D3D/MapServer/1011004)
+(LO 2.0, SIG / Brest métropole, aerial photogrammetry). Run bench/brest.py,
+then regional_plots.py 29, early.py --brest --bridge and regional_compare.py
+brest REPORT_FOLDER. Reserve every matched 2022–25 transaction for testing.
+Exclude overlaps with the 2026 sample. Require one contiguous roof with at
+least 95% of its area inside the parcel and its uncut centroid inside both.
+The survey is independent of address matching. Capture dates by building
+are unknown. Parcel selection and administrative names can still be shared.
+Do not pool with cadastral tests or interpret a roof center as an entrance.

@@ -7,9 +7,10 @@ import os
 import time
 from pathlib import Path
 from urllib.parse import urlencode
-from urllib.request import urlopen, urlretrieve
+from urllib.request import urlretrieve
 
 import duckdb
+from ign_access import fetch
 
 db = duckdb.connect(config={"memory_limit": "3GB", "threads": 2})
 db.execute(Path("macros/keys.sql").read_text())
@@ -76,7 +77,7 @@ for i in range(0, 40000, 5000):
     )
     if not path.exists():
         time.sleep(1.2)
-        path.write_bytes(urlopen(url, timeout=90).read())
+        path.write_bytes(fetch(url, timeout=90).read())
     j = json.loads(path.read_text())
     receipts.append(
         dict(

@@ -10,7 +10,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from urllib.error import HTTPError
 from urllib.parse import urlencode
-from urllib.request import urlopen
+
+from ign_access import fetch
 
 root = Path(".cache/numbered")
 root.mkdir(parents=True, exist_ok=True)
@@ -45,7 +46,7 @@ def get(dep, start, size):
         )
     )
     time.sleep(1.2)
-    with urlopen(url, timeout=100) as response:
+    with fetch(url, timeout=100) as response:
         raw = response.read()
     data = json.loads(raw)
     info = dict(
@@ -56,7 +57,8 @@ def get(dep, start, size):
         returned=len(data["features"]),
     )
     path.with_suffix(".meta").write_text(json.dumps(info))
-    path.write_bytes(raw)
+    path.with_suffix(".part").write_bytes(raw)
+    path.with_suffix(".part").replace(path)
     return data
 
 
