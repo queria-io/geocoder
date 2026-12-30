@@ -84,15 +84,18 @@ Recovered results include `locality_variant`, `locality_matched=false` and `post
 
 ### Optional Munich building panel
 
-The default index remains unchanged. A separate panel combines Haar, one 2 km by 2 km Munich CityGML tile and national postal localities. The panel contains 2,390 additional building points. Neither city nor state coverage is implied. A BY-LOD2 result uses a representative point inside a building ground polygon. It has no verified entrance or postcode. Source IDs carry the BY:LOD2- prefix followed by the original building identifier.
+The default index remains unchanged. A separate panel combines Haar, two adjacent 2 km by 2 km Munich CityGML tiles and national postal localities. The panel adds 5,115 address labels on 4,870 building points. Neither city nor state coverage is implied. A BY-LOD2 result uses a representative point inside a building ground polygon. It has no verified entrance or postcode. West IDs start with BY:LOD2- and east IDs with BY:LOD2-E: followed by the original building identifier. On shared buildings the suffix :multi:N identifies a one-based position within the locked source list. Such results have shared_building=true and are excluded from reverse lookup. Positions can change across releases.
 
 © Bayerische Vermessungsverwaltung, [3D-Gebäudemodelle LoD2](https://geodaten.bayern.de/opengeodata/OpenDataDetail.html?pn=lod2), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), Daten geändert. The [municipal manifest](https://geodaten.bayern.de/odd/a/lod2/citygml/meta/metalink/09162000.meta4) changes over time. Use the snapshot hash and URL in munich.json. A changed tile fails validation and needs a fresh review.
 
-After preparing DE and BY, run the following from the country directory. The panel has separate entries and output files. To include the verified projection in a fresh full build, set WITH_MUNICH=1 for the entries step. The combined full build has not been benchmarked.
+After preparing DE and BY, run the following from the country directory. Stop on any failed download. The panel has separate entries and output files. To include the verified projection in a fresh full build, set WITH_MUNICH=1 for the entries step. The combined full build has not been benchmarked.
 
 ```sh
+set -e
 curl -fS "$(node -p "require('./munich.json').url")" -o .cache/690_5334.gml
-python scripts/munich.py .cache/690_5334.gml
+sleep 2
+curl -fS "$(node -p "require('./munich.json').east.url")" -o .cache/692_5334.gml
+python scripts/munich.py .cache/690_5334.gml .cache/692_5334.gml
 PANEL=munich python scripts/entries.py
 PANEL=munich node_modules/.bin/sdb build
 ```

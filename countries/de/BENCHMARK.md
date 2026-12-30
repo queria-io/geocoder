@@ -492,7 +492,9 @@ Each row has denominator 23, including misses. Every answered form gave median /
 For an indexed control outside Hannover, bench/doubled.py chooses one nearby house per eligible normalized town and state across eight states, using a seeded hash order. Remove one of a repeated pair from a seven or eight character postal name. Of 226 names, nine shortened labels also occur in the postal index. At b3978fd all nine remained unanswered, the other 217 went from zero to 217 correct first IDs. All 226 originals retained the expected ID and all 226 shortened queries with Berlin code 10115 stayed unanswered. Each output array counts inputs, hits, expected first IDs, spelling responses and state mismatches. This checks retrieval only. In 54,338 distinct eligible registry inputs just one postal pair qualified for this edit. Its house answer changed from absent to present with no point-level postcode. Correctness is unknown.
 All 8,500 top IDs including nulls stayed identical across dev, check, audit and outside. Repeat registry.ts with tag repeated and compare its .ids files with final.
 
-### Munich tile and municipal text (2026-12-30 UTC)
+### Historical single-tile Munich test (2026-12-30 UTC)
+
+Use e60187f and its README for this earlier experiment.
 
 The [state catalog](https://geodaten.bayern.de/opengeodata/json/opengeodata_datensaetze.json) lists weekly release and EPSG:25832. The [product notes](https://geodaten.bayern.de/odd/m/3/pdf/hinweise_daten_lod2_download.pdf) describe addresses in CityGML. For the tile locked in munich.json, require municipality 09162000 and München, one ThoroughfareName ending in one plain number with an optional letter, and a single valid ground polygon after union. Keep holes. Drop duplicate street and number combinations. Transform an interior point to WGS84. Of 5,499 buildings, 2,998 lacked the address field, 111 had other formats and 2,390 were retained. No duplicate exclusions were needed. Version changes, mixed-use buildings and multi-address sites require further review.
 
@@ -505,3 +507,32 @@ PANEL=munich node_modules/.bin/tsx bench/munich.ts
 ```
 
 Of 162,417 distinct directory pairs, the tile matched 180 literally, 2,206 after folding case, punctuation, German letters and terminal Str., and 2,385 uniquely after expanding terminal Pl. to Platz. Five tile labels remained unpaired. Freeze those 2,385 paired labels for a development check. At a94eddc, 2,206 retrieved the paired ID. At c17ad02, all 2,385 did. The latter build adds 180 forward-only abbreviated keys derived exclusively from the tile, leaving reverse rows unchanged. The panel grew from 2,076,685 to 2,078,500 bytes. All 2,390 original forms returned the expected ID. All 2,390 trials with Berlin postcode 10115 were unanswered. The directory provides no coordinates and may share upstream records. These figures measure text agreement and retrieval. They cannot establish positional accuracy or citywide recall.
+
+### Explicit house lists on two Munich tiles (2026-12-30 UTC)
+
+At 7941cc9, prepare both locked tiles per README and use the same municipal text file as above. The second tile is east of the original and uses the same parser. The original had 5,499 buildings and the east tile 4,540. Across both, 5,167 lacked address fields and two failed the format check. Of 4,870 accepted buildings, 159 listed multiple addresses. All 2,390 original single-address rows survived unchanged. No normalized keys collided. The filter preserves a unique single-address row over competing shared labels and rejects competing shared labels.
+
+```sh
+python bench/munich.py /path/to/adressen_aktuell.txt
+export PANEL=munich
+SINGLE_ONLY=1 python scripts/entries.py
+node_modules/.bin/sdb build
+node_modules/.bin/tsx bench/munich.ts directory shared
+python scripts/entries.py
+node_modules/.bin/sdb build
+node_modules/.bin/tsx bench/munich.ts directory
+node_modules/.bin/tsx bench/munich.ts negative
+node_modules/.bin/tsx bench/munich.ts
+unset PANEL
+```
+
+|Group|Tile labels|Unique municipal pairs|Expected first ID on paired forms|
+|---|---:|---:|---:|
+|West single|2,390|2,385|2,385|
+|West shared|273|271|271|
+|East single|2,321|2,320|2,320|
+|East shared|131|130|130|
+
+Of 404 shared labels, 401 paired uniquely. For those same municipal strings, expected first IDs rose from 0 to 401. All 5,115 original forms retrieved their IDs. No responses on 5,115 conflicting Berlin postcode queries or 170 constructed controls absent from both sources (142 swapped street and number combinations and 28 gaps). Absence in both files cannot prove nonexistence. Nine labels remain unpaired. Municipal pairing checks text only and shares normalization rules with search. No independent entrance error was measured.
+
+With the same Haar and postal data, SDB grew from 2,157,498 to 2,164,612 bytes. The 404 labels produced 428 forward keys including abbreviations. Both builds contained 23,241 grid entries. Querying the entries parquet for values containing :multi: returned only house keys.
