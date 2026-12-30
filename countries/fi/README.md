@@ -45,3 +45,7 @@ For a separate evaluation deployment bind INDEX to an isolated read-only release
 ## Data notice
 
 Lähde: Syke Ryhti. Building addresses (30 September 2026 snapshot), and building information when explicitly enabled, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Fields selected, coordinates rounded, keys normalized and candidate order derived. Postal coverage statistics from Statistics Finland, Paavo 2026, CC BY 4.0. Source licences continue to apply to reused data.
+
+The default build also downloads [Statistics Finland municipal divisions 2026](https://avoindata.suomi.fi/data/fi/dataset/kuntapohjaiset-tilastointialueet) under CC BY 4.0. It retains only distinct code and name pairs and verifies their digest. Preserve .cache/municipal.json for offline replay alongside the address ZIP. A changed digest requires review.
+
+Source catalogues include [Ryhti addresses](https://avoindata.suomi.fi/data/fi/dataset/rakennetun-ympariston-tietojarjestelman-rakennusten-osoitetiedot), [Ryhti buildings](https://avoindata.suomi.fi/data/fi/dataset/rakennetun-ympariston-tietojarjestelman-rakennustiedot) and [Paavo](https://avoindata.suomi.fi/data/fi/dataset/paavo-postinumeroaluetilastot).

@@ -6,7 +6,7 @@ Use separate key namespaces for reverse cells and street suggestions. Geographic
 
 ## Resolution and evidence
 
-Postal locality is checked against both language columns. Reject a conflicting locality. Keep the hyphen and attached letters. Discard a staircase only when a unit follows it. With no locality and no postcode many street numbers remain ambiguous. Avoid widening a failed postal constraint.
+Postal locality is checked against both language columns. Also accept a Statistics Finland municipal name in either language when its code matches the candidate. Reject a conflicting locality. Keep the hyphen and attached letters. Discard a staircase only when a unit follows it. With no locality and no postcode many street numbers remain ambiguous. Avoid widening a failed postal constraint.
 
 Duplicate buildings retain stable address-key order for ties. For a single municipality and postal area with three or more matching points, order by distance to the arithmetic mean using longitude scaled by the cosine of latitude. The optional building join promotes candidates reporting at least one dwelling within this same group. It does not add or move points. It supplies the building key when this evidence is present.
 
