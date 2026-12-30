@@ -62,3 +62,26 @@ With the 2026 crosswalk and the same 2021 census targets, 377 seat queries and 8
 Build 9c1d15a adds 53,008 observations including 53,005 numbered accesses to the Sardinia follow-up. The resulting national build has 4,039,778 source points and 3,464,814 indexed observations in 841 municipalities. Veneto remains sparsely covered. The SDB manifest reports 130,885,799 bytes at revision eac9bb0d8f9426260c701bcdddba9eeed58dd275ee58b584e1cd9b7dd7074690. A verified warm-source build took 201.61 s locally. The original performance table predates this build.
 
 Verona retrieval control (python bench/verona.py --verify after the offline run). All 53,005 numbered observations, including 16,141 with a qualifier, returned one address with the original ID_OGGETTO. With the same inputs the previous build returned municipality proxies, median 3,014.31 m from the published points. This test uses official spellings with the province and no CAP. It cannot verify surveyed accuracy or user-entered spelling variants.
+
+## Additional Piemonte observations
+
+Frozen lookup 9c1d15a, extension protocol 44429ee. The next 58,000 features included 26,075 additional orthophoto observations. The procedure in bench/README.md retained 17,965 additional development addresses in 743 previously observed municipalities, 52 development addresses in new municipalities and just six new confirmation observations. Do not extrapolate from these six. No original confirmation queries were repeated.
+
+|Panel|N|Municipality %|Civic %|p50 m|Within 100 m %|Over 1 km %|
+|---|---:|---:|---:|---:|---:|---:|
+|Previous geography, development|17,965|100|0|603.55|5.9783|32.1570|
+|New geography, development|52|100|0|356.79|17.3077|19.2308|
+|New geography, confirmation|6|100|0|149.04|16.6667|16.6667|
+
+All were answered. The previous-geography sample includes 829 locality matches and 17,136 municipality matches. Replacing every returned point by the interior point of the same predicted municipality increases median error to 1,481.20 m. The served result was closer for 13,593 accesses and farther for 4,372. Both estimates missed by more than a kilometre for 4,746. A street or access layer independent of the evaluation source is needed here.
+
+|Province|N|Served p50 m|Interior p50 m|Served over 1 km|
+|---|---:|---:|---:|---:|
+|AL|1768|426.95|1310.35|350|
+|AT|1893|633.15|1418.04|714|
+|BI|663|679.33|1170.77|259|
+|CN|3172|593.16|1989.87|966|
+|NO|2474|739.78|1091.06|950|
+|TO|6387|700.24|1491.75|2303|
+|VB|433|464.49|1902.65|68|
+|VC|1175|312.97|1378.28|167|
