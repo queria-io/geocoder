@@ -337,6 +337,39 @@ try {
         }),
     );
   }
+  if (!jp && process.env.SHORT_TEST) {
+    const sample = JSON.parse(readFileSync(".cache/short-dev.json"))
+      .filter((r) => r.street.length === 20)
+      .slice(0, 25);
+    for (const postal of [false, true]) {
+      await probe(
+        "forward/batch",
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            addresses: sample.map((r) => (postal ? r.address : r.street + " " + r.house_number)),
+            include: "codes",
+            limit: 1,
+          }),
+        },
+        (b) =>
+          b.results.length === 25 &&
+          b.results.some(
+            (row) => row.results[0]?.street_expanded && row.results[0].street.length > 20,
+          ) &&
+          b.results.every((row, i) => {
+            const hit = row.results[0];
+            return (
+              !hit?.street_expanded ||
+              (hit.match_level === "house_number" &&
+                hit.house_number === sample[i].house_number &&
+                (!postal || hit.codes.postal_code === sample[i].postal_code))
+            );
+          }),
+      );
+    }
+  }
   console.log(JSON.stringify(output));
 } finally {
   profiling?.close();

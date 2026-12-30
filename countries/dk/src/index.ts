@@ -253,9 +253,11 @@ export function longForm(short: string, full: string) {
   );
 }
 
+const shortWords = new Set(Object.values(contractions));
 function longKey(q: Query) {
   const first = fold(q.street)[0];
   if (!first || q.street.length > 20 || q.keys.length !== 1 || (!q.zip && q.locality)) return;
+  if (q.street.length < 20 && !words(q.street).some((w) => shortWords.has(w))) return;
   return "l/" + first + "/" + q.keys[0].split("/")[2];
 }
 
