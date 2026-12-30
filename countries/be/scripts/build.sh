@@ -12,4 +12,5 @@ python scripts/entries.py
 node_modules/.bin/sdb build
 node_modules/.bin/tsc
 node bench/test.mjs
+node bench/estimate.test.mjs
 SMOKE=1 node bench/local.mjs be 0

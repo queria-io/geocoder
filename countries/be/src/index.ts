@@ -14,7 +14,7 @@ type Street = {
   pf: string;
   pn: string;
 };
-type Point = { a: string; h: string; y: number; x: number };
+import { bracket, neighbor, type Point } from "./estimate";
 const fold = (s: string) =>
   s
     .normalize("NFD")
@@ -114,9 +114,26 @@ export async function forward(
         const points = await lookup<Point>(["p" + s.id]);
         if (!points.length) return null;
         const exact = points.find((p) => p.h.toLowerCase() === house);
+        if (!exact && house && groups.length === 1 && (postal || city)) {
+          const estimate = bracket(points, house);
+          if (estimate) {
+            const { anchor_address_ids, latitude, longitude } = estimate;
+            return {
+              ...result(s, points[0], codes, false),
+              latitude,
+              longitude,
+              coordinates_level: "interpolation",
+              source: { name: "BeSt", region: s.r, anchor_address_ids },
+            };
+          }
+        }
         return result(
           s,
-          exact ?? points[Math.floor(points.length / 2)],
+          exact ??
+            (house && groups.length === 1 && (postal || city)
+              ? neighbor(points, house)
+              : undefined) ??
+            points[Math.floor(points.length / 2)],
           codes,
           !!exact,
         );

@@ -1,0 +1,72 @@
+import { build } from "esbuild";
+import assert from "node:assert/strict";
+await build({
+  entryPoints: ["src/index.ts"],
+  bundle: true,
+  platform: "node",
+  format: "esm",
+  outfile: ".cache/test-worker.mjs",
+});
+const { forward } = await import("../.cache/test-worker.mjs");
+const street = {
+  id: "BE-WAL:99999:1:9999",
+  sf: "Rue Fictive",
+  cf: "Testville",
+  m: "99999",
+  z: "9999",
+  r: "BE-WAL",
+};
+const points = [
+  { h: "2", x: 400000, y: 5000000, a: "left" },
+  { h: "6", x: 400100, y: 5000000, a: "right" },
+];
+function test(address, rows = points, streets = [street]) {
+  return forward(
+    async ([key]) => (key.startsWith("n") ? streets : rows),
+    address,
+    true,
+  );
+}
+const query = "Rue Fictive 4, 9999 Testville";
+const mid = (await test(query)).results[0];
+assert.equal(mid.match_level, "street");
+assert.equal(mid.coordinates_level, "interpolation");
+assert.equal(mid.longitude, 4.0005);
+assert.deepEqual(mid.source.anchor_address_ids, ["left", "right"]);
+assert.equal(mid.source.address_id, undefined);
+assert(!mid.formatted_address.includes(" 4 "));
+assert.equal((await test(query, [])).results.length, 0);
+for (const q of [
+  "Rue Fictive 4",
+  "Rue Fictive 4A, 9999 Testville",
+  "Rue Fictive 3, 9999 Testville",
+]) {
+  assert.equal((await test(q)).results[0].coordinates_level, "street");
+}
+for (const rows of [
+  [points[0]],
+  [points[0], { ...points[1], x: 400000 }],
+  [points[0], { ...points[1], x: 401000 }],
+]) {
+  assert.equal(
+    (await test(query, rows)).results[0].coordinates_level,
+    "street",
+  );
+}
+assert.equal(
+  (
+    await test(query, points, [
+      street,
+      { ...street, id: "BE-WAL:99999:2:9999" },
+    ])
+  ).results[0].coordinates_level,
+  "street",
+);
+const exact = (
+  await test(query, [
+    ...points,
+    { h: "4", a: "registered", x: 400002, y: 5000000 },
+  ])
+).results[0];
+assert.equal(exact.coordinates_level, "address_point");
+assert.equal(exact.source.address_id, "registered");

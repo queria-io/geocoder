@@ -99,7 +99,7 @@ components:
               longitude: {type: number}
               distance: {type: number, description: Approximate reverse distance in metres}
               match_level: {enum: [house_number, street]}
-              coordinates_level: {enum: [address_point, street, null]}
+              coordinates_level: {enum: [address_point, interpolation, street, null]}
               source:
                 type: object
                 required: [name, region]
@@ -107,6 +107,7 @@ components:
                   name: {const: BeSt}
                   region: {type: string}
                   address_id: {type: string}
+                  anchor_address_ids: {type: array, minItems: 2, maxItems: 2, items: {type: string}}
                   street_id: {type: string}
               codes:
                 type: object

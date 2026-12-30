@@ -1,37 +1,19 @@
 import { classify } from "./failures.mjs";
-import { build } from "esbuild";
-import { readFileSync, openSync, readSync, closeSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { report, score } from "./score.mjs";
-await build({
-  entryPoints: ["src/index.ts"],
-  bundle: true,
-  platform: "node",
-  format: "esm",
-  outfile: ".cache/worker.mjs",
-});
-const { forward, open } = await import("../.cache/worker.mjs");
-let reads = 0,
-  bytes = 0;
-const lookup = await open({
-  async get(path, opt) {
-    const file = "public/" + path;
-    let b;
-    if (opt) {
-      const { offset, length } = opt.range;
-      b = Buffer.alloc(length);
-      const fd = openSync(file, "r");
-      try {
-        if (readSync(fd, b, 0, length, offset) !== length)
-          throw Error("Short read");
-      } finally {
-        closeSync(fd);
-      }
-    } else b = readFileSync(file);
-    bytes += b.length;
-    reads++;
-    return { arrayBuffer: async () => Uint8Array.from(b).buffer };
-  },
-});
+import { forward, lookup, reads, bytes } from "./local-index.mjs";
+const control = process.argv.includes("--paired")
+  ? (await import("../.cache/base.mjs")).forward
+  : undefined;
+const paired = {
+  closer: 0,
+  farther: 0,
+  gained100: 0,
+  lost100: 0,
+  gained1km: 0,
+  lost1km: 0,
+};
+const baseline = [];
 const scores = [],
   failures = {};
 for (const r of JSON.parse(readFileSync(process.argv[2]))) {
@@ -49,15 +31,39 @@ for (const r of JSON.parse(readFileSync(process.argv[2]))) {
         )
       : points;
   };
-  const response = await forward(
-    process.argv.includes("--mask") ? masked : lookup,
-    r.address,
-  );
+  const store = process.argv.includes("--mask") ? masked : lookup;
+  const memo = new Map();
+  const read = (keys) => {
+    const k = JSON.stringify(keys);
+    if (!memo.has(k)) memo.set(k, store(keys));
+    return memo.get(k);
+  };
+  const response = await forward(read, r.address);
   const record = score(r, response.results);
+  if (control) {
+    const old = score(r, (await control(read, r.address)).results);
+    baseline.push(old);
+    if (record.m < old.m) paired.closer++;
+    if (record.m > old.m) paired.farther++;
+    if (record.m <= 100 && old.m > 100) paired.gained100++;
+    if (record.m > 100 && old.m <= 100) paired.lost100++;
+    if (record.m <= 1000 && old.m > 1000) paired.gained1km++;
+    if (record.m > 1000 && old.m <= 1000) paired.lost1km++;
+  }
   const group = classify(r, response, record);
   failures[group] = (failures[group] ?? 0) + 1;
   scores.push(record);
 }
 console.log(
-  JSON.stringify({ reads, bytes, failures, ...report(scores) }, null, 2),
+  JSON.stringify(
+    {
+      reads,
+      bytes,
+      failures,
+      ...(control ? { paired, baseline: report(baseline) } : {}),
+      ...report(scores),
+    },
+    null,
+    2,
+  ),
 );
