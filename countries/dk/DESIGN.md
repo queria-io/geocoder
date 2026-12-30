@@ -133,3 +133,18 @@ set is empty or the intersection has size other than one. There is no
 vote or reference-based inference in this mode. Grouping is a supplied
 constraint and cannot be inferred from order alone. Both scopes reuse
 the same SDB and the first lookup.
+
+### Long registered street names
+
+For a miss eligible for abbreviation recovery, fetch one more SDB key
+in the existing second round. The l/ key contains the first folded letter
+and full house number including its suffix. Only DAR names longer than
+20 characters enter these groups. This avoids generating all possible
+spellings. The current build adds 22,221 entries, at most 91 per key.
+
+Keep every word in order. Treat dots as separators and allow the
+contractions in the spelling guide. Only when the input name fills
+the 20-character field may a word also be a prefix of its full form.
+Require a unique site after geographic filters. A direct result, street
+reference or eligible leading-token expansion always takes precedence.
+Short-name candidates never vote on shared batch scope.

@@ -167,3 +167,7 @@ letter must match one entrance in the supplied postcode or, for a bare
 address, across the entire search area. A direct match, postal street
 or nearby street reference takes precedence. Review the expanded name
 before use, especially when searching without a postcode.
+
+The same expansion flag covers shortened forms of registered names
+longer than 20 characters. These are inferred spellings. Review the
+returned full street name. Rebuild the index to enable this fallback.

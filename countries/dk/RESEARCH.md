@@ -262,3 +262,18 @@ reports about 5,000 distinct locations but fewer than 100 photographs
 with street addresses. Volunteer coordinates can refer to the farm or
 the camera position. Neither property names nor the photographs enter
 the residential benchmark.
+
+### Abbreviating a long registered road name
+
+The Danish [road spelling guide](https://www.danmarksadresser.dk/media/2919511/ds-vejledning-retskrivning.pdf)
+(pp. 9–10) recommends retaining the beginning of the name and representing
+every word. It lists conventional contractions and allows removal of
+abbreviation dots. Those recommendations inform the word checks. A prefix
+at the field length limit is a retrieval heuristic, not proof of an official
+name. The national point extract remains the only input for these keys.
+
+[Landsbyggefonden's AlmenGIS](https://lbf.dk/nyheder/lbf-orienterer/lbf-orienterer-867-almengis-med-bygninger)
+covers social housing. The publisher describes its reliance on BBR and
+the [public guide](https://lbf.dk/media/1bnf2v0u/brugervejledning-almengis-offentlig-17122025.pdf)
+identifies GeoDanmark building geometry. Independent street labels and
+redistribution rights remain unverified. No records were imported.

@@ -988,3 +988,57 @@ Warm single-query p50/p95/p99 was 17.01/33.92/43.99 ms and
 114.00/121.76/131.57 ms respectively. The 15-row scoped GET and POST
 each read 233,488 bytes in ten reads. Process peak RSS was 170.64 and
 166.87 MiB. This cannot certify a 128 MiB isolate budget.
+
+## Long street recovery (2026-12-30 UTC)
+
+From c89c2bb, save the old national build and client before switching to
+the new revision. Both builds must use the same address and municipality
+Parquet files. Only aggregate metrics leave the local cache.
+
+```sh
+mkdir -p .cache/prevshort
+cp -a public/sdb .cache/prevshort/
+cp src/{index,sdb.generated}.ts .cache/prevshort/
+sed -i 's|../../../worker|../../../../worker|g' .cache/prevshort/index.ts
+# Switch to the revision with the l/ keys.
+bash scripts/index.sh
+python bench/short_controls.py
+node_modules/.bin/tsx bench/short_delta.ts short-dev short-test geofa-test-paired
+DK_TOP5=1 node_modules/.bin/tsx bench/external.ts geofa-test-paired
+node_modules/.bin/tsx bench/bare.ts geofa-test-paired
+```
+
+Regression on the existing GeoFA controls. Select rows without a direct
+postal key and test each with and without postcode. Compare actual results
+from both SDB builds. Fail if an old answer changes. No GeoFA data enters
+either index. Each subset contains all previously unanswered inputs
+as checked against the earlier full-panel counts.
+
+|Subset|Rows|Old answers|New answers|Added within 100 m|Added over 1 km|
+|---|---:|---:|---:|---:|---:|
+|Dev postal|737|131|434|301|0|
+|Dev bare|737|127|376|247|0|
+|Test postal|748|124|432|308|0|
+|Test bare|748|137|391|254|0|
+
+The 94,638-row regression totals below are reconstructed by adding
+the measured changes to the earlier run. No new end-to-end latency
+or percentile is inferred for the full panel.
+
+|Input|Answers|Within 100 m|Over 1 km|
+|---|---:|---:|---:|
+|Postal|94322|94307|1|
+|Bare|94281|66269|28001|
+
+On the complete 386-site paired control the new fallback added one
+100 m hit in each mode. DK answered all 386, matching Addok, GSearch
+SQL and Photon. With postcode all were within 100 m. Bare hits were
+234 versus 205, 235 and 226 respectively. DK still had 152 distant
+errors against 151 for GSearch SQL. At equal top-five depth with the
+shared postal constraint DK had 273 hits versus 279 for GSearch SQL.
+With all eligible DK candidates the count was 344. The other engines
+have no corresponding full-depth comparison. Literal street scoring
+continues to penalize expansions, so strict bare top one stayed at 233.
+
+Index size rose from 150,248,297 to 150,721,136 bytes. Preparing entries
+took 32.035 s and building the index took 115.101 s.
