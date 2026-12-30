@@ -29,8 +29,11 @@ def compare(root):
     print("streets", len(docs), "keys", DB.dbsize(), flush=True)
     results = []
     national = os.getenv("NATIONAL") == "1"
-    data = json.loads(Path(".cache/dev.json").read_text())
-    if national:
+    save = os.getenv("SAVE") == "1"
+    data = json.loads(
+        Path(".cache/save-check.json" if save else ".cache/dev.json").read_text()
+    )
+    if national and not save:
         chosen = {}
         data = [
             r
@@ -40,7 +43,11 @@ def compare(root):
         ]
         Path(".cache/paired.json").write_text(json.dumps(data))
     for row in data:
-        if not national and row["local_government_code"] not in ("0101", "0825"):
+        if (
+            not national
+            and not save
+            and row["local_government_code"] not in ("0101", "0825")
+        ):
             continue
         hits = []
         query = row["address"]

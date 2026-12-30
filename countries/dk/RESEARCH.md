@@ -40,7 +40,7 @@ and ranges alone do not establish a registered house.
   [libpostal](https://github.com/openvenues/libpostal) (MIT code) labels
   components with a trained CRF and expands variants. These need offline
   services or models. No OSM-derived inputs are eligible here. No measured
-  resource requirements or accuracy claims for these unpinned alternatives.
+  resource requirements or accuracy claims for these alternatives.
 * [OpenAddresses DK recipe](https://github.com/openaddresses/openaddresses/blob/master/sources/dk/countrywide.json)
   identifies a single DAR GraphQL CSV, EPSG:25832. The
   [Overture attribution](https://docs.overturemaps.org/attribution/#denmark)
@@ -73,3 +73,26 @@ or split lettered house numbers. Street-only output uses the mean of
 house positions per street, postal town and municipal polygon. No range
 interpolation. The service is a useful same-data baseline. Its Redis
 dependency precludes direct deployment on a stateless Worker.
+
+## Source audit for general engines
+
+The following findings come from source review only.
+
+|Source|Observation|Consequence for DK|
+|---|---|---|
+|[Nominatim d871eb6](https://github.com/osm-search/Nominatim/blob/d871eb62321605dfb8db701141f501a7499ed448/src/nominatim_api/search/geocoder.py)|Direction penalties for token assignments and language-aware reranking of alternate names|Preserve ordered fields and exact Danish spelling alongside folded retrieval|
+|[Photon 1b102de](https://github.com/komoot/photon/blob/1b102def31a5d284da249ddc996fc652d2bb497c/src/main/java/de/komoot/photon/opensearch/AddressQueryBuilder.java)|Separate boosts for house, postcode, street and city, with fuzzy city and district queries|Keep postal evidence distinct from municipal identity. The weights do not transfer directly|
+|[Pelias API 48f7c88](https://github.com/pelias/api/blob/48f7c88f8b3dd0ebf9d5bd8b0243093890779500/middleware/confidenceScore.js)|Relative score distribution and explicit mismatch checks, including postal code|Expose postal relaxation explicitly|
+|[libpostal 25099c5](https://github.com/openvenues/libpostal/blob/25099c506612b34b23b1bfe286ca6321fcf06f35/src/address_parser.c)|Postcode-context features, dispatch to averaged perceptron or CRF|Keep country-specific syntax small and deterministic. No model is bundled|
+
+## Additional data checks
+
+Aarhus [coordinate register](https://www.opendata.dk/city-of-aarhus/koordinatsatte-adresser-i-aarhus)
+points to the national address service. [Municipal SAVE](https://www.opendata.dk/city-of-aarhus/bevaringsvaerdige-bygninger-i-aarhus-kommune)
+exposes actual polygons and addresses. The WFS geometry field was used
+instead of looking up address coordinates. [Vejle housing](https://www.opendata.dk/city-of-vejle/bbr-bygning-helarsbeboelse)
+lists BBR usage codes, but its linked layer metadata returned a server
+error and sufficient licensing and geometry evidence was unavailable.
+[Copenhagen schools](https://www.opendata.dk/city-of-copenhagen/skoler)
+identifies the administrative system, without proving how locations
+were measured. No such lists enter the search index.

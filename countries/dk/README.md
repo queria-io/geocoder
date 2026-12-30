@@ -1,0 +1,89 @@
+# Denmark
+
+Independent Worker entry point for ISO DK. A local build reads the March
+2026 Danish register snapshot. See [research](RESEARCH.md),
+[design](DESIGN.md), [evaluation](BENCHMARK.md) and [data notices](NOTICE.md).
+This is an evaluation build. No hosted service is implied.
+
+## Build
+
+Use Node 24, Python 3.12, curl and a Linux workspace with about 16 GiB RAM.
+Keep 13 GiB free before starting. From countries/dk:
+
+```sh
+pnpm --dir ../../worker install --frozen-lockfile
+npm ci
+uv venv --python 3.12 .venv
+source .venv/bin/activate
+uv pip install -r requirements.txt
+bash scripts/build.sh
+```
+
+The build verifies the two archives, projects addresses, attaches historical
+municipal codes in a separate file, reports coverage and runs SDB 0.22.0.
+Run with PILOT and OMIT unset for national output. The Danish distribution
+is one compressed file. Interrupted downloads are replaced on retry.
+To reuse verified Parquet after an interrupted index build, check the row
+totals in .cache/coverage.csv and run `bash scripts/index.sh`. Files under
+.cache, .sdb and public are local only. Never publish evaluation inputs.
+The public dataset consumes .cache/addresses.parquet directly.
+Its source_row is the one-based CSV record after the header, scoped to
+source_sha256. A row can be a unit sharing its location with other units.
+
+For a new snapshot, inspect the [source recipe](https://github.com/openaddresses/openaddresses/blob/master/sources/dk/countrywide.json)
+and provider terms first. Review the schema, coordinate reference system,
+archive digest, expected counts and data notices. Change the pins and
+version strings together. Rebuild in a clean working directory. Compare
+coverage, review null codes and duplicates, run the tests and evaluate
+against fresh holdout properties before replacing a deployed version.
+
+## Local API
+
+The entry point is src/index.ts. Bind INDEX to a bucket exposing the
+contents of public/sdb at its root (data/manifest.json and its revision
+files). Bind KEYS to the shared key service when authorization is required.
+Without it the local harness runs unchecked. No external geocoder runs.
+`node bench/local.mjs dk 0` runs a finite workerd smoke test after
+`python bench/sample.py`. Use 100 for simulated per-read latency in ms.
+
+|Method|Route|Arguments|
+|---|---|---|
+|GET|/v1/forward|address, optional include=codes and limit=1..5|
+|GET or POST|/v1/forward/batch|1–25 repeated address fields or JSON addresses array. POST options belong in JSON|
+|GET|/v1/reverse|latitude and longitude in WGS84, up to 200 m|
+|GET|/v1/autocomplete|address with at least two normalized characters, street suggestions only|
+
+For example, the address of the public agency in Copenhagen is
+`Sankt Kjelds Plads 11, 2100 København Ø`. Each forward response has
+results, candidate_count, ambiguous and postal_code_relaxed. A tie is
+ordered deterministically. Review alternatives before accepting a bare
+street and number. A house_number match returns address_point coordinates,
+without validating a unit or inferring a building centroid. An empty list
+means no supported match. Codes include postal_code and local_government_code
+from the 2022 overlay, which can be null. A reverse distance is in metres.
+Batch results follow the input order. See [limitations](BENCHMARK.md).
+
+Optional private staging requires boto3 plus R2_ENDPOINT, R2_ACCESS_KEY_ID
+and R2_SECRET_ACCESS_KEY. Run `python scripts/stage.py` after a validated
+build. It first tests a random small object, then verifies a private copy
+in geocoder-work/dk/builds under the SDB revision. It does not configure
+the Worker or deploy anything. Never bind the private staging bucket to
+a public service.
+
+## Attribution
+
+Klimadatastyrelsen, [DAR](https://datafordeler.dk/dataoversigt/danmarks-adresseregister-dar/dar-graphql/)
+via OpenAddresses, reprojected and grouped, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+Indeholder data fra Styrelsen for Dataforsyning og Effektivisering,
+DAGI Kommuneinddeling, 18. marts 2022. Keep the [notices](NOTICE.md).
+
+## Verification
+
+Run `../../worker/node_modules/.bin/tsc -p .` and
+`node_modules/.bin/tsx --test bench/*.test.ts`.
+Run `bash bench/rebuild.sh` with the national inputs to repeat the
+full build from cached archives in a separate directory and compare
+coverage and order-independent row fingerprints. It leaves the rebuild
+under .cache for inspection. SDB revisions and physical file hashes may
+change with parallel row ordering. See [benchmark details](BENCHMARK.md)
+for the evaluation commands.
