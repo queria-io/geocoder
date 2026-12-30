@@ -92,23 +92,33 @@ def buildings(
     bairro=False,
     offset=False,
     bridge=False,
+    lane=False,
 ):
     # A fixed systematic sample of 200 windows. Preserve the original 40
     # center-window receipts when adding four more windows per stratum.
-    if sum((extra, lowrise, refresh, bairro, offset, bridge)) > 1:
+    if sum((extra, lowrise, refresh, bairro, offset, bridge, lane)) > 1:
         raise ValueError("Choose one panel")
     for i in range(
         49
         if bairro
         else 50
-        if (extra or lowrise or refresh or offset or bridge)
+        if (extra or lowrise or refresh or offset or bridge or lane)
         else 5 * BLOCKS
     ):
         # Sample previously unused gaps between original windows.
         start = 1 + (4 * i + 2) * N // 200 - SIZE // 2 if extra else window(i)
-        if offset or bridge:
-            start = 1 + (16 * i + (3 if bridge else 1)) * N // 800 - SIZE // 2
-            if bridge and any(
+        if offset or bridge or lane:
+            start = (
+                1
+                + (16 * i + (5 if lane else 3 if bridge else 1)) * N // 800
+                - SIZE // 2
+            )
+            if lane and any(
+                abs(start - (1 + (16 * j + 3) * N // 800 - SIZE // 2)) < SIZE
+                for j in range(50)
+            ):
+                raise ValueError("Overlap with bridge panel")
+            if (bridge or lane) and any(
                 abs(start - (1 + (16 * j + 1) * N // 800 - SIZE // 2)) < SIZE
                 for j in range(50)
             ):
@@ -141,7 +151,7 @@ def buildings(
                 for j in range(50)
             ):
                 raise ValueError("Overlap with second panel")
-        if (extra or lowrise or refresh or bairro or offset or bridge) and any(
+        if (extra or lowrise or refresh or bairro or offset or bridge or lane) and any(
             abs(window(j) - start) < SIZE for j in range(200)
         ):
             raise ValueError("Overlapping FID window")
@@ -166,6 +176,8 @@ def buildings(
             prefix = "offset"
         if bridge:
             prefix = "bridge"
+        if lane:
+            prefix = "lane"
         if lowrise:
             params["outFields"] += ",ALTURA"
             prefix = "lowrise"

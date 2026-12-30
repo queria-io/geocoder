@@ -41,9 +41,15 @@ def center(rings):
 
 
 def main(
-    extra=False, lowrise=False, refresh=False, bairro=False, offset=False, bridge=False
+    extra=False,
+    lowrise=False,
+    refresh=False,
+    bairro=False,
+    offset=False,
+    bridge=False,
+    lane=False,
 ):
-    if bairro or offset or bridge:
+    if bairro or offset or bridge or lane:
         from bairros import districts
 
         lookup = districts()
@@ -52,7 +58,9 @@ def main(
 
         observe, keep = residential_screen()
     panel = (
-        "bridge"
+        "lane"
+        if lane
+        else "bridge"
         if bridge
         else "offset"
         if offset
@@ -89,6 +97,7 @@ def main(
         bairro=bairro,
         offset=offset,
         bridge=bridge,
+        lane=lane,
     ):
         for feature in page["features"]:
             stats["input"] += 1
@@ -140,7 +149,7 @@ def main(
                 {
                     **(
                         {"district": lookup.get(code[:6])}
-                        if bairro or offset or bridge
+                        if bairro or offset or bridge or lane
                         else {}
                     ),
                     "record": str(fid),
@@ -174,7 +183,7 @@ def main(
         rows = [r for r in rows if keep(r)]
         stats["outside_screen"] = stats["selected"] - len(rows)
         stats["selected"] = len(rows)
-    if extra or lowrise or refresh or bairro or offset or bridge:
+    if extra or lowrise or refresh or bairro or offset or bridge or lane:
         # Use identifiers only for the overlap audit. Never send old
         # coordinates or labels to the scorer for the new panel.
         fields = (
@@ -193,7 +202,7 @@ def main(
                 "0bbd9be22c236e52681510df6bff8777aaebd6aa091cad7e53e45c8b63383457",
             ),
         ]
-        earlier = ["extra", "lowrise", "refresh", "bairro", "offset", "bridge"]
+        earlier = ["extra", "lowrise", "refresh", "bairro", "offset", "bridge", "lane"]
         for previous in earlier[: earlier.index(panel)]:
             previous_lock = Path(__file__).with_name(previous + ".lock.json")
             sources.append((previous, json.loads(previous_lock.read_text())["sha256"]))
@@ -213,11 +222,16 @@ def main(
 
         for page in chain(
             buildings(),
-            buildings(True) if lowrise or refresh or bairro or offset or bridge else (),
-            buildings(lowrise=True) if refresh or bairro or offset or bridge else (),
-            buildings(refresh=True) if bairro or offset or bridge else (),
-            buildings(bairro=True) if offset or bridge else (),
-            buildings(offset=True) if bridge else (),
+            buildings(True)
+            if lowrise or refresh or bairro or offset or bridge or lane
+            else (),
+            buildings(lowrise=True)
+            if refresh or bairro or offset or bridge or lane
+            else (),
+            buildings(refresh=True) if bairro or offset or bridge or lane else (),
+            buildings(bairro=True) if offset or bridge or lane else (),
+            buildings(offset=True) if bridge or lane else (),
+            buildings(bridge=True) if lane else (),
         ):
             for feature in page["features"]:
                 a = feature["attributes"]
@@ -233,7 +247,7 @@ def main(
         stats["selected"] = len(rows)
         if not rows:
             raise ValueError("Empty refresh")
-    if bairro or offset or bridge:
+    if bairro or offset or bridge or lane:
         rows = [r for r in rows if r["district"]]
         stats["no_unique_district"] = stats["selected"] - len(rows)
         stats["selected"] = len(rows)
@@ -246,6 +260,7 @@ def main(
         "lowrise": ("lowrise-", "res-"),
         "refresh": ("refresh-",),
         "bairro": ("zone-", "bairro-"),
+        "lane": ("lane-", "bairro-"),
         "bridge": ("bridge-", "bairro-"),
         "offset": ("offset-", "bairro-"),
     }
@@ -266,14 +281,14 @@ def main(
         CACHE
         / (
             panel + "-inventory.json"
-            if extra or lowrise or refresh or bairro or offset or bridge
+            if extra or lowrise or refresh or bairro or offset or bridge or lane
             else "inventory.json"
         )
     ).write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
     print(stats, report["kinds"], digest(body))
     if not pin.exists() or json.loads(pin.read_text()) != report:
         raise SystemExit("Review municipal snapshot before splitting")
-    if extra or lowrise or refresh or bairro or offset or bridge:
+    if extra or lowrise or refresh or bairro or offset or bridge or lane:
         (CACHE / (panel + ".jsonl")).write_bytes(body)
         return
     review = {
@@ -313,4 +328,5 @@ if __name__ == "__main__":
         "--bairro" in sys.argv,
         "--offset" in sys.argv,
         "--bridge" in sys.argv,
+        "--lane" in sys.argv,
     )

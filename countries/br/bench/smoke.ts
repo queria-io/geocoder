@@ -380,3 +380,33 @@ for (const [input, localities, postal, expected] of [
   if (expected)
     assert.equal(matches[0].locality_evidence, "municipio_logradouro_cep_localidade.parquet:7");
 }
+
+{
+  const { forward } = await import("../src/search");
+  const db = async (prefix?: string) =>
+    prefix === "SP"
+      ? singleNumber(2)
+      : ({
+          entries: {
+            lookup: {
+              many: async () =>
+                prefix === "clusters"
+                  ? [{ v: JSON.stringify([["CENTRO", "01000001", 0, 0, 1, 0, 9, 1]]) }]
+                  : [],
+            },
+          },
+        } as unknown as Database);
+  for (const codes of [false, true]) {
+    const r = await forward(db, "Rua Fantasia, 502, Centro, Exemplo - SP", codes, 1);
+    const p = r.results[0];
+    assert.equal(p.source_record, "municipio_logradouro_numero_cep.parquet:2");
+    assert.equal("codes" in p, codes);
+    assert.equal(
+      "locality_evidence" in p && p.locality_evidence,
+      "municipio_logradouro_cep_localidade.parquet:9",
+    );
+    assert.equal(r.ambiguous, true);
+    const fixed = await forward(db, "Rua Fantasia, 502, Centro, Exemplo - SP 01000-000", codes, 1);
+    assert.equal(fixed.results[0].source_record, "municipio_logradouro_numero_cep.parquet:1");
+  }
+}

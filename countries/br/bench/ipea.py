@@ -28,6 +28,7 @@ bairro = not sp and os.getenv("RIO_SPLIT") in (
     "bairro",
     "offset",
     "bridge",
+    "lane",
 )
 if sp or bairro:
     digests.update(
@@ -67,7 +68,8 @@ module.download_cnefe = lambda *args, **kw: folder.parent.resolve()
 split = os.getenv("SP_SPLIT" if sp else "RIO_SPLIT", "dev")
 if split not in ("dev", "check", "extra") and not (
     not sp
-    and split in ("lowrise", "refresh", "bairro-dev", "bairro", "offset", "bridge")
+    and split
+    in ("lowrise", "refresh", "bairro-dev", "bairro", "offset", "bridge", "lane")
 ):
     raise ValueError("Unknown split")
 rows = []

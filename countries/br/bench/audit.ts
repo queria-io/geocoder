@@ -17,10 +17,12 @@ if (
     "bairro-dev",
     "offset",
     "bridge",
+    "lane",
   ].includes(panel)
 )
   throw Error("Unknown split");
 const extra =
+  panel === "lane" ||
   panel === "bridge" ||
   panel === "offset" ||
   panel === "extra" ||
@@ -42,7 +44,11 @@ if (createHash("sha256").update(data).digest("hex") !== expected) throw Error("S
 const layout = process.env.RIO_LAYOUT ?? "plain";
 if (
   !["plain", "district", "unit", "sn"].includes(layout) ||
-  (!panel.startsWith("bairro") && panel !== "bridge" && panel !== "offset" && layout !== "plain")
+  (!panel.startsWith("bairro") &&
+    panel !== "lane" &&
+    panel !== "bridge" &&
+    panel !== "offset" &&
+    layout !== "plain")
 )
   throw Error("Invalid layout");
 const input = data
@@ -119,7 +125,13 @@ for (const ref of input) {
     Number(response.max_distance_from_first_m) > 1000;
   reviewed.push({ ref, results: remote ? [] : results });
   const p = results[0];
-  if (panel === "bairro-dev" && layout === "district" && p && "locality_evidence" in p)
+  if (
+    panel === "bairro-dev" &&
+    layout === "district" &&
+    p &&
+    "street_variant" in p &&
+    "locality_evidence" in p
+  )
     variants.push(JSON.stringify({ address: ref.address }));
   rows.push({ ref, results });
   errors.push(
