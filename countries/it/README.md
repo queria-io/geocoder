@@ -50,3 +50,16 @@ Retain source attribution, the applicable terms, date and notice of transformati
 |[Regione Piemonte, BDTRE](https://www.geoportale.piemonte.it/geonetwork/srv/api/records/r_piemon:294c64e5-5888-43c4-9bb7-e3636721230e/formatters/xml)|acc_pc UUID, orthophoto reference only|[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)|
 |[Comune di Verona](https://dati.veneto.it/opendata/Numerazione_civica_Comune_di_Verona)|Numerazione civica, 2026-04-23, ID_OGGETTO|[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)|
 |[Comune di Ferrara](https://dati.comune.fe.it/dataset/opendata-civici)|Numeri civici ACI, 2026-12-30 snapshot, ID_CIV, transformed to WGS84|[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)|
+
+## Recover a pinned build
+
+Use the optional boto3 helper from this directory. Supply the three R2 variables through the runtime secret store. Every invocation probes a random key under geocoder-work/it/probe/ and verifies deletion before processing checkpoints.
+
+~~~sh
+python scripts/work.py --save
+# On a new machine at the same source revision
+python scripts/work.py --restore
+scripts/build.sh
+~~~
+
+Add --with-reference to both commands only when checkpointing the two locked evaluation inputs as well. This does not include geocoding outputs. Restore looks up the exact raw names and SHA-256 values from the selected locks, verifies existing local files and creates missing files only after checking the entire object. It requires 5 GiB free after each download and a local filesystem supporting hard links. Missing objects are reported so the regular build can fetch outstanding inputs where permitted. A changed upstream file will still fail lock validation. Rebuild Parquet and SDB locally. Run python bench/test_work.py for offline tests. The tests do not validate remote credentials or bucket policy.
