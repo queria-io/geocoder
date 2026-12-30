@@ -19,16 +19,14 @@ export default defineConfig({
   source: parquet({
     entries: ine
       ? [".cache/ine/entries.parquet"]
-      : regions.map(
-          (r) =>
-            (rev
-              ? ".cache/grid/"
-              : locality
-                ? ".cache/locality/"
-                : ".cache/entries/") +
-            r +
-            ".parquet",
-        ),
+      : locality
+        ? regions.flatMap((r) => [
+            ".cache/locality/" + r + ".parquet",
+            ".cache/support/" + r + ".parquet",
+          ])
+        : regions.map(
+            (r) => (rev ? ".cache/grid/" : ".cache/entries/") + r + ".parquet",
+          ),
   }),
   indexes: { entries: { lookup: exact("k") } },
   host: {

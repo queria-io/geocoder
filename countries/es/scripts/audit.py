@@ -43,6 +43,12 @@ if localities != (448220, 432453, 5077141) or eligible != localities[2]:
 receipt["locality_groups"], receipt["locality_keys"], receipt["locality_points"] = (
     localities
 )
+support = db.sql(
+    """select count(*),count(distinct k),sum(json_array_length(v,'$[4]')),max(json_array_length(v,'$[4]')) from '.cache/support/*.parquet'"""
+).fetchall()[0]
+if support[:3] != (115393, 115393, 400898) or support[3] > 128:
+    raise ValueError("Review settlement extent keys")
+receipt["extent_keys"], receipt["extent_streets"] = support[:2]
 for table, expected in {"vias": 906194, "tram": 1527547, "sections": 36669}.items():
     stats = db.sql(
         f"select count(*),count(distinct row_id),count(distinct archive_sha256) from '.cache/ine/{table}.parquet'"

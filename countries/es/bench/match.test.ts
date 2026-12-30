@@ -386,3 +386,47 @@ test("a locality label may begin with a district number", () => {
   assert.equal(parse("Calle Prueba 4, 2º B, 00000 Ejemplo")?.locality, "");
   assert.equal(parse("Calle Prueba 4, 00000 Ejemplo, Norte")?.locality, "");
 });
+
+test("locality extents use only other streets and never certify a street", async () => {
+  const q = "Calle Prueba 8, Aldea Norte, 00000 Ejemplo";
+  const extent = (name: string, north: number) => [
+    name,
+    40000000,
+    north,
+    -3000000,
+    -3000000,
+    "1",
+    "2",
+    "1",
+    "2",
+    2,
+  ];
+  const fallback =
+    (streets: any[], copies = 1): Read =>
+    async (keys) =>
+      keys[0] === "l:@00000:ejemplo:aldea norte"
+        ? Array.from({ length: copies }, () => ({
+            k: keys[0],
+            value: ["Ejemplo", "00000", "Aldea Norte", "abc", streets],
+          }))
+        : [];
+  const nearby = extent("segunda", 40000200);
+  const target = extent("prueba", 41000000);
+  const r = (await forward(fallback([nearby, target]), q, true, 1)).results[0];
+  assert.equal(r.matched_address, "Aldea Norte, Ejemplo");
+  assert.equal(r.match_level, "locality");
+  assert.equal(r.coordinates_level, "locality_extent");
+  assert.equal(r.latitude, 40.0001);
+  assert.ok("extent_ids" in r.source);
+  assert.deepEqual(r.source.extent_ids, ["1", "2", "1", "2"]);
+  assert.equal(
+    (await forward(fallback([nearby]), q, false, 1)).results[0].codes,
+    undefined,
+  );
+  for (const rows of [[target], [extent("segunda", 40100000)], []])
+    assert.deepEqual((await forward(fallback(rows), q, true, 1)).results, []);
+  assert.equal(
+    (await forward(fallback([nearby], 2), q, true, 1)).ambiguous,
+    true,
+  );
+});

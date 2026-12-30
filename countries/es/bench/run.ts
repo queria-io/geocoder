@@ -3,6 +3,12 @@ import { forward, reader, parse, type Read } from "../src/match";
 const panel = process.argv[2] ?? "dev";
 const pilot = process.env.REGIONS?.split(",");
 const root = pilot || panel === "omitted" ? "pilot" : "index";
+const blind = panel === "locality-blind";
+if (blind)
+  writeFileSync(
+    ".cache/locality-blind.json",
+    readFileSync(".cache/locality.json"),
+  );
 const sectionsOnly = panel === "sections";
 if (sectionsOnly) {
   const dev = JSON.parse(readFileSync(".cache/dev.json", "utf8"));
@@ -32,7 +38,8 @@ const lookup = reader({
 });
 // Treat every address-point lookup as empty in the national section-only panel.
 const read: Read = (keys) =>
-  sectionsOnly && !keys[0]?.startsWith("i:")
+  (sectionsOnly && !keys[0]?.startsWith("i:")) ||
+  (blind && !keys[0]?.startsWith("l:@"))
     ? Promise.resolve([])
     : lookup(keys);
 // Hide every occurrence of the requested number in every candidate street.
@@ -59,6 +66,7 @@ for (const { address, id, mask_number } of inputs) {
   const num = gaps ? (mask_number ?? parse(address)!.num) : "";
   const masked: Read = async (keys) =>
     (await read(keys)).flatMap((row) => {
+      if (row.k.startsWith("l:@")) return [row];
       if (!row.k.startsWith("s:") && !row.k.startsWith("l:")) return [row];
       const street = row.value.slice();
       street[5] = street[5].filter(
@@ -68,6 +76,14 @@ for (const { address, id, mask_number } of inputs) {
       return street[5].length ? [{ ...row, value: street }] : [];
     });
   const { results } = await forward(gaps ? masked : read, address, true, 5);
+  if (gaps || blind)
+    for (const r of results) {
+      if (
+        "extent_ids" in r.source &&
+        r.source.extent_ids.includes(id.split("/")[0])
+      )
+        throw Error("Masked portal contributed to an extent");
+    }
   rows.push({ id, results });
 }
 console.log(

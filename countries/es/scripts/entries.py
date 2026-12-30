@@ -8,7 +8,15 @@ db = duckdb.connect(config={"threads": 3, "memory_limit": "5GB"})
 root = next(Path(".cache").glob("*/READY")).parent
 rev = os.getenv("REVERSE") == "1"
 locality = os.getenv("LOCALITY") == "1"
-model = "reverse" if rev else "locality" if locality else "entries"
+model = (
+    "support"
+    if os.getenv("SUPPORT") == "1"
+    else "reverse"
+    if rev
+    else "locality"
+    if locality
+    else "entries"
+)
 sql = Path(f"models/{model}.sql").read_text()
 if not rev:
     sql = Path("models/norm.sql").read_text() + sql

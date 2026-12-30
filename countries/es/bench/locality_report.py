@@ -36,7 +36,8 @@ for ref, old in zip(load("gaps"), load("gaps-output"), strict=True):
             assert hit["match_level"] != "number"
             assert hit["codes"]["id_pob"]
             assert ref["id"].split("/")[0] not in [
-                hit["source"]["id_porpk"],
+                hit["source"].get("id_porpk"),
+                *hit["source"].get("extent_ids", []),
                 *hit["source"].get("endpoint_ids", []),
             ]
     if before == "over1000":

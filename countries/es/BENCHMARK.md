@@ -225,3 +225,25 @@ Of 43 earlier errors over 1 km with conflicting settlement IDs, five lacked a di
 The locality SDB added 82,221,724 bytes to 555,004,044 bytes. It contains 5,077,141 portal references in 448,220 groups under 432,453 keys. These are references to existing source rows. They do not increase national address coverage. Generating provincial inputs took 24.7 seconds and building the index took 44.3 seconds locally.
 
 Run `PROFILE=.cache/locality.json SINGLES=50 node bench/local.mjs es 0` and repeat with 100 ms per read. Warm local workerd p50/p95/p99 were 21/81/151 and 115/138/148 ms. Both runs averaged 1.08 reads and 10,177 bytes. Mean sampled CPU varied from 18.6 to 10.0 ms across runs, so this sample does not demonstrate a consistent CPU target or production performance. No HTTP failures occurred.
+
+## Estimating a locality when its street is missing, 2026-12-30 UTC
+
+Use the explicit locality development panels above. Save the previous locality-gaps output from d1c95fc as .cache/locality-gaps-m.json. Run `python bench/locality_support.py` to inspect the 30 cases where requiring locality lost an earlier answer. None retained another point on the requested street in that settlement and postcode. Four had points on other named streets. Nine had a matching INE municipality, street name and postcode, without establishing settlement identity. None matched an Andalusian axis by municipality and normalized street name.
+
+The offline gazetteer experiment uses `python scripts/ngmep.py` and `python bench/gazetteer.py`. Requiring an unambiguous municipality, postcode and settlement yielded 1,282 candidates for 2,137 inputs. Only seven were within 100 m and 430 were beyond 1 km. No gazetteer coordinates are used in the API.
+
+After the national build run `node_modules/.bin/tsx bench/run.ts` separately for locality, locality-gaps and locality-blind. Then run `python bench/check_extents.py`. The blind panel suppresses all direct street rows. Only per-street bounds can be read and the requested street is excluded from the estimate. The index still uses street counts for its key-size limit. These are synthetic development tests.
+
+|Panel|Inputs|Answered|Within 100 m|Over 1 km|
+|---|---:|---:|---:|---:|
+|Masked number, prior|2,137|2,095|1,918|3|
+|Masked number, with locality estimates|2,137|2,102|1,923|3|
+|All direct streets suppressed|2,137|748|239|2|
+
+Of seven additional answers, three came from the 30 previously lost and four from other unanswered cases. No extra house numbers or street matches were claimed. Among masked answers the median rose from 14.40 to 14.51 m and p95 from 153.92 to 154.35 m. Among the 748 blind answers the median was 142.63 m and p95 was 393.15 m. The blind panel cannot predict the frequency of missing streets in production.
+
+Across the two masked panels we checked all 3,020 contributing endpoint references against the source after scoring. Every reference belonged to the target settlement ID and a different normalized street. This verifies selection for these inputs only. The seven additional answers included five within 100 m and none beyond 1 km. The three recovered from the earlier 30 had errors of 70, 74 and 459 m.
+
+Generating support rows took 24.19 seconds locally. The support data cover 115,393 lookup keys and 400,898 street groups. Rebuilding the combined locality SDB took 110.22 seconds. Its size increased from 82,221,724 to 99,896,253 bytes. Total index size is 654,900,297 bytes.
+
+For local workerd, run `python bench/extent_load.py` to substitute an invented street name, then `PROFILE=.cache/extent-load.json SINGLES=50 node bench/local.mjs es 0`. Repeat with 100 ms per read and with .cache/locality.json. The invented streets test latency only. Warm misses averaged 2.2 reads, 20,045 bytes and two sequential stages. Their p50/p95 were 25/54 and 228/322 ms, with mean CPU 13.4 and 21 ms respectively. Regular locality inputs averaged 1.06 reads, 10,274 bytes and one stage, with p50/p95 of 23/44 and 117/134 ms and mean CPU of 15 and 11.4 ms. No HTTP failures occurred. These measurements do not establish production resource limits.

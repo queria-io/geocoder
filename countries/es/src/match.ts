@@ -370,6 +370,64 @@ async function sectionFallback(read: Read, q: Query, codes: boolean) {
     ],
   };
 }
+// Use only other named streets in a single settlement and postal area.
+// The four source IDs describe the envelope, not a surveyed entrance.
+async function localityFallback(read: Read, q: Query, codes: boolean) {
+  const none = { results: [], ambiguous: false };
+  if (!q.zip || !q.locality || !q.city || !q.num || q.pk) return none;
+  const rows = await read(["l:@" + q.zip + ":" + q.city + ":" + q.locality]);
+  if (rows.length !== 1) return { ...none, ambiguous: rows.length > 1 };
+  const [city, ine, place, id, streets] = rows[0].value;
+  let south = Infinity,
+    north = -Infinity,
+    west = Infinity,
+    east = -Infinity,
+    count = 0;
+  const ids: string[] = [];
+  for (const [name, y0, y1, x0, x1, s, n, w, e, size] of streets) {
+    if (q.names.includes(name)) continue;
+    count += size;
+    if (y0 < south) {
+      south = y0;
+      ids[0] = s;
+    }
+    if (y1 > north) {
+      north = y1;
+      ids[1] = n;
+    }
+    if (x0 < west) {
+      west = x0;
+      ids[2] = w;
+    }
+    if (x1 > east) {
+      east = x1;
+      ids[3] = e;
+    }
+  }
+  if (count < 2 || new Set(ids).size < 2) return none;
+  const span = Math.ceil(
+    distanceM(south / 1e6, west / 1e6, north / 1e6, east / 1e6),
+  );
+  if (span > 1000) return none;
+  return {
+    ambiguous: false,
+    results: [
+      {
+        matched_address: place + ", " + city,
+        latitude: (south + north) / 2e6,
+        longitude: (west + east) / 2e6,
+        match_level: "locality",
+        coordinates_level: "locality_extent",
+        municipality_corrected: false,
+        locality_span_m: span,
+        source: { ...source, extent_ids: ids },
+        ...(codes
+          ? { codes: { ine_mun: ine, cod_postal: q.zip, id_pob: id } }
+          : {}),
+      },
+    ],
+  };
+}
 export async function forward(
   read: Read,
   input: string,
@@ -408,6 +466,7 @@ export async function forward(
         .slice(0, 96),
     );
   let hits = await lookup(places);
+  if (!hits.length && q.locality) return localityFallback(read, q, codes);
   let repaired = false;
   if (!hits.length && q.city && !q.locality) {
     // These lookups only depend on the original query. Preserve precedence.
