@@ -4,6 +4,7 @@ import { chunks } from "../../../worker/bench/csv";
 const [panel, tag] = process.argv.slice(2);
 const file = ".cache/registry-" + panel;
 const data = JSON.parse(readFileSync(file + ".json", "utf8"));
+const methods: Record<string, number> = {};
 const ids: (string | null)[] = [];
 const byState: Record<string, number[]> = {};
 for (const batch of chunks<string[]>(data, 25)) {
@@ -13,7 +14,12 @@ for (const batch of chunks<string[]>(data, 25)) {
   const res = await direct("http://local/v1/forward/batch", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ addresses, include: "codes", limit: 5 }),
+    body: JSON.stringify({
+      addresses,
+      ...(tag === "base" ? {} : { fallback: "locality" }),
+      include: "codes",
+      limit: 5,
+    }),
   });
   if (!res.ok) throw Error("Batch " + res.status);
   const { results } = await res.json();
@@ -21,6 +27,8 @@ for (const batch of chunks<string[]>(data, 25)) {
   batch.forEach(([st], i) => {
     const x = results[i],
       h = x.results[0];
+    if (h?.locality_variant)
+      methods[h.locality_variant] = (methods[h.locality_variant] ?? 0) + 1;
     ids.push(h?.source_id ?? null);
     for (const key of [st, "total"]) {
       const a = (byState[key] ??= [0, 0, 0, 0, 0, 0]);
@@ -35,4 +43,4 @@ for (const batch of chunks<string[]>(data, 25)) {
   });
 }
 writeFileSync(file + "-" + tag + ".ids", JSON.stringify(ids));
-console.log(JSON.stringify({ panel, tag, byState }, null, 2));
+console.log(JSON.stringify({ panel, tag, byState, methods }, null, 2));

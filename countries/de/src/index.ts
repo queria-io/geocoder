@@ -128,6 +128,44 @@ export function norm(s: string) {
     .replaceAll("ß", "ss")
     .replace(/[^a-z0-9]/g, "");
 }
+// Only the postal file may propose a locality. Never edit a street or number.
+function singleEdit(a: string, b: string) {
+  if (a.length > b.length) return singleEdit(b, a);
+  if (
+    a.length < 8 ||
+    b.length - a.length > 1 ||
+    a.slice(0, 3) !== b.slice(0, 3)
+  )
+    return false;
+  let i = 0;
+  while (i < a.length && a[i] === b[i]) i++;
+  if (b.length > a.length) return a.slice(i) === b.slice(i + 1);
+  return (
+    i < a.length &&
+    (a.slice(i + 1) === b.slice(i + 1) ||
+      (a[i] === b[i + 1] &&
+        a[i + 1] === b[i] &&
+        a.slice(i + 2) === b.slice(i + 2)))
+  );
+}
+
+export function localityRule(input: string, target: string) {
+  const city = norm(input),
+    key = norm(target);
+  if (city === key || Math.min(city.length, key.length) < 4) return;
+  // Bare forms can omit a conventional geographic qualifier.
+  const suffix = target.match(
+    /^(.+?)(?:\s+\([^()]+\)|\s+(?:am|an der|an den|im|in der|auf dem|auf den|bei|ob der)\s+.+)$/iu,
+  );
+  if (suffix && norm(suffix[1]) === city) return "qualifier";
+  // Do not strip an arbitrary word or replace a conflicting qualifier.
+  const parts = input.match(
+    /^(.+)(?:\s+(?:OT|GT|Ortsteil)\s+|\s*-\s*)([\p{L}][\p{L} .']*)$/iu,
+  );
+  if (parts && norm(parts[1]) === key) return "district";
+  if (singleEdit(city, key)) return "spelling";
+}
+
 export function parse(input: string) {
   let s = input
     .trim()
@@ -164,6 +202,7 @@ export function parse(input: string) {
   );
   return {
     city,
+    place,
     zip: zip?.[1],
     markerStreet: marker
       ? norm(marker[1]).replace(/str$/, "strasse")
@@ -187,7 +226,8 @@ function engine(env: Env, p: Record<string, unknown>) {
     (p.include !== undefined && p.include !== "codes") ||
     (p.fallback !== undefined &&
       p.fallback !== "area" &&
-      p.fallback !== "street")
+      p.fallback !== "street" &&
+      p.fallback !== "locality")
   )
     return reject("invalid_request", "Invalid options");
   const read = reader(env.INDEX);
@@ -230,6 +270,49 @@ function engine(env: Env, p: Record<string, unknown>) {
           points = points.filter(
             (x) => x[3] === q.zip || areas.some((a) => a[0] === x[0]),
           );
+        }
+        if (!matches.length && q.zip && p.fallback === "locality") {
+          const areas = await byPlace("p:" + q.zip);
+          const options = areas.filter((a) => localityRule(q.place, a[2]));
+          if (
+            options.length === 1 &&
+            !areas.some((a) => norm(a[2]) === q.city)
+          ) {
+            const area = options[0];
+            const rule = localityRule(q.place, area[2]);
+            if (rule !== "spelling" || !(await byPlace("c:" + q.city)).length) {
+              const candidates = (
+                await read([
+                  "h:" + norm(area[2]) + ":" + street + ":" + q.number,
+                ])
+              ).filter(
+                (x) =>
+                  x[0] === area[0] &&
+                  x[8] !== "D" &&
+                  (!x[3] || x[3] === q.zip) &&
+                  x[7]?.replace(/\s/g, "").toLowerCase() === q.number,
+              );
+              if (candidates.length === 1) {
+                const hit = format(candidates[0], p.include === "codes");
+                const evidence = format(area, false);
+                return {
+                  ...result(candidates),
+                  results: [
+                    {
+                      ...hit,
+                      locality_variant: rule,
+                      locality_matched: false,
+                      postal_evidence: {
+                        locality: area[2],
+                        source_id: evidence.source_id,
+                        source: evidence.source,
+                      },
+                    },
+                  ],
+                };
+              }
+            }
+          }
         }
         if (
           !matches.length &&
