@@ -189,3 +189,36 @@ $run bench/local.ts ON-check 3065 ON onReplay
 ```
 
 Endpoint input SHA-256 is 98b254009cf4271cf04c6e9446d28074f73cbcecd683eaebe55970cedb1ae404. RECOVERY=12 is the experimental unbounded road variant. The default uses a 1 km bound. For the original register check use `$run bench/local.ts register 7800 AB,BC,MB,NB,NL,NS,NT,NU,ON,PE,QC,SK,YT finalEvidence`.
+
+### Residential building controls in Nova Scotia
+
+Contains information licenced under the [Open Government Licence—Halifax](https://data-hrm.hub.arcgis.com/pages/open-data-licence).
+Join [Building Details](https://www.arcgis.com/home/item.html?id=255ffc6d20734218a6647d6ba18ccfda) to [Buildings](https://www.arcgis.com/home/item.html?id=1f73c9ad861a4fd9998c097d3544c08e) by building ID. Use private storage outside Git. An interrupted download resumes by edition. A STOP file indicates a host restriction. Stop requests even across editions. Compare edition metadata and hashes before interpreting results.
+
+```sh
+python bench/halifax.py fetch "$HRM"
+python bench/halifax.py prepare "$HRM"
+python bench/halifax_audit.py "$STATCAN_GEO"
+node_modules/.bin/tsx bench/local.ts hrmDev 3000 NS hrmFull
+ROADS_ONLY=1 node_modules/.bin/tsx bench/local.ts hrmDev 3000 NS hrmRoad
+```
+
+Only residential uses with a positive dwelling count qualify. Single and multiple refer to the number of dwellings. Select footprints coded PH (photogrammetric) from NSGC, HRMDM and HRMGIS. Reject repeated building IDs and duplicate address keys in the filtered details, repeated eligible polygons per linked ID, multipart or invalid shapes and duplicate interior points at six decimals. Use an interior point of the footprint, which may differ from a door or road access point. Split by community with SHA-256 of hrm-1|COMMUNITY modulo five, holding out residue zero. Order by the same seeded hash of building ID.
+
+The city metric compares the supplied community to the returned label. The regional municipality includes many communities. A municipality label can disagree with a valid community. The building uses incorporate civic addressing, and the address index has local contributors. Exact coordinate collision counts at five and six decimals cannot exclude shared upstream records. Treat these rows as a housing control. Keep all rows out of index generation, and keep confirmation rows closed.
+
+### Manitoba street checks
+
+```sh
+run=node_modules/.bin/tsx
+sed -n '10001,13000p' .cache/dev.jsonl >.cache/compactFresh.jsonl
+RECOVERY=13 $run bench/local.ts compactFresh 3000 MB compactBase
+$run bench/local.ts compactFresh 3000 MB compactFresh
+$run bench/compare.ts compactFresh 3000 compactFresh
+python bench/paired.py compactFresh compactFresh photon-compactFresh
+$run bench/local.ts test 35918 MB compactRepeat
+python bench/extent.py "$ASSESSMENTS" test 35918 compactRepeat photon-blocks-repeat
+$run bench/neighbours.ts test evidenceRepeat compactRepeat
+```
+
+Use the local Manitoba Photon import for compare.ts. The fresh slice is a development sample. Its SHA-256 is 4d1d1a2e85aeb57d70ef8cb53b4765cc83ef47a2f1c8b8d26f53f6818880f33b. The repeat uses previously scored municipalities. Neighbour strata list added answers, matching city labels, distances up to 100 m and distances over 1 km, in that order.
