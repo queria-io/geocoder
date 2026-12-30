@@ -359,3 +359,19 @@ Of the new Parma and Palermo points, 52 and 615 respectively were outside
 the generalized municipality polygon. Five and 117 respectively were
 more than 100 m beyond it. The source municipality is retained. A polygon
 discrepancy alone cannot establish a point error.
+
+### Five-digit civic numbers
+
+In the 165,027 Palermo inputs, all 31 previous street-level fallbacks
+contained a five-digit civic. Retaining that number before the municipality
+separator recovered all 31 IDs. No other first-result error changed there.
+All inputs now reach civic level. The correct source access is first
+for 164,805 inputs and in the first three for all 165,027. Identical
+labels account for the remaining 222 first-choice discrepancies, including
+203 over 1 km. The share within 100 m is 99.8661%. These are retrieval
+results on the indexed register.
+
+The strict regression comparison flagged one ordered-list change on the
+10,000 existing matching controls. A Tuscany input changed from a street
+to its original access. There were no other changes across both Parma
+panels, Piemonte development, Romagna abbreviations and matching controls.
