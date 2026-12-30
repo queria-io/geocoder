@@ -549,3 +549,41 @@ from 1,002 to 889.5 ms, while local workerd process CPU went from 405 to
 605 ms. All 24 parcel hits in each enriched batch reported a house number,
 parcel coordinates and the county provider. These small local trials
 with 100 ms per read do not estimate production latency or billing.
+
+### Lettered county roads, December 30, 2026 JST
+
+[USA Structures](https://www.arcgis.com/home/item.html?id=0ec8512ad21e4bb987d7e848d14e7e24),
+ORNL and FEMA Geospatial Response Office, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+Derived interior points from imagery polygons for single-family homes.
+The address labels may share upstream data with NAD. These are diagnostic
+panels, geographically concentrated and unweighted.
+
+From 80 previously unsampled county queries with zero assigned NAD points,
+eight returned at least 50 eligible, unique homes after exclusions. Each
+query takes at most 800 records in object ID order. Reject outbuildings,
+missing imagery, invalid ZIPs and points outside their reported county.
+Deduplicate against earlier labels and coordinates. Split randomly within
+county at up to 150 per half. These are not independent county holdouts.
+The development panel contained 57 unanswered cases with alphabetic
+county road designations. Expand CR and CO RD in either direction for a
+complete alphabetic designation with ZIP evidence. Retain literal priority.
+
+Compare 3370119 with this rule using
+`node_modules/.bin/tsx bench/direct.ts VERSION dev gap20` and the same
+command with `check`. The initial check aggregates were visible before
+the change. After freezing the rule, draw another 200 unused homes per
+county where available in the six largest remaining samples (FL and WI).
+Use `node_modules/.bin/tsx bench/direct.ts VERSION check blind20` on both
+versions with the same regional SDB files.
+
+| Panel | Inputs | Answers | Within 100 m | Over 1 km | Median |
+|---|---:|---:|---:|---:|---:|
+| Development | 1,042 | 922 → 976 | 667 → 696 | 8 → 8 | 50 → 52 m |
+| Initial check | 1,042 | 897 → 955 | 653 → 678 | 11 → 11 | 48 → 49 m |
+| Additional check | 1,200 | 1,023 → 1,098 | 736 → 775 | 15 → 12 | 56 → 57 m |
+
+Three previous first choices changed in the additional panel, all closer.
+No previous answer became more distant on these samples. The median is
+over answered inputs, so it can rise as coverage increases. All gains in
+the additional panel were in Wisconsin. The other 800 inputs were in
+Florida. None of the panels represents nationwide performance.

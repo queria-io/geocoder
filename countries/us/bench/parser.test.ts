@@ -95,3 +95,9 @@ test("Keep a numbered route distinct from a letter-prefixed house", () => {
 test("County route variants retain the route number", () => {
   assert.ok(routeNames(street("County Road 4")).includes("CO RD 4"));
 });
+test("Preserve alphabetic county road designations, including direction letters", () => {
+  assert.deepEqual(routeNames(street("County Road W")), ["CO RD W"]);
+  assert.deepEqual(routeNames(street("Co Rd AB")), ["CR AB"]);
+  assert.deepEqual(routeNames(street("County Road A West")), []);
+  assert.deepEqual(routeNames(street("State Route A")), []);
+});

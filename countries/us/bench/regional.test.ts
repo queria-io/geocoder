@@ -245,3 +245,13 @@ test("a road envelope can answer a locality check without a boundary read", asyn
   assert.equal(city.results.length, 0);
   assert.equal(reads, 1);
 });
+test("a lettered county road alias requires a matching ZIP and loses to a literal", async () => {
+  const lookup = (zip: string, literal = false) => {
+    const alias = { ...side("alias"), zip, key: "R:CO RD AB", street: "CO RD AB" };
+    const exact = { ...side("exact"), zip, key: "R:CR AB", street: "CR AB" };
+    return forward(reader(literal ? [alias, exact] : [alias]), "10 County Road AB, NY 00000", false, 1);
+  };
+  assert.equal((await lookup("00000")).results[0].evidence.id, "alias");
+  assert.equal((await lookup("00001")).results.length, 0);
+  assert.equal((await lookup("00000", true)).results[0].evidence.id, "exact");
+});
