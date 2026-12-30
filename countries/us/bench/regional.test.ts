@@ -224,6 +224,9 @@ test("a postal locality can validate one side but cannot create a place", async 
   );
   const r = (await lookup(1)).results[0];
   assert.equal(r.evidence.postal_id, "test");
+  assert.equal(r.evidence.postal_source, "NAD");
+  catalog[0].id = "ZBP23:NY:11201";
+  assert.equal((await lookup(1)).results[0].evidence.postal_source, "U.S. Census Bureau ZBP 2023");
   assert.equal(r.evidence.id, "a");
   assert.equal(r.coordinates_level, "interpolated");
   assert.equal((await lookup(2)).results.length, 0);

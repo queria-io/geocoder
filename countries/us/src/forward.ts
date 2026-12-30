@@ -117,7 +117,10 @@ export function result(r: Row, codes: boolean) {
       provider: r.provider,
       placement: r.placement,
       strategy: r.strategy,
-      ...(r.postalEvidence && { postal_source: "NAD", postal_id: r.postalEvidence }),
+      ...(r.postalEvidence && {
+        postal_source: r.postalEvidence.startsWith("ZBP23:") ? "U.S. Census Bureau ZBP 2023" : "NAD",
+        postal_id: r.postalEvidence,
+      }),
       ...(adjusted && { support: adjusted.support }),
     },
     ...(codes

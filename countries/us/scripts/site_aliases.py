@@ -8,7 +8,7 @@ import zipfile
 from download import get
 
 
-def city_pairs(state):
+def zip_cities():
     path = get(
         "zbp23totals.zip",
         "https://www2.census.gov/programs-surveys/cbp/datasets/2023/zbp23totals.zip",
@@ -21,10 +21,14 @@ def city_pairs(state):
     with zipfile.ZipFile(path) as z, z.open("zbp23totals.txt") as data:
         rows = csv.DictReader(io.TextIOWrapper(data, encoding="latin-1"))
         return [
-            (r["zip"], r["city"].strip().upper())
+            (r["stabbr"], r["zip"], r["city"].strip().upper())
             for r in rows
-            if r["stabbr"] == state and r["city"].strip()
+            if r["city"].strip()
         ]
+
+
+def city_pairs(state):
+    return [(z, name) for st, z, name in zip_cities() if st == state]
 
 
 def augment(db, pairs):
@@ -61,3 +65,12 @@ def augment(db, pairs):
       ) a anti join points p on p.house=a.base and p.street=a.street and p.zip=a.zip
       qualify count(*) over(partition by base,street,zip)=1
     """)
+
+
+if __name__ == "__main__":
+    from download import root
+
+    with (root / "zbp-cities.csv").open("w", newline="") as f:
+        writer = csv.writer(f)
+        writer.writerow(["st", "zip", "city"])
+        writer.writerows(zip_cities())

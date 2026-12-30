@@ -38,3 +38,12 @@ from (
  group by st, {{ clean('postal') }}, zip
 )
 {% endif %}
+{% if env_var('ZBP_TRIAL','') == '1' %}
+union all
+-- A statistical city label only corroborates an existing road ZIP.
+select 'C:' || {{ clean('city') }},
+       to_json({kind:'postal_city',st:st,zip:zip,id:'ZBP23:'||st||':'||zip})::varchar
+from read_csv('.cache/zbp-cities.csv',header=true,all_varchar=true)
+where regexp_full_match(zip,'[0-9]{5}') and regexp_full_match(st,'[A-Z]{2}')
+qualify count(*) over(partition by st,zip)=1
+{% endif %}

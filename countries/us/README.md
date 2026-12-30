@@ -310,3 +310,14 @@ changes in the comparison. Neither changes the Worker.
 
 The provider text flags these transformations. The original source ID is
 preserved. Use the returned ZIP to trace the statistical label.
+
+#### National ZIP city comparison
+
+Run `bash scripts/zbp.sh` after staging the standard US area inputs.
+Set `CATALOG=public/withheld/zbp` for `bench/direct.ts`. This comparison
+adds the state and ZIP city labels from the same Census 2023 release to
+the existing locality keys. A missing-ZIP request still needs a single
+eligible road side. Statistical labels never generate place coordinates.
+The response identifies supporting rows through `evidence.postal_source`
+and `evidence.postal_id`. Retain the Census Bureau credit and release
+year. The default area build remains unchanged.
