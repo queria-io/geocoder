@@ -49,7 +49,7 @@ type Point = ReturnType<typeof result>;
 type Match = (
   | Point
   | (Omit<Point, "source_id"> & { source_ids: number[]; source_id: undefined })
-) & { number_variant?: string };
+) & { number_variant?: string; road_variant?: string };
 export async function forward(
   read: Read,
   text: string,
@@ -72,7 +72,7 @@ export async function forward(
     input = fold(body);
   if (!input) return [];
   const key = (n: string) => "n" + n + ":" + input.slice(0, 4);
-  const rank = (sites: Site[]) =>
+  const rank = (sites: Site[], query = input) =>
     sites
       .map((s) => {
         const [, , road, suburb, city, area] = s;
@@ -90,18 +90,27 @@ export async function forward(
         const tails = [local + town, local, town, ta, local + ta, local + town + ta, ""];
         let score = 0;
         for (const name of names) {
-          if (complete && tails.some((t) => (name + t).startsWith(input))) score = 1;
-          if (!input.startsWith(name)) continue;
-          const tail = input.slice(name.length);
+          if (complete && tails.some((t) => (name + t).startsWith(query))) score = 1;
+          if (!query.startsWith(name)) continue;
+          const tail = query.slice(name.length);
           if (tails.includes(tail)) score = Math.max(score, tail ? 4 : 2);
         }
         return { s, score };
       })
       .filter((x) => x.score)
       .sort((a, b) => b.score - a.score || a.s[0] - b.s[0]);
-  const scored = rank(await read([key(number)]));
+  const sites = await read([key(number)]);
+  const scored = rank(sites);
   const spacedUnit = /^\s*\d+\s+[-–]\s+\d/.test(text);
   if (!scored.length && !complete) {
+    // Some rating rolls annotate a road with its status or route section.
+    // Reuse the literal candidates and require explicit place evidence.
+    const plain = body.replace(/\s+\((pvt|sh\s*\d+[a-z]?)\)(?:\s+\([a-z]+-[a-z]+\))?(?=,|\s|$)/, "");
+    if (plain !== body) {
+      const matches = rank(sites, fold(plain)).filter((x) => x.score === 4);
+      if (matches.length === 1)
+        return [{ ...result(matches[0].s, codes, false), road_variant: "annotation" }];
+    }
     // Only retry separated unit and suffix tokens after literal evidence failed.
     // Keep a compact dash as a range. A spaced dash can also separate a unit.
     const suffix = body.match(/^([a-z])\s+(.+)$/);

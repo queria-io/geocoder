@@ -93,3 +93,15 @@ test("parent fallback needs a spaced dash and explicit place evidence", async ()
   assert.deepEqual(await run("1 - 10", ""), []);
   assert.deepEqual(await run("10 - 12"), []);
 });
+test("rating road annotations need unique place-qualified evidence", async () => {
+  for (const annotation of ["(PVT)", "(SH 2)", "(SH2) (Start-End)"]) {
+    const text = "2/8A Mokau Example Road East " + annotation;
+    const [hit] = await forward(read, text + ", Testville", 1, false);
+    assert.equal(hit.road_variant, "annotation");
+    assert.equal(hit.source_id, 1);
+    assert.deepEqual(await forward(read, text, 1, false), []);
+    assert.deepEqual(await forward(read, text + ", Elsewhere", 1, false), []);
+    assert.deepEqual(await forward(async () => [site, site], text + ", Testville", 1, false), []);
+  }
+  assert.deepEqual(await forward(read, "2/8A Mokau Example Road East (West), Testville", 1, false), []);
+});

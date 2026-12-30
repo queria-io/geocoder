@@ -43,3 +43,5 @@ Use the bundled ES module at .cache/worker.mjs with nodejs_compat and compatibil
 After a literal miss, a result may carry `number_variant` equal to `separated_suffix` or `unit_separator`. The latter can also include a joined suffix. Spaced dashes can denote ranges, so check the returned number before relying on a unit match.
 
 A `range_midpoint` result is interpolated. A `parent_number` result for a spaced dash identifies only the supported parent number and always sets `ambiguous`. Its point and ID belong to the parent. Do not interpret it as unit confirmation.
+
+A `road_variant` of `annotation` identifies a unique place-qualified point recovered after removing a parenthesized private-road or state highway annotation. See [residential evaluation](bench/WAIMAKARIRI.md).

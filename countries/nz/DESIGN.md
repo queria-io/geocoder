@@ -22,3 +22,7 @@ Plan for roughly five million entries with both keys, below 1 GB at 200 bytes pe
 After the literal and unit retries fail, read both numeric endpoints together. A spaced dash with only the second number supported by explicit place evidence can identify the parent. Always mark this ambiguous. Do not report a unit ID. A compact dash never takes this path. Two unique ascending same-parity endpoints on the same road, suburb, town and authority within 200 m can support a midpoint. It carries street-level evidence and both IDs. This does not establish an allocated range.
 
 Set the main SDB compressed block budget to 16 KiB. This splits many 128 KiB input blocks, reducing decompression work at the cost of a larger first directory read. The budget does not cap directory size or total bytes per request. Keep the small place index unchanged.
+
+## Road annotations
+
+Only after a literal forward miss, retry the same SDB rows without a parenthesized PVT or SH route tag and optional parenthesized hyphenated section. Require a unique registered point with an explicit locality, town or authority match. Mark this interpretation as road_variant=annotation. Never remove arbitrary parenthesized words, interpolate from the simplified text or change the stored road label.
