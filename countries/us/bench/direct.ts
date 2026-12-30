@@ -50,7 +50,7 @@ for (const panel of panels) {
   const regions = readdirSync(root).filter((r) => existsSync(root + r + "/data/manifest.json"));
   const lookup = store(
     bucket,
-    regions.filter((r) => r !== "R" + process.env.RURAL_REGION).join(","),
+    regions.filter((r) => r !== "R" + process.env.RURAL_REGION && (!/^B[A-Z]{2}$/.test(r) || process.env.BAND_REGION === r.slice(1))).join(","),
   );
   const withhold = ["apt", "borough"].includes(panel) || roadsOnly;
   const read: typeof lookup = withhold

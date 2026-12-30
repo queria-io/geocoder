@@ -26,6 +26,7 @@ export type Row = {
   pointSource?: string;
   strategy?: string;
   prefix?: string;
+  banded?: boolean;
   urb?: string;
   a: number;
   b: number;
@@ -187,7 +188,11 @@ export async function forward(
   }
   const grid = q.house.match(/^([A-Z0-9-]*[A-Z-])([0-9]+)$/);
   const fetchRegion = async (st: string, keys: string[]) => {
-    if (!grid) return read(st, keys);
+    if (!grid) {
+      // A ZIP can select an entire street even when no number fits.
+      const band = q.st && !q.zip && /^\d+$/.test(q.house) ? q.house : undefined;
+      return read(st, keys, band);
+    }
     const prefix = "G:" + st + ":" + grid[1] + ":";
     const [points, ranges] = await Promise.all([
       read(st, keys),
@@ -367,7 +372,11 @@ export async function forward(
   scored.sort((a, b) => b.score - a.score || a.r.id.localeCompare(b.r.id));
   const best = scored.filter((x) => x.score === scored[0].score).map((x) => x.r);
   if (best.length > 1 && best.every((r) => r.kind === "range")) {
-    const support = new Map(best.map((r) => [r, continuity(r, candidates)]));
+    // A neighboring road side can start just beyond a band boundary.
+    const neighbors = best.some((r) => r.banded)
+      ? await read(q.st!, [...new Set(best.map((r) => r.key))])
+      : candidates;
+    const support = new Map(best.map((r) => [r, continuity(r, neighbors)]));
     best.sort(
       (a, b) => support.get(b)! - support.get(a)! || Math.abs(a.a - a.b) - Math.abs(b.a - b.b),
     );

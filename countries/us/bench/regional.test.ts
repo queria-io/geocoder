@@ -190,3 +190,27 @@ test("a missing street type requires one point and an exact city without ZIP", a
   assert.equal((await query([point, { ...point, key: "P:10 … RD" }])).results.length, 0);
   assert.equal((await query([side("a")])).results.length, 0);
 });
+
+test("a band tie checks continuity against the adjacent band", async () => {
+  const a = { ...side("a", 500, 598), banded: true };
+  const z = { ...side("z", 500, 598, 2), banded: true };
+  const neighbor = side("neighbor", 400, 498, 1);
+  const calls: Array<string | undefined> = [];
+  const read: Read = async (region, keys, house) => {
+    if (region === "US") return [];
+    calls.push(house);
+    return house ? [a, z] : [a, z, neighbor];
+  };
+  const response = await forward(read, "500 … ST, Brooklyn, NY", true, 2,
+    async () => ({ place: "Brooklyn" }));
+  assert.deepEqual(calls, ["500", undefined]);
+  assert.equal(response.results[0].evidence.id, "z");
+});
+
+test("ZIP-based street fallback always reads full streets", async () => {
+  const read: Read = async (region, keys, house) => {
+    assert.equal(house, undefined);
+    return [];
+  };
+  await forward(read, "500 … ST, Brooklyn, NY 11201", true, 2);
+});

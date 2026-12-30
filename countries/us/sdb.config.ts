@@ -5,7 +5,7 @@ import { local } from "static-db-builder/host/local";
 export default defineConfig({
   source: parquet({
     entries:
-      process.env.REGION === "GX"
+      process.env.BUILD_BANDS === "1" ? ".cache/bands.parquet" : process.env.REGION === "GX"
         ? ".cache/grid.parquet"
         : process.env.REGION === "LX"
           ? ".cache/lexicon.parquet"

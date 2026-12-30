@@ -37,7 +37,7 @@ export function store(bucket: Bucket, regions?: string) {
   const active = regions ? new Set(regions.split(",")) : null;
   const lookup = async (region: string, keys: string[]) => {
     if (!keys.length || (region !== "US" && active && !active.has(region))) return [];
-    if (!/^R?[A-Z]{2}$/.test(region)) throw Error("Invalid region");
+    if (!/^[RB]?[A-Z]{2}$/.test(region)) throw Error("Invalid region");
     let client = clients.get(region);
     if (!client) {
       client = createClient(search, io(bucket, region));
@@ -49,7 +49,17 @@ export function store(bucket: Bucket, regions?: string) {
       region,
     }));
   };
-  return async (region: string, keys: string[]) => {
+  return async (region: string, keys: string[], house?: string) => {
+    if (house && active?.has("B" + region)) {
+      const prefix = "B:" + Math.floor(Number(house) / 500) + ":";
+      const [points, sides] = await Promise.all([
+        lookup(region, keys.filter((k) => !k.startsWith("R:"))),
+        lookup("B" + region, keys.filter((k) => k.startsWith("R:")).map((k) => prefix + k.slice(2))),
+      ]);
+      return [...points, ...sides.map((r) => ({
+        ...r, key: "R:" + r.key.slice(prefix.length), region, banded: true,
+      }))];
+    }
     const extra = "R" + region;
     if (!active?.has(extra)) return lookup(region, keys);
     const [base, more] = await Promise.all([

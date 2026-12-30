@@ -13,7 +13,7 @@ if __name__ == "__main__":
     name = sys.argv[1]
     if not (
         name in ("geo", "suggest")
-        or len(name) == 2
+        or (len(name) == 2 or len(name) == 3 and name.startswith("B"))
         and name.isalpha()
         and name.isupper()
     ):

@@ -156,3 +156,15 @@ removed. Existing range checkpoints are skipped. To backfill those counties
 use scripts/features.py. Run `python scripts/test_shared_roads.py` with
 the three ZIPs, receipts and both projections cached to compare all rows
 in a temporary directory with a stubbed upload.
+
+### Optional numeric road bands
+
+Run `bash scripts/bands.sh FL` with a complete statewide road snapshot and the
+same aliases and vintage as the regular indexes. Add `BFL` to the Worker
+`REGIONS` binding only after publishing that companion alongside FL and RFL.
+Remove BFL from the binding to revert. The additional SDB contains every
+road side in each overlapping group of 500 numbers. Only state-qualified
+numeric inputs without a ZIP use it. Road continuity ties read the original
+street. Never mix a companion with a withheld, partial or enriched road set.
+Rebuild the companion whenever the statewide road inputs or normalization
+change. The default national build does not activate this experiment.

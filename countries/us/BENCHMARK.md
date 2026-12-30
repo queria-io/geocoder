@@ -420,3 +420,26 @@ PROFILE=.cache/n16flnzrandom.json ONCE=1 node bench/local.mjs us 100
 PROFILE=.cache/n16usnzchanged.json ONCE=1 node bench/local.mjs us 100
 PROFILE=.cache/n16flnzchanged.json ONCE=1 node bench/local.mjs us 100
 ```
+
+### Optional road bands, December 30, 2026 JST
+
+The Florida companion built from all 67 counties with `bash scripts/bands.sh FL`
+took 93.1 s for the regional projection, dbt and SDB build and added
+100,231,784 bytes according to SDB. It retains the full street index for
+ZIP and continuity queries. With the same Florida development homes, both
+the ZIP and no-ZIP panels (1,500 inputs each) produced identical direct
+benchmark records including error, evidence ID, order and ambiguity.
+
+```sh
+node_modules/.bin/tsx bench/direct.ts base18 dev n16flnz n16fl
+BAND_REGION=FL node_modules/.bin/tsx bench/direct.ts band18 dev n16flnz n16fl
+for p in n16flnz n16fl; do cmp ".cache/$p-dev-base18" ".cache/$p-dev-band18"; done
+```
+
+For local workerd, set REGIONS to the original region list and repeat
+with BFL appended. Run three paired trials with alternating order using
+`PROFILE=.cache/n16flnzrandom.json SINGLES=1 ONCE=1 node bench/local.mjs us 100`.
+After two single requests the same batch of 25 ZIP-free addresses had
+median process CPU 1,520 → 1,320 ms, median wall 3,019 → 2,984 ms and
+median read count 162 → 124. All six batch bodies matched byte for byte.
+This small local sample does not measure production throughput or billed CPU.
