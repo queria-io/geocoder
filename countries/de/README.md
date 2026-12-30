@@ -107,3 +107,9 @@ Use `fallback=spelling` on forward or batch requests. For equal-quality house ca
 With a postcode and no literal or marker match, the option can try one change. It recognizes Dr., Prof. and St. at the beginning of a street and Doktor, Professor and Sankt in the opposite direction. Terminal Pl. can expand to Platz. The city and complete number must remain fixed. The option rejects multiple eligible hits. It does not combine with locality recovery or estimates.
 
 A recovered result carries `street_variant=abbreviation`. If the point lacks a postcode the response retains the null field and includes `postal_evidence`. In that case the supplied code must list exactly one matching locality for the input name, with the same state and normalized town as the point. This cannot verify an individual building's postcode. A shortened title may have a different local meaning.
+
+### State constraints on forward search
+
+When the caller knows the German state, pass its uppercase two-letter code in `state` on the forward endpoint, for example `/v1/forward?address=Neuendorf&state=MV&include=codes`. On a batch the JSON field applies to every address. Group mixed inputs by state first. Valid codes are BW, BY, BE, BB, HB, HH, HE, MV, NI, NW, RP, SL, SN, ST, SH and TH. An invalid code returns HTTP 400.
+
+The filter applies before fallback selection, sorting and limits. An incorrect constraint may suppress the right record or select a namesake. A state without indexed houses cannot return house matches. Same-state ambiguity and cadastral district limitations still apply. Without a constraint, multiple states among eligible house hits trigger `state_ambiguous` even if postal labels omit a state. This warning does not change the first hit. Request several candidates and check `ambiguous` before accepting one.

@@ -558,3 +558,52 @@ Of 68,859 repeated house keys, 910 had distinct original street strings. Select 
 For Berlin, Brandenburg, Saxony and Hamburg, the seeded sample takes up to 100 postcode-bearing points per state and form. Replace a title with its full form or shorten Platz. Of 1,099 constructed queries, the previous search recovered zero IDs and spelling mode recovered 220/220 Doktor, 177/177 Professor, 302/302 Sankt and 400/400 Pl. Neither removing the code nor substituting 00000 returned hits on those same 1,099 queries. These indexed controls test retrieval.
 
 Among 54,338 distinct eligible registry strings, 1,994 met the street pattern. Requiring a point postcode at 6889d0c left house responses at 1,016. Allowing a unique matching postal locality with the same town and state raised that to 1,035. The 19 additions lack point postcodes. No previous registry answer changed. This is an exploratory text sample with no positional truth. Across all 3,523 original benchmark inputs strict first IDs including misses stayed unchanged. Output arrays count inputs, hits, first-ID agreement (unused for registry), ambiguous hits, state mismatches, street variants and hits with point postcodes.
+
+### Cross-state collisions (2026-12-30 UTC)
+
+After the street evidence experiment, retain the expanded IDs, the collision parquet and the unchanged full index. Use abb08be for the first two commands and 3d62c6d for the rest.
+
+```sh
+python bench/state_scope.py
+node_modules/.bin/tsx bench/state_scope.ts before
+node_modules/.bin/tsx bench/state_scope.ts current
+node_modules/.bin/tsx bench/state_scope.ts scoped
+for mode in plain nozip; do
+  node_modules/.bin/tsx bench/score.ts roofs-ni "$mode"
+  DE_STATE=NI node_modules/.bin/tsx bench/score.ts roofs-ni "$mode"
+  COMPARE=nominatim node_modules/.bin/tsx bench/score.ts roofs-ni "$mode"
+done
+for panel in front-new-check front-new-audit sl-check-paired sl-confirm; do
+  node_modules/.bin/tsx bench/score.ts "$panel" nozip
+  case "$panel" in front*) code=HH ;; sl*) code=SL ;; esac
+  DE_STATE="$code" node_modules/.bin/tsx bench/score.ts "$panel" nozip
+done
+```
+
+Use spelling mode without postcodes and supply the known source state only in scoped runs. Sample 1,000 cross-state keys in seeded order excluding Neuendorf, with the municipality or district label matching the city key. Keep the earlier 32 failures and 20 successes for that locality separate. Output counts are inputs, hits, first-ID matches, wrong first states, ambiguous responses, state warnings and expected IDs among the first 20.
+
+|Panel|Inputs|First ID before → scoped|Wrong state before → scoped|Still ambiguous with state|
+|---|---:|---:|---:|---:|
+|Previous failures|32|0 → 32|32 → 0|32|
+|Previous successes|20|20 → 20|0 → 0|20|
+|Other keys|2,063|996 → 2,026|1,064 → 0|73|
+
+Unconstrained first IDs stayed fixed on all 2,115 inputs. On other keys the warning count rose from 2,015 to 2,063. State is supplied information. These controls measure retrieval under deliberate collisions and do not estimate general accuracy.
+
+On the earlier Hamburg tree proxies without postcodes the first IDs were unchanged for 6,000 queries. The counts within 100 m were 2,581 and 2,608 out of 3,000 each. Both Hannover roof forms retained 23/23 within 100 m with and without the state, median 22 m and p95 59 m. Cached local Nominatim results on the same strings without a state filter gave 23/23, median 24 m and p95 57 m. These are repeated checks on the same sites. The Saarland holdouts have no indexed houses. With no postal code the unconstrained search returned 24 wrong-state hits on 1,000 paired queries and ten on 893 confirmation queries. With SL it abstained on all of them.
+
+### Cologne permit proximity
+
+Use the [City of Cologne LIS WFS](https://geoportal.stadt-koeln.de/wss/service/lis_extern_wfs/guest?REQUEST=GetCapabilities&SERVICE=WFS), [dl-de/zero-2-0](https://www.govdata.de/dl-de/zero-2-0), EPSG:25832. Download the three active layers to an empty local directory after preparing evidence-expanded.ids at 201ebe7. Keep the municipal file separate from the index.
+
+```sh
+set -e
+mkdir -p .cache/lis
+for layer in bis49kw bis149kw ueber149kw; do
+  curl -fsS "https://geoportal.stadt-koeln.de/wss/service/lis_extern_wfs/guest?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&TYPENAMES=ms:$layer&OUTPUTFORMAT=application%2Fjson%3B%20subtype%3Dgeojson" -o ".cache/lis/lis$layer"
+  sleep 2
+done
+python bench/cologne_lis.py .cache/lis
+```
+
+The only Cologne addition among the 19 recovered registry labels was 537 m from the nearest of 443 distinct municipal operating sites. They cover public street space and lack a street and house-number join. There is no confirmed site pair, so this is a review flag only. Exclude it from positional accuracy metrics.
