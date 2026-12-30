@@ -146,3 +146,57 @@ The Worker used 4,577 register points and ten interpolated locations on the plot
 |Lifestyle multi|76|50 / 53|1|1 / 1|
 
 Residential plot hits tied at 3,712 of 3,736. The net 21-hit deficit came from lifestyle plots. In that stratum Photon alone was within 100 m on 31 inputs, the Worker alone on ten. Only 28 of the 879 lifestyle plots passed the single-roof filter. The data cannot distinguish many driveway, roof and plot-centre differences. A direct entrance or dwelling reference is needed. On roofs eight additional Photon successes corresponded to missing Worker answers. The remaining disagreements at 100 m cancelled in the aggregate. These two reference cohorts overlap and must not be added.
+
+## Numeric routes and Canterbury districts, 2026-12-30 UTC
+
+The national index contains 2,437,919 current points. [Reproduction, sources and filters](bench/CANTERBURY.md). The following register tests measure known-ID recovery. Top-k in these two rows means exact ID.
+
+|Generated input|n|Previous top 1|Current top 1|Current top 3|Current top 5|
+|---|---:|---:|---:|---:|---:|
+|State highway, 41 authorities|16,207|4,058|16,205|16,207|16,207|
+|Town or repeated district plus authority, 67 authorities|3,586|360|3,573|3,583|3,583|
+
+All generated inputs received answers. Two route labels had several indistinguishable IDs. All 13 first-choice errors on authority probes exceeded 1 km. Ten were ambiguous ties and three selected a registered place over repeated district evidence. Four of the errors already occurred before the change. These tests deliberately include unusual strings and do not measure their frequency.
+
+### External plot references
+
+Contains data sourced from Canterbury Maps and partners licensed for reuse under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). District names were supplied. Council and register street labels can share origins. The panels do not measure independent nationwide performance. Photon 1.3.0 used a separate regional import for each group from the 2026-12-27 NZ dump, © OpenStreetMap contributors, ODbL. All sampled centroids were inside the respective windows. Competing places outside the windows were excluded for Photon. Both systems received identical text, no postcode and no coordinate hint.
+
+The first three districts became development data after the initial evaluation revealed repeated place names. That initial result remains in the table. The last two districts were scored after freezing the method at cd141d5. Counts use all inputs, except quantiles in metres use answers. Number denotes a result with house-number granularity. Top 5 means any result within 100 m of the plot centroid. Inside includes the plot boundary.
+
+|Group and method|n|Answers|Number|District|Median|p95|Within 100 m|Over 1 km|Top 5|Inside|
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+|Development, initial|7,214|6,285|6,274|6,285|14|111|5,916|1|5,917|6,272|
+|Development, revised|7,214|7,089|7,075|7,089|14|119|6,620|2|6,621|7,073|
+|Development, Photon|7,214|7,210|7,136|7,210|12|134|6,651|38|6,674|7,038|
+|Check, revised|11,473|10,645|10,628|10,645|14|112|10,041|8|10,045|10,586|
+|Check, Photon|11,473|11,467|11,324|11,451|14|156|10,538|68|10,616|11,174|
+
+The previous version on the same check had 10,480 answers, 9,991 within 100 m, eight over 1 km and a 92 m p95. The revision added 165 answers, 50 within 100 m. No existing first-result distance increased. Answered-only p95 rose to 112 m.
+
+On all check inputs the Worker reached 87.52% within 100 m against 91.85% for Photon. Among answers the rates were 94.33% and 91.90%. Only the Worker succeeded on 35 inputs and only Photon on 532. In 527 of those 532 the Worker abstained. Hurunui accounted for 429 of the net 497 fewer successes. Photon exceeded 1 km on 50 inputs where the Worker abstained.
+
+|Check stratum|Inputs|Worker within 100 m|Photon within 100 m|
+|---|---:|---:|---:|
+|Residential single|9,734|9,138|9,530|
+|Residential multi|591|562|574|
+|Lifestyle single|1,089|328|415|
+|Lifestyle multi|59|13|19|
+
+The national Worker returned a point inside the reference plot but over 100 projected metres from its centroid 581 times, including 515 lifestyle properties. Photon did so 715 times. Counts within 25 m of the plot were 10,624 and 11,234 respectively. The distance to a polygon cannot distinguish several dwellings sharing land. No plot geometry entered either search request.
+
+A post-score spatial audit of 828 unanswered check plots found 23 without a current same-district point inside, 153 with no literal first-token number match among their points, 60 with a matching number but a different road string and 592 with both number and folded road prefix. Of these 592, 575 were in Hurunui. A matching prefix may leave extra tokens. This analysis cannot establish that every such point is correct.
+
+### Local workerd rerun
+
+Same performance protocol as above. No HTTP errors. Reads are mean calls per request. CPU estimates use process ticks and peak memory is process high-water RSS. The Japanese two-row fixture measures transport only.
+
+|Condition|Requests|First / second ms|p50 / p95 / p99 ms|CPU ms|Reads / bytes|Peak KiB|
+|---|---:|---:|---:|---:|---:|---:|
+|NZ|100|111 / 14|5.6 / 15.2 / 19.7|3.8|1.02 / 10,993|118,920|
+|NZ, 100 ms per read|100|542 / 125|117 / 199 / 361|9.8|1.02 / 10,993|117,824|
+|NZ, 25 per batch|10|323 / 139|127 / 323 / 323|107|25.2 / 261,979|136,596|
+|Japanese fixture|100|82 / 17|11 / 22 / 27|5.5|2.02 / 293|105,668|
+|Japanese fixture, 100 ms per read|100|515 / 222|220 / 270 / 403|10.1|2.02 / 293|103,960|
+
+The batch process exceeded 128 MiB RSS. In a separate run with identical responses the maximum sampled V8 used heap plus backing store after a batch was 18,673,451 bytes. Neither measure establishes peak isolate memory or production compliance.

@@ -128,3 +128,11 @@ test("town and district evidence outrank a repeated district label", async () =>
   assert.deepEqual(await forward(lookup, "8 Example Road, Sample", 1, false), []);
   assert.deepEqual(await forward(lookup, "8 Example Road, Sample, Other District", 1, false), []);
 });
+test("district evidence alone cannot justify interpolation", async () => {
+  const lower: Site = [1, "6", "Example Road", null, null, "Sample District", -40, 175];
+  const upper: Site = [2, "10", "Example Road", null, null, "Sample District", -40, 175.0001];
+  const lookup: Read = async (keys) => keys.includes("n8:exam") ? [] : [lower, upper];
+  assert.deepEqual(await forward(lookup, "8 Example Road, Sample, Sample District", 1, false), []);
+  const [hit] = await forward(lookup, "8 Example Road, Sample District", 1, false);
+  assert.equal(hit.coordinates_level, "interpolated");
+});

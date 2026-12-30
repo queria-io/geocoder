@@ -26,3 +26,9 @@ Set the main SDB compressed block budget to 16 KiB. This splits many 128 KiB inp
 ## Road annotations
 
 Only after a literal forward miss, retry the same SDB rows without a parenthesized PVT or SH route tag and optional parenthesized hyphenated section. Require a unique registered point with an explicit locality, town or authority match. Mark this interpretation as road_variant=annotation. Never remove arbitrary parenthesized words, interpolate from the simplified text or change the stored road label.
+
+## Numeric routes and district context
+
+Expand SH at the beginning of the road field only when followed by one to three digits and an optional letter. Allow spacing and periods. Normalize before computing the SDB prefix, so SH and State Highway share one lookup. Keep directional and section information. State Hwy already matches a road type abbreviation.
+
+Include town plus full authority among literal tails. Some inputs contain the district stem followed by the full district name. Accept this weaker evidence only for forward point lookup, after matching the road and number. Rank it below a registered locality or town match and exclude it from neighbour interpolation. Do not infer an authority from a bare stem. A repeated name can also be a real town, so exact town evidence takes precedence. Equally plausible district-only points retain deterministic ID order and ambiguity. No extra index or fallback read is needed for the stem comparison.

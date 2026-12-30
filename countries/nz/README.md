@@ -45,3 +45,5 @@ After a literal miss, a result may carry `number_variant` equal to `separated_su
 A `range_midpoint` result is interpolated. A `parent_number` result for a spaced dash identifies only the supported parent number and always sets `ambiguous`. Its point and ID belong to the parent. Do not interpret it as unit confirmation.
 
 A `road_variant` of `annotation` identifies a unique place-qualified point recovered after removing a parenthesized private-road or state highway annotation. See [residential evaluation](bench/WAIMAKARIRI.md).
+
+For a direct numeric route match, `road_variant: "state_highway"` indicates expansion of SH shorthand. A result with `area_variant: "repeated_district"` uses a repeated district name as context. This does not confirm a town. Inspect `ambiguous` when more than one point shares that context. See [regional tests](bench/CANTERBURY.md).
