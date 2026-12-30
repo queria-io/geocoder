@@ -89,3 +89,15 @@ civic prefix. This lets one request retrieve both interpretations of a
 final numeric token. Prefer a matching civic. Otherwise prefer the full
 street name when its normalized tokens match, so a compact subcivic key
 cannot supply a different numeric street.
+
+### Mutable WFS exports
+
+GeoServer regenerates archive metadata on download. For the two Romagna
+unions, record the raw digest and pin the selected CSV in sources.json.
+Use ogr2ogr with the supplied projection and an explicit column list.
+Sort by publisher identifier and normalize integral DBF values without
+floating point conversion. Collapse repeated IDs only if all retained
+fields agree. Conflicts and missing municipalities stop the build.
+This preserves different IDs at the same address. Archive checksums can
+change while the selected records stay identical. GDAL 3.10.3 produced
+the reference projections. Review any changes after a projection upgrade.

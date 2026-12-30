@@ -90,6 +90,16 @@ const sources: Record<string, string[]> = {
     "2026-12-30",
     "Lombardy municipalities, CC0 1.0, view ID and one-based CSV record",
   ],
+  uvs: [
+    "OD_OD_UVS_CIVICI_VG_SDO",
+    "2026-12-30",
+    "Unione dei Comuni Valle del Savio, CC BY 4.0, transformed civic point",
+  ],
+  faentina: [
+    "ACI Numeri civici",
+    "2026-12-30",
+    "Unione della Romagna Faentina, CC BY 4.0, transformed civic point",
+  ],
   ferrara: [
     "Numeri civici ACI",
     "2026-12-30",

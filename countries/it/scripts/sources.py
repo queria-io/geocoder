@@ -6,6 +6,9 @@ cache = Path(".cache")
 cache.mkdir(exist_ok=True)
 lombardy = json.loads(Path("lombardy.json").read_text())
 sources = {
+    "uvs.csv":"https://servizisit.unionevallesavio.it/geoserverckan/Unione_Valle_Savio/OD_OD_UVS_CIVICI_VG_SDO_preview/wfs?service=WFS&version=1.3.0&request=GetFeature&typename=Unione_Valle_Savio_public:OD_OD_UVS_CIVICI_VG_SDO_preview&outputformat=shape-zip",
+    "faentina.csv":"https://apps.romagnafaentina.it/geoserver-next/Unione_Romagna_Faentina_public/ACI_Numeri_civici_preview/wfs?service=WFS&version=1.3.0&request=GetFeature&typename=Unione_Romagna_Faentina_public:ACI_Numeri_civici_preview&outputformat=shape-zip",
+
     "k2xa-yjg3.csv": "https://www.dati.lombardia.it/resource/k2xa-yjg3.csv?$limit=50000&$order=:id",
     **{f"lodi{i}": f"https://www.dati.lombardia.it/resource/8vuy-6e5d.csv?$limit=50000&$offset={i}&$order=:id"
        for i in (0,50000)},
@@ -47,6 +50,9 @@ def fetch(key,url,expected):
         except urllib.error.HTTPError as e:
             if e.code in (403,429): stop.touch()
             raise
+        if key in ("uvs.csv","faentina.csv"):
+            from romagna import project
+            project(Path(key).stem,tmp)
         if expected and digest(tmp)!=expected:
             raise ValueError(f"Snapshot changed for {key}. Review before updating lock.")
         tmp.replace(dest)

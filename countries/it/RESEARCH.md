@@ -137,3 +137,22 @@ the broad projection choice but cannot establish the exact datum. There
 are 53 observations over 100 m from a mapped access. DBGT is used only
 for checking, with no transfer of identifiers or coordinates. The two
 releases may share upstream records. Never score this as independent truth.
+
+### Romagna municipal unions
+
+The Emilia-Romagna regional catalog and ZIP distribution records both
+specify CC BY 4.0. Use the two union-wide releases to avoid double
+counting records republished by member municipalities.
+
+* [Unione dei Comuni Valle del Savio](https://dati.emilia-romagna.it/dataset/udcvs-numeri-civici-2)
+  integrates the regional topographic database, municipal registry checks,
+  business information and civic surveys. The WFS uses ETRS89 / UTM 32N.
+  Use only the union view, with no resident counts or household attributes.
+* [Unione della Romagna Faentina](https://dati.emilia-romagna.it/dataset/udcb_ra-numeri-civici)
+  publishes the municipal property register (ACI) maintained as numbers
+  are assigned, changed or retired. The supplied PRJ specifies Monte Mario
+  / Italy zone 1. Use the municipality identifier ID_ENTE. COMUNE is
+  missing in some rows. Skip cadastral and parcel attributes.
+
+Neither release establishes independent ground truth. In particular the
+Cesena and union releases cannot serve as independent checks for each other.

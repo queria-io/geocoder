@@ -97,3 +97,21 @@ Use the same commands with the final index and run python bench/brescia.py
 --verify again. For local performance run PROFILE=.cache/additions.json
 SINGLES=50 node bench/local.mjs it 0 and repeat with 100. Redirect the
 outputs to separate JSON files and pass both paths to python bench/perf.py.
+
+### Romagna municipal unions
+
+Run python bench/romagna_coverage.py to check municipal coverage, census
+ratios and distances outside generalized boundaries. Use python bench/romagna.py
+to build the two-source no-CAP control. Run node_modules/.bin/tsx bench/run.ts
+romagna against 4a1bfa8 and save the response as .cache/before-romagna.json.
+Repeat with the new index and run python bench/romagna.py --verify,
+python bench/score.py .cache/it-romagna.json and
+python bench/delta.py .cache/{before,it}-romagna.json.
+Top-k in the identity check requires the original record. The standard
+scorer instead requires the right municipality and distance within 100 m.
+
+To isolate the locality abbreviation, run python bench/abbreviations.py
+on the generated panel and node_modules/.bin/tsx bench/run.ts abbr.
+Only the initial LOCALITA, including its final apostrophe or accent, is
+changed to Loc. No civic number, suffix or municipality is changed.
+Use python bench/score.py .cache/it-abbr.json to score each build.

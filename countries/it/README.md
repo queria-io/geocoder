@@ -1,6 +1,6 @@
 # Italian geocoder
 
-**Experimental.** All 20 regions have municipality coverage. Only 931 municipalities in six regions have indexed civic observations. Check match_level before treating an answer as an address. A municipality response can be kilometres away. There is no national residential accuracy claim.
+**Experimental.** All 20 regions have municipality coverage. Only 943 municipalities in six regions have indexed civic observations. Check match_level before treating an answer as an address. A municipality response can be kilometres away. There is no national residential accuracy claim.
 
 See [design](DESIGN.md), [source review](RESEARCH.md), [measurements](BENCHMARK.md) and the [evaluation protocol](bench/README.md).
 
@@ -51,6 +51,8 @@ Retain source attribution, the applicable terms, date and notice of transformati
 |[Comune di Verona](https://dati.veneto.it/opendata/Numerazione_civica_Comune_di_Verona)|Numerazione civica, 2026-04-23, ID_OGGETTO|[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)|
 |[Dati Lombardia](RESEARCH.md#municipal-civic-views-in-lombardy)|Municipal views, Provincia di Lodi and Valle Sabbia, 2026-12-30 snapshot. View ID and one-based CSV record in the pinned export|[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)|
 |[Comune di Ferrara](https://dati.comune.fe.it/dataset/opendata-civici)|Numeri civici ACI, 2026-12-30 snapshot, ID_CIV, transformed to WGS84|[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)|
+|[Unione dei Comuni Valle del Savio](https://dati.emilia-romagna.it/dataset/udcvs-numeri-civici-2)|2026-12-30, OBJECTID, selected columns and transformed coordinates|[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)|
+|[Unione della Romagna Faentina](https://dati.emilia-romagna.it/dataset/udcb_ra-numeri-civici)|2026-12-30, ID_STD_CIV, selected columns, duplicate removal and transformed coordinates|[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)|
 
 ## Recover a pinned build
 
