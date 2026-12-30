@@ -12,7 +12,7 @@ The n keys hold street aliases. Each p key resolves a street, municipality and p
 
 The g keys group points into 0.005 degree cells. A 3 by 3 neighborhood covers the 300 m reverse search radius throughout Belgium. Rank with a local equirectangular approximation. Resolve the resulting street IDs through s keys. Reverse is proximity only and does not test containment. The a keys store normalized names by four-character prefix. Return up to the requested number of distinct streets, with no fabricated number or point. No other search structure is used.
 
-One manifest and SDB directory are needed on a cold lookup. Warm forward requires two sequential key reads in the measured case. The latest local build has 3 files and 126,440,252 bytes. Four concurrent forward operations per batch window bound request fanout. High-ambiguity batches still need production load tests.
+One manifest and SDB directory are needed on a cold lookup. Warm forward requires two sequential key reads in the measured case. The postal locality build occupies 127,637,784 bytes locally. Four concurrent forward operations per batch window bound request fanout. High-ambiguity batches still need production load tests.
 
 A street group may contain different postal locality labels. Preserve all alias records for filtering, then deduplicate qualified groups by ID. Use a total order on metadata and a sorted single-threaded final Parquet write so parallel execution does not change tied rows. Keep the civic number strings unchanged for lookup. Strip an explicit unit marker only as a suffix, prefer the last standalone four-digit postcode, and use commas to distinguish reversed civic numbers from numeric street names.
 
@@ -20,7 +20,7 @@ A street group may contain different postal locality labels. Preserve all alias 
 
 When only one street group remains with a postcode or locality and an integer house number has no exact match, look for n−2 and n+2. This keeps parity and avoids assuming a continuous sequence across a large gap. If both have distinct positions no more than 200 m apart, return their midpoint. The limit keeps each anchor within approximately 100 m of the estimate. It does not bound the error to the requested location. Curved streets, renumbering and rural properties can violate this model.
 
-If no municipal road estimate applies, prefer the lower adjacent same-parity point, then the upper, as a street representative. If neither exists, or the input is ineligible, retain the middle record in index order. This uses the existing point block and up to two additional linear scans. The neighbor rule itself needs no road geometry or extrapolation. Never infer a number or box from this estimate.
+If no municipal road estimate applies, prefer the lower adjacent same-parity point, then the upper, as a street representative. If neither exists, choose the numerically closest plain civic number in that group, preferring the lower number on ties. This avoids selecting a distant middle record on long streets with gaps. Opposite sides, nonsequential numbering and disconnected segments can still produce large errors. Retain the middle record in index order for ineligible inputs or when no plain number exists. This adds at most one linear scan to the adjacent-number search and uses the same SDB block. The neighbor rule itself needs no road geometry or extrapolation. Never infer a number or box from this estimate.
 
 ## Spaced civic suffixes
 

@@ -27,8 +27,24 @@ export function bracket(points: Point[], house: string) {
 export function neighbor(points: Point[], house: string) {
   if (!/^[1-9]\d{0,5}$/.test(house)) return;
   const n = Number(house);
-  return (
+  const adjacent =
     points.find((p) => p.h === String(n - 2)) ??
-    points.find((p) => p.h === String(n + 2))
-  );
+    points.find((p) => p.h === String(n + 2));
+
+  if (adjacent) return adjacent;
+
+  // A gap in the sequence leaves no immediate same-side evidence.
+  // Use the closest plain number as a street reference, never as an exact hit.
+  let best: Point | undefined;
+  let gap = Infinity;
+  for (const point of points) {
+    if (!/^[1-9]\d{0,5}$/.test(point.h)) continue;
+    const number = Number(point.h);
+    const delta = Math.abs(number - n);
+    if (delta < gap || (delta === gap && number < n)) {
+      best = point;
+      gap = delta;
+    }
+  }
+  return best;
 }

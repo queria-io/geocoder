@@ -234,3 +234,21 @@ assert.equal(
     .results[0].codes.street_id,
   "8",
 );
+
+// A plain nearby number can identify the street, never the requested site.
+const sparse = [
+  { ...points[0], h: "5", a: "higher" },
+  { ...points[1], h: "3", a: "lower" },
+  { ...points[1], h: "4A", a: "suffix" },
+  { ...points[1], h: "200", a: "far" },
+];
+for (const rows of [sparse, [...sparse].reverse()]) {
+  const fallback = (await test(query, rows)).results[0];
+  assert.equal(fallback.source.address_id, "lower");
+  assert.equal(fallback.match_level, "street");
+  assert.equal(fallback.coordinates_level, "street");
+  assert.equal(
+    (await test(query, [...rows, points[0]])).results[0].source.address_id,
+    "left",
+  );
+}

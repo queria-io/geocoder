@@ -1,15 +1,35 @@
 """Freeze a position-omission diagnostic, separate from the original matching split."""
 
+import argparse
 import duckdb, hashlib, json, os
 from pathlib import Path
 
+parser = argparse.ArgumentParser()
+parser.add_argument("--extension", action="store_true")
+extension = parser.parse_args().extension
 db = duckdb.connect(config={"threads": 3, "memory_limit": "4GB"})
-parts = {"dev": [], "check": []}
+parts = {"extension": []} if extension else {"dev": [], "check": []}
+if extension:
+    db.execute("""
+        create temp table excluded as
+        select distinct region, street_id from read_json_auto('.cache/variants-dev.json')
+    """)
+selection = (
+    """
+    from (select * from sample where not hold
+          qualify row_number() over(order by cluster)>2500) as extra
+    anti join excluded using(region,street_id)
+    order by md5('be-extension-v1/'||cluster) limit 5000
+    """
+    if extension
+    else "from sample qualify row_number() over(partition by hold order by cluster)<=2500 order by cluster"
+)
 for region in ["bru", "wal", "vlg"]:
     db.read_parquet(
         str(Path(os.environ["BE_DATA"]) / (region + ".parquet"))
     ).create_view("r", replace=True)
-    rows = db.execute("""
+    rows = db.execute(
+        """
     with grouped as (
       select region_code as region,municipality_id as municipality,postcode,street_id,house_number as h,
        min(latitude) as latitude,min(longitude) as longitude,
@@ -26,10 +46,11 @@ for region in ["bru", "wal", "vlg"]:
       select *,left(cluster,1) in ('0','1','2','3') as hold from eligible
       qualify row_number() over(partition by cluster order by md5(h||'/'||postcode))=1)
     select hold,region,municipality,postcode,h,latitude,longitude,street,city
-    from sample qualify row_number() over(partition by hold order by cluster)<=2500 order by cluster
-    """).fetchall()
+    """
+        + selection
+    ).fetchall()
     for hold, r, m, z, h, y, x, s, c in rows:
-        parts["check" if hold else "dev"].append(
+        parts["extension" if extension else "check" if hold else "dev"].append(
             dict(
                 region=r,
                 municipality=m,
