@@ -948,3 +948,46 @@ test("a high locality number overlaps reads without overriding the street", asyn
     /unavailable/,
   );
 });
+
+test("missing postcodes require a single plan and an unambiguous house on retry", async () => {
+  const directory = async () => [
+    {
+      key: "p/00000",
+      value: [
+        street.street,
+        street.c,
+        street.town,
+        "00",
+        street.stamp,
+        "48",
+        "2",
+      ],
+    },
+  ];
+  const query = (number: string, lookup = read) =>
+    forward(lookup, number + " Rue Test Exemple", true, 1, directory);
+  const hit = (await query("12 bis")).results[0];
+  assert.equal(hit?.match_level, "address");
+  assert.ok("relaxed" in hit && hit.relaxed);
+  assert.deepEqual((await query("17")).results, []);
+  assert.deepEqual(
+    (
+      await query("12 bis", async (keys) => [
+        ...(await read(keys)),
+        ...(keys.includes("c/exemple")
+          ? [{ key: "c/exemple", value: "00002" }]
+          : []),
+      ])
+    ).results,
+    [],
+  );
+  assert.deepEqual(
+    (
+      await query("12 bis", async (keys) => {
+        const matches = await read(keys);
+        return keys[0]?.startsWith("s/") ? [...matches, ...matches] : matches;
+      })
+    ).results,
+    [],
+  );
+});

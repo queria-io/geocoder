@@ -455,6 +455,26 @@ export async function forward(
     await early;
     return ranked(candidates, limit);
   }
+  // Without a postcode, a unique town/postcode plan can still support
+  // a directory retry. Never fill a missing postcode with a town centroid.
+  if (
+    !q.zip &&
+    directory &&
+    q.number &&
+    !candidates.length &&
+    plans.length === 1
+  ) {
+    const plan = plans[0];
+    const rows = await directory(["p/" + plan.zip]);
+    const recovered = await retry(read, rows, plan, codes, 1);
+    const hit = recovered.results[0];
+    if (
+      !recovered.ambiguous &&
+      hit?.match_level === "address" &&
+      !hit.unmatched_suffix
+    )
+      return { results: [hit], ambiguous: false };
+  }
   // All fallbacks in a request share the same postal directory.
   if (
     !directory ||

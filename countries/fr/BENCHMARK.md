@@ -642,3 +642,11 @@ python bench/performance.py .cache/mixed-*.txt
 With COLD_BATCH=1 the first request contains 25 addresses, followed by
 100 individual requests and the same batch again. The final column of
 performance.py reports first-request process CPU in milliseconds.
+
+When testing missing postcodes, use `bench/score.ts PANEL nozip 50` for
+the first 50 rows per department. For paired external scoring, remove
+the same five-digit token from a local copy of each input before passing
+that copy to both engines. Preserve the original coordinates. A directory
+retry is allowed only after a direct miss with a number and exactly one
+town/postcode plan. It must return one house, including any requested
+suffix. This does not resolve ambiguous town names.
