@@ -189,3 +189,14 @@ The source feature ordinal is meaningful only within the locked payload.
 Messina supplies survey UUIDs without an entrance hierarchy, so preserve
 every ID even for repeated labels. The API limit can exclude a candidate
 in groups larger than five.
+
+Read district labels from Palermo's localita and Trento's sobborgo.
+Only main doors outside the eponymous Trento district get extra keys.
+The input must explicitly supply the district between commas. This
+preserves the original result for an unqualified number.
+
+The query parser expands P.ZZA to Piazza. Index the expanded form
+alongside the publisher's literal street name wherever the prefix occurs.
+Use the existing alternate-name path for both the street and the civic
+number. Every form retains the same record ID, and the reverse grid
+continues to contain one point per access.

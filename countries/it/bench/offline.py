@@ -2,6 +2,9 @@
 import csv,json,sys,tempfile,subprocess,os,time
 from pathlib import Path
 panel=sys.argv[1]
+adapted = "--italian" in sys.argv
+if adapted and panel!="entrance_control":
+    raise ValueError("The Italian adapter requires the two-city control")
 rows=json.load(open('.cache/'+panel+'.json'))
 with tempfile.TemporaryDirectory() as tmp:
     sock=tmp+'/redis.sock'
@@ -22,6 +25,9 @@ with tempfile.TemporaryDirectory() as tmp:
         from addok.config import config
         config.load()
         from addok.core import search
+        if adapted:
+            from addok_it import number_first,mark_civic
+            config.PROCESSORS = config.PROCESSORS + type(config.PROCESSORS)([mark_civic])
         for r in rows:
             r["answers"]=[]
             for x in search(r["address"],limit=5):
@@ -29,7 +35,8 @@ with tempfile.TemporaryDirectory() as tmp:
                 r["answers"].append(dict(latitude=float(x.lat),longitude=float(x.lon),
                                          codes=dict(municipality=x.citycode),
                                          coordinates_level=level,match_level=level))
-        Path('.cache/addok-'+panel+'.json').write_text(json.dumps(rows))
+        prefix = 'addok-it-' if adapted else 'addok-'
+        Path('.cache/'+prefix+panel+'.json').write_text(json.dumps(rows))
     finally:
         redis.terminate()
         redis.wait()

@@ -210,3 +210,11 @@ observed street names to citywide coverage.
 The Asti GIS viewer and Moncalieri's ANNCSU project documentation did
 not establish a separately licensed bulk source independent of the
 Piemonte reference. The benchmark files remain separate from compilation.
+
+The Addok 1.3.2 implementation in
+addok/helpers/text.py (see [the release](https://pypi.org/project/addok/1.3.2/))
+flags only an initial numeric token. The indexer concatenates normalized
+house-number tokens in helpers/index.py and the matcher reconstructs a
+token from the query in helpers/results.py. A street-first Italian query
+therefore needs explicit handling before comparing civic retrieval.
+The evaluation protocol includes both the original and adapted versions.

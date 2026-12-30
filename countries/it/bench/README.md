@@ -297,3 +297,23 @@ For each panel take the first 1,000 records by SHA256 of
 The paired comparison checks every input field, uses five candidates and
 the same distance scorer. The before column is Addok and after is the
 Worker algorithm with local SDB reads. No API is contacted.
+
+Use `python bench/ambiguity.py` after running the Messina panel to
+separate a missing candidate from truncation at five. Run
+`python bench/piazza.py` once on the pre-expansion entries, then
+`node_modules/.bin/tsx bench/run.ts piazza piazza_full` on both versions.
+The panels cover all searchable civic rows whose source street begins
+with P.ZZA. Hold the inputs constant. Score by source with
+`python bench/municipal.py piazza piazza_full` and compare the paired
+distances with `bench/compare.py`.
+
+Addok's default house-number flagger requires a leading numeric token.
+For a separate comparison on the same input files, run
+`python bench/offline.py entrance_control --italian` in the Addok
+environment, then `python bench/entrance_control.py --score --italian`
+in the benchmark environment. The adapter moves the civic number
+immediately before the first comma to the beginning, compacts slash
+qualifiers like Addok's indexer and flags a leading alphanumeric number.
+The raw input remains in the panel for pairing. This is a local
+adaptation, not an upstream Italian preset. The adapter cannot distinguish
+all number strings after slash removal.

@@ -27,12 +27,15 @@ and region<>getvariable('omit') and num is not null and num not in ('0','-1') an
 copy (select region,source,count(*) as indexed,count(distinct code) as municipalities,
 count(distinct (code,road,civic)) as distinct_civics from usable group by all order by region,source)
 to '.cache/indexed.csv' (header);
--- Use only the alternate order supplied for the same Parma access.
+-- Retain Parma's alternate order and mirror the reader's Piazza expansion.
 -- Keep aliases out of physical point counts and the reverse grid.
 create temp table alternate as
 select u.* replace (p.nomevia as street, norm(p.nomevia) as road)
 from usable u join '.cache/parma.parquet' p using(source,id)
-where u.road<>norm(p.nomevia);
+where u.road<>norm(p.nomevia)
+union all
+select * replace ('Piazza '||substr(street,7) as street, 'piazza '||substr(road,7) as road)
+from usable where starts_with(lower(street),'p.zza ') and starts_with(road,'p zza ');
 create view road_points as from usable union all from alternate;
 create table streets as
 -- Sum in fixed point before division. Parallel floating sums can move the
@@ -109,8 +112,12 @@ union all select k,v from civic
 union all
 select 'd:'||u.code||':'||u.road||' '||norm(u.civic)||':'||norm(p.localita),
        rowdata('address',source,id,lon,lat,street,civic,cap)
-from usable u join (select source,id,localita from '.cache/palermo.parquet'
-                    where length(norm(localita))>0) p using(source,id)
+from road_points u join (
+    select source,id,localita from '.cache/palermo.parquet' where length(norm(localita))>0
+    union all
+    select source,id,sobborgo from '.cache/trento.parquet' join cities using(code)
+    where tipo_num='principale' and norm(sobborgo)<>norm(city)
+) p using(source,id)
 union all select 'a:'||code||':'||road||' '||replace(norm(civic),' ',''),
 rowdata('address',source,id,lon,lat,street,civic,cap) from alternate
 union all select 'p:'||substr(k,3,3),v from directory where starts_with(k,'c:')

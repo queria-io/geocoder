@@ -47,7 +47,8 @@ def prepare():
 
 def evaluate():
     from compare import compare
-    runs = [json.loads((cache/f"{label}-entrance_control.json").read_bytes()) for label in ("addok","it")]
+    control = "addok-it" if "--italian" in sys.argv else "addok"
+    runs = [json.loads((cache/f"{label}-entrance_control.json").read_bytes()) for label in (control,"it")]
     results = {}
     for name in panels:
         subset = [[r for r in run if r["panel"]==name] for run in runs]
