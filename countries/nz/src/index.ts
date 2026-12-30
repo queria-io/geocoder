@@ -12,11 +12,13 @@ type Bucket = {
     options?: { range: { offset: number; length: number } },
   ): Promise<{ arrayBuffer(): Promise<ArrayBuffer> } | null>;
 };
-const memory = new Map<string, unknown>();
+// SDB evicts other revisions from each map. Keep independent trees warm.
+const pointMemory = new Map<string, unknown>();
+const placeMemory = new Map<string, unknown>();
 function reader(bucket: Bucket): Read {
   const open = (config: typeof search | typeof places) =>
     createClient(config, {
-      memory,
+      memory: config === search ? pointMemory : placeMemory,
       files: async (key) => (await bucket.get(key))?.arrayBuffer() ?? null,
       range: async (key, offset, length) => {
         const value = await bucket.get(key, { range: { offset, length } });
