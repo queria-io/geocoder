@@ -16,12 +16,49 @@ from storage import connect, save
 
 # Compare the complete publisher notices, including any additional restrictions.
 notices = {
+    "4e2dcd52f44945ba8ee47bdd49a25391": "7b4fa7638b53d804db5a68bac0382aa77c74755b23de89edbcd4eb41e3ab78f3",
+    "6b07e11378474ba0b45b38d71677af87": "bdaaf62e9f50f8d098821e3f9594b7c984c7391890fc21e7adfd1442d68e3966",
     "00c00a0499e44f2d82d3b320af34e26e": "bc77fab84ec6acef5545f66df5790e01c3162481ae47809d4b11e4d09d4d28f6",
     "75f350634c2e489095a5dec5cb55b75d": "ca31b865fc57ac74d21a434411efc232ed8d3bffc7f1e0890145673638d650d8",
     "2386813b23ea4e51a009f7d1d6b76e02": "a8aec946ae1285b0ab7676e420c1a257b12bf7e85a361def8c6c995f898eaaef",
 }
 
 sources = {
+    "dekalb": {
+        "state": "GA",
+        "county": "DeKalb",
+        "code": "13089",
+        "revision": 1748864166809,
+        "terms": "https://creativecommons.org/licenses/by/4.0/",
+        "credit": "DeKalb County GIS, GA (CC BY 4.0, filtered and normalized)",
+        "number": "ADDRNUM",
+        "suffix": "ADDRNUMSUF",
+        "prefix": "PREADDRNUM",
+        "street": "FULLNAME",
+        "city": "POSTAL_CIT",
+        "zip": "ZIPCODE",
+        "oid": "FID",
+        "where": "STATUS='Current' AND PRIMARYSEC='PRIMARY'",
+        "item": "4e2dcd52f44945ba8ee47bdd49a25391",
+        "owner": "gbdemisse",
+        "layer": 0,
+    },
+    "napa": {
+        "state": "CA",
+        "county": "Napa",
+        "code": "06055",
+        "revision": 1798200489035,
+        "terms": "https://opendatacommons.org/licenses/pddl/1-0/",
+        "credit": "Napa County GIS (PDDL 1.0)",
+        "number": "AddressNum",
+        "street": "RoadName",
+        "city": "PostalArea",
+        "zip": "ZIP",
+        "where": "Status='Current' AND AddressType='MainAddress'",
+        "item": "6b07e11378474ba0b45b38d71677af87",
+        "owner": "Napa_County_GIS",
+        "layer": 0,
+    },
     "ada": {
         "state": "ID",
         "county": "Ada",
@@ -146,18 +183,21 @@ def pages(key, receipts):
     ids = sorted(query("ids", where=s["where"], returnIdsOnly="true")["objectIds"])
     if not ids or len(set(ids)) != len(ids):
         raise ValueError("Invalid object IDs")
-    columns = ["OBJECTID", s["number"], *s["street"].split(), s["city"], s["zip"]]
+    oid = s.get("oid", "OBJECTID")
+    columns = [oid, s["number"], *s["street"].split(), s["city"], s["zip"]]
     if s.get("suffix"):
         columns.append(s["suffix"])
     parcel = s.get("parcel", False)
     size = 2000 if parcel else 16000
     if parcel:
         columns.extend([s["prefix"], "LONGITUDE", "LATITUDE"])
+    elif s.get("prefix"):
+        columns.append(s["prefix"])
     for i in range(0, len(ids), size):
         batch = ids[i : i + size]
         obj = query(
             str(i),
-            where=f"OBJECTID BETWEEN {batch[0]} AND {batch[-1]} AND " + s["where"],
+            where=f"{oid} BETWEEN {batch[0]} AND {batch[-1]} AND " + s["where"],
             outFields=",".join(columns),
             returnGeometry="false" if parcel else "true",
             outSR=4326,
@@ -166,7 +206,7 @@ def pages(key, receipts):
         )
         rows = obj["features"]
         if (not parcel and obj["spatialReference"]["wkid"] != 4326) or sorted(
-            x["attributes"]["OBJECTID"] for x in rows
+            x["attributes"][oid] for x in rows
         ) != batch:
             raise ValueError("Incomplete address page")
         receipts[-1]["rows"] = len(rows)
@@ -202,7 +242,7 @@ def project(key, row):
     if not lng or not lat or not (-125 < lng < -65 and 24 < lat < 50):
         return
     return (
-        f"LOCAL:{key}:{s['revision']}:{a['OBJECTID']}",
+        f"LOCAL:{key}:{s['revision']}:{a[s.get('oid', 'OBJECTID')]}",
         house,
         street,
         s["county"],

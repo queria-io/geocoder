@@ -96,3 +96,18 @@ class OpenPoints(unittest.TestCase):
             path.write_bytes(b"changed")
             with self.assertRaises(ValueError):
                 sites.verified("ada", "ID", roads)
+
+    def test_alternate_object_id(self):
+        source = sites.sources["dekalb"]
+        feature = {
+            "attributes": {
+                "FID": 42,
+                "ADDRNUM": "700",
+                "FULLNAME": "W Jefferson St",
+                "ZIPCODE": "83702",
+            },
+            "geometry": {"x": -116.2, "y": 43.62},
+        }
+        self.assertEqual(
+            sites.project("dekalb", feature)[0], f"LOCAL:dekalb:{source['revision']}:42"
+        )

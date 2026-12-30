@@ -282,3 +282,15 @@ excluded. Unit-level details are omitted. The record ID includes
 centers and jurisdictional place names. These can differ from a dwelling's
 location and mailing city. Responses use `coordinates_level=parcel` for
 these centers and `address` for site points. Both use the existing point key.
+
+Additional site releases use the same process. Georgia includes both
+Johns Creek and DeKalb. Run `bash scripts/sites.sh CA` for California.
+
+| Key | Coverage and origin | Terms |
+| --- | --- | --- |
+| dekalb | [DeKalb County GIS, Georgia](https://www.arcgis.com/home/item.html?id=4e2dcd52f44945ba8ee47bdd49a25391), current primary addresses | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| napa | [Napa County GIS, California](https://www.arcgis.com/home/item.html?id=6b07e11378474ba0b45b38d71677af87), current main addresses | [PDDL 1.0](https://opendatacommons.org/licenses/pddl/1-0/) |
+
+These sources are also filtered, normalized and deduplicated. DeKalb uses
+the publisher's FID in the record ID. Include these source links and the
+modification notice when redistributing.
