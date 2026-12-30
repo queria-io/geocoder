@@ -341,3 +341,19 @@ The number-first control was closer to the Worker results. Its largest
 100 m count difference was on Walloon city parts without a postcode
 (1478 vs 1500). These are specific parser and ranking comparisons.
 No claim about independent residential accuracy or all Belgian inputs follows.
+
+### Street abbreviation and locality spelling probes
+
+Run python bench/variants.py with BE_DATA set. Use node bench/run.mjs
+.cache/variants-dev.json. Assign streets by the first MD5 nibble of
+be-variants-v1/ plus region, slash and street ID (0–3 reserved). Within
+each street choose one located current integer site with at most three digits,
+preferring a base record. Sample up to 400 streets per region and language
+per split with an eligible street type. Multiple language variants of one
+street stay together. Query full and shortened forms with postcode, shortened
+forms without postcode and, for eligible municipality names, both forms
+with a pair of adjacent letters transposed. This deliberately concentrates
+on address parsing and is neither a population sample nor independent truth.
+
+* Development 12180 SHA-256 2e916d82c8056b7f533bf0c277f507b5594bb095b454d103169ba2edfab093e6
+* Confirmation 9611 SHA-256 6a6a951e56cee37725ee3aeca3bd015ccfabd4ac6439dd7271602dead2d208c8

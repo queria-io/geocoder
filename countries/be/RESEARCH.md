@@ -57,3 +57,27 @@ merged municipalities. Keep it out of address matching. The addressed export
 contains slash-delimited postal names in Flanders and city parts in Wallonia.
 A postal alternative describes a zone and need not locate the street within a
 specific village.
+
+## Position lineage and practical spellings
+
+The [Walloon ICAR catalog](https://geoportail.wallonie.be/catalogue/2998bccd-dae4-49fb-b6a5-867e6c37680f.html)
+describes linking municipal registrations to PICC building centroids. A
+second copy of PICC geometry cannot independently validate those positions.
+The [NGI POI specification](https://ac.ngi.be/remoteclient-open/ngi-standard-open/Specifications/Vectordata/POI_spectech_EN.pdf)
+section 5.1 describes mixed sources, aerial checks and field observations.
+It does not give a per-address independent survey reference for residences.
+
+[bePelias](https://github.com/SmalsResearch/bePelias/tree/4b9f67bf3c3e27f5aded844cc1efc03abaab2277/src/bepelias)
+(MIT) tries structured and unstructured requests. Its config.py and
+bepelias.py describe a sequence that can remove city information and clean
+house numbers. The result checker compares postcode prefixes (two digits
+by default) and uses similarity tests. Requiring all supplied postcode digits
+and an exact registered site for a spelling retry reduces geographic risk.
+The documented default import includes OpenStreetMap and Who's On First.
+No service comparison is inferred from this source review.
+
+[bpost in French](https://www.bpost.be/fr/tout-sur-les-adresses),
+[Dutch](https://www.bpost.be/nl/alles-over-adressen) and the
+[2025 addressing guide](https://www.bpost.be/sites/default/files/commercial/masspost/2025/Masspost_EN_1_Addressing_and_franking_2025_01.pdf#page=17)
+document street-type abbreviations. The operator recommends full forms
+when space permits. Test shortened spellings separately from locality typos.
