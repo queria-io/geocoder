@@ -443,5 +443,14 @@ one state-specific city label in 2023 ZIP Code Business Patterns. The
 provider note credits the U.S. Census Bureau and identifies the ZCTA.
 The parcel keeps a null ZIP and its original municipality, source ID and
 coordinate precision. The statistical area can span multiple postal
-localities. Enabling this option may favor a parcel over a closer road
-estimate. The option is disabled by default and adds no runtime index.
+localities. Rebuild any experimental ZCTA indexes before testing this
+version. The label is now stored separately from postal names. Only a
+unique parcel matching the literal number, street and area label can fill
+an unanswered query, after normal street and range selection. Its evidence
+strategy is `area_city_parcel`. The option remains disabled by default
+and adds no runtime index.
+
+For unmatched numbered routes, point lookup also accepts the expanded
+United States Highway name and state abbreviations followed by a number
+and Highway. Leading compass directions and Old remain part of the key.
+The route lookup requires one point and never interpolates an alias.

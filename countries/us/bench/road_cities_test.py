@@ -42,11 +42,15 @@ class RoadCities(unittest.TestCase):
                   ('LOCAL:wi55002:3','PRIOR')) p(id,postal))
             """
                 + sql("road_cities", True)
-                + " select zip,postal,contains(provider,'ZCTA 00002') from locations order by id"
+                + " select zip,postal,area_city,contains(provider,'ZCTA 00002') from locations order by id"
             ).fetchall()
             self.assertEqual(
                 result,
-                [(None, "ROAD", False), (None, "AREA", True), (None, "PRIOR", False)],
+                [
+                    (None, "ROAD", None, False),
+                    (None, None, "AREA", True),
+                    (None, "PRIOR", None, False),
+                ],
             )
 
     def test_road_labels(self):

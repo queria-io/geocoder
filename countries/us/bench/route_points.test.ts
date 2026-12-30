@@ -8,7 +8,7 @@ test("state names preserve jurisdiction, number suffix and direction", () => {
   assert.deepEqual(routePointNames(name, "NC"), ["SR 1A W"]);
   assert.deepEqual(routePointNames(name, "SC"), []);
   assert.deepEqual(routePointNames(street("New York Route 9"), "NY"), ["SR 9"]);
-  assert.deepEqual(routePointNames(street("US Highway 9"), "NY"), []);
+  assert.deepEqual(routePointNames(street("US Highway 9"), "NY"), ["UNITED STATES HWY 9"]);
 });
 
 test("a county designation retains its compass and letter", () => {
@@ -37,4 +37,38 @@ test("postal evidence can support just one literal point", async () => {
   assert.deepEqual((await run(2)).results, []);
   assert.deepEqual((await run(1, ["20500", "20001"])).results, []);
   assert.deepEqual((await run(1, ["20001"])).results, []);
+});
+
+test("route variants preserve leading directions and historical names", () => {
+  const forms = (name: string) => routePointNames(street(name), "NC");
+  assert.deepEqual(forms("North North Carolina Highway 1"), [street("North State Highway 1")]);
+  assert.deepEqual(forms("North Carolina Highway 1"), ["SR 1"]);
+  assert.deepEqual(forms("North South Carolina Highway 1"), []);
+  assert.deepEqual(forms("NC Hwy 1A East"), ["SR 1A E", street("NC 1A Highway East")]);
+  assert.deepEqual(forms("Old US 1 South"), [street("Old United States Highway 1 South")]);
+  assert.deepEqual(forms("West US 1"), [street("West United States Highway 1")]);
+  assert.deepEqual(forms("1 East"), []);
+});
+
+test("an area hint recovers one parcel without displacing an existing match", async () => {
+  const run = (count: number, range: boolean) => {
+    const read: Read = async (region, keys) => {
+      if (region !== "DC") return [];
+      const key = "P:1600 PENNSYLVANIA AVE NW";
+      const rows: any[] = keys.includes(key) ? Array.from({ length: count }, (_, i) => ({
+        kind: "address", key, id: String(i), lat: 0, lng: 0, pointLevel: "parcel",
+        areaCity: "Washington",
+      })) : [];
+      if (range && keys.includes("R:PENNSYLVANIA AVE NW"))
+        rows.push({ kind: "range", key: "R:PENNSYLVANIA AVE NW", id: "road",
+          a: 1500, b: 1700, zip: "20500", line: [[0, 0], [1, 1]] });
+      return rows;
+    };
+    return forward(read, "1600 Pennsylvania Ave NW, Washington, DC 20500", true, 1, async () => ({}));
+  };
+  const [parcel] = (await run(1, false)).results;
+  assert.equal(parcel.evidence.strategy, "area_city_parcel");
+  assert.equal(parcel.codes?.zip_code, undefined);
+  assert.deepEqual((await run(2, false)).results, []);
+  assert.equal((await run(1, true)).results[0].evidence.id, "road");
 });

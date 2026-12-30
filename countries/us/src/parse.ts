@@ -146,9 +146,25 @@ export function civicVariants(road: string) {
 // Use the same normalization as the parsed street (e.g. North becomes N).
 const stateNames = new Map(Object.entries(regions).map(([name, st]) => [st, street(name)]));
 export function routePointNames(road: string, state: string) {
-  const route = road.match(/^(.+) (?:HIGHWAY|HWY|ROUTE|RTE) (\d+[A-Z]?(?: (?:N|S|E|W|NE|NW|SE|SW))?)$/);
-  if (route && (route[1] === stateNames.get(state) || route[1] === state))
-    return ["SR " + route[2]];
+  const route = road.match(/^(.+) (\d+[A-Z]?)( (?:N|S|E|W|NE|NW|SE|SW))?$/);
+  if (route) {
+    const [, label, number, suffix = ""] = route;
+    const prefix = label.match(/^(?:N|S|E|W|NE|NW|SE|SW|OLD) /)?.[0] ?? "";
+    const tail = number + suffix;
+    if (label === prefix + "US") return [street(prefix + "UNITED STATES HIGHWAY " + tail)];
+    const jurisdiction = label.replace(/ (?:HIGHWAY|HWY|ROUTE|RTE)$/, "");
+    if (jurisdiction !== label) {
+      // A compass can also be part of the state name. Try the whole name first.
+      const matches = (s: string) => s === stateNames.get(state) || s === state;
+      if (matches(jurisdiction)) {
+        const keys = ["SR " + tail];
+        if (jurisdiction === state) keys.push(street(state + " " + number + " HIGHWAY" + suffix));
+        return keys;
+      }
+      if (prefix && matches(jurisdiction.slice(prefix.length)))
+        return [street(prefix + "STATE HIGHWAY " + tail)];
+    }
+  }
   const county = road.match(/^([NSEW]) COUNTY (?:RD|HWY) ([A-Z]+)$/);
   if (county)
     return ["CR", "COUNTY HWY", "CTH"].map((type) => county[1] + " " + type + " " + county[2])

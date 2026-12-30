@@ -36,6 +36,7 @@ with {{ 'source_locations' if road_cities_enabled else 'locations' }} as (
  select 'P:'||{{clean('house')}}||' '||name_key k,
  to_json({kind:'address',id:id,house:house,street:street,zip:zip,city:city,postal:postal,urb:urb,county:county,
  lat:lat,lng:lng,provider:provider,placement:placement
+ {% if road_cities_enabled and env_var('ZCTA_CITY_HINTS','') == '1' %},areaCity:area_city{% endif %}
  {% if env_var('LOCAL_SITES','') %}
  ,pointLevel:if(starts_with(id,'LOCAL:') and placement='Parcel center','parcel',null),
  pointSource:if(starts_with(id,'LOCAL:'),provider,null)

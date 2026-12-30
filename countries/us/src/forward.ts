@@ -14,6 +14,7 @@ export type Row = {
   zip?: string;
   city?: string;
   postal?: string;
+  areaCity?: string;
   county?: string;
   geoid?: string;
   lat: number;
@@ -523,6 +524,15 @@ export async function forward(
         ))
     )
       best.push(center);
+  }
+  // A statistical area can support a single literal parcel only after
+  // exhausting the regular point, range and street matches.
+  if (!best.length && !allowArea && !q.urb && q.st && q.city && q.house && q.ways.length === 1) {
+    const key = "P:" + q.house + " " + q.ways[0].road;
+    const parcels = candidates.filter((r) =>
+      r.key === key && r.pointLevel === "parcel" && r.areaCity && clean(r.areaCity) === q.city,
+    );
+    if (parcels.length === 1) best.push({ ...parcels[0], strategy: "area_city_parcel" });
   }
   const fallback = areas.filter((r) => r.kind === "zcta");
   const hits = best.length
