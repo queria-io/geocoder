@@ -32,6 +32,47 @@ with open(".cache/entries.jsonl", "w") as out:
         keys.extend("p:" + key[:i] for i in range(3, len(key) + 1) if key[i - 1] != " ")
         for k in keys:
             print(json.dumps(dict(k=k, v=value)), file=out)
+    # The points step has verified the nationwide release. Count distinct
+    # codes before filtering states so partial builds also reject homonyms.
+    municipalities = db.execute("""
+      select distinct municipio,estado,code_muni
+      from '.cache/ipea/municipio_logradouro_numero_cep.parquet'
+    """).fetchall()
+    if len({m[2] for m in municipalities}) != 5570:
+        raise ValueError("Incomplete municipality directory")
+    codes = {}
+    for name, state, code in municipalities:
+        codes.setdefault(normalize(name), set()).add((state, code))
+    for name, matches in codes.items():
+        if len(matches) != 1:
+            continue
+        state, _ = next(iter(matches))
+        if len(sys.argv) == 1 or state in sys.argv[1:]:
+            print(json.dumps(dict(k="u:" + name, v=state)), file=out)
+    # For homonyms require a unique city and postal code pair nationally.
+    db.execute("create temp table ambiguous(code bigint)")
+    db.executemany(
+        "insert into ambiguous values (?)",
+        [
+            (code,)
+            for matches in codes.values()
+            if len(matches) > 1
+            for _, code in matches
+        ],
+    )
+    postal = db.execute("""
+      select distinct municipio,estado,code_muni,replace(cep,'-','')
+      from '.cache/ipea/municipio_logradouro_numero_cep.parquet'
+      semi join ambiguous on code_muni=code
+    """).fetchall()
+    pairs = {}
+    for name, state, code, cep in postal:
+        pairs.setdefault((normalize(name), cep), set()).add((state, code))
+    for (name, cep), matches in pairs.items():
+        if len(matches) == 1:
+            state, _ = next(iter(matches))
+            if len(sys.argv) == 1 or state in sys.argv[1:]:
+                print(json.dumps(dict(k="u:" + name + ":" + cep, v=state)), file=out)
     if len(sys.argv) == 1 or "RS" in sys.argv:
         streets = db.execute("""select objectid,cdidecat,nmidepre,nmidelog,
          nrimpini,nrimpfin,nrparini,nrparfin,geometry[1]

@@ -74,7 +74,23 @@ export async function forward(
   const parts = raw.match(
     /^(.+?,\s*(?:n[º°.]?\s*)?\d{1,9})\s*(?:-|,)\s*([^,]+),\s*([^,]+?[-/]\s*[a-z]{2})[\s,.-]*$/is,
   );
-  const point = parsePoint(parts ? norm(parts[1] + " " + parts[3]) : name);
+  let point = parsePoint(parts ? norm(parts[1] + " " + parts[3]) : name);
+  // Require explicit field separators before inferring a missing state.
+  // This prevents a street or complement from being read as a city.
+  if (!point && usePoints && !parts) {
+    const fields = raw.match(/^([^,]+),\s*(?:n[º°.]?\s*)?\d{1,9}\s*,\s*([^,]+?)\s*$/i);
+    if (fields && !/[-/]\s*[a-z]{2}\s*$/i.test(fields[2])) {
+      const city = norm(fields[2]);
+      const key = "u:" + city;
+      const hits = await (
+        await db()
+      ).entries.lookup.many(cep ? [key, key + ":" + cep[1] + cep[2]] : [key]);
+      if (hits.length === 1) {
+        const inferred = parsePoint(name + " " + hits[0].v);
+        if (inferred?.city === city) point = inferred;
+      }
+    }
+  }
   const locality = parts ? norm(parts[2]) : "";
   if (point && usePoints) {
     const postalCode = cep ? cep[1] + cep[2] : undefined;

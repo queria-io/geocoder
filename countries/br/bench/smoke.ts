@@ -152,3 +152,36 @@ assert.equal(local[0].source_record, "municipio_logradouro_numero_cep_localidade
 assert.equal((await resolveLocality(localDB, testQ, "VERDE", undefined, false))[0].latitude, -23.2);
 assert.equal((await resolveLocality(localDB, testQ, "AZUL", "01234000", false)).length, 0);
 assert.equal((await resolveLocality(localDB, testQ, "LARANJA", undefined, false)).length, 0);
+
+// A nationwide directory admits only unique municipalities. No retry
+// without a state is allowed after a conflicting explicit state.
+{
+  const { forward } = await import("../src/search");
+  const prefixes: string[] = [];
+  const db = async (prefix = "") => {
+    prefixes.push(prefix);
+    return {
+      entries: {
+        lookup: {
+          many: async (keys: string[]) =>
+            keys.filter((k) => k === "u:EXEMPLO").map((k) => ({ k, v: "SP" })),
+        },
+      },
+    } as unknown as Database;
+  };
+  for (const [address, expected] of [
+    ["Rua Exemplo, 21, Exemplo", true],
+    ["Rua Exemplo, 21, Exemplo, Brasil", true],
+    ["Rua Exemplo, 21, Exemplo 01000-000", true],
+    ["Rua Exemplo, 21, Homônimo", false],
+    ["Rua Exemplo, 21, Exemplo - RJ", false],
+    ["Rua Exemplo, 21, Exemplo - ZZ", false],
+    ["Caixa Postal, 21, Exemplo", false],
+    ["Rua Exemplo, 0, Exemplo", false],
+    ["Rua Exemplo 21 Exemplo", false],
+  ] as const) {
+    prefixes.length = 0;
+    await forward(db, address, true, 1);
+    assert.equal(prefixes.includes("SP"), expected, address);
+  }
+}
