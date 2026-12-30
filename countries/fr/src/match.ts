@@ -657,7 +657,8 @@ export async function forward(
       }
     }
     if (!hits.length && q.city && !names.size) {
-      // Require a unique local name and a matched house number.
+      // Require a unique town. Without a house match also require a single
+      // road with the same normalized signature, never just fuzzy overlap.
       const fiscalNames = records.filter(
         (r) => r.key.startsWith("f/") && byCode.has(r.value.c),
       );
@@ -667,11 +668,12 @@ export async function forward(
           .replace(/\bste\b/g, "sainte")
           .replaceAll(" ", "");
       const typed = compact(q.city);
+      const spellings = [...byCode]
+        .filter(([, t]) => typed.length >= 6 && near(compact(t), typed))
+        .map(([c]) => c);
       const choices = fiscalNames.length
         ? fiscalNames.map((r) => r.value.c)
-        : [...byCode]
-            .filter(([, t]) => typed.length >= 6 && near(compact(t), typed))
-            .map(([c]) => c);
+        : spellings;
       if (choices.length === 1) {
         const code = choices[0];
         const town = byCode.get(code)!;
@@ -686,7 +688,15 @@ export async function forward(
         const source = fiscalNames[0]?.value;
         const results = match.results
           .filter(
-            (r) => r.codes?.commune === code && r.match_level === "address",
+            (r) =>
+              r.codes?.commune === code &&
+              (r.match_level === "address" ||
+                (spellings.length === 1 &&
+                  spellings[0] === code &&
+                  !match.ambiguous &&
+                  r.match_level === "street" &&
+                  r.source.way &&
+                  signature(norm(r.source.way)) === signature(q.way))),
           )
           .map((r) => ({
             ...r,

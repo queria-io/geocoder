@@ -513,3 +513,24 @@ alternate codes to that prefix before applying the existing search cap.
 Unrelated namesakes can otherwise exhaust the cap. This change follows
 inspection of the first overseas aggregate results. Report later runs
 on those same inputs as regression checks only.
+
+### New municipalities in Ain
+
+From the same ranked Ain plan, reserve all municipalities in the first
+15 tiles, including those without usable roofs. From the remaining tiles
+take the first 20 that contain none of these municipalities. Run the
+following commands with the same count to separate development and testing:
+
+```sh
+python bench/lidar.py 20 --ain --diagnostic
+python bench/lidar.py 20 --ain --fresh --stage
+python bench/lidar.py 20 --ain --fresh
+```
+
+The diagnostic uses interior parcel centroids outside both sets of
+municipalities. Use it only for development. The fresh test retains the
+class-6 roof isolation checks. Run the Ain comparison above with
+`fresh.json` instead of `check.json` and distinct output paths. Report
+each sample separately. Repeat tests on the first 15 tiles are regression
+checks. The new test uses independently measured roof positions but
+relies on administrative records for the address-to-parcel association.

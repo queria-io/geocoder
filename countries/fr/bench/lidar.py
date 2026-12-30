@@ -165,9 +165,54 @@ def estimate(tile, cells, rows):
 
 
 if ain:
-    if set(sys.argv[2:]) != {"--ain"} or not 1 <= int(sys.argv[1]) <= len(plan):
-        raise SystemExit("Use a positive tile count and --ain alone")
+    count = int(sys.argv[1])
+    flags = set(sys.argv[2:])
+    fresh = "--fresh" in flags
+    diagnostic = "--diagnostic" in flags
+    if flags - {"--ain", "--fresh", "--stage", "--diagnostic"} or (
+        diagnostic and flags != {"--ain", "--diagnostic"}
+    ):
+        raise SystemExit("Invalid Ain options")
+    if fresh or diagnostic:
+        original = plan
+        used = {r["city"] for t in original[:15] for r in t["rows"]}
+        plan = [
+            t for t in original[15:] if all(r["city"] not in used for r in t["rows"])
+        ]
+    if not 1 <= count <= len(plan):
+        raise SystemExit("Invalid number of tiles")
+    if diagnostic:
+        # Reserve whole towns before geometry filtering or scoring.
+        used.update(r["city"] for t in plan[:count] for r in t["rows"])
+        samples = []
+        for t in original:
+            for row in t["rows"]:
+                if row["city"] in used:
+                    continue
+                plot = shapely.from_wkb(row["wkb"])
+                if not plot.contains(plot.centroid):
+                    continue
+                lon, lat = world.transform(plot.centroid.x, plot.centroid.y)
+                samples.append(
+                    {k: v for k, v in row.items() if k != "wkb"}
+                    | {"lat": lat, "lon": lon}
+                )
+        out = root / "diagnostic.json"
+        out.write_text(json.dumps(samples))
+        print(
+            len(samples),
+            len({r["city"] for r in samples}),
+            hashlib.sha256(out.read_bytes()).hexdigest(),
+        )
+        raise SystemExit(0)
     reserve = False
+    if "--stage" in sys.argv:
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            for i, _ in enumerate(
+                pool.map(load, (t["tile"] for t in plan[: int(sys.argv[1])]))
+            ):
+                print("staged", i, flush=True)
+        raise SystemExit(0)
     rows = []
     for index, item in enumerate(plan[: int(sys.argv[1])]):
         tile = item["tile"]
@@ -177,7 +222,11 @@ if ain:
         print(index, tile["nom"], len(item["rows"]), len(rows), flush=True)
     if not rows or len({(r["city"], r["address"]) for r in rows}) != len(rows):
         raise ValueError("Empty or repeated inputs")
-    out = root / "check.json"
+    if fresh and (root / "diagnostic.json").exists():
+        dev = json.loads((root / "diagnostic.json").read_text())
+        if {r["city"] for r in dev} & {r["city"] for r in rows}:
+            raise ValueError("Municipality overlaps diagnostic sample")
+    out = root / ("fresh.json" if fresh else "check.json")
     out.write_text(json.dumps(rows))
     print("check", len(rows), hashlib.sha256(out.read_bytes()).hexdigest())
     raise SystemExit(0)

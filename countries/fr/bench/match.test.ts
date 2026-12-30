@@ -760,3 +760,44 @@ test("mainland namesakes do not exhaust overseas postcode alternatives", async (
   assert.equal(hit.results[0]?.codes?.postal_code, "97402");
   assert.equal(hit.results[0]?.match_level, "address");
 });
+
+test("a town typo allows one exact road without inventing a house", async () => {
+  const ask = (label: string, towns = ["Exemple"]) =>
+    forward(
+      read,
+      label + " 00000 Exempla",
+      false,
+      1,
+      async () =>
+        towns.map((town, i) => ({
+          key: "p/00000",
+          value: [
+            street.street,
+            i ? "00002" : street.c,
+            town,
+            "00",
+            street.stamp,
+            "48",
+            "2",
+          ],
+        })),
+      async () => [],
+    );
+  const hit = (await ask("14 rue du Test")).results[0];
+  assert.equal(hit?.match_level, "street");
+  assert.equal(hit?.coordinates_level, "street");
+  assert.equal(hit?.source.id, undefined);
+  assert.equal(hit?.codes, undefined);
+  assert.ok(
+    hit && "municipality_match" in hit && hit.municipality_match === "spelling",
+  );
+  assert.equal((await ask("14 rue du Tests")).results.length, 0);
+  assert.equal(
+    (await ask("14 rue du Test", ["Exemple", "Exempli"])).results.length,
+    0,
+  );
+  assert.equal(
+    (await ask("12 bis rue du Test")).results[0]?.match_level,
+    "address",
+  );
+});
