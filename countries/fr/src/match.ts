@@ -336,11 +336,11 @@ export async function forward(
     return ranked(candidates, limit);
   // Start independent fallback reads together, only after a street miss.
   const aliasKey = "t/" + q.zip + "/" + q.way;
-  // In Saint-Martin subdivision labels often end in a named district.
+  // Overseas subdivision labels often end in a named district.
   // Read only complete suffix tokens, alongside the fiscal alias.
   const districtKeys: string[] = [];
   if (
-    q.zip === "97150" &&
+    /^97[1-4]/.test(q.zip) &&
     q.city &&
     /^(?:lot|lotissement|res|residence) /.test(q.way)
   ) {
@@ -350,18 +350,26 @@ export async function forward(
       if (suffix.length >= 5) districtKeys.push("l/" + q.zip + "/" + suffix);
     }
   }
+  const localityKey = "l/" + q.zip + "/" + q.way;
+  const localityKeys = [localityKey, "m/" + q.zip];
+  // Keep the original label first. Only expand a named housing complex
+  // when we can verify its municipality, in the same lookup.
+  const complex = q.city && /^(?:lot|res) /.test(q.way);
+  if (complex) localityKeys.push("l/" + q.zip + "/" + expand(q.way));
+  const prefetch = Number(q.number?.split(" ")[0]) >= 5000 && !!q.city;
   const cityKey = !candidates.length && q.number && q.city ? "c/" + q.city : "";
   const [alias, postal, postcodes] = await Promise.allSettled([
     !candidates.length && places && q.city
-      ? places([aliasKey, ...districtKeys])
+      ? places([aliasKey, ...districtKeys, ...(prefetch ? localityKeys : [])])
       : [],
     candidates.length ? [] : directory(["p/" + q.zip]),
     cityKey ? read([cityKey]) : [],
   ]);
   if (alias.status === "rejected") throw alias.reason;
-  const direct = districtKeys.length
-    ? alias.value.filter((r) => r.key === aliasKey)
-    : alias.value;
+  const direct =
+    prefetch || districtKeys.length
+      ? alias.value.filter((r) => r.key === aliasKey)
+      : alias.value;
   if (direct.length === 1 && direct[0].key === aliasKey) {
     const { c, way, id, stamp, row_number } = direct[0].value;
     const hits = [];
@@ -434,12 +442,6 @@ export async function forward(
   }
   if (!candidates.length) {
     // Resolve recent same-code renames only when the current town is absent.
-    const localityKey = "l/" + q.zip + "/" + q.way;
-    const localityKeys = [localityKey, "m/" + q.zip];
-    // Keep the original label first. Only expand a named housing complex
-    // when we can verify its municipality, in the same lookup.
-    const complex = q.city && /^(?:lot|res) /.test(q.way);
-    if (complex) localityKeys.push("l/" + q.zip + "/" + expand(q.way));
     const unknownTown = q.city && !names.size;
     let records =
       places && unknownTown
@@ -471,16 +473,58 @@ export async function forward(
       }
     }
     const district =
-      districtKeys.length && names.has("97801")
+      districtKeys.length && names.size === 1
         ? alias.value.filter(
             (r) =>
               districtKeys.includes(r.key) &&
-              r.value.c === "97801" &&
+              names.has(r.value.c) &&
               sameCity(r.value.town, q.city),
           )
         : [];
     const useDistrict = district.length === 1;
-    const retryResult = await retry(read, rows, q, codes, limit, useDistrict);
+    // A known development must not bypass the district and suffix
+    // checks through a fuzzy match to the same road.
+    let development: string[] = [];
+    if (useDistrict && q.number) {
+      const suffix = district[0].key.slice(("l/" + q.zip + "/").length);
+      const label = q.way.slice(0, -suffix.length - 1);
+      const labels = new Set([label, expand(label)]);
+      development = rows
+        .filter(
+          ({ value: [street, code] }) =>
+            names.has(code) && labels.has(norm(street)),
+        )
+        .map(({ value: [street] }) => "s/" + q.zip + "/" + norm(street));
+    }
+    const retryResult = await retry(
+      read,
+      rows,
+      q,
+      codes,
+      limit,
+      development.length > 0 || (useDistrict && names.has("97801")),
+    );
+    if (development.length && !retryResult.results.length) {
+      const area = district[0];
+      const exact = [];
+      for (const { value: s } of await read([...new Set(development)])) {
+        if (s.c !== area.value.c || !sameCity(s.town, q.city)) continue;
+        for (const p of numbers(s, q.number)) {
+          const hit = result(s, p, codes, q.number);
+          if (!hit.unmatched_suffix) exact.push(hit);
+        }
+      }
+      if (
+        exact.length === 1 &&
+        distanceM(
+          area.value.a,
+          area.value.b,
+          exact[0].latitude,
+          exact[0].longitude,
+        ) <= 1000
+      )
+        return { results: [{ ...exact[0], relaxed: true }], ambiguous: false };
+    }
     // A municipality can have several postal codes after a merger.
     // Only accept an alternate code when the house and municipality both agree.
     if (
@@ -520,7 +564,9 @@ export async function forward(
         (Number(q.number.split(" ")[0]) >= 5000 &&
           retryResult.results[0]?.match_level !== "address"))
     )
-      records = await places(localityKeys);
+      records = prefetch
+        ? alias.value.filter((r) => localityKeys.includes(r.key))
+        : await places(localityKeys);
     if (
       complex &&
       records.some((r) => r.key === localityKey && names.has(r.value.c))

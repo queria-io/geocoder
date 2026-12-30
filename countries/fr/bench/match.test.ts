@@ -616,3 +616,101 @@ test("a matching postal lookup is reused and skipped on exact address hits", asy
   await forward(track, "11 rue des autres 00000 Exemple", true, 1, directory);
   assert.equal(calls.filter((k) => k === "c/exemple").length, 1);
 });
+
+test("an exact subdivision number must agree with the district", async () => {
+  const town = "Exemple",
+    z = "97200",
+    c = "97201";
+  const road = {
+    ...street,
+    town,
+    z,
+    c,
+    street: "Lotissement des Cerises",
+    pts: [["12", "14.6", "-61", "test", "1", "entrée"]],
+  };
+  const ways = async (keys: string[]) =>
+    keys
+      .filter((k) => k === "s/97200/lotissement des cerises")
+      .map((key) => ({ key, value: road }));
+  const directory = async () => [
+    {
+      key: "p/97200",
+      value: [road.street, c, town, "972", street.stamp, "14.6", "-61"],
+    },
+  ];
+  const query = async (number: string, a: number) => {
+    const places = async (keys: string[]) =>
+      keys
+        .filter((k) => k === "l/97200/district exemple")
+        .map((key) => ({
+          key,
+          value: {
+            place: "District Exemple",
+            town,
+            c,
+            z,
+            dep: "972",
+            stamp: street.stamp,
+            n: 15,
+            a,
+            b: -61,
+          },
+        }));
+    return (
+      await forward(
+        ways,
+        number + " lot des Cerises District Exemple 97200 Exemple",
+        true,
+        1,
+        directory,
+        places,
+      )
+    ).results[0]?.coordinates_level;
+  };
+  assert.equal(await query("12", 14.601), "address");
+  assert.equal(await query("12 bis", 14.601), "locality");
+  assert.equal(await query("12", 14.9), "locality");
+});
+
+test("a prefetched locality cannot hide a unique fiscal alias", async () => {
+  let calls = 0;
+  const places = async (keys: string[]) => {
+    calls++;
+    assert.ok(keys.includes("l/00000/nom court"));
+    assert.ok(keys.includes("t/00000/nom court"));
+    return [
+      {
+        key: "l/00000/nom court",
+        value: {
+          town: street.town,
+          c: street.c,
+          place: "Nom Court",
+          a: 48,
+          b: 2,
+          z: street.z,
+        },
+      },
+      {
+        key: "t/00000/nom court",
+        value: {
+          c: street.c,
+          way: "rue du test",
+          id: "0002",
+          stamp: street.stamp,
+          row_number: 11,
+        },
+      },
+    ];
+  };
+  const hit = await forward(
+    read,
+    "5001 Nom Court 00000 Exemple",
+    true,
+    1,
+    async () => [],
+    places,
+  );
+  assert.ok("alias_source" in hit.results[0]);
+  assert.equal(calls, 1);
+});

@@ -195,6 +195,20 @@ if extension:
     if not reserve:
         raise SystemExit("Use --reserve with --extension")
     plan = plan[60:]
+continuation = "--continuation" in sys.argv
+if continuation:
+    if not extension:
+        raise SystemExit("Use --reserve --extension with --continuation")
+    # Skip all 40 earlier extension tiles, including those yielding no roofs.
+    plan = plan[40:]
+    if (
+        any(
+            (root / (item["tile"]["nom"] + ".npz")).exists()
+            for item in plan[: int(sys.argv[1])]
+        )
+        and "--stage" in sys.argv
+    ):
+        raise SystemExit("Already processed tiles")
 if "--stage" in sys.argv:
     if not reserve:
         raise SystemExit("Reserve only")
@@ -232,7 +246,9 @@ for key, rows in sets.items():
     if (additional or reserve) and key == "dev":
         continue
     prefix = (
-        "extension-"
+        "continuation-"
+        if continuation
+        else "extension-"
         if extension
         else "reserve-"
         if reserve

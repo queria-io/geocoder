@@ -427,3 +427,50 @@ may be followed by a development name and a district. When there is
 one verified district suffix in commune 97801, retain exact aliases
 and close spelling matches, but prefer locality precision to a weak
 street similarity match. A district centroid is never an entrance.
+
+### Four overseas departments and a new roof sample
+
+After preparing the regional, replication, settlement, island, footprint
+and WorldCover inputs, run `python bench/overseas_panel.py`. Use the
+2022–25 sales with one residential type and a one-to-one parcel/address
+relationship. Exclude overlapping eligible 2021 H2 and 2026 sales, then
+drop previous panel queries. The target is the interior centroid of a
+compact parcel. This diagnostic shares cadastral lineage with the index.
+It does not establish building or entrance accuracy. Split by municipality
+and fiscal street label before scoring. Keep the check file sealed while
+choosing rules. With local Redis available, run from the country directory:
+
+```sh
+set -e
+for dep in 971 972 973 974; do
+  OUTPUT=.cache/u/ref-$dep.json PANEL_SIZE=99999 python bench/compare.py "$dep" .cache/u/check.json
+done
+python - <<'PY'
+import json
+from pathlib import Path
+root = Path(".cache/u")
+rows = [r for d in ("971", "972", "973", "974")
+        for r in json.loads((root / f"ref-{d}.json").read_text())]
+if [{k:v for k,v in r.items() if k != "answers"} for r in rows] != json.loads((root / "check.json").read_text()):
+    raise ValueError("Unpaired inputs")
+(root / "reference.json").write_text(json.dumps(rows))
+PY
+node_modules/.bin/tsx bench/score.ts .cache/u/reference.json external 99999
+OUT=.cache/u/check-final.json node_modules/.bin/tsx bench/score.ts .cache/u/check.json run 99999
+python bench/paired_report.py .cache/u/reference.json .cache/u/check-final.json 99999
+python bench/audit.py .cache/u/reference.json .cache/u/check-final.json
+```
+
+Across postal prefixes 971–974 a unique district can also supply a
+locality when no road is recovered. If the remaining development label
+matches a road exactly after abbreviation expansion, require one house
+with a matching suffix in the same municipality within 1 km of the
+district center. Keep the full-label search first.
+
+For the next 20 Lyon tiles after the 40-tile extension, run
+`python bench/lidar.py 20 --reserve --extension --continuation --stage`
+once, then repeat without `--stage`. Run
+`python bench/earth_compare.py REPORT_FOLDER --continuation` with the
+same archived index as the extension. Report this sample separately.
+The airborne measurements locate roofs, while cadastral plots associate
+them with sales. Multiple tiles may belong to the same municipality.

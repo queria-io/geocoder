@@ -9,14 +9,16 @@ from pathlib import Path
 
 from earth_sources import areas, root
 
-extension = "--extension" in sys.argv
+continuation = "--continuation" in sys.argv
+extension = "--extension" in sys.argv or continuation
+series = "continuation" if continuation else "extension"
 base = Path.cwd()
 bench = base / "bench"
 root = root.resolve()
 index = root / "index"
 if extension:
     index = base / ".cache/bridged"
-    root = base / ".cache/extension"
+    root = base / ".cache" / series
     root.mkdir(exist_ok=True)
     areas = ["69"]
 output = Path(sys.argv[1]).resolve()
@@ -26,15 +28,18 @@ reports = {}
 rows = []
 for dep in areas:
     source = (
-        base / ".cache/lidar/extension-check.json"
+        base / ".cache/lidar" / f"{series}-check.json"
         if extension
         else root / f"test-{dep}.json"
     )
     part = json.loads(source.read_text())
     if extension:
+        earlier = ["dev", "check", "additional-check", "reserve-check"]
+        if continuation:
+            earlier.append("extension-check")
         prior = {
             (x["city"], x["address"])
-            for key in ["dev", "check", "additional-check", "reserve-check"]
+            for key in earlier
             for x in json.loads((source.parent / (key + ".json")).read_text())
         }
         if any((x["city"], x["address"]) in prior for x in part):
