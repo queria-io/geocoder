@@ -11,6 +11,7 @@ const root = jp
   : process.env.ROOT ||
     (process.env.RYHTI_DIRECT === "1" ? "public/ryhti-direct" : "public/sdb");
 const version = process.env.RYHTI_DIRECT === "1" ? "2026-12-30" : "2026-09-30";
+const inspect = process.env.NO_INSPECTOR !== "1";
 const bundle = await build({
   nodePaths: ["../../worker/node_modules"],
   stdin: {
@@ -42,7 +43,7 @@ let last = 0,
 const mf = new Miniflare(
   convertV4MiniflareOptions({
     host: "127.0.0.1",
-    inspectorPort: process.env.SERVE ? undefined : 0,
+    inspectorPort: process.env.SERVE || !inspect ? undefined : 0,
     port: Number(process.env.PORT ?? 8799),
     workers: [
       {
@@ -136,29 +137,33 @@ if (process.env.SERVE) {
       ),
     };
   }
-  const url = await mf.getInspectorURL();
-  url.protocol = "http:";
-  const targets = await (await fetch(new URL("/json/list", url))).json();
-  const target =
-    targets.find((t) => t.title.includes("local")) ?? targets.at(-1);
-  const ws = new WebSocket(target.webSocketDebuggerUrl);
-  await new Promise((resolve, reject) => {
-    ws.onopen = resolve;
-    ws.onerror = reject;
-  });
-  let id = 0;
-  const heap = () =>
-    new Promise((resolve) => {
-      ws.onmessage = (e) => {
-        const msg = JSON.parse(e.data);
-        if (msg.id === id)
-          resolve({
-            heap: msg.result?.usedSize ?? null,
-            backing: msg.result?.backingStorageSize ?? null,
-          });
-      };
-      ws.send(JSON.stringify({ method: "Runtime.getHeapUsage", id: ++id }));
+  let ws;
+  let heap = async () => ({ heap: null, backing: null });
+  if (inspect) {
+    const url = await mf.getInspectorURL();
+    url.protocol = "http:";
+    const targets = await (await fetch(new URL("/json/list", url))).json();
+    const target =
+      targets.find((t) => t.title.includes("local")) ?? targets.at(-1);
+    ws = new WebSocket(target.webSocketDebuggerUrl);
+    await new Promise((resolve, reject) => {
+      ws.onopen = resolve;
+      ws.onerror = reject;
     });
+    let id = 0;
+    heap = () =>
+      new Promise((resolve) => {
+        ws.onmessage = (e) => {
+          const msg = JSON.parse(e.data);
+          if (msg.id === id)
+            resolve({
+              heap: msg.result?.usedSize ?? null,
+              backing: msg.result?.backingStorageSize ?? null,
+            });
+        };
+        ws.send(JSON.stringify({ method: "Runtime.getHeapUsage", id: ++id }));
+      });
+  }
   const inputs = readFileSync(".cache/dev.jsonl", "utf8")
     .trim()
     .split("\n")
@@ -265,7 +270,7 @@ if (process.env.SERVE) {
         .trim()
         .split("\n")
         .map((line) => JSON.parse(line));
-      if (process.env.PROFILE_DIRECTORIES === "1") {
+      if (["1", "extended"].includes(process.env.PROFILE_DIRECTORIES)) {
         const samples = [];
         for (let i = 0; i < panel.length; i += 25) {
           last = -Infinity;
@@ -282,7 +287,10 @@ if (process.env.SERVE) {
               headers: { "content-type": "application/json" },
               body: JSON.stringify({
                 addresses,
-                fallback: "directory_unit",
+                fallback:
+                  process.env.PROFILE_DIRECTORIES === "extended"
+                    ? "extended"
+                    : "directory_unit",
                 limit: 5,
               }),
             },
@@ -400,6 +408,6 @@ if (process.env.SERVE) {
       throw Error("Invalid mixed batch");
   }
   console.log(JSON.stringify(timings));
-  ws.close();
+  ws?.close();
   await mf.dispose();
 }

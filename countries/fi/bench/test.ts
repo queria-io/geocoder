@@ -218,3 +218,63 @@ await assert.rejects(
   ),
   /Inconsistent directory source/,
 );
+
+import { recover } from "../src/extended";
+const scopedRead = async (keys: string[]) =>
+  keys[0] === "m:esbo" ? [["001"]] : keys[0].startsWith("a:") ? [sample] : [];
+const district = "ÅÄÖväg 10b 00001 Centrum (Esbo)";
+const recovered = await recover(scopedRead, district, true, 1);
+assert.equal(recovered?.address, district);
+assert.equal(recovered?.results[0].codes?.municipality, "001");
+assert.equal(
+  await recover(scopedRead, district.replace("Esbo", "Vanda"), true, 1),
+  undefined,
+);
+assert.equal(
+  await recover(scopedRead, district.replace("00001", "00002"), true, 1),
+  undefined,
+);
+assert.equal(
+  await recover(scopedRead, district.replace("00001", "00000"), true, 1),
+  undefined,
+);
+assert.equal(
+  await recover(
+    async (keys) => (keys[0] === "m:esbo" ? [["002"]] : [sample]),
+    district,
+    true,
+    1,
+  ),
+  undefined,
+);
+assert.equal(
+  await recover(
+    async (keys) => (keys[0] === "m:esbo" ? [["001"], ["002"]] : [sample]),
+    district,
+    true,
+    1,
+  ),
+  undefined,
+);
+const anchor = [...sample];
+anchor[2] = "";
+anchor[4] = "Testby";
+const approximate = await recover(
+  async (keys) => (keys[0] === "r:åäöväg:00001" ? [anchor] : []),
+  "ÅÄÖväg 11 00001 Testby",
+  false,
+  1,
+);
+assert.equal(approximate?.results[0].match_level, "street");
+assert.equal(approximate?.results[0].coordinates_level, "street");
+assert.equal(approximate?.results[0].codes, undefined);
+const corrected = await recover(
+  async (keys) =>
+    keys[0].startsWith("a:")
+      ? [[...anchor.slice(0, 2), "10b", ...anchor.slice(3)]]
+      : [],
+  "ÅÄÖväg 10b 00002 Testby",
+  true,
+  1,
+);
+assert.equal(corrected?.results[0].codes?.postal_code, "00001");

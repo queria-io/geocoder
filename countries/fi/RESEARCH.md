@@ -29,3 +29,5 @@ The [Ryhti building WFS](https://paikkatiedot.ymparisto.fi/geoserver/ryhti_build
 ### City registers with bilingual address points
 
 [Espoo](https://avoindata.suomi.fi/data/fi/dataset/espoon-osoitteet) provides GIS:Osoitteet through Tekla WFS. The selected GML properties supply both street names, a house number and east/north geometry. [Vantaa](https://avoindata.suomi.fi/data/fi/dataset/vantaan-osoiteluettelo) distributes a pipe-delimited GK25 archive with an identifier and north/east coordinates. Vantaa covers sites such as vacant lots and parks. In both cases the points represent addresses and can differ from building centroids. Their municipal lineage may overlap other municipal data. Neither delivery is suitable for independent validation of a model using these directories.
+
+The [Helsinki base map](https://avoindata.suomi.fi/data/fi/dataset/helsingin-kantakartta) combines aerial photography, field surveys, cadastral operations and permit processing. The catalogue does not establish a distinct measured address position for each dwelling or rule out overlap with municipal building records. Exclude it from independent residential scoring.

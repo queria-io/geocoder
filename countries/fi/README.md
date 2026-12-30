@@ -100,3 +100,9 @@ Sources retrieved 2026-12-30 under [CC BY 4.0](https://creativecommons.org/licen
 - [Vantaan kaupunki, Vantaan osoiteluettelo](https://avoindata.suomi.fi/data/fi/dataset/vantaan-osoiteluettelo)
 
 We select fields, transform EPSG:3879 to WGS84, round to seven decimal places and normalize keys. Preserve attribution, licence and change notices. Keep the original XML and ZIP outside Git as `.cache/m-espoo.xml` and `.cache/m-vantaa.zip`. A live WFS timestamp alone can change the hash. On mismatch the download stays in a .part file. Review schema, CRS, counts, licence and hashes before replacing a pin and changing the release date in the SDB config and Worker. Espoo IDs refer to the feature order within that snapshot only.
+
+### Optional extended recovery
+
+With the directory binding configured, `fallback=extended` preserves hits from `directory_unit`. On misses with both a postcode and locality it checks a municipality in parentheses after a district name. It requires a unique municipal code and the supplied postcode for this interpretation. Otherwise it can try the existing locality and street modes in that order. An unrecognized or conflicting parenthesized municipality stops that retry.
+
+Inspect `locality_match=parenthesized_municipality` for the district rule, `postal_code_match=false` for a conflicting postcode and `coordinates_level=street` for a representative point. A street match does not establish the house number. Keep the default strict mode when approximate results are unsuitable.

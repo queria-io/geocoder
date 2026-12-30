@@ -6,6 +6,7 @@ import {
 } from "../../../worker/src/api/app";
 import { rejectUnknown } from "../../../worker/src/api/parameters";
 import { store, type Bucket } from "./store";
+import { recover } from "./extended";
 import { directory } from "./directory";
 import { forward, canRetryUnit } from "./forward";
 type Env = ApiBindings & {
@@ -40,9 +41,11 @@ function options(p: Record<string, unknown>) {
 function fallbackMode(
   p: Record<string, unknown>,
   env: Env,
-): boolean | "locality" | "unit" | "directory" | "directory_unit" {
+): boolean | "locality" | "unit" | "directory" | "directory_unit" | "extended" {
   if (
-    (p.fallback === "directory" || p.fallback === "directory_unit") &&
+    (p.fallback === "directory" ||
+      p.fallback === "directory_unit" ||
+      p.fallback === "extended") &&
     env.DIRECTORIES
   )
     return p.fallback;
@@ -61,31 +64,46 @@ function lookup(
 ) {
   let cityRead: ReturnType<typeof store> | undefined;
   return async (address: string) => {
-    const useCities = mode === "directory" || mode === "directory_unit";
+    const useCities =
+      mode === "directory" || mode === "directory_unit" || mode === "extended";
+    // A retry may need the same numbered rows under a different locality.
+    let numbered: { key: string; rows: string[][] } | undefined;
+    const national =
+      mode !== "extended"
+        ? read
+        : async (keys: string[]) => {
+            if (keys.length !== 1 || !keys[0].startsWith("a:"))
+              return read(keys);
+            if (numbered?.key !== keys[0])
+              numbered = { key: keys[0], rows: await read(keys) };
+            return numbered.rows;
+          };
     const primary = await forward(
-      read,
+      national,
       address,
       codes,
       limit,
       useCities ? false : mode,
     );
     if (!useCities || primary.results.length) return primary;
-    return (
-      (await directory(
-        async (keys) => {
-          cityRead ??= store(env.DIRECTORIES!);
-          if ((await cityRead.directoryVersion()) !== "2026-12-30")
-            throw Error("Unexpected directory version");
-          return cityRead(keys);
-        },
-        address,
-        codes,
-        limit,
-      )) ??
-      (mode === "directory_unit" && canRetryUnit(address)
-        ? forward(read, address, codes, limit, "unit")
-        : primary)
+    const municipal = await directory(
+      async (keys) => {
+        cityRead ??= store(env.DIRECTORIES!);
+        if ((await cityRead.directoryVersion()) !== "2026-12-30")
+          throw Error("Unexpected directory version");
+        return cityRead(keys);
+      },
+      address,
+      codes,
+      limit,
     );
+    if (municipal) return municipal;
+    const unit =
+      mode !== "directory" && canRetryUnit(address)
+        ? await forward(read, address, codes, limit, "unit")
+        : primary;
+    if (unit.results.length || mode !== "extended") return unit;
+    return (await recover(national, address, codes, limit)) ?? primary;
   };
 }
 function validate(s: unknown) {

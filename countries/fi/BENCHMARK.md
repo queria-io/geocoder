@@ -119,3 +119,9 @@ The 16 KiB tests ran separately, once per delay. Each run used 100 warm singles.
 On 2026-12-30 the city extracts contained 37,595 Espoo and 43,972 Vantaa rows. The number and street filters yielded 162,603 language entries. Of the resulting distinct municipality/street/number keys, 19,807 in Espoo and 35,936 in Vantaa had no counterpart in the December national address index. Multiple language keys can refer to one location. This counts supply only.
 
 Run `node_modules/.bin/tsx bench/test.ts` for synthetic cases. With the December indexes and local dev and entrance panels, use `FI_DIRECTORIES=1 RYHTI_DIRECT=1 PROFILE_DIRECTORIES=1 SINGLES=25 node bench/local.mjs fi 0`. The panel batch timings go to stderr and default timings to stdout. Use 100 as the last argument for simulated 100 ms storage latency. The local entrance panel is a diagnostic sample with unverified independence. It does not establish residential or nationwide accuracy.
+
+### Extended mode and local memory
+
+Use `bash scripts/layout.sh 8192` once on the December projection to produce the small-block variant. Run with `ROOT=public/small-blocks PROFILE_DIRECTORIES=extended FI_DIRECTORIES=1 RYHTI_DIRECT=1 SINGLES=1 node bench/local.mjs fi 100`. Setting `NO_INSPECTOR=1` skips the inspector connection and reports null heap samples. For paired runs use 25 singles and zero delay in both processes.
+
+In the 2026-12-30 local run, 78 batches of 25 facility queries with 100 ms simulated read latency had median response 1,099 ms and p95 1,300 ms. The mean process CPU delta was 95 ms per batch. There were 37.49 reads and 324,700 bytes per batch on average. These are warmed local process measurements. The process high-water mark of 184,244 KiB includes runtime overhead. The largest sampled V8 heap after a batch was 25,975,040 bytes. Neither measure certifies an isolate memory limit.
