@@ -470,3 +470,98 @@ inputs still had no civic answers, 606.78 m median error, 5.9788% within
 panel. The remaining controls comprise 10,000 matching, 4,873 abbreviation
 and 929 district inputs. Replaying these four and the five point panels
 after the parser changes preserved all 281,031 ordered candidate lists.
+
+### Trento and Messina entrance controls
+
+On 30 December 2026, adding 26,387 Trento main entrances and 8,358
+Messina survey points brought the searchable total to 4,148,893
+observations in 950 municipalities across seven regions. All 7,896
+municipalities have representative positions. A municipality with
+one observed number counts as covered here.
+
+The SDB grew from 159,046,276 to 160,555,982 bytes for the point
+addition, then to 160,838,059 bytes with the district keys and square
+aliases. The two cached builds took 415.590 and 255.967 seconds under
+different local load. The difference does not measure an optimization.
+
+* The 13,902 secondary entrances in Trento are a median 14.08 m and
+  p95 69.65 m from the corresponding main door. For 341 the separation
+  exceeds 100 m. The maximum is 455.74 m.
+* In Messina, 20 repeated labels account for 45 survey records. There
+  are 18 pairs, one triple and one group of six. The largest separation
+  between records with the same label is 127.89 m.
+* The reverse grid contains each selected source ID exactly once. Five
+  Trento points lie outside generalized ISTAT boundaries. All selected
+  points in both cities lie inside the detailed polygons. This does
+  not establish entrance accuracy.
+
+These are same-source controls. They cannot establish residential
+accuracy or rank systems on independent Italian addresses. The test
+inputs and control settings are described in the
+[evaluation protocol](bench/README.md#entrance-panels).
+
+#### Number and street retrieval
+
+In the Trento no-CAP and CAP-only panels, the initial build matched
+26,364 of 26,387 IDs first. All 23 misses used abbreviated square names.
+Expanding the same prefix at build time recovered all 23 in both panels.
+On all 856 P.ZZA observations in the national index, the literal and
+expanded panels each went from zero first-place ID matches to 843.
+All 856 were within the top three. The remaining first-place discrepancies
+were in Sicilia CTN. The share within 100 m rose from 0.2336% to 99.2991%.
+The existing 10,000 matching inputs had one closer result. The other
+9,999 candidate lists and the Piemonte, abbreviation and Palermo district
+controls were unchanged.
+
+Messina returned 8,333 of 8,358 source IDs first, 8,355 in the top
+three and 8,357 in the top five. The one result outside the top five
+belongs to the six-record group. Within the limit, no expected candidate
+was missing. The first answer was within 100 m for 99.988% of inputs.
+
+For the 14,356 Trento main doors outside the central district, adding
+the published district to the input initially gave zero correct first
+IDs. District keys recovered 13,645. The remaining 711 contained numeric
+qualifiers before a single-word district. Checking the complete district
+key before rejecting an apparent number conflict recovered all 711.
+The final change preserved the ordered candidates of 97,318 other
+inputs across ten panels, including reused controls.
+
+#### Addok 1.3.2 with municipal points
+
+The [two-city experiment](bench/README.md#two-city-addok-control) used
+1,000 rows per panel. Both Trento panels reuse the same IDs.
+All runs returned an answer in the correct municipality for every query
+in the final comparison. The unmodified Addok parser returned no civic
+matches on these street-first inputs. Both adapted configurations and
+the Italian SDB returned civic matches on every sampled input.
+
+|Percentage within 100 m|Messina|Trento|Trento CAP only|
+|---|---:|---:|---:|
+|Addok defaults|42.0|57.9|58.3|
+|Addok with number first and compact qualifiers|100|99.7|99.7|
+|Addok with number first and preserved qualifier boundaries|99.9|100|100|
+|Italian SDB|100|100|100|
+
+For the compact adapter, four Trento subnumbers mapped to a different
+integer civic sharing the concatenated digits. Three were more than
+100 m away. All four discrepancies disappeared when the adapter preserved
+the slash boundary in both index and query. The one Messina difference
+at 100 m involved two points with identical address text. An alternative
+ordering of these records could change the result. This comparison
+cannot establish overall superiority.
+
+#### Local workerd profile
+
+For 50 warm single lookups on the no-CAP Trento panel, plus one batch
+of 25, the updated index gave the following results. The local harness
+uses simulated object reads. CPU and process high-water marks include
+runtime overhead.
+
+|Delay per read|First / second ms|p50 / p95 / p99 ms|Mean CPU ms|Batch CPU ms|Mean reads / bytes / waves|
+|---|---|---|---:|---:|---|
+|0 ms|254 / 38|22 / 42 / 116|17|80|4.02 / 23,927 / 2|
+|100 ms|559 / 242|223 / 251 / 296|16|100|4.02 / 23,927 / 2|
+
+The peak sampled heap was 11,179,116 bytes, process high-water mark
+149,420 KiB, and HTTP failures zero. The 13.8 ms CPU target was missed.
+The production isolate memory limit remains unverified.
