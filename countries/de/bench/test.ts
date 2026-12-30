@@ -135,7 +135,13 @@ test("regional levels and source notices", async () => {
       assert.equal(hit.coordinates_level, level);
       assert.equal(hit.codes.state, state);
       assert.match(hit.source.attribution, /https:\/\//);
-      if (hit.cadastral_district) assert.equal(hit.municipality, null);
+      if (hit.codes.ags) {
+        assert.equal(state, "MV");
+        assert.match(hit.codes.ags, /^13\d{6}$/);
+        assert.match(hit.codes.gmk, /^13\d{4}$/);
+        assert.ok(hit.municipality && hit.cadastral_district);
+        assert.match(hit.source.boundary_attribution, /GeoBasis-DE/);
+      } else if (hit.cadastral_district) assert.equal(hit.municipality, null);
       found = true;
       break;
     }
@@ -304,4 +310,42 @@ test("invalid state inputs fail closed", async () => {
     });
     assert.equal(res.status, 400);
   }
+});
+
+test("MV district constraints are conjunctive on the enriched index", async (t) => {
+  const { readFileSync } = await import("node:fs");
+  const records = JSON.parse(readFileSync(".cache/MV-control.json", "utf8"));
+  for (const r of records) {
+    const line = r.street + " " + r.number + ", ";
+    const req = (town: string, opts = "") =>
+      get(
+        "forward?include=codes&limit=20&address=" +
+          encodeURIComponent(line + town) +
+          opts,
+      );
+    const original = await req(r.municipality);
+    const h = original.results.find((x: any) => x.source_id === "MV:" + r.oid);
+    if (!h?.codes.gmk || h.cadastral_district === h.municipality) continue;
+    for (const marker of [" OT ", " Ortsteil ", " Gemarkung "]) {
+      const town = h.municipality + marker + h.cadastral_district;
+      const result = await req(town);
+      assert.ok(result.results.some((x: any) => x.source_id === h.source_id));
+      for (const x of result.results) {
+        assert.equal(x.codes.ags, h.codes.ags);
+        assert.equal(x.codes.gmk, h.codes.gmk);
+      }
+      assert.equal(
+        (await req(town + "xyz", "&fallback=locality")).results.length,
+        0,
+      );
+      assert.equal((await req(town, "&state=RP")).results.length, 0);
+      assert.equal(
+        (await req("10115 " + town, "&fallback=area")).results.length,
+        0,
+      );
+    }
+    return;
+  }
+  if (process.env.PANEL === "admin") assert.fail("No joined district control");
+  t.skip("Earlier snapshot lacks administrative codes");
 });

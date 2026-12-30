@@ -124,7 +124,13 @@ def join(points, db):
 
 
 def project():
-    lock = json.loads(Path("sources.json").read_text())["MV"]["boundaries"]
+    source = json.loads(Path("sources.json").read_text())["MV"]
+    lock = source["boundaries"]
+    points = pq.read_table(CACHE / "MV.parquet")
+    if points.num_rows != source["rows"] or set(
+        points["sha256"].unique().to_pylist()
+    ) != {source["sha256"]}:
+        raise ValueError("Check source MV projection")
     archive = verified_zip(lock)
     with tempfile.TemporaryDirectory(dir=CACHE) as td, zipfile.ZipFile(archive) as z:
         path = Path(td) / "dfg.gpkg"
@@ -133,7 +139,9 @@ def project():
         with closing(
             sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)
         ) as db:
-            enriched = join(pq.read_table(CACHE / "MV.parquet"), db)
+            enriched = join(points, db).replace_schema_metadata(
+                {"dfg_sha256": lock["sha256"]}
+            )
     dest = CACHE / "MV-admin.parquet"
     pq.write_table(enriched, dest.with_suffix(".part"), compression="zstd")
     dest.with_suffix(".part").replace(dest)

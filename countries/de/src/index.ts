@@ -28,6 +28,9 @@ type Row = [
   string?,
   string?,
   string?,
+  string?, // Cadastral district
+  string?, // Municipality code
+  string?, // Cadastral district code
 ];
 const memory = new WeakMap<Bucket, Map<string, unknown>>();
 function reader(bucket: Bucket) {
@@ -59,7 +62,20 @@ const credit = {
   BE: "Geoportal Berlin / Hauskoordinaten Berlin, DL-DE Zero 2.0",
 };
 function format(
-  [state, id, city, plz, latitude, longitude, street, number, quality]: Row,
+  [
+    state,
+    id,
+    city,
+    plz,
+    latitude,
+    longitude,
+    street,
+    number,
+    quality,
+    district,
+    ags,
+    gmk,
+  ]: Row,
   codes: boolean,
 ) {
   const estimate = quality === "I" || quality === "F";
@@ -81,7 +97,11 @@ function format(
       .filter(Boolean)
       .join(", "),
     municipality: street && quality !== "D" ? city : null,
-    ...(quality === "D" ? { cadastral_district: city } : {}),
+    ...(quality === "D"
+      ? { cadastral_district: city }
+      : district
+        ? { cadastral_district: district }
+        : {}),
     latitude,
     longitude,
     match_level: estimate
@@ -114,7 +134,7 @@ function format(
       dataset: meta === munich ? "BY-LOD2" : origin,
       version: release.sha256,
       attribution: notice + " " + release.url,
-      ...("boundaries" in regional
+      ...("boundaries" in regional && (origin !== "MV" || !!ags)
         ? {
             boundary_version: regional.boundaries.sha256,
             boundary_attribution: regional.boundaries.attribution,
@@ -122,7 +142,15 @@ function format(
         : {}),
       ...("crs_note" in meta ? { coordinate_note: meta.crs_note } : {}),
     },
-    ...(codes ? { codes: { state, postal_code: plz } } : {}),
+    ...(codes
+      ? {
+          codes: {
+            state,
+            postal_code: plz,
+            ...(ags && gmk ? { ags, gmk } : {}),
+          },
+        }
+      : {}),
   };
 }
 export function norm(s: string) {
@@ -341,6 +369,7 @@ function engine(env: Env, p: Record<string, unknown>) {
       (x) =>
         x[0] === area[0] &&
         x[8] !== "D" &&
+        (!x[10] || keys.includes(norm(x[2]))) &&
         (!x[3] || x[3] === zip) &&
         x[7]?.replace(/\s/g, "").toLowerCase() === number,
     );
@@ -380,7 +409,27 @@ function engine(env: Env, p: Record<string, unknown>) {
         // (even with a conflicting postcode) blocks reinterpretation.
         const street =
           !literal.length && q.markerStreet ? q.markerStreet : q.street;
-        const matches = literal.length ? literal : alternate;
+        let matches = literal.length ? literal : alternate;
+        // Explicit municipality + district is conjunctive. Never drop an
+        // unverified district or apply locality/area fallbacks on failure.
+        const pair =
+          !matches.length &&
+          q.place.match(/^(.+?)\s+(?:OT|Ortsteil|Gemarkung)\s+(.+)$/iu);
+        if (pair) {
+          const town = norm(pair[1]),
+            district = norm(pair[2]);
+          if (!town || !district) return result([]);
+          matches = (
+            await read(["h:" + town + ":" + street + ":" + q.number])
+          ).filter(
+            (x) =>
+              x[0] === "MV" &&
+              !!x[10] &&
+              norm(x[2]) === town &&
+              norm(x[9] ?? "") === district,
+          );
+          if (!matches.length) return result([]);
+        }
         let points = matches.filter(
           (x) =>
             x[7]?.replace(/\s/g, "").toLowerCase() === q.number &&
@@ -393,6 +442,7 @@ function engine(env: Env, p: Record<string, unknown>) {
             (x) => x[3] === q.zip || areas.some((a) => a[0] === x[0]),
           );
         }
+        if (pair && !points.length) return result([]);
         if (!matches.length && q.zip && q.originalStreet && !q.markerStreet) {
           const other = streetAlternative(q.originalStreet);
           if (other) {
