@@ -293,6 +293,10 @@ function engine(env: Env, p: Record<string, unknown>) {
     candidate_count: list.length,
     results: list.slice(0, limit).map((x) => format(x, p.include === "codes")),
   });
+  function postalEvidence(area: Row) {
+    const e = format(area, false);
+    return { locality: area[2], source_id: e.source_id, source: e.source };
+  }
   async function recover(
     place: string,
     zip: string,
@@ -326,7 +330,7 @@ function engine(env: Env, p: Record<string, unknown>) {
     );
     if (candidates.length !== 1) return;
     const answer = result(candidates);
-    const evidence = format(area, false);
+
     return {
       ...answer,
       results: [
@@ -335,11 +339,7 @@ function engine(env: Env, p: Record<string, unknown>) {
           locality_variant: rule,
           locality_matched: false,
           ...(rule === "district" ? { district_verified: false } : {}),
-          postal_evidence: {
-            locality: area[2],
-            source_id: evidence.source_id,
-            source: evidence.source,
-          },
+          postal_evidence: postalEvidence(area),
         },
       ],
     };
@@ -384,16 +384,34 @@ function engine(env: Env, p: Record<string, unknown>) {
               await read(["h:" + q.city + ":" + other + ":" + q.number])
             ).filter(
               (x) =>
-                x[3] === q.zip &&
+                (!x[3] || x[3] === q.zip) &&
                 x[8] !== "D" &&
                 x[7]?.replace(/\s/g, "").toLowerCase() === q.number,
             );
             if (choices.length === 1) {
+              const point = choices[0];
+              let support;
+              if (!point[3]) {
+                const areas = (await byPlace("p:" + q.zip)).filter(
+                  (a) => norm(a[2]) === q.city,
+                );
+                if (
+                  areas.length !== 1 ||
+                  areas[0][0] !== point[0] ||
+                  norm(point[2]) !== q.city
+                )
+                  return result([]);
+                support = postalEvidence(areas[0]);
+              }
               const hit = result(choices);
               return {
                 ...hit,
                 results: [
-                  { ...hit.results[0], street_variant: "abbreviation" },
+                  {
+                    ...hit.results[0],
+                    street_variant: "abbreviation",
+                    ...(support ? { postal_evidence: support } : {}),
+                  },
                 ],
               };
             }

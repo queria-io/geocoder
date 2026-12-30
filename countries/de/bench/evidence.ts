@@ -7,6 +7,14 @@ const mode = process.argv[2];
 const data: string[][] = ["evidence", "registry-street"].flatMap((f) =>
   JSON.parse(readFileSync(".cache/" + f + ".json", "utf8")),
 );
+const negative = mode === "negative";
+if (negative) {
+  const controls = data.filter(([g]) => g !== "tie" && g !== "registry");
+  data.length = 0;
+  for (const [, id, c, , street, n] of controls)
+    for (const code of ["", "00000"])
+      data.push([code ? "invalid" : "missing", id, c, code, street, n]);
+}
 const totals: Record<string, number[]> = {};
 const ids: (string | null)[] = [];
 for (const batch of chunks<string[]>(data, 25)) {
@@ -20,7 +28,7 @@ for (const batch of chunks<string[]>(data, 25)) {
       addresses,
       include: "codes",
       limit: 5,
-      ...(mode === "expanded" ? { fallback: "spelling" } : {}),
+      ...(mode === "expanded" || negative ? { fallback: "spelling" } : {}),
     }),
   });
   assert.equal(res.status, 200);
@@ -29,6 +37,12 @@ for (const batch of chunks<string[]>(data, 25)) {
   batch.forEach(([group, id], i) => {
     const r = results[i],
       h = r.results[0];
+    if (negative) assert.ok(!h?.street_variant);
+    if (h?.street_variant) {
+      assert.equal(h.match_level, "house_number");
+      assert.equal(r.ambiguous, false);
+      if (!h.codes.postal_code) assert.ok(h.postal_evidence?.source_id);
+    }
     ids.push(h?.source_id ?? null);
     const stat = (totals[group] ??= [0, 0, 0, 0, 0, 0, 0]);
     stat[0]++;
@@ -41,7 +55,7 @@ for (const batch of chunks<string[]>(data, 25)) {
     stat[6] += Number(!!h.codes.postal_code);
   });
 }
-if (mode !== "before") {
+if (!negative && mode !== "before") {
   const before = JSON.parse(readFileSync(".cache/evidence-before.ids", "utf8"));
   assert.equal(ids.length, before.length);
   let gains = 0,

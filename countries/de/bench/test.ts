@@ -240,3 +240,20 @@ test("omitted repeated letters do not allow arbitrary short edits", () => {
   assert.equal(localityRule("Rosen", "Rossen"), undefined);
   assert.equal(localityRule("Muster5", "Muster55"), undefined);
 });
+
+test("street spelling uses one explicit expansion at a boundary", async () => {
+  const { streetAlternative } = await import("../src/index");
+  assert.equal(streetAlternative("Musterpl."), "musterplatz");
+  assert.equal(streetAlternative("Dr.-Muster-Str."), "doktormusterstrasse");
+  assert.equal(streetAlternative("Professor Beispielweg"), "profbeispielweg");
+  assert.equal(streetAlternative("St. Beispiel"), "sanktbeispiel");
+  for (const input of [
+    "Stallweg",
+    "St Beispiel",
+    "Musterpl",
+    "Dr. Musterpl.",
+    "Pl.",
+    "Professorenweg",
+  ])
+    assert.equal(streetAlternative(input), undefined);
+});
