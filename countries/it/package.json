@@ -1,0 +1,21 @@
+{
+  "name": "it-geocoder",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "static-db-builder": "0.22.0",
+    "hono": "4.13.28",
+    "@hono/zod-openapi": "1.6.3",
+    "zod": "4.6.7",
+    "@queria-io/fdl": "0.35.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "miniflare": "5.20261217.1",
+    "typescript": "5.9.3",
+    "@types/node": "24.19.5",
+    "tsx": "4.23.18",
+    "prettier": "3.10.3",
+    "@cloudflare/workers-types": "5.20261014.1"
+  }
+}
