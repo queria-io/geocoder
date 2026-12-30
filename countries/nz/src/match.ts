@@ -49,7 +49,7 @@ type Point = ReturnType<typeof result>;
 type Match = (
   | Point
   | (Omit<Point, "source_id"> & { source_ids: number[]; source_id: undefined })
-) & { number_variant?: string; road_variant?: string };
+) & { number_variant?: string; road_variant?: string; area_variant?: string };
 export async function forward(
   read: Read,
   text: string,
@@ -90,13 +90,16 @@ export async function forward(
         const local = fold(suburb ?? ""),
           town = fold(city ?? ""),
           ta = fold(area ?? "");
-        const tails = [local + town, local, town, ta, local + ta, local + town + ta, ""];
+        const tails = [local + town, local, town, ta, town + ta, local + ta, local + town + ta, ""];
         let score = 0;
         for (const name of names) {
           if (complete && tails.some((t) => (name + t).startsWith(query))) score = 1;
           if (!query.startsWith(name)) continue;
           const tail = query.slice(name.length);
           if (tails.includes(tail)) score = Math.max(score, tail ? 4 : 2);
+          // A district stem alone is insufficient. Require the entire authority too.
+          if (!complete && area?.endsWith(" District") && tail === ta.slice(0, -8) + ta)
+            score = Math.max(score, 3);
         }
         return { s, score };
       })
@@ -200,7 +203,7 @@ export async function forward(
     }
   }
   return ties.slice(0, limit).map((x) => {
-    const hit = result(x.s, codes, ties.length > 1);
+    const hit = { ...result(x.s, codes, ties.length > 1), ...(x.score === 3 ? { area_variant: "repeated_district" } : {}) };
     return body === rawRoad ? hit : { ...hit, road_variant: "state_highway" };
   });
 }

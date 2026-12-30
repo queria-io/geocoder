@@ -117,3 +117,14 @@ test("state highway shorthand selects a route before the SDB lookup", async () =
   for (const unrelated of ["SH2", "SH12A", "Shore Road", "SH 2A West"])
     assert.deepEqual(await forward(lookup, "8 " + unrelated + ", Testville", 1, false), []);
 });
+test("town and district evidence outrank a repeated district label", async () => {
+  const a: Site = [1, "8", "Example Road", "West", "Testville", "Sample District", -40, 175];
+  const b: Site = [2, "8", "Example Road", "East", "Sample", "Sample District", -40, 175];
+  const lookup: Read = async () => [a];
+  const repeated = "8 Example Road, Sample, Sample District";
+  assert.equal((await forward(lookup, repeated, 1, false))[0].area_variant, "repeated_district");
+  assert.equal((await forward(async () => [a, b], repeated, 1, false))[0].source_id, 2);
+  assert.equal((await forward(lookup, "8 Example Road, Testville, Sample District", 1, false))[0].source_id, 1);
+  assert.deepEqual(await forward(lookup, "8 Example Road, Sample", 1, false), []);
+  assert.deepEqual(await forward(lookup, "8 Example Road, Sample, Other District", 1, false), []);
+});

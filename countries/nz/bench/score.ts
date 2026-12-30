@@ -12,6 +12,7 @@ const records = truth.map((t: any, i: number) => {
   if (!distances.every(Number.isFinite)) throw Error("Invalid coordinate");
   return { t, best, distances, d: distances[0] ?? Infinity };
 });
+const areaKey = (s?: string) => s?.normalize("NFD").replace(/\u0304/g, "").toLowerCase();
 function score(rows: typeof records) {
   const n = rows.length,
     ok = rows.filter((r: any) => r.best);
@@ -27,8 +28,8 @@ function score(rows: typeof records) {
     number: count((r: any) => r.best?.match_level === "residence_number"),
     register: count((r: any) => r.best?.coordinates_level === "address_point"),
     interpolated: count((r: any) => r.best?.coordinates_level === "interpolated"),
-    area: count((r: any) => r.t.area && r.best?.area === r.t.area),
-    wrongArea: count((r: any) => r.t.area && r.best?.area && r.best.area !== r.t.area),
+    area: count((r: any) => r.t.area && areaKey(r.best?.area) === areaKey(r.t.area)),
+    wrongArea: count((r: any) => r.t.area && r.best?.area && areaKey(r.best.area) !== areaKey(r.t.area)),
     unknownArea: ok.filter((r: any) => !r.t.area || !r.best.area).length,
     over1000: ds.filter((d: number) => d > 1000).length,
   };

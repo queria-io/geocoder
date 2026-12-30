@@ -12,6 +12,9 @@ from shapely import Polygon, Point
 from waimakariri import features, kinds, key, project, save
 
 districts = ("Kaikoura", "Mackenzie", "Waimate")
+if "--reserve" in sys.argv:
+    sys.argv.remove("--reserve")
+    districts = ("Ashburton", "Hurunui")
 
 
 def cohort():
