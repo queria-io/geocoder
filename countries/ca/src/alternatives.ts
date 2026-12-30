@@ -164,3 +164,31 @@ export function withDirection(labels: string[], candidate: string) {
     labels.includes(candidate.replace(directions, ""))
   );
 }
+
+// Use these weaker variants only for exact civic points after normal lookup fails.
+export function bilingualForms(street: string) {
+  const forms = new Map<string, string>();
+  const bearing = street.match(directions)?.[0] ?? "";
+  const base = street.replace(directions, "");
+  const add = (label: string, reason: string) => {
+    if (label && label !== base) forms.set(label + bearing, reason);
+  };
+  const leadingType = base.match(/^(baie|chem|ch|prom|promenade) (.+)$/);
+  if (leadingType) {
+    const [, type, name] = leadingType;
+    add(name + " " + type, "type_order");
+    if (type === "baie") {
+      add(name.replace(/ ave$/, "") + " bay", "bilingual_type");
+    } else if (type === "chem" || type === "ch") {
+      const road = name.replace(/ rd$/, "");
+      add(road + " rd", "bilingual_type");
+      add(road.replace(/ pt$/, " point") + " rd", "bilingual_type");
+    } else add(name + " dr", "bilingual_type");
+  }
+  if (/ (prom|promenade)$/.test(base))
+    add(base.replace(/ (prom|promenade)$/, " dr"), "bilingual_type");
+  if (/^ste /.test(base)) add(base.replace(/^ste /, "st "), "saint_form");
+  if (!bearing && /^(n|s|e|w) [a-z]/.test(base) && types.test(base))
+    add(base.slice(2), "direction_omitted");
+  return forms;
+}

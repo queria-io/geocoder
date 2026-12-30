@@ -221,6 +221,7 @@ import {
   numberedForms,
   civicVariation,
   localLabels,
+  bilingualForms,
 } from "../src/alternatives";
 assert.deepEqual(numberedForms("12nd st", ordinal), []);
 assert.deepEqual(numberedForms("01 ave", ordinal), []);
@@ -493,4 +494,64 @@ const originalOrder = async (region: string, keys: string[]) => [
 assert.equal(
   (await forward(originalOrder, fourth)).results[0].alias,
   "ordinal",
+);
+
+assert.equal(
+  bilingualForms("baie exemple s").get("exemple bay s"),
+  "bilingual_type",
+);
+assert.equal(bilingualForms("baie exemple s").has("exemple bay n"), false);
+assert.equal(
+  bilingualForms("chem exemple pt rd").get("exemple point rd"),
+  "bilingual_type",
+);
+assert.equal(
+  bilingualForms("exemple prom").get("exemple dr"),
+  "bilingual_type",
+);
+assert.equal(bilingualForms("s 11 rd").size, 0);
+const labelLookup = async (_: string, keys: string[]) =>
+  keys.flatMap((key) => {
+    if (key === "t|example|ple") return [{ key, data: ["example ave e"] }];
+    if (key === "p|example|example ave e|1")
+      return [
+        {
+          key,
+          data: [1, "Example Avenue East", "Example (Part)", ...site.slice(3)],
+        },
+      ];
+    if (key === "p|example|exemple bay s|1")
+      return [
+        { key, data: [2, "Exemple Bay South", "Example", ...site.slice(3)] },
+      ];
+    return [];
+  });
+const fromPostal = (
+  await forward(labelLookup, "100 Example Ave, Example, MB", 5, true)
+).results[0];
+assert.equal(fromPostal.alias, "direction");
+assert.equal(fromPostal.city, "Example");
+assert.equal(
+  (fromPostal.evidence as { subdivision_label?: string }).subdivision_label,
+  "Example (Part)",
+);
+assert.equal(
+  (await forward(labelLookup, "100 Example Ave West, Example, MB")).results
+    .length,
+  0,
+);
+assert.equal(
+  (await forward(labelLookup, "100 Baie Exemple S, Example, MB")).results[0]
+    .alias,
+  "bilingual_type",
+);
+assert.equal(
+  (await forward(labelLookup, "101 Baie Exemple S, Example, MB")).results
+    .length,
+  0,
+);
+assert.equal(
+  (await forward(labelLookup, "100 Baie Exemple S, Example, ON")).results
+    .length,
+  0,
 );

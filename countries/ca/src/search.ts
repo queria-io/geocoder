@@ -6,6 +6,7 @@ import {
   civicVariation,
   localLabels,
   withDirection,
+  bilingualForms,
 } from "./alternatives";
 import { createClient } from "static-db-builder/client";
 import { search, type Database } from "./sdb.generated";
@@ -296,9 +297,17 @@ function bracket(points: Point[], n: number, codes: boolean) {
   };
 }
 
+const subdivisionSuffix = / \((North|South|Part)\)$/i;
+function municipalLabel(source: string, town: string) {
+  return (
+    subdivisionSuffix.test(source) &&
+    norm(source.replace(subdivisionSuffix, "")) === town
+  );
+}
+
 function municipalSite(p: Point, codes: boolean) {
   const base: Point = [...p];
-  base[2] = base[2].replace(/ \((North|South|Part)\)$/i, "");
+  base[2] = base[2].replace(subdivisionSuffix, "");
   const result = site(base, "MB", codes);
   return {
     ...result,
@@ -312,7 +321,7 @@ export async function forward(
   limit = 5,
   codes = false,
   allowOrdinal = true,
-  recovery = 23,
+  recovery = 25,
 ) {
   const q = parse(address);
   if (!q?.number) return { address, results: [], ambiguous: false };
@@ -689,8 +698,7 @@ export async function forward(
           "p|" + town + " " + suffix + "|" + street + "|" + Math.floor(n / 100),
       );
       hits = (await read("MB", keys)).filter(({ data: p }) => {
-        const label = p[2].match(/^(.+) \((North|South|Part)\)$/i);
-        return label && norm(label[1]) === town && p[3] === q.number;
+        return municipalLabel(p[2], town) && p[3] === q.number;
       });
       for (const h of hits) reasons.set(h.key, "census_qualifier");
     }
@@ -701,13 +709,33 @@ export async function forward(
         if (!key.startsWith("t|")) continue;
         const label = data[0];
         const why = similarity(street, label) ?? civicVariation(street, label);
-        if (why !== "spelling" && why !== "transposition") continue;
+        if (
+          why !== "spelling" &&
+          why !== "transposition" &&
+          !(recovery >= 24 && why === "direction")
+        )
+          continue;
         const k = "p|" + town + "|" + label + "|" + Math.floor(n / 100);
         keys.push(k);
         reasons.set(k, why);
       }
       if (keys.length && keys.length <= 12)
         hits = (await read(q.region, keys)).filter(usable);
+    }
+    if (
+      recovery >= 25 &&
+      q.region === "MB" &&
+      q.pairs.length === 1 &&
+      !hits.length
+    ) {
+      const [street, town] = q.pairs[0];
+      const keys: string[] = [];
+      for (const [s, reason] of bilingualForms(street)) {
+        const k = "p|" + town + "|" + s + "|" + Math.floor(n / 100);
+        keys.push(k);
+        reasons.set(k, reason);
+      }
+      if (keys.length) hits = (await read("MB", keys)).filter(usable);
     }
   }
   const candidates = hits
@@ -728,7 +756,11 @@ export async function forward(
                 ? -1
                 : 0,
             result:
-              reasons.get(key) === "census_qualifier"
+              reasons.get(key) === "census_qualifier" ||
+              (recovery >= 24 &&
+                q.region === "MB" &&
+                q.pairs.length === 1 &&
+                municipalLabel(p[2], q.pairs[0][1]))
                 ? municipalSite(p, codes)
                 : site(p, q.region, codes),
           },
