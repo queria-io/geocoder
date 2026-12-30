@@ -1,0 +1,27 @@
+"""Run Addok with the Italian municipality directory on an isolated socket."""
+import csv,json,sys,tempfile,subprocess,os,time
+from pathlib import Path
+panel=sys.argv[1]
+rows=json.load(open('.cache/'+panel+'.json'))
+with tempfile.TemporaryDirectory() as tmp:
+    sock=tmp+'/redis.sock'
+    os.environ.update(REDIS_SOCKET=sock,ADDOK_LOG_DIR=tmp,ADDOK_BATCH_WORKERS='2')
+    redis=subprocess.Popen(['redis-server','--port','0','--unixsocket',sock,'--save','','--dir',tmp])
+    try:
+        for _ in range(100):
+            if Path(sock).exists(): break
+            time.sleep(.05)
+        with open(tmp+'/it.ndjson','w') as f:
+            for r in csv.DictReader(open('.cache/cities.csv')):
+                print(json.dumps(dict(type='municipality',citycode=r['code'],city=r['city'],name=r['city'],context=r['province'],lat=float(r['lat']),lon=float(r['lon']),importance=.5)),file=f)
+        for cmd in [['batch',tmp+'/it.ndjson'],['ngrams']]:
+            subprocess.run(['addok',*cmd],check=True)
+        from addok.config import config
+        config.load()
+        from addok.core import search
+        for r in rows:
+            r['answers']=[dict(latitude=float(x.lat),longitude=float(x.lon),codes=dict(municipality=x.citycode),coordinates_level='municipality',match_level='municipality') for x in search(r['address'],limit=5)]
+        Path('.cache/addok-'+panel+'.json').write_text(json.dumps(rows))
+    finally:
+        redis.terminate()
+        redis.wait()
