@@ -35,3 +35,9 @@ assert.equal(
   (await forward(street, "ÅÄÖväg 10", false, 1, true)).results.length,
   0,
 );
+const cities = async (keys: string[]) =>
+  keys[0] === "m:exempel" ? [["001"]] : [sample];
+assert.equal(
+  (await forward(cities, "ÅÄÖväg 10b 00001 Exempel", true, 1)).results.length,
+  1,
+);

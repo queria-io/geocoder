@@ -4,6 +4,7 @@ mkdir -p .cache
 exec 9>.cache/build.lock
 flock -n 9
 python scripts/source.py
+python scripts/municipalities.py
 if [[ "${BUILDINGS:-0}" = 1 ]]; then python scripts/buildings.py; fi
 python - <<'PY'
 import os,duckdb,shutil

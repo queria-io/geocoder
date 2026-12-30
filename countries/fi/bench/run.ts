@@ -37,10 +37,15 @@ for (const t of data) {
       ? async (keys: string[]) =>
           (await read(keys)).filter((r) => r[6] !== t.region)
       : read;
-  const observation = observe(
-    t,
-    (await forward(lookup, address, true, 5, mode === "estimate")).results,
-  );
+  const results = (await forward(lookup, address, true, 5, mode === "estimate"))
+    .results;
+  const observation = observe(t, results);
+  if (process.env.AREA_DIAGNOSTIC)
+    Object.assign(observation, {
+      location: results.length
+        ? [results[0].longitude, results[0].latitude]
+        : null,
+    });
   rows.push({ ...observation, kind: t.kind || "address" });
 }
 const groups = Object.groupBy(rows, (x) => x.region);

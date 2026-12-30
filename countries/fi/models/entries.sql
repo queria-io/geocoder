@@ -23,5 +23,8 @@ copy (
  qualify row_number() over (partition by street,pc,mun order by
       (lat-center_lat)^2 + ((lng-center_lng)*cos(radians(center_lat)))^2,id)=1
  union all
+ select distinct 'm:'||norm(label),to_json([code])::varchar
+ from read_csv('.cache/municipal.csv',all_varchar=true)
+ union all
  select distinct 's:'||left(norm(street),4),to_json([street,pc,mun])::varchar from names
 ) to '.cache/entries.parquet' (format parquet);

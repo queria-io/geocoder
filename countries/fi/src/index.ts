@@ -17,6 +17,7 @@ const app = apiApp<{ Bindings: Env }>("geocoder", undefined, {
 });
 const source = {
   dataset: "Syke Ryhti",
+  municipal_names: "Statistics Finland, municipal divisions 2026",
   version: "2026-09-30",
   license: "https://creativecommons.org/licenses/by/4.0/",
   changes: "Selected fields, normalized keys and rounded coordinates",

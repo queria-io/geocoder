@@ -45,27 +45,39 @@ export async function forward(
   fallback = false,
 ) {
   const q = parse(address);
-  const rows = q
-    ? (await read([q.key])).filter(
-        (r) =>
-          (!q.pc || r[3] === q.pc) &&
-          (!q.city || [r[4], r[5]].some((s) => s && norm(s) === q.city)),
-      )
+  const matches = q
+    ? (await read([q.key])).filter((r) => !q.pc || r[3] === q.pc)
     : [];
-  if (!rows.length && fallback && q?.pc) {
-    const street = q.key.split(":")[1];
-    const anchors = (await read(["r:" + street + ":" + q.pc])).filter(
-      (r) => !q.city || [r[4], r[5]].some((s) => s && norm(s) === q.city),
+  const anchorsFor = !matches.length && fallback && q?.pc;
+  const choices = anchorsFor
+    ? await read(["r:" + q.key.split(":")[1] + ":" + q.pc])
+    : matches;
+  let rows = choices.filter(
+    (r) => !q?.city || [r[4], r[5]].some((s) => s && norm(s) === q.city),
+  );
+  // A supplied municipality may differ from the postal locality.
+  const administrative = !rows.length && choices.length > 0 && !!q?.city;
+  if (administrative && q) {
+    const municipalities = await read(["m:" + q.city]);
+    rows = choices.filter((r) =>
+      municipalities.some(([code]) => r[6] === code),
     );
+  }
+  if (anchorsFor) {
+    const anchors = rows;
     anchors.sort((a, b) => a[0].localeCompare(b[0]));
     return {
       address,
       ambiguous: anchors.length > 1,
       results: anchors.slice(0, limit).map((r) => ({
         ...result(r, codes),
+        ...(administrative ? { locality_match: "municipality" } : {}),
         match_level: "street",
         coordinates_level: "street",
-        evidence: { method: "nearest_observed_building_to_street_mean" },
+        evidence: {
+          method: "nearest_observed_building_to_street_mean",
+          administrative,
+        },
       })),
     };
   }
@@ -94,19 +106,18 @@ export async function forward(
   return {
     address,
     ambiguous: rows.length > 1,
-    results: rows
-      .slice(0, limit)
-      .map((r) => ({
-        ...result(r, codes),
-        ...(r[10]
-          ? {
-              evidence: {
-                source: "Syke Ryhti open_building",
-                building_key: r[10],
-                has_dwelling: true,
-              },
-            }
-          : {}),
-      })),
+    results: rows.slice(0, limit).map((r) => ({
+      ...result(r, codes),
+      ...(administrative ? { locality_match: "municipality" } : {}),
+      ...(r[10]
+        ? {
+            evidence: {
+              source: "Syke Ryhti open_building",
+              building_key: r[10],
+              has_dwelling: true,
+            },
+          }
+        : {}),
+    })),
   };
 }
