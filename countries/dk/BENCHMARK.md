@@ -707,3 +707,116 @@ process observations. Production isolate memory remains unverified.
 |---|---:|---:|---:|---:|---:|---:|---:|
 |0|163.40|19.93|12.27|26.11|55.42|9.00|163.45|
 |100|433.01|124.48|115.70|143.56|179.67|9.67|165.72|
+
+## External residential geometry, December 2026
+
+The Worker and national SDB were frozen at 2ad793f before scoring
+these inputs. GeoFA preparation at 0e82e17 used the same index. This
+check compares entrance coordinates to assessment polygons. Road
+codes and address links share DAR provenance. It cannot establish
+independent accuracy, accuracy for all Danish homes or building-level
+accuracy of the register itself.
+
+From 81 reporting municipalities the public view returned 349,309
+assessment objects. No name, contact, free-text note, navigation
+coordinate or owner field was requested. The projected geometry was
+rounded to two decimals in EPSG 25832. All source rows are retained
+in the dataset projection, including buildings outside residential use.
+The live API does not guarantee a simultaneous historical snapshot.
+For exact replays retain the original responses and their SHA256
+manifest. Retrieve at most one request at a time with a delay between
+requests. A denied request stops retrieval.
+
+~~~sh
+python bench/geofa_fetch.py
+python bench/geofa.py
+python bench/geofa_audit.py
+for p in geofa-dev geofa-test-paired geofa-test; do
+  node_modules/.bin/tsx bench/run.ts "$p"
+done
+# Use the isolated local installations described above
+python bench/gsearch_query.py geofa-test-paired
+GSEARCH=1 node_modules/.bin/tsx bench/external.ts geofa-test-paired
+python bench/photon.py geofa-test-paired
+node_modules/.bin/tsx bench/external.ts geofa-test-paired
+~~~
+
+Exclude repeated folded postal addresses, BBR building IDs and identical
+geometry text. Require a positive BFE property number, the same reporting
+and location code, a supported residential use, a parseable number and
+a four-digit postcode. Reserve Aarhus for its separate controls. Of
+190,972 remaining records, require valid positive area, one polygon
+component and a representative point inside the study extent. Use
+the polygon centroid or an interior point when necessary (2,634 cases).
+Convert with pyproj using XY axis order. No nearest-address pairing,
+distance-based trimming or postal-town inference enters the labels.
+
+Group by property, assigning the first hex digit of MD5 of geofa1/
+plus the decimal BFE number to development (0–7) or confirmation (8–f).
+BFE is a property key. The extract cannot establish historical parcel
+continuity after subdivision. The union includes 189,471 labels from
+79 municipalities. Each split includes 78. The confirmation sample
+omits 20 municipalities, including Aarhus and Frederiksberg, and is
+biased toward buildings assessed for conservation. The query combines
+street, number and postcode. The paired control uses at most five
+confirmation objects per municipality ordered by MD5 of geo-compare1/
+and source UUID and also removes the postcode for a second query.
+
+|File|Rows|SHA256|
+|---|---:|---|
+|geofa-dev.json|94833|2fbb82aa6fae8373b8c2297c856054cf29e4191dddac1911a8f140f96c152543|
+|geofa-test.json|94638|1e9b1205b2946116f218626dd6fc4e403859ecbcae1fbd70e5df7904e674d961|
+|geofa-test-paired.json|772|97d2fc512c399fd990a31d40b6d3dc1b58231f1d1bd3b425f5ad1ae3da1b2cf4|
+
+### Residential geometry results
+
+All distance bands below are counts over all inputs. Median and p95 are
+in metres over answers only. A municipality match requires an exact code.
+The full runs used the Worker lookup against local SDB files, without
+a municipality hint or grouping.
+
+|Panel|Inputs|Answered|Correct municipality|House level|Within 100 m|Over 1 km|Median|p95|
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+|Development|94,833|94,106|94,106|94,096|94,095|1|3|10|
+|Confirmation|94,638|93,897|93,897|93,890|93,882|1|3|10|
+|Detached|61,395|60,966|60,966|60,961|60,960|1|3|7|
+|Multifamily|17,586|17,389|17,389|17,387|17,384|0|4|22|
+|Terraced|12,647|12,533|12,533|12,533|12,531|0|2|8|
+|Farmhouse|3,010|3,009|3,009|3,009|3,007|0|3|17|
+
+Of the 94,638 confirmation inputs 89,571, 92,975, 93,758 and 93,892
+were within 10, 25, 50 and 250 m respectively. The 100 m share was
+99.201% of all inputs and 99.984% of answers. The answered p90 was
+7 m. Strict top 1, 3 and 5 all counted 93,839. All 93,890 house matches
+used address points. The remaining seven answers used street references.
+The test took 113.46 s in batches of 25 with 93,669 range reads totaling
+1,983,827,483 bytes. A failure to answer is a larger contributor than
+distant answers for this postal input format. Copenhagen accounted for
+203 of 741 unanswered confirmation rows. Do not treat the full control
+as population representative.
+
+### Local comparison on 386 properties
+
+|Engine|Location hint|Answered|House level|Correct municipality|Within 100 m|Over 1 km|Top 1/3/5|
+|---|---|---:|---:|---:|---:|---:|---|
+|DK|Postal code|385|385|385|385|0|385/385/385|
+|Photon|Postal code|386|385|386|384|1|378/378/378|
+|GSearch SQL|Postal code|386|386|386|386|0|385/385/385|
+|DK|None|385|385|235|233|152|233/301/322|
+|Photon|None|386|380|230|226|159|222/270/286|
+|GSearch SQL|None|386|386|238|235|151|234/300/318|
+
+GSearch house-number SQL took 75.81 s and Photon 39.33 s.
+GSearch led DK by one postal hit and two bare hits. Strict top-three
+and top-five counts were slightly higher for DK on bare inputs.
+These small differences do not establish superiority. Addok was measured
+on the unit panel above and has no result on these properties.
+
+The split audit found zero shared BFE numbers, BBR building IDs,
+identical projected geometry strings or normalized postal addresses.
+Among 737 development rows without an exact key, 659 lacked the folded
+street altogether, 47 had the same number in another postcode, 20 had
+the street in a different postcode, seven had a suffix conflict and
+four lacked that number. Of the 94,096 exact keys all were unique and
+11 were over 100 m from the assessment point. The audit counts closest
+exact keys separately from Worker responses.

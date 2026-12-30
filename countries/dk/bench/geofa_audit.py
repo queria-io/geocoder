@@ -58,3 +58,28 @@ print(
         "select count(*),sum(n>1),sum(not same_municipality),sum(d>100),sum(d>1000) from exact_evidence"
     ).fetchall(),
 )
+print(
+    "Copenhagen missing keys",
+    db.sql("""
+select cause,count(*) from residuals join dev using(id)
+where code='0101' group by cause order by cause
+""").fetchall(),
+)
+# Compare normalized street variants on the training partition only.
+db.execute("""
+create macro short_name(r) as
+regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(
+r,'^sankt','skt'),'^noerre','nr'),'^soendre','sdr'),'^oestre','oe'),'^vestre','v');
+create table rescued as
+select a.id, count(*) n,min(12742000*asin(sqrt(pow(sin(radians(a.y-b.y)/2),2)+cos(radians(a.y))*cos(radians(b.y))*
+pow(sin(radians(a.x-b.x)/2),2)))) d
+from (select * from dev join residuals using(id)) a join entrances b
+on a.zip=b.zip and a.num=b.num and short_name(a.road)=short_name(b.road)
+group by a.id;
+""")
+print(
+    "abbreviation candidates, unique, closest within 100m, beyond 1km",
+    db.sql("""
+select count(*),sum(n=1),sum(d<=100),sum(d>1000) from rescued
+""").fetchall(),
+)
