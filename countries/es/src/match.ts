@@ -176,10 +176,7 @@ function similarTown(a: string, b: string) {
 }
 // Estimate one missing portal between consecutive same-parity neighbours.
 // Both endpoints must be within 100 m of the midpoint. Never infer existence.
-function neighbours(points: Point[], num: string) {
-  if (!/^[1-9]\d*$/.test(num) || !Number.isSafeInteger(Number(num))) return;
-  const n = Number(num);
-  if (n > Number.MAX_SAFE_INTEGER - 2) return;
+function sameParity(points: Point[], n: number) {
   const left = n > 2 ? points.filter((p) => p[0] === String(n - 2)) : [];
   const right = points.filter((p) => p[0] === String(n + 2));
   // One observed neighbour is a street sample only. Keep its actual location.
@@ -194,6 +191,43 @@ function neighbours(points: Point[], num: string) {
   if (!a[1] || a[1] !== b[1] || a[4] === b[4]) return;
   if (distanceM(a[2] / 1e6, a[3] / 1e6, b[2] / 1e6, b[3] / 1e6) > 200) return;
   return { a, b };
+}
+function neighbours(points: Point[], num: string) {
+  if (!/^[1-9]\d*$/.test(num) || !Number.isSafeInteger(Number(num))) return;
+  const n = Number(num);
+  if (n > Number.MAX_SAFE_INTEGER - 2) return;
+  const gap = sameParity(points, n);
+  if (gap) return gap;
+  // Beyond consecutive numbers, require observed numbers on both sides.
+  const zip = points[0][1];
+  if (!zip || !points.every((p) => p[1] === zip)) return;
+  let delta = Infinity,
+    min = Infinity,
+    max = 0;
+  const candidates: Point[] = [];
+  for (const p of points) {
+    if (!/^[1-9]\d*$/.test(p[0])) continue;
+    const number = Number(p[0]);
+    if (!Number.isSafeInteger(number)) continue;
+    min = Math.min(min, number);
+    max = Math.max(max, number);
+    const diff = Math.abs(number - n);
+    if (diff < delta) {
+      delta = diff;
+      candidates.length = 0;
+    }
+    if (diff === delta) candidates.push(p);
+  }
+  if (delta > 1 && (n < min || n > max)) return;
+  if (candidates.length === 1) return { adjacent: candidates[0] };
+  if (candidates.length === 2 && candidates[0][0] !== candidates[1][0]) {
+    const [a, b] = candidates;
+    if (
+      a[4] !== b[4] &&
+      distanceM(a[2] / 1e6, a[3] / 1e6, b[2] / 1e6, b[3] / 1e6) <= 200
+    )
+      return { adjacent: Number(a[0]) < n ? a : b };
+  }
 }
 // INE uses short road classes and local-language labels in the same column.
 const sectionTypes: Record<string, string> = {

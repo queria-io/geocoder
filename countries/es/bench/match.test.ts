@@ -268,3 +268,71 @@ test("one adjacent portal supplies only an observed street sample", async () => 
   assert.equal(tied.ambiguous, true);
   assert.equal(tied.results[0].latitude, 41);
 });
+
+test("a consecutive portal can supply a sample but never a number", async () => {
+  const next: FixturePoint = ["5", "00000", 40005000, -3000000, "6"];
+  const remote: FixturePoint = ["30", "00000", 40100000, -3000000, "7"];
+  const input = "Calle Prueba 4, Ejemplo";
+  const sample = async (points: FixturePoint[], query = input) =>
+    (await forward(streets(points), query, true, 1)).results[0];
+  const r = await sample([next, remote]);
+  assert.equal(r.match_level, "street");
+  assert.equal(r.coordinates_level, "street_sample");
+  assert.ok("id_porpk" in r.source);
+  assert.equal(r.source.id_porpk, "6");
+  assert.equal(r.latitude, 40.005);
+  assert.ok(!r.matched_address.includes(" 4"));
+  assert.equal((await sample([next, remote, low])).latitude, 40);
+  assert.equal((await sample([next, remote, next])).latitude, 40.1);
+  assert.equal(
+    (await sample([next, ["30", "00001", 40100000, -3000000, "7"]])).latitude,
+    40.1,
+  );
+  assert.equal(
+    (await sample([next, remote], "Calle Prueba 4B, Ejemplo")).latitude,
+    40.1,
+  );
+  assert.equal(
+    (await sample([low, remote], "Calle Prueba 1, Ejemplo")).latitude,
+    40,
+  );
+});
+
+test("only distinct and close equidistant portal numbers can break a sample tie", async () => {
+  const prev: FixturePoint = ["3", "00000", 40001000, -3000000, "5"];
+  const next: FixturePoint = ["5", "00000", 40001100, -3000000, "6"];
+  const remote: FixturePoint = ["30", "00000", 40100000, -3000000, "7"];
+  const sample = async (p: FixturePoint, q: FixturePoint) =>
+    (await forward(streets([p, remote, q]), "Calle Prueba 4, Ejemplo", true, 1))
+      .results[0];
+  assert.equal((await sample(prev, next)).latitude, 40.001);
+  assert.equal((await sample(next, prev)).latitude, 40.001);
+  assert.equal(
+    (await sample(prev, ["5", "00000", 40001100, -3000000, "5"])).latitude,
+    40.1,
+  );
+  assert.equal(
+    (await sample(prev, ["5", "00000", 40200000, -3000000, "6"])).latitude,
+    40.1,
+  );
+});
+
+test("larger gaps require a bracket and retain an observed sample", async () => {
+  const start: FixturePoint = ["1", "00000", 40001000, -3000000, "5"];
+  const end: FixturePoint = ["20", "00000", 40100000, -3000000, "6"];
+  for (const [num, latitude] of [
+    [5, 40.001],
+    [30, 40.001],
+  ] as const) {
+    const r = (
+      await forward(
+        streets(num === 30 ? [end, start] : [start, end]),
+        "Calle Prueba " + num + ", Ejemplo",
+        true,
+        1,
+      )
+    ).results[0];
+    assert.equal(r.coordinates_level, "street_sample");
+    assert.equal(r.latitude, latitude);
+  }
+});

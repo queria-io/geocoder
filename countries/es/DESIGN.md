@@ -47,3 +47,9 @@ For either line, reject zero length and isolated tangent points. Sample the poin
 ## Selecting an observed street sample
 
 When exactly one record exists across the two adjacent same-parity numbers (n−2 and n+2), use that portal as the street sample if all filtered points share its known postcode. A suffix, kilometre marker or suggestion cannot trigger this selection. Preserve the prior tie key, street label and street_sample level. The source ID identifies the sampled portal. No coordinate is extrapolated or treated as a match to the requested number. If both neighbours exist, keep the existing midpoint safeguards. Duplicate adjacent evidence cannot trigger the single-neighbour rule.
+
+## Sparse numbering
+
+When the same-parity rule yields no estimate, search the already filtered street for the smallest absolute difference from the requested integer. Require one shared, known postcode and ignore suffixes. Except for consecutive numbers, require observed numbers on both sides of the request. This prevents a lone distant endpoint from winning simply because a query is outside the street's observed range.
+
+Use a unique closest record. For a tie, accept only two different numbers with distinct IDs no more than 200 m apart, reusing the span bound of the midpoint rule. Select the lower number deterministically. More ties, a repeated number or a wider separation leave the default sample unchanged. Return the observed point as street_sample, preserving the previous ranking and source ID of the selected point. No additional SDB reads. A shared postcode and street name can still span several settlements. An observed range does not establish continuity or the existence of a portal.

@@ -170,3 +170,25 @@ Repeat the missing-number protocol above at e4e3e8a and this revision. Save the 
 Run `python bench/gap_report.py j gaps dev stress` after saving baseline outputs for each panel with the same suffix. Of 1,936 changed first results on gaps, 649 crossed into 100 m and 26 crossed out, including three beyond 250 m. Of 136 remaining misses over 1 km, 134 are street samples and two are midpoints. Only ten of these 136 changed. On dev (25,287) and stress (2,600), 135 and 13 rows changed lower candidates, with no changes to first results or top-3/5 hits. Sections (8,429) and omitted (500) outputs were byte-identical.
 
 Run `PROFILE=.cache/dev.json SINGLES=50 node bench/local.mjs es 0` and repeat with 100 ms per read. Local warm p50/p95/p99 were 23/69/95 and 125/141/149 ms. Mean reads were 1.4 and 14,946 bytes in both runs. Mean sampled CPU was 16.2 and 14.2 ms. The zero-delay baseline measured 20/55/76 ms and 13 ms CPU. These short runs measure regular inputs and do not isolate time spent selecting a neighbour. No production measurements.
+
+## Sparse numbering experiment, 2026-12-30 UTC
+
+Use the same development-only single-number mask. At b3c7eab save outputs as .cache/PANEL-k.json for gaps, dev, stress, sections and omitted. Run the same panels at this revision. Compare with `python bench/gap_report.py k gaps dev stress` and `python bench/changes.py .cache/gaps.json .cache/gaps-k.json .cache/gaps-output.json`. The following alternatives apply only when the earlier same-parity rule yields no estimate, and require one known common postcode.
+
+|Street sample rule|Within 100 m / 7,380|Over 1 km|p95 among answers (m)|
+|---|---:|---:|---:|
+|Previous|6,603|136|282.12|
+|Unique consecutive record|6,648|111|236.42|
+|Also allow a close pair of consecutive neighbours|6,702|105|194.22|
+|Unique smallest number difference, unrestricted|6,685|99|207.92|
+|Closest with range and tie guards (selected)|6,732|95|173.74|
+
+The selected rule changed 506 first results. At 100 m, 148 entered and 19 left the threshold. At 1 km, 49 entered and eight left. There were still 7,338 answers and zero confirmed numbers. Median error was 8.97 m and p90 was 79.36 m. Counts within 10, 25, 50 and 250 m were 3,878, 5,453, 6,250 and 7,063. All four variations used the same development panel for selection. No independent or held-out accuracy is inferred.
+
+Run `python bench/settlements.py k` and `python bench/settlements.py output` after prediction. This diagnostics-only join compares the target and the cited source portal (first endpoint for a midpoint). It uses the source settlement ID only for analysis. Nearby alternatives are counted in the target's original municipality, street name, type and postcode, excluding the target ID and number. These are opportunities in the source data, not necessarily retrievable results. Categories overlap.
+
+Among 95 remaining errors beyond 1 km, 43 had different recorded settlement IDs, four had the same ID and 48 had missing evidence. For 56 there was another point within 100 m in the original street group. Only three had a returned top-five result within 100 m. A numerical gap greater than two occurred in 62 cases. These observations do not establish the cause of an individual error.
+
+Of the 19 regressions from within 100 m, two went beyond 250 m and one of those went beyond 1 km. The 25,287 regular development inputs and 2,600 stress inputs changed 268 and 37 lower-candidate rows respectively, with unchanged first results and no top-3 or top-5 threshold crossings. Section-only and omitted-region results remained byte-identical. The SDB files are unchanged.
+
+Local workerd with the same 50 regular inputs and 0 / 100 ms per read reported p50 of 20 / 121 ms, p95 of 52 / 145 ms and p99 of 59 / 221 ms. Both runs averaged 13.8 ms sampled CPU, 1.4 reads and 14,946 bytes, with zero HTTP failures. The regular panel does not isolate the missing-number path. This small sample cannot establish a production CPU improvement.
