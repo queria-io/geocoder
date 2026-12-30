@@ -628,3 +628,40 @@ for (const query of [
 ]) {
   assert.equal((await forward(blockOnly, query)).results.length, 0);
 }
+
+const legalType: Parameters<typeof forward>[0] = async (_, keys) => {
+  const rows = [];
+  for (const key of keys) {
+    if (key === "a|example|exa") rows.push({ key, data: ["example st"] });
+    if (key === "p|example|example st|1") rows.push({ key, data: site });
+    if (key === "r|city of example|example rd")
+      rows.push({
+        key,
+        data: [
+          2,
+          "L",
+          "Example Road",
+          "City of Example",
+          100,
+          110,
+          [50, -90],
+          [50.001, -90],
+          [50.002, -90],
+        ],
+      });
+  }
+  return rows;
+};
+assert.equal(
+  (await forward(legalType, "100 Example Rd, Example, ON")).results[0].alias,
+  "municipal_prefix",
+);
+assert.equal(
+  (await forward(legalType, "100 Example St, Example, ON")).results[0]
+    .coordinates_level,
+  "address",
+);
+assert.equal(
+  (await forward(legalType, "100 Example Ave, Example, ON")).results[0].alias,
+  "street_type",
+);

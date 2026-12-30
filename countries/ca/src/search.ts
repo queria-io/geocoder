@@ -327,7 +327,7 @@ export async function forward(
   limit = 5,
   codes = false,
   allowOrdinal = true,
-  recovery = 31,
+  recovery = 32,
 ) {
   const q = parse(address);
   if (!q?.number) return { address, results: [], ambiguous: false };
@@ -356,6 +356,36 @@ export async function forward(
       ? data[3] === q.number
       : String(n) === q.number &&
         interpolate(data, n, q.region, codes)?.match_level === "address";
+  const municipalRoads = async () => {
+    // Ontario road records often use the legal municipality name.
+    if (
+      recovery >= 12 &&
+      q.region === "ON" &&
+      q.pairs.length === 1 &&
+      String(n) === q.number
+    ) {
+      const [street, town] = q.pairs[0];
+      const prefixes = ["city", "township", "town", "municipality", "village"];
+      if (!prefixes.some((p) => town.startsWith(p + " of "))) {
+        const roadKeys = prefixes.map(
+          (p) => "r|" + p + " of " + town + "|" + street,
+        );
+        // With inferred geography, do not interpolate over a kilometre of road.
+        const legal = (await read("ON", roadKeys))
+          .filter(usable)
+          .filter(({ data }) => {
+            if (recovery === 12) return true;
+            const [, , , , , , a, m, b] = data as Side;
+            return distanceM(...a, ...m) + distanceM(...m, ...b) <= 1000;
+          });
+        if (legal.length) {
+          for (const h of legal) reasons.set(h.key, "municipal_prefix");
+          return legal;
+        }
+      }
+    }
+    return [];
+  };
   if (recovery && q.pairs.length === 1 && !hits.some(usable)) {
     const [street, town] = q.pairs[0];
     const choices = alternatives(street, ordinal);
@@ -483,6 +513,18 @@ export async function forward(
               results: grid.slice(0, limit),
             };
         }
+        // An exact street and number range in a legal municipality
+        // outrank changing the street type or adding a compass direction.
+        if (
+          recovery >= 32 &&
+          q.region === "ON" &&
+          more.every((h) =>
+            ["street_type", "direction"].includes(reasons.get(h.key) ?? ""),
+          )
+        ) {
+          const legal = await municipalRoads();
+          if (legal.length) more = legal;
+        }
         hits = more;
       }
     }
@@ -583,33 +625,8 @@ export async function forward(
         ambiguous: blocks.length > 1,
         results: blocks.slice(0, limit),
       };
-    // Ontario road records often use the legal municipality name.
-    if (
-      recovery >= 12 &&
-      q.region === "ON" &&
-      q.pairs.length === 1 &&
-      String(n) === q.number
-    ) {
-      const [street, town] = q.pairs[0];
-      const prefixes = ["city", "township", "town", "municipality", "village"];
-      if (!prefixes.some((p) => town.startsWith(p + " of "))) {
-        const roadKeys = prefixes.map(
-          (p) => "r|" + p + " of " + town + "|" + street,
-        );
-        // With inferred geography, do not interpolate over a kilometre of road.
-        const legal = (await read("ON", roadKeys))
-          .filter(usable)
-          .filter(({ data }) => {
-            if (recovery === 12) return true;
-            const [, , , , , , a, m, b] = data as Side;
-            return distanceM(...a, ...m) + distanceM(...m, ...b) <= 1000;
-          });
-        if (legal.length) {
-          for (const h of legal) reasons.set(h.key, "municipal_prefix");
-          hits = legal;
-        }
-      }
-    }
+    const legal = await municipalRoads();
+    if (legal.length) hits = legal;
     if (
       recovery >= 4 &&
       !hits.some(
