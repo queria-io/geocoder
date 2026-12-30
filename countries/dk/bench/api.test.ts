@@ -43,7 +43,7 @@ test("invalid requests fail before storage", async () => {
   assert.equal(res.status, 400);
 });
 
-import { rank, type Site } from "../src/index";
+import { rank, sharedCode, type Site } from "../src/index";
 const first: Site = ["Prøvevej", "12A", "1111", "Testby", null, "0101", 55, 12, 1, 1];
 const second: Site = ["Prøvevej", "12A", "2222", "Andenby", null, "0202", 56, 10, 2, 6];
 test("registration count breaks a tie but cannot remove uncertainty", () => {
@@ -74,4 +74,30 @@ test("validate context before I/O", async () => {
 test("distant numbers cannot supply a street reference", () => {
   const q = parse("Prøvevej 15, 1111 Testby")!;
   assert.equal(rank(q, [first], true, 5, {}, true).results.length, 0);
+});
+
+test("intersect complete candidate sets without voting on missing evidence", () => {
+  assert.equal(sharedCode([[first, second], [first]]), "0101");
+  assert.equal(sharedCode([[first], [second]]), undefined);
+  assert.equal(
+    sharedCode([
+      [first, second],
+      [first, second],
+    ]),
+    undefined,
+  );
+  assert.equal(sharedCode([[first], []]), undefined);
+  const missing: Site = [...first];
+  missing[5] = null;
+  assert.equal(sharedCode([[first], [first, missing]]), undefined);
+});
+test("batch scope requires a list and cannot override a supplied code", async () => {
+  for (const query of [
+    "scope=single_municipality&address=x",
+    "scope=city&address=x&address=y",
+    "scope=single_municipality&address=x&address=y&local_government_code=0101",
+  ]) {
+    const res = await app.request("/v1/forward/batch?" + query, {}, {});
+    assert.equal(res.status, 400);
+  }
 });

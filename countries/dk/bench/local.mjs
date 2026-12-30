@@ -195,6 +195,38 @@ try {
         ),
     );
   }
+  if (!jp && process.env.LIST_TEST) {
+    const group = JSON.parse(readFileSync(".cache/lists-dev.json")).slice(0, 25);
+    const addresses = group.map((x) => x.address);
+    const params = new URLSearchParams({
+      scope: "single_municipality",
+      include: "codes",
+      limit: "1",
+    });
+    for (const address of addresses) params.append("address", address);
+    const verify = (b) =>
+      b.results.length === 25 &&
+      b.results.every(
+        (row, i) =>
+          row.municipality_inferred &&
+          row.results[0].codes.local_government_code === group[i].local_government_code,
+      );
+    await probe("forward/batch?" + params, undefined, verify);
+    await probe(
+      "forward/batch",
+      {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          scope: "single_municipality",
+          addresses,
+          include: "codes",
+          limit: 1,
+        }),
+      },
+      verify,
+    );
+  }
   console.log(JSON.stringify(output));
 } finally {
   await mf.dispose();

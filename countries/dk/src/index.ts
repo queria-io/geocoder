@@ -111,9 +111,39 @@ function result(
     ...(codes ? { codes: { postal_code, local_government_code: code } } : {}),
   };
 }
-type Context = { local_government_code?: string; ambiguity?: "reject" | "rank" };
+type Context = {
+  scope?: "single_municipality";
+  local_government_code?: string;
+  ambiguity?: "reject" | "rank";
+};
 type Query = NonNullable<ReturnType<typeof parse>>;
 const roadKey = (q: Query) => "r/" + fold(q.street) + "/" + q.zip;
+
+function localCandidates(q: Query, nearby: Site[]) {
+  const postal = nearby.filter((x) =>
+    q.zip
+      ? x[2] === q.zip
+      : !q.locality || fold(x[3]) === q.locality || (x[4] && fold(x[4]) === q.locality),
+  );
+  const eligible = postal.length ? postal : nearby.filter((x) => q.town && fold(x[3]) === q.town);
+  return { postal, eligible };
+}
+
+// Every row must support the same unique municipality before filtering.
+export function sharedCode(sets: Site[][]) {
+  if (sets.length < 2) return;
+  let common: Set<string> | undefined;
+  for (const sites of sets) {
+    const codes = new Set<string>();
+    for (const x of sites) {
+      if (!x[5]) return;
+      if (!common || common.has(x[5])) codes.add(x[5]);
+    }
+    if (!codes.size) return;
+    common = codes;
+  }
+  return common?.size === 1 ? [...common][0] : undefined;
+}
 
 export function rank(
   q: Query,
@@ -128,12 +158,7 @@ export function rank(
   const nearby = streetOnly
     ? sites.filter((x) => Math.abs(parseInt(x[1], 10) - number) <= 2)
     : sites;
-  const postal = nearby.filter((x) =>
-    q.zip
-      ? x[2] === q.zip
-      : !q.locality || fold(x[3]) === q.locality || (x[4] && fold(x[4]) === q.locality),
-  );
-  const eligible = postal.length ? postal : nearby.filter((x) => q.town && fold(x[3]) === q.town);
+  const { postal, eligible } = localCandidates(q, nearby);
   const hits = eligible
     .map((x) => ({
       x,
@@ -191,11 +216,15 @@ export async function forward(
     return groups;
   }
   const exact = await lookup(queries.flatMap((q) => q?.keys ?? []));
-  const answers = queries.map((q) =>
+  const matches = queries.map((q) => (q ? q.keys.flatMap((k) => exact.get(k) ?? []) : []));
+  const shared = options.scope
+    ? sharedCode(queries.map((q, i) => (q ? localCandidates(q, matches[i]).eligible : [])))
+    : undefined;
+  const answers = queries.map((q, i) =>
     q
       ? rank(
           q,
-          q.keys.flatMap((k) => exact.get(k) ?? []),
+          shared ? matches[i].filter((x) => x[5] === shared) : matches[i],
           codes,
           limit,
           options,
@@ -211,11 +240,14 @@ export async function forward(
   const roads = await lookup(
     queries.flatMap((q, i) => (q?.zip && !answers[i].candidate_count ? [roadKey(q)] : [])),
   );
-  return queries.map((q, i) =>
+  const output = queries.map((q, i) =>
     q?.zip && !answers[i].candidate_count && roads.has(roadKey(q))
       ? rank(q, roads.get(roadKey(q))!, codes, limit, options, true)
       : answers[i],
   );
+  return options.scope
+    ? output.map((answer) => ({ ...answer, municipality_inferred: !!shared }))
+    : output;
 }
 const source = {
   dataset: "Klimadatastyrelsen DAR",
@@ -274,7 +306,7 @@ app.on(["GET", "POST"], batch, async (c) => {
   const post = c.req.method === "POST";
   rejectUnknown(
     p,
-    post ? [] : ["address", "include", "limit", "local_government_code", "ambiguity"],
+    post ? [] : ["address", "include", "limit", "local_government_code", "ambiguity", "scope"],
   );
   if (post && !c.req.header("content-type")?.startsWith("application/json"))
     return reject("invalid_request", "Send JSON");
@@ -282,13 +314,33 @@ app.on(["GET", "POST"], batch, async (c) => {
   if (!data || typeof data !== "object" || Array.isArray(data))
     return reject("invalid_request", "Expected an object");
   if (post)
-    rejectUnknown(data, ["addresses", "include", "limit", "local_government_code", "ambiguity"]);
+    rejectUnknown(data, [
+      "addresses",
+      "include",
+      "limit",
+      "local_government_code",
+      "ambiguity",
+      "scope",
+    ]);
   const list = post ? data.addresses : p.getAll("address");
   if (!Array.isArray(list) || !rows(list, 25))
     return reject("invalid_request", "Pass 1 to 25 addresses");
   const { codes, limit } = options(data);
+  if (
+    data.scope !== undefined &&
+    (data.scope !== "single_municipality" ||
+      data.local_government_code !== undefined ||
+      list.length < 2)
+  )
+    return reject(
+      "invalid_request",
+      "Use scope=single_municipality for two or more addresses without a municipality code",
+    );
   return c.json({
-    results: await forward(c.env.INDEX, list.map(validate), codes, limit, context(data)),
+    results: await forward(c.env.INDEX, list.map(validate), codes, limit, {
+      ...context(data),
+      scope: data.scope,
+    }),
     source,
   });
 });
