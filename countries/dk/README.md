@@ -58,7 +58,11 @@ For example, the address of the public agency in Copenhagen is
 results, candidate_count, ambiguous and postal_code_relaxed. A tie is
 ordered deterministically. Review alternatives before accepting a bare
 street and number. A house_number match returns address_point coordinates,
-without validating a unit or inferring a building centroid. An empty list
+at the registered entrance. A parsed floor and door can break otherwise equal
+house candidates. When present, `unit_matched` reports whether that exact label
+was listed at the entrance. The service never returns the list of units.
+Neither a match nor a mismatch establishes occupancy or a separate unit position.
+The ambiguity flag and rejection policy still apply to the original tie. An empty list
 means no supported match or a withheld tie. Codes include postal_code and local_government_code
 from the 2022 overlay, which can be null. A reverse distance is in metres.
 Batch results follow the input order. See [limitations](BENCHMARK.md).

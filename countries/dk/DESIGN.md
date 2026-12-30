@@ -93,3 +93,17 @@ as part of the name if the preceding words end in a letter without
 a house number and only a house number follows. Preserve explicit DK
 postal markers. This lets numbered streets use the same keys with and
 without postal information.
+
+## Floor and door evidence
+
+The h/ value can end with a sorted list of registered unit labels. The
+other keys omit it. Compare the normalized floor and optional door as a
+pair when an exact entrance is available. Preserve the spelling, locality
+and numeric priorities, then prefer explicit unit support before the
+registration count. This preference never breaks a tie for rejection
+purposes and has no role in nearby street estimates. Numeric doors can
+have four digits. After a comma and dotted floor, a terminal four-digit
+token is treated as a door. An explicit postal marker or a distinct
+trailing postal group avoids that ambiguity. Unsupported labels retain
+ordinary ranking. Switch the index with the Worker to enable the new
+evidence. Old values have no unit list.

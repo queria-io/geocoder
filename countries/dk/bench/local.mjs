@@ -253,6 +253,30 @@ try {
       verify,
     );
   }
+  if (!jp && process.env.UNIT_TEST) {
+    const units = JSON.parse(readFileSync(".cache/units-dev.json"))
+      .filter((row) => row.pattern === "unit")
+      .slice(0, 25);
+    await probe(
+      "forward/batch",
+      {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ addresses: units.map((row) => row.address), limit: 1 }),
+      },
+      (b) =>
+        b.results.length === 25 &&
+        b.results.every((row) => {
+          const hit = row.results[0];
+          return (
+            hit?.match_level === "house_number" &&
+            hit.coordinates_level === "address_point" &&
+            typeof hit.unit_matched === "boolean" &&
+            !("units" in hit)
+          );
+        }),
+    );
+  }
   console.log(JSON.stringify(output));
 } finally {
   profiling?.close();

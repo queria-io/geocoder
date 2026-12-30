@@ -31,14 +31,19 @@ def compare(root):
     national = os.getenv("NATIONAL") == "1"
     save = os.getenv("SAVE") == "1"
     lists = os.getenv("LISTS") == "1"
+    units = os.getenv("UNITS") == "1"
+    if units and (lists or save or not national):
+        raise ValueError("Use UNITS only with NATIONAL=1")
     if lists and (save or not national):
         raise ValueError("Use NATIONAL=1 and unset SAVE for the list comparison")
     panel = "lists-test" if lists else "save-check" if save else "dev"
+    if units:
+        panel = "units-paired"
     data = json.loads(Path(f".cache/{panel}.json").read_text())
     split = len(data)
     if lists:
         data.extend(json.loads(Path(".cache/save-bare.json").read_text()))
-    if national and not save and not lists:
+    if national and not save and not lists and not units:
         chosen = {}
         data = [
             r
@@ -79,6 +84,8 @@ def compare(root):
         Path(".cache/addok-save-bare.json").write_text(json.dumps(results[split:]))
         results = results[:split]
     dest = "addok-lists-test" if lists else "comparator"
+    if units:
+        dest = "addok-units-paired"
     Path(f".cache/{dest}.json").write_text(json.dumps(results))
 
 
