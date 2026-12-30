@@ -7,7 +7,9 @@ import statistics
 import subprocess
 import sys
 
-folder, baseline = map(Path, sys.argv[1:])
+folder, baseline = map(Path, sys.argv[1:3])
+form = sys.argv[3] if len(sys.argv) > 3 else "swapped"
+old_index = sys.argv[4] if len(sys.argv) > 4 else "public"
 
 
 def load(name):
@@ -20,15 +22,15 @@ for method, bundle in [("latest", ".cache/worker.mjs"), ("base", str(baseline))]
         batch = suffix == "batch"
         n = 250 if batch else 50
         name = method + "-" + suffix
-        sample = folder / f"swapped-{n}.json"
-        sample.write_text(json.dumps(load("swapped.json")[:n]))
+        sample = folder / f"{form}-{n}.json"
+        sample.write_text(json.dumps(load(form + ".json")[:n]))
         subprocess.run(
             ["node", "bench/run.mjs", sample, folder / (name + ".json"),
              "workerd", "0" if batch else suffix],
-            env=dict(os.environ, BUNDLE=bundle, BATCH="25" if batch else "1"),
+            env=dict(os.environ, BUNDLE=bundle, INDEX_ROOT=old_index if method == "base" else "public", BATCH="25" if batch else "1"),
             check=True,
         )
-        if load(name + ".json") != load(method + "-swapped.json")[:n]:
+        if load(name + ".json") != load(method + "-" + form + ".json")[:n]:
             raise ValueError("Different Worker predictions")
         a = load(name + ".json.stats")
         t = sorted(x["ms"] for x in a)

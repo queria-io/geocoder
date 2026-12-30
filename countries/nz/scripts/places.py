@@ -16,6 +16,10 @@ if os.getenv("NZ_ROADS") or os.getenv("NZ_LOCALITIES"):
         if len(versions) != 1 or not versions[0][0]:
             raise ValueError("Inconsistent context snapshot")
         context[table] = versions[0][0]
+    db.execute(Path("models/districts.sql").read_text())
+    if manifest := os.getenv("NZ_LOCALITY_SHAPES"):
+        from boundaries import resolve
+        resolve(db, manifest, context["localities"])
     db.execute(Path("models/context.sql").read_text())
     revision["context"] = context
 db.execute("copy hints to '.cache/places.parquet' (format parquet)")

@@ -10,6 +10,8 @@ if [ -z "${NZ_ADDRESSES:-}" ]; then
   NZ_ADDRESSES=$(cat .cache/inputs/current)
   export NZ_LOCALITIES=$(cat .cache/inputs/current-localities)
   export NZ_ROADS=$(cat .cache/inputs/current-roads)
+  python "$dataset/locality_shapes.py" "$NZ_LOCALITIES" .cache/inputs/locality-shapes >.cache/inputs/current-shapes
+  export NZ_LOCALITY_SHAPES=$(cat .cache/inputs/current-shapes)
 fi
 python scripts/entries.py "$NZ_ADDRESSES"
 node_modules/.bin/sdb build

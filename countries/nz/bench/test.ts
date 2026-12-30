@@ -158,7 +158,7 @@ test("additional names require the registered locality and authority", async () 
   const hint: Site = [92, "locality", "", "West", null, "Example District", 0, 0];
   const point: Site = [12, "7", "Bay Road", "West", null, "Example District", -40, 175];
   const lookup: Read = async (keys) => {
-    if (keys.includes("tLoldwest:exampledistrict")) return [hint];
+    if (keys.includes("tLoldwest:exampledistrict:west")) return [hint];
     return keys.includes("n7:bayr") ? [point] : [];
   };
   const text = "7 Bay Road, Old West, Example District";
@@ -223,4 +223,23 @@ test("town before locality requires every field on one registered site", async (
   const ties = await forward(async () => [site, [2, ...site.slice(1)] as Site], query, 5, false);
   assert.equal(ties.length, 2);
   assert.ok(ties.every((h) => h.ambiguous));
+});
+test("shared additional names need one matching site and an unambiguous locality ID", async () => {
+  const input = "7 Example Road, Harbour, Example District";
+  const east: Site = [1, "7", "Example Road", "East", null, "Example District", -40, 175];
+  const west: Site = [2, "7", "Example Road", "West", null, "Example District", -41, 175];
+  const hint: Site = [7, "locality", "", "East", null, "Example District", 0, 0];
+  const hints = [hint];
+  const lookup: Read = async (keys) => {
+    if (keys.includes("n7:exam")) return [east, west];
+    if (keys[0].startsWith("n")) return [];
+    assert.ok(keys.includes("tLharbour:exampledistrict:east"));
+    assert.ok(keys.includes("tLharbour:exampledistrict:west"));
+    return hints;
+  };
+  assert.equal((await forward(lookup, input, 1, false))[0].source_id, 1);
+  hints.push([8, "locality", "", "West", null, "Example District", 0, 0]);
+  assert.deepEqual(await forward(lookup, input, 1, false), []);
+  hints[1][3] = "East";
+  assert.deepEqual(await forward(lookup, input, 1, false), []);
 });

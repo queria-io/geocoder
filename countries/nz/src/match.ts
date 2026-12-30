@@ -121,16 +121,18 @@ export async function forward(
       const road = fields[0], area = fields.at(-1)!;
       const place = fields.length === 3 ? fields[1] : undefined;
       const keys = ["tR" + road + ":" + area];
-      if (place) keys.push("tL" + place + ":" + area);
-      const hints = (await read(keys)).filter((h) => fold(h[5] ?? "") === area);
-      // A full road with a documented alias takes precedence over an inferred type.
-      const alias = place && hints.find((h) => h[1] === "locality");
-      if (alias) {
-        const matches = sites.filter((s) =>
-          fold(s[2]) === road && fold(s[5] ?? "") === area && s[3] && s[3] === alias[3],
-        );
-        if (matches.length === 1)
-          return [{ ...result(matches[0], codes, false), area_variant: "additional_name", locality_id: alias[0] }];
+      const candidates = place ? sites.filter((s) =>
+        s[3] && fold(s[2]) === road && fold(s[5] ?? "") === area,
+      ) : [];
+      const aliases = new Set(candidates.map((s) => "tL" + place + ":" + area + ":" + fold(s[3]!)));
+      const hints = (await read([...keys, ...aliases])).filter((h) => fold(h[5] ?? "") === area);
+      // Multiple places can share an additional name. Require one supported site.
+      const supported = candidates.flatMap((site) =>
+        hints.filter((h) => h[1] === "locality" && h[3] === site[3]).map((hint) => ({ site, hint })),
+      );
+      if (supported.length === 1) {
+        const [{ site, hint }] = supported;
+        return [{ ...result(site, codes, false), area_variant: "additional_name", locality_id: hint[0] }];
       }
       const roads = hints.filter((h) => h[1] === "road");
       if (roads.length) {

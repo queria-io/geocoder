@@ -19,17 +19,17 @@ qualify (count(distinct road_id) over (partition by k)=1 or length(folded(road_n
               and starts_with(folded(full_road_name),folded(road_name_body))) over (partition by k);
 
 create temp table locality_context as
-with names as (
+with unique_places as (
+ select d.* from districts d left join resolved r using(name,territorial_authority,id)
+ where copies=1 or r.id is not null
+), names as (
  select id,name,territorial_authority,
- unnest(string_split(additional_name,',')) label
- from read_parquet(getvariable('localities'))
-), distinct_names as (
- select distinct id,name,territorial_authority, folded(label) alias_key
- from names where folded(label) <> '' and folded(name) <> folded(label)
+        unnest(string_split(additional_name,',')) label
+ from unique_places
 )
-select 'tL'||alias_key||':'||folded(territorial_authority) k,
+-- A label can span hundreds of localities. Read only the candidate's own association.
+select distinct 'tL'||folded(label)||':'||folded(territorial_authority)||':'||folded(name) k,
  json_array(id,'locality','',name,null,territorial_authority,0,0)::varchar v
-from distinct_names where territorial_authority is not null
-qualify count(*) over (partition by k)=1;
+from names where folded(label) <> '' and folded(name) <> folded(label);
 
 insert into hints select * from road_context union all select * from locality_context;
