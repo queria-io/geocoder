@@ -47,4 +47,91 @@ app.get("/v1/forward", async (c) => {
     source,
   });
 });
+import { mapLimit } from "../../../worker/src/limit";
+import { distanceM } from "../../../worker/src/nearby";
+import { norm, result } from "./forward";
+app.on(["GET", "POST"], batch, async (c) => {
+  const post = c.req.method === "POST";
+  const query = new URL(c.req.url).searchParams;
+  rejectUnknown(query, post ? [] : ["address", "limit", "include"]);
+  const data = post ? await c.req.json().catch(() => null) : c.req.query();
+  if (!data || typeof data !== "object" || Array.isArray(data))
+    return reject("invalid_request", "Expected a JSON object");
+  if (post) rejectUnknown(data, ["addresses", "limit", "include"]);
+  const list = post ? data.addresses : query.getAll("address");
+  if (!Array.isArray(list) || !rows(list, 25))
+    return reject("invalid_request", "Pass 1 to 25 addresses");
+  const { limit, codes } = options(data);
+  const read = store(c.env.INDEX);
+  const results = await mapLimit(list.map(validate), 4, (address) =>
+    forward(read, address, codes, limit),
+  );
+  return c.json({ results, source });
+});
+app.get("/v1/reverse", async (c) => {
+  const q = new URL(c.req.url).searchParams;
+  rejectUnknown(q, ["latitude", "longitude", "include", "limit"]);
+  const lat = Number(q.get("latitude")),
+    lng = Number(q.get("longitude"));
+  if (
+    !q.get("latitude")?.trim() ||
+    !q.get("longitude")?.trim() ||
+    !(Math.abs(lat) <= 90 && Math.abs(lng) <= 180)
+  )
+    return reject("invalid_request", "Invalid coordinates");
+  const { limit, codes } = options(c.req.query());
+  const cells = [];
+  for (let dy = -1; dy <= 1; dy++)
+    for (let dx = -1; dx <= 1; dx++)
+      cells.push(
+        "g:" +
+          (Math.floor(lat * 200) + dy) +
+          ":" +
+          (Math.floor(lng * 100) + dx),
+      );
+  const points = await store(c.env.INDEX)(cells);
+  const nearby = points
+    .map((r) => ({
+      ...result(r, codes),
+      distance: distanceM(lat, lng, Number(r[7]), Number(r[8])),
+    }))
+    .filter((r) => r.distance <= 300)
+    .sort(
+      (a, b) =>
+        a.distance - b.distance || a.source_id.localeCompare(b.source_id),
+    );
+  return c.json({
+    latitude: lat,
+    longitude: lng,
+    results: nearby.slice(0, limit),
+    ambiguous: nearby.length > 1 && nearby[0].distance === nearby[1].distance,
+    source,
+  });
+});
+app.get("/v1/autocomplete", async (c) => {
+  const q = new URL(c.req.url).searchParams;
+  rejectUnknown(q, ["address", "limit", "include"]);
+  const address = validate(q.get("address"));
+  const text = norm(address);
+  if (text.length < 4)
+    return reject("invalid_request", "Enter at least four street characters");
+  const { limit, codes } = options(c.req.query());
+  const rows = await store(c.env.INDEX)(["s:" + text.slice(0, 4)]);
+  const places = rows
+    .filter((r) => norm(r[0]).startsWith(text))
+    .sort((a, b) => a.join().localeCompare(b.join(), "fi"));
+  return c.json({
+    address,
+    ambiguous: places.length > 1,
+    results: places
+      .slice(0, limit)
+      .map(([street, pc, mun]) => ({
+        matched_address: [street, pc].filter(Boolean).join(" "),
+        match_level: "street",
+        coordinates_level: null,
+        ...(codes ? { codes: { postal_code: pc, municipality: mun } } : {}),
+      })),
+    source,
+  });
+});
 export default app;
