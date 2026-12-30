@@ -55,7 +55,9 @@ def bounded(**kw):
 module.create_geocodebr_db = bounded
 module.download_cnefe = lambda *args, **kw: folder.parent.resolve()
 split = os.getenv("SP_SPLIT" if sp else "RIO_SPLIT", "dev")
-if split not in ("dev", "check", "extra") and not (not sp and split == "lowrise"):
+if split not in ("dev", "check", "extra") and not (
+    not sp and split in ("lowrise", "refresh")
+):
     raise ValueError("Unknown split")
 rows = []
 for i, line in enumerate(

@@ -107,8 +107,8 @@ const directory = async () =>
     entries: {
       lookup: {
         many: async (keys: string[]) => {
-          assert.deepEqual(keys, ["SP|EXEMPLO|FNTS"]);
-          return [{ v: JSON.stringify(["RUA PHANTASIA"]) }];
+          assert.deepEqual(keys, ["SP|EXEMPLO|FNTS", "SP|EXEMPLO|<FANT", "SP|EXEMPLO|>ASIA"]);
+          return [{ k: keys[0], v: JSON.stringify(["RUA PHANTASIA"]) }];
         },
       },
     },
@@ -184,4 +184,84 @@ assert.equal((await resolveLocality(localDB, testQ, "LARANJA", undefined, false)
     await forward(db, address, true, 1);
     assert.equal(prefixes.includes("SP"), expected, address);
   }
+}
+
+// A supplementary spelling must lead to one numbered row in the same type.
+const directoryFor = (streets: string[]) => async () =>
+  ({
+    entries: {
+      lookup: {
+        many: async (keys: string[]) =>
+          keys.slice(1).map((k) => ({ k, v: JSON.stringify(streets) })),
+      },
+    },
+  }) as unknown as Database;
+const singleNumber = (count: number) =>
+  ({
+    entries: {
+      lookup: {
+        many: async (keys: string[]) =>
+          keys.map((k) => ({
+            k,
+            v: JSON.stringify(
+              Array.from({ length: count }, (_, i) => [
+                502,
+                1000000 + i,
+                -23001000,
+                -46000000,
+                1,
+                0,
+                i + 1,
+                1,
+              ]),
+            ),
+          })),
+      },
+    },
+  }) as unknown as Database;
+for (const [input, candidate, count, expected] of [
+  ["RUA FANTASIA", "RUA FANTAZIA", 1, 1],
+  ["RUA FANTASIA", "RUA FANTARIA", 1, 1],
+  ["RUA FANTASIA", "RUA FANTARIA", 2, 0],
+  ["RUA FANTASIA", "AVENIDA FANTARIA", 1, 0],
+  ["RUA CAMPO VERDE", "RUA CAMPO NOVO VERDE", 1, 1],
+  ["RUA CAMPO NOVO VERDE", "RUA CAMPO VERDE", 1, 1],
+  ["RUA CAMPO VERDE", "RUA CAMPO NOVO CLARO VERDE", 1, 0],
+  ["RUA CAMPO VERDE", "RUA VERDE CAMPO", 1, 0],
+  ["RUA FANTASIA 12", "RUA FANTASIA 13", 1, 0],
+] as const) {
+  const hits = await recover(
+    singleNumber(count),
+    directoryFor([candidate]),
+    { ...testQ, street: input },
+    undefined,
+    true,
+  );
+  assert.equal(hits.length, expected, candidate);
+  if (expected) assert.equal(hits[0].coordinates_level, "address_point");
+}
+const competing = (spread: number) =>
+  ({
+    entries: {
+      lookup: {
+        many: async (keys: string[]) => [
+          {
+            k: keys[0],
+            v: JSON.stringify([
+              [502, 1000000, -23001000, -46000000, 1, 0, 1, 1],
+              [502, 2000000, -23101000, -46000000, 3, spread, 2, 1],
+              [504, 2000000, -23101010, -46000000, 1, 0, 3, 1],
+            ]),
+          },
+        ],
+      },
+    },
+  }) as unknown as Database;
+for (const [spread, postal] of [
+  [25, "02000000"],
+  [26, "01000000"],
+] as const) {
+  const hits = await points(competing(spread), testQ, undefined, true);
+  assert.equal(hits.length, 2);
+  assert.equal(hits[0].codes?.postal_code, postal);
 }

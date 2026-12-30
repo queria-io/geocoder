@@ -37,6 +37,10 @@ from streets
 ), keyed as (
 select uf||'|'||city||'|'||regexp_replace({key},'[ AEIOUH]','','g') as k,*
 from names where length(trim(name))>=4
+union all
+select uf||'|'||city||'|'||edge as k, names.*
+from names, unnest(['<'||left(trim(name),4),'>'||right(trim(name),4)]) t(edge)
+where length(trim(name))>=7 and not regexp_matches(name,'[0-9]')
 )
 select k,to_json(list(street order by support desc,street))::varchar v
 from keyed group by k having count(*)<=64 order by k

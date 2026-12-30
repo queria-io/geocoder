@@ -40,12 +40,14 @@ def center(rings):
     return point.x, point.y
 
 
-def main(extra=False, lowrise=False):
+def main(extra=False, lowrise=False, refresh=False):
     if lowrise:
         from land_use import residential_screen
 
         observe, keep = residential_screen()
-    panel = "lowrise" if lowrise else "extra" if extra else "rio"
+    panel = (
+        "refresh" if refresh else "lowrise" if lowrise else "extra" if extra else "rio"
+    )
     streets_by_code = defaultdict(set)
     seen = set()
     for page in streets():
@@ -62,7 +64,7 @@ def main(extra=False, lowrise=False):
     keys = Counter()
     candidates = []
     ids = set()
-    for page in buildings(extra, lowrise=lowrise):
+    for page in buildings(extra, lowrise=lowrise, refresh=refresh):
         for feature in page["features"]:
             stats["input"] += 1
             a = feature["attributes"]
@@ -142,7 +144,7 @@ def main(extra=False, lowrise=False):
         rows = [r for r in rows if keep(r)]
         stats["outside_screen"] = stats["selected"] - len(rows)
         stats["selected"] = len(rows)
-    if extra or lowrise:
+    if extra or lowrise or refresh:
         # Use identifiers only for the overlap audit. Never send old
         # coordinates or labels to the scorer for the new panel.
         fields = (
@@ -161,13 +163,22 @@ def main(extra=False, lowrise=False):
                 "0bbd9be22c236e52681510df6bff8777aaebd6aa091cad7e53e45c8b63383457",
             ),
         ]
-        if lowrise:
+        if lowrise or refresh:
             sources.append(
                 (
                     "extra",
                     json.loads(Path(__file__).with_name("extra.lock.json").read_text())[
                         "sha256"
                     ],
+                )
+            )
+        if refresh:
+            sources.append(
+                (
+                    "lowrise",
+                    json.loads(
+                        Path(__file__).with_name("lowrise.lock.json").read_text()
+                    )["sha256"],
                 )
             )
         for name, sha in sources:
@@ -184,7 +195,11 @@ def main(extra=False, lowrise=False):
         missing_ids = blocked["record"].copy()
         from itertools import chain
 
-        for page in chain(buildings(), buildings(True) if lowrise else ()):
+        for page in chain(
+            buildings(),
+            buildings(True) if lowrise or refresh else (),
+            buildings(lowrise=True) if refresh else (),
+        ):
             for feature in page["features"]:
                 a = feature["attributes"]
                 if str(a["FID"]) in blocked["record"]:
@@ -204,7 +219,9 @@ def main(extra=False, lowrise=False):
         p.stem: json.loads(p.read_text())
         for p in sorted(CACHE.glob("*.receipt"))
         if p.stem.startswith(
-            ("streets-", "lowrise-", "res-")
+            ("streets-", "refresh-")
+            if refresh
+            else ("streets-", "lowrise-", "res-")
             if lowrise
             else ("streets-", "extra-" if extra else "footprints-")
         )
@@ -218,12 +235,17 @@ def main(extra=False, lowrise=False):
         "kinds": Counter(r["kind"] for r in rows),
     }
     (
-        CACHE / (panel + "-inventory.json" if extra or lowrise else "inventory.json")
+        CACHE
+        / (
+            panel + "-inventory.json"
+            if extra or lowrise or refresh
+            else "inventory.json"
+        )
     ).write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
     print(stats, report["kinds"], digest(body))
     if not pin.exists() or json.loads(pin.read_text()) != report:
         raise SystemExit("Review municipal snapshot before splitting")
-    if extra or lowrise:
+    if extra or lowrise or refresh:
         (CACHE / (panel + ".jsonl")).write_bytes(body)
         return
     review = {
@@ -256,4 +278,4 @@ def main(extra=False, lowrise=False):
 
 
 if __name__ == "__main__":
-    main("--extra" in sys.argv, "--lowrise" in sys.argv)
+    main("--extra" in sys.argv, "--lowrise" in sys.argv, "--refresh" in sys.argv)

@@ -130,7 +130,13 @@ function rank(q: Query, rows: Row[], codes: boolean) {
     .filter((r) => r[0] === q.number)
     .sort(
       (a, b) =>
-        a[5] - b[5] || support.get(b[1])! - support.get(a[1])! || b[4] - a[4] || a[6] - b[6],
+        // A singleton has zero measured dispersion by construction. Within
+        // the 25 m evaluation band, prefer evidence from nearby numbers.
+        Math.max(a[5], 25) - Math.max(b[5], 25) ||
+        support.get(b[1])! - support.get(a[1])! ||
+        a[5] - b[5] ||
+        b[4] - a[4] ||
+        a[6] - b[6],
     )
     .map((row) => result(q, row, codes));
   if (exact.length) return exact;
@@ -214,6 +220,16 @@ function oneEdit(a: string, b: string): boolean {
   return a.slice(i + Number(a.length === b.length)) === b.slice(i + 1);
 }
 
+// Keep the order and require two surviving words for a missing word.
+function missingWord(a: string, b: string): boolean {
+  const shorter = a.split(" "),
+    longer = b.split(" ");
+  if (shorter.length < 2 || longer.length !== shorter.length + 1) return false;
+  let i = 0;
+  while (i < shorter.length && shorter[i] === longer[i]) i++;
+  return shorter.slice(i).join(" ") === longer.slice(i + 1).join(" ");
+}
+
 export async function recover(
   db: Database,
   directory: () => Promise<Database>,
@@ -223,18 +239,39 @@ export async function recover(
 ) {
   const name = stem(q.street);
   if (name.length < 4 || /\b(?:SEM NOME|SEM DENOMINACAO)\b/.test(q.street)) return [];
-  const key = q.uf + "|" + q.city + "|" + spelling(name).replace(/[ AEIOUH]/g, "");
-  const hits = await (await directory()).entries.lookup.many([key]);
-  const streets: string[] = hits.flatMap(({ v }) => JSON.parse(v));
+  const prefix = q.uf + "|" + q.city + "|";
+  const key = prefix + spelling(name).replace(/[ AEIOUH]/g, "");
+  const keys = [key];
+  if (name.length >= 7 && !/\d/.test(name)) {
+    keys.push(prefix + "<" + name.slice(0, 4), prefix + ">" + name.slice(-4));
+  }
+  const hits = await (await directory()).entries.lookup.many(keys);
+  const streets: string[] = hits.filter((r) => r.k === key).flatMap(({ v }) => JSON.parse(v));
   if (streets.includes(q.street)) return [];
   const type = q.street.split(" ")[0];
-  const alternatives = streets.filter((street) => {
+  let alternatives = streets.filter((street) => {
     const other = stem(street);
     if (street.split(" ")[0] !== type) return name === other && name.includes(" ");
     if (name === other) return true;
     if (/\d/.test(name + other)) return false;
     return name.length >= 7 && oneEdit(spelling(name), spelling(other));
   });
+  const edgeOnly = !alternatives.length;
+  if (edgeOnly && keys.length > 1) {
+    const edges = new Set<string>(
+      hits.filter((r) => r.k !== key).flatMap(({ v }) => JSON.parse(v)),
+    );
+    if (edges.has(q.street)) return [];
+    alternatives = [...edges].filter((street) => {
+      if (!street.startsWith(type + " ")) return false;
+      const other = stem(street);
+      return (
+        oneEdit(spelling(name), spelling(other)) ||
+        missingWord(name, other) ||
+        missingWord(other, name)
+      );
+    });
+  }
   if (!alternatives.length || alternatives.length > 4) return [];
   const values = await db.entries.lookup.many(
     alternatives.map((street) => pointKey({ ...q, street })),
@@ -249,6 +286,8 @@ export async function recover(
       street_variant: true,
     }));
   });
+  // A weaker spelling link needs a single exact number, even with a result limit of one.
+  if (edgeOnly && matches.length !== 1) return [];
   return matches.sort(
     (a, b) =>
       Number(b.formatted_address.startsWith(type + " ")) -
