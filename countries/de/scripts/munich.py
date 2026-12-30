@@ -1,4 +1,4 @@
-"""Extract single-address Munich buildings from a locked BVV CityGML tile."""
+"""Extract explicitly addressed Munich buildings from locked BVV CityGML tiles."""
 
 import hashlib
 import json
@@ -13,9 +13,7 @@ import pyarrow.parquet as pq
 from pyproj import Transformer
 from shapely import Polygon, union_all
 
-SHA = json.loads((Path(__file__).resolve().parents[1] / "munich.json").read_text())[
-    "sha256"
-]
+SOURCE = json.loads((Path(__file__).resolve().parents[1] / "munich.json").read_text())
 crs = Transformer.from_crs(25832, 4326, always_xy=True)
 
 
@@ -43,7 +41,23 @@ def footprint(building):
     return pt if merged.contains(pt) else None
 
 
-def extract(b, counts):
+def parse_labels(text):
+    """A semicolon starts another street. Only commas inherit a street."""
+    labels = []
+    for part in text.split(";"):
+        street, sep, numbers = part.strip().rpartition(" ")
+        if not sep or not street or "," in street:
+            return []
+        for number in numbers.split(","):
+            m = re.fullmatch(r"([1-9][0-9]{0,3})([a-zA-Z]?)", number)
+            if not m:
+                return []
+            labels.append((street, *m.groups()))
+    return labels
+
+
+def extract(b, counts, prefix="LOD2-"):
+
     counts["buildings"] += 1
     addresses = b.findall(".//{*}ThoroughfareName")
     if not addresses:
@@ -56,10 +70,8 @@ def extract(b, counts):
     ):
         counts["multiple_or_other_town"] += 1
         return
-    match = re.fullmatch(
-        r"([^,;]+?) ([1-9][0-9]{0,3})([a-zA-Z]?)", addresses[0].text or ""
-    )
-    if not match:
+    labels = parse_labels(addresses[0].text or "")
+    if not labels:
         counts["other_format"] += 1
         return
     pt = footprint(b)
@@ -69,26 +81,29 @@ def extract(b, counts):
     lon, lat = crs.transform(pt.x, pt.y)
     if not (11.4 < lon < 11.8 and 48 < lat < 48.3):
         raise ValueError("Unexpected extent")
-    street, house, suffix = match.groups()
     oid = b.attrib["{http://www.opengis.net/gml}id"]
-    return {
-        "state": "BY",
-        "oid": "LOD2-" + oid,
-        "municipality": "München",
-        "locality": "München",
-        "plz": None,
-        "street": street,
-        "house": house,
-        "suffix": suffix,
-        "quality": "G",
-        "lat": lat,
-        "lon": lon,
-    }
+    return [
+        {
+            "state": "BY",
+            "oid": prefix + oid + (f":multi:{i}" if len(labels) > 1 else ""),
+            "municipality": "München",
+            "locality": "München",
+            "plz": None,
+            "street": street,
+            "house": house,
+            "suffix": suffix,
+            "quality": "G",
+            "lat": lat,
+            "lon": lon,
+        }
+        for i, (street, house, suffix) in enumerate(labels, 1)
+    ]
 
 
-def main(path):
+def read_tile(path, meta, prefix):
+
     with open(path, "rb") as f:
-        if hashlib.file_digest(f, "sha256").hexdigest() != SHA:
+        if hashlib.file_digest(f, "sha256").hexdigest() != meta["sha256"]:
             raise ValueError("Unexpected tile")
     counts = Counter()
     rows = []
@@ -104,14 +119,45 @@ def main(path):
         if b.tag.endswith("}Building"):
             if not checked:
                 raise ValueError("Missing CRS")
-            row = extract(b, counts)
-            if row:
-                rows.append(row)
+            rows.extend(extract(b, counts, prefix) or [])
             b.clear()
-    keys = Counter((r["street"], r["house"], r["suffix"].lower()) for r in rows)
-    unique = [
-        r for r in rows if keys[r["street"], r["house"], r["suffix"].lower()] == 1
+    print(prefix, dict(counts), "labels", len(rows))
+    return rows
+
+
+def address_key(r):
+    street = (
+        r["street"]
+        .lower()
+        .replace("ß", "ss")
+        .replace("ä", "ae")
+        .replace("ö", "oe")
+        .replace("ü", "ue")
+    )
+    street = re.sub("[^a-z0-9]", "", street)
+    street = re.sub("str$", "strasse", street)
+    street = re.sub("pl$", "platz", street)
+    return street, r["house"], r["suffix"].lower()
+
+
+def select_unique(rows):
+    # Preserve unambiguous single-address results before accepting new keys.
+    singles = Counter(address_key(r) for r in rows if ":multi:" not in r["oid"])
+    total = Counter(map(address_key, rows))
+    return [
+        r
+        for r in rows
+        if total[address_key(r)] == 1
+        or (":multi:" not in r["oid"] and singles[address_key(r)] == 1)
     ]
+
+
+def main(path, east=None):
+    rows = read_tile(path, SOURCE, "LOD2-")
+    if east:
+        rows.extend(read_tile(east, SOURCE["east"], "LOD2-E:"))
+    unique = select_unique(rows)
+    counts = Counter()
     counts["duplicate"] = len(rows) - len(unique)
     counts["accepted"] = len(unique)
     if not unique or len({r["oid"] for r in unique}) != len(unique):
@@ -127,4 +173,4 @@ def main(path):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    main(*sys.argv[1:])

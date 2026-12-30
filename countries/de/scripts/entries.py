@@ -24,6 +24,11 @@ if os.getenv("PANEL") == "munich" or os.getenv("WITH_MUNICH") == "1":
 db.read_parquet(files, union_by_name=".cache/munich.parquet" in files).create_view(
     "address_points"
 )
+if os.getenv("PANEL") == "munich" and os.getenv("SINGLE_ONLY") == "1":
+    db.execute(
+        "create temp table controls as select * from address_points where not contains(oid, ':multi:')"
+    )
+    db.table("controls").create_view("address_points", replace=True)
 db.execute("create table enabled(state varchar)")
 for state in states:
     db.execute("insert into enabled values (?)", [state])
