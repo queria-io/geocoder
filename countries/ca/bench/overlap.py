@@ -5,7 +5,7 @@ import duckdb
 
 stage=Path(sys.argv[1])
 db=duckdb.connect(config={"threads":2,"memory_limit":"2GB"})
-for region in ("AB","BC","QC","MB"):
+for region in sys.argv[2:] or ("AB","BC","QC","MB","ON"):
     if region=="MB":
         ref="read_json_auto('.cache/dev.jsonl')"
     else:

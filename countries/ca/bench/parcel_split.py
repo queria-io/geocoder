@@ -6,9 +6,9 @@ import duckdb
 
 cache=Path(".cache")
 db=duckdb.connect(config={"threads":2, "memory_limit":"2GB"})
-for region in ["QC","AB","BC"]:
+for region in ["QC","AB","BC","ON"]:
     path=cache/(region+"-controls.parquet")
-    source={"QC":"MAMH","AB":"Calgary","BC":"Vancouver"}[region]
+    source={"QC":"MAMH","AB":"Calgary","BC":"Vancouver","ON":"Niagara Falls"}[region]
     group="city" if region=="QC" else "concat(floor(lat*50),'|',floor(lng*50))"
     for kind, n in [("dev",3000),("check",10000)]:
         where="=0" if kind=="check" else "<>0"
