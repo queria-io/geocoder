@@ -337,3 +337,17 @@ node bench/runtime.mjs variant 0 72
 node bench/runtime.mjs variant-batch 0 12
 node bench/runtime.mjs variant 100 10
 ```
+
+## Independent sample for postal ranking
+
+Build all earlier samples, then run `python bench/rio.py --lane`. Use
+50 windows of 2,000 records centered at (16i + 5) / 800 of the FID span.
+Of the 10,721 initially eligible records, exclude 568 overlaps with the
+previous eight splits and 1,743 records without a unique district.
+The lock pins 8,242 A101 and 168 A102 buildings. Use the bridge commands
+with RIO_SPLIT=lane, RIO_LAYOUT=district, parent d792a2f and
+.cache/rank-base. The two search methods share identical SDB files.
+For development transitions use `RIO_SPLIT=bairro-dev
+../../worker/node_modules/.bin/tsx bench/changes.ts`. That comparison also
+checks the selected row with codes hidden and the result limit set to one
+for responses carrying locality evidence.

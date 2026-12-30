@@ -8,9 +8,10 @@ import type { Reference } from "./score";
 
 const split = process.env.RIO_SPLIT ?? "dev";
 const district = split === "bairro";
+const development = split === "bairro-dev";
 // Use a local checkout of the parent and its own SDB, never a remote API.
 const base =
-  split === "lane"
+  development || split === "lane"
     ? ".cache/rank-base/countries/br"
     : split === "bridge"
       ? ".cache/variant-base/countries/br"
@@ -32,11 +33,12 @@ const old = prior.open({
   },
 });
 const current = open(bucket);
-if (!["dev", "refresh", "bairro", "offset", "bridge", "lane"].includes(split))
+if (!["dev", "refresh", "bairro", "offset", "bridge", "lane", "bairro-dev"].includes(split))
   throw Error("Unsupported comparison");
 const data = readFileSync(".cache/rio/" + split + ".jsonl");
-const expected =
-  split !== "dev"
+const expected = development
+  ? "511e9b8b8592a826dc2eccc135c13bdfae77f6145119f8fc314051f4acc45dd2"
+  : split !== "dev"
     ? JSON.parse(readFileSync("bench/" + split + ".lock.json", "utf8")).sha256
     : "6c17d7bea31b7a994166c89b1402a75c0f6c3719ecf0bd2d2c6a244ab47867c5";
 if (createHash("sha256").update(data).digest("hex") !== expected) throw Error("Split changed");
@@ -48,7 +50,7 @@ const rows: (Reference & { district?: string })[] = data
   .map((s) => JSON.parse(s));
 for (const ref of rows.sort((a, b) => a.address.localeCompare(b.address))) {
   const address =
-    district || split === "lane" || split === "bridge" || split === "offset"
+    district || development || split === "lane" || split === "bridge" || split === "offset"
       ? ref.address.replace(
           /, Rio de Janeiro - RJ$/,
           () => ", " + ref.district + ", Rio de Janeiro - RJ",
@@ -58,6 +60,11 @@ for (const ref of rows.sort((a, b) => a.address.localeCompare(b.address))) {
     await prior.forward(district ? current : old, district ? ref.address : address, true, 5)
   ).results[0];
   const b = (await forward(current, address, true, 5)).results[0];
+  if (development && b && "locality_evidence" in b) {
+    const hidden = (await forward(current, address, false, 1)).results[0];
+    if (!hidden || "codes" in hidden || hidden.source_record !== b.source_record)
+      throw Error("Output options changed selection");
+  }
   const tag = (p: typeof a | undefined) => {
     if (!p) return "unanswered";
     const d = distanceM(ref.latitude, ref.longitude, p.latitude, p.longitude);

@@ -146,3 +146,8 @@ include `street_variant: true` and `locality_evidence`. The latter
 identifies a one-based Ipea street group row supporting the match.
 `source_record` still identifies the numbered coordinate. Rebuild
 `clusters/data/` with the Worker to include the additional evidence.
+
+For competing numbered results on one street without an input CEP,
+`locality_evidence` can also identify the street group used to prioritize
+a postal code associated with the input district. Inspect `ambiguous`
+and the distance between candidates even when this evidence is present.

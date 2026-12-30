@@ -535,3 +535,38 @@ For 12 batches of 25, mean CPU was 67.5 ms with 41.75 reads and 290,567
 bytes per batch. A separate inspector run sampled 31 MiB peak used heap.
 Adding 100 ms per read yielded a 348 ms median and 1,232 ms first request
 over ten singles. Selection and cache reuse limit these timing results.
+
+## Postal ranking with an explicit district
+
+Frozen search 94b5e6b, parent d792a2f, unchanged indexes.
+The [lane sample](bench/RIO.md) contains 8,410 independent Rio buildings
+with a unique municipal district and no input CEP. The Worker received
+strings and offline geocodebr Python 8122074 received structured fields.
+
+| Metric | Worker | geocodebr |
+|---|---:|---:|
+| Answers and correct municipalities | 7438 | 8410 |
+| House number including estimates, % all | 87.15 | 83.95 |
+| Within 100 m, % all | 82.77 | 79.94 |
+| Over 1 km, % all | 2.50 | 10.71 |
+| Median / p90 / p95 m, answered | 17 / 48 / 161 | 19 / 1085 / 1868 |
+| Within 100 m, % answered | 93.59 | 79.94 |
+
+Relative to the parent on these same inputs, the number of errors over
+1 km fell from 217 to 210. Two moved within 100 m and five into the
+intermediate band. No inputs worsened across these bands. The number of
+unanswered requests stayed at 972. On the 6,835 inputs for which both
+engines returned a number, 94.13% vs 93.20% fell within 100 m and
+2.60% vs 1.74% exceeded 1 km. The latter gap is 59 cases (178 vs 119).
+Differences between this and earlier samples also reflect geography.
+Do not infer a national accuracy gain from these results.
+
+The São Paulo SEHAB development set with districts gained one result
+within 100 m (1,135 to 1,136 of 1,250) with 16 errors over 1 km in both
+versions. The 2,700 nationwide repeated-number retrieval aggregates
+were unchanged. On local workerd, `node bench/runtime.mjs district-batch
+0 12` averaged 54.58 reads and 396,095 bytes for 25 inputs, up from
+53.25 reads and 388,073 bytes. Mean process CPU was 64.17 ms. On ten
+single requests with 100 ms added to each read, median latency was
+116 ms and the first request took 468 ms. These short samples include
+cache reuse and do not measure production latency.

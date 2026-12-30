@@ -248,3 +248,15 @@ agree with the supplied district, including when the user omitted the
 CEP. Exclude candidates without corroborating rows. Use only the point
 for coordinates. Return its source row and the corroborating group row.
 Two distinct names can still satisfy these conditions in a single district.
+
+### Ranking across postal codes
+
+For a numbered input with a district and no CEP, first use the existing
+number-specific locality match. If that fails and the exact street yields
+multiple candidates, look up its street groups in one additional SDB
+query. Prefer candidates whose CEP occurs with the supplied district on
+this street. Preserve the previous order within each group. Keep every
+candidate because municipal districts and census localities can differ.
+This rule cannot create an answer or change its coordinate source. Attach
+the supporting street group row as `locality_evidence`. Apply the ranking
+before limiting results and before removing unrequested codes.
