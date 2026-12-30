@@ -89,3 +89,14 @@ All were answered. The previous-geography sample includes 828 locality matches a
 |TO|6306|692.83|1488.80|2239|
 |VB|433|464.49|1902.65|68|
 |VC|1175|312.97|1378.28|167|
+
+## Five-region index performance
+
+Run bench/profile.sh on the unchanged 10,000-address control population from before Verona. The measurements cover the updated index, without sampling the new city. Each run includes 50 warm singles and a 25-address batch. This is a local workerd measurement. CPU uses process ticks.
+
+|Per-read delay|Cold / second ms|p50 / p95 / p99 ms|Mean reads / bytes / waves|Mean CPU ms|Batch CPU ms|
+|---|---|---|---|---:|---:|
+|0 ms|227 / 156|39 / 103 / 156|3.34 / 85,977 / 2.02|31.4|250|
+|100 ms|523 / 248|229 / 259 / 313|3.34 / 85,977 / 2.00|23.0|280|
+
+No HTTP errors. Peak sampled heap was 20,669,244 bytes and the highest process high-water mark was 169,624 KiB. Neither measures the full isolate footprint. The 128 MiB limit remains unverified. The zero-delay run exceeded the 35 ms and 91 ms latency goals and the CPU target.
