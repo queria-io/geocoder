@@ -104,3 +104,11 @@ Confirmation has 6,860 within 10 m, 6,865 within both 25 and 50 m and 6,870 with
 ### Frozen workerd rerun
 
 With the same 100 warm cases and profiler, 94c33be returned no HTTP errors. Zero injected delay gave cold 84 ms, second 24 ms, p50/p95/p99 13/25/29 ms and mean process CPU 10.4 ms. At 100 ms per read the corresponding numbers were 502, 223, 222/271/299 and 16.6 ms. Warm means were 2 reads and 46,636 bytes in both runs. The 25-input batch used 49 reads and 1,128,328 bytes, with wall/CPU of 320/280 ms and 1,590/180 ms respectively. Maximum observed heap plus backing was 17,400,835 bytes. Process high-water was 168,196 KiB. Runtime contention differed from the initial measurement, so this is not a controlled speedup.
+
+## Civic point omission
+
+Run BE_DATA=/absolute/cache python bench/gaps.py and node bench/run.mjs .cache/gap-dev.json --mask.
+Select one numeric site with a single position per sampled street from groups with at least three numeric sites. Split entire streets by the first nibble of MD5 with seed be-gaps-v1/ (0–3 reserved). Cap each region and split at 2500 streets.
+Intercept SDB point lookups before matching to remove that civic number in all candidate streets and all other points sharing the target coordinates. Leave street metadata available. Never use this diagnostic as independent accuracy. Empty groups are unanswered.
+Development 7500 SHA-256 ae27495b5bcaeab284033329d817e52dcf7318fd9fe7b030a96dfeb8b49bb06f.
+Confirmation 6206 SHA-256 847a6264e8da8ad63d516068291b983cc3ae13e40c2348d3a6887dbd2e19bac8.

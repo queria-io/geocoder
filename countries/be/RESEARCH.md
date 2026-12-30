@@ -29,3 +29,10 @@ No measured Belgian accuracy, resource equivalence or superiority follows from t
 [Addok 1.3.2](https://github.com/addok/addok/tree/f2cd74b/addok) (MIT) uses Redis. helpers/search.py separates number tokens from meaningful, common and unmatched tokens. helpers/text.py flags a number only if the first token is numeric. helpers/results.py joins number tokens in input order for an exact dictionary check and can retain a street result on failure. This makes both the stock configuration and a number-first adapter important controls. Match by official street alias first and look for a number within the street group. A single SDB lookup does not implement Addok's full token search.
 
 Additional methodological references for separating accuracy and repeatability are [Whitsel et al.](https://doi.org/10.1093/aje/kwh310) and [Whitsel et al. (2006)](https://doi.org/10.1186/1742-5573-3-8). No Belgian accuracy estimates were extrapolated from those studies.
+
+## Additional municipal evidence
+
+[Ville de Namur buildings](https://data.namur.be/explore/dataset/namur-les-batiments/) carry address labels on footprints.
+[Municipal addresses](https://data.namur.be/explore/dataset/namur-les-adresses/) include housing classes, approximate entrance locations and ICAR references. Both catalogs specify CC BY 4.0. Use geometry-derived positions as a separate related-source diagnostic. The address linkage and possibly the original geometry can overlap regional data. Never import these records for search.
+
+[Archived Wallonia CSV](https://opendata.bosa.be/download/best/archive/lambert72/openaddress-bewal-20261007.zip) uses EPSG:31370. Its zero planar coordinates transform into plausible-looking latitude and longitude inside a broad Belgium bounding rectangle. Check planar coordinates before trusting archived points. Do not reinstate a withdrawn position based solely on matching IDs.

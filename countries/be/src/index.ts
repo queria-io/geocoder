@@ -108,18 +108,21 @@ export async function forward(
   // Multiple postal names on a single street group are not separate candidates.
   const groups = [...new Map(streets.map((s) => [s.id, s])).values()];
   const candidates = groups.slice(0, 20);
-  const hits = await Promise.all(
-    candidates.map(async (s) => {
-      const points = await lookup<Point>(["p" + s.id]);
-      const exact = points.find((p) => p.h.toLowerCase() === house);
-      return result(
-        s,
-        exact ?? points[Math.floor(points.length / 2)],
-        codes,
-        !!exact,
-      );
-    }),
-  );
+  const hits = (
+    await Promise.all(
+      candidates.map(async (s) => {
+        const points = await lookup<Point>(["p" + s.id]);
+        if (!points.length) return null;
+        const exact = points.find((p) => p.h.toLowerCase() === house);
+        return result(
+          s,
+          exact ?? points[Math.floor(points.length / 2)],
+          codes,
+          !!exact,
+        );
+      }),
+    )
+  ).filter((h) => h !== null);
   const full = hits.filter((h) => h.match_level === "house_number");
   const list = full.length ? full : hits;
   return {

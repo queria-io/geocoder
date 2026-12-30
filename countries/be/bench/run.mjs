@@ -35,7 +35,24 @@ const lookup = await open({
 const scores = [],
   failures = {};
 for (const r of JSON.parse(readFileSync(process.argv[2]))) {
-  const response = await forward(lookup, r.address);
+  // The Worker sees no position for this number in any candidate street.
+  const masked = async (keys) => {
+    const points = await lookup(keys);
+    return keys.every((k) => k.startsWith("p"))
+      ? points.filter(
+          (p) =>
+            p.h.toLowerCase() !== r.house.toLowerCase() &&
+            !(
+              p.y === Math.round(r.latitude * 1e5) &&
+              p.x === Math.round(r.longitude * 1e5)
+            ),
+        )
+      : points;
+  };
+  const response = await forward(
+    process.argv.includes("--mask") ? masked : lookup,
+    r.address,
+  );
   const record = score(r, response.results);
   const group = classify(r, response, record);
   failures[group] = (failures[group] ?? 0) + 1;
