@@ -11,4 +11,6 @@ if [ -z "${NZ_ADDRESSES:-}" ]; then
 fi
 python scripts/entries.py "$NZ_ADDRESSES"
 node_modules/.bin/sdb build
+python scripts/places.py "$NZ_ADDRESSES"
+PLACES=1 node_modules/.bin/sdb build
 npm run bundle

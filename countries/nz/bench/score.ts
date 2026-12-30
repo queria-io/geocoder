@@ -27,7 +27,7 @@ function score(rows: typeof records) {
     number: count((r: any) => r.best?.match_level === "residence_number"),
     register: count((r: any) => r.best?.coordinates_level === "address_point"),
     interpolated: count((r: any) => r.best?.coordinates_level === "interpolated"),
-    area: count((r: any) => r.best?.area === r.t.area),
+    area: count((r: any) => r.t.area && r.best?.area === r.t.area),
     wrongArea: count((r: any) => r.best?.area && r.best.area !== r.t.area),
     unknownArea: ok.filter((r: any) => !r.best.area).length,
     over1000: ds.filter((d: number) => d > 1000).length,

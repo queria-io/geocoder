@@ -51,7 +51,12 @@ export async function forward(
   limit: number,
   codes: boolean,
   complete = false,
-) {
+): Promise<
+  | ReturnType<typeof result>[]
+  | Array<
+      Omit<ReturnType<typeof result>, "source_id"> & { source_ids: number[]; source_id: undefined }
+    >
+> {
   const clean = text
     .normalize("NFKC")
     .toLowerCase()
@@ -66,27 +71,93 @@ export async function forward(
   const [, number, body] = parsed,
     input = fold(body);
   if (!input) return [];
-  const sites = await read(["n" + number + ":" + input.slice(0, 4)]);
-  const scored = sites
-    .map((s) => {
-      const [, , road, suburb, city, area] = s;
-      const names = [fold(road), fold(road.replace(/\w+$/, (w) => types[w.toLowerCase()] ?? w))];
-      const local = fold(suburb ?? ""),
-        town = fold(city ?? ""),
-        ta = fold(area ?? "");
-      const tails = [local + town, local, town, ta, local + ta, local + town + ta, ""];
-      let score = 0;
-      for (const name of names) {
-        if (complete && tails.some((t) => (name + t).startsWith(input))) score = 1;
-        if (!input.startsWith(name)) continue;
-        const tail = input.slice(name.length);
-        if (tails.includes(tail)) score = Math.max(score, tail ? 4 : 2);
+  const key = (n: string) => "n" + n + ":" + input.slice(0, 4);
+  const rank = (sites: Site[]) =>
+    sites
+      .map((s) => {
+        const [, , road, suburb, city, area] = s;
+        const names = [
+          fold(road),
+          fold(
+            road.replace(/\b[a-z]+\b/gi, (w, i) =>
+              i > 0 && Object.hasOwn(types, w.toLowerCase()) ? types[w.toLowerCase()] : w,
+            ),
+          ),
+        ];
+        const local = fold(suburb ?? ""),
+          town = fold(city ?? ""),
+          ta = fold(area ?? "");
+        const tails = [local + town, local, town, ta, local + ta, local + town + ta, ""];
+        let score = 0;
+        for (const name of names) {
+          if (complete && tails.some((t) => (name + t).startsWith(input))) score = 1;
+          if (!input.startsWith(name)) continue;
+          const tail = input.slice(name.length);
+          if (tails.includes(tail)) score = Math.max(score, tail ? 4 : 2);
+        }
+        return { s, score };
+      })
+      .filter((x) => x.score)
+      .sort((a, b) => b.score - a.score || a.s[0] - b.s[0]);
+  const scored = rank(await read([key(number)]));
+  if (!scored.length && !complete) {
+    // A street type can itself be the road name. Only expand before another type.
+    const [first, second] = body.split(/\s+/);
+    const expansion = Object.keys(types).find((k) => types[k] === first);
+    if (expansion && Object.values(types).includes(second)) {
+      return forward(read, number + " " + expansion + body.slice(first.length), limit, codes);
+    }
+  }
+  if (!scored.length && !complete && /^\d+$/.test(number)) {
+    // Require matching same-parity neighbours from one locality on both sides.
+    const lower = String(Number(number) - 2),
+      upper = String(Number(number) + 2);
+    const nearby = rank(await read([key(lower), key(upper)])).filter((x) => x.score === 4);
+    if (nearby.length === 2) {
+      const [a, b] = nearby.map((x) => x.s).sort((a, b) => Number(a[1]) - Number(b[1]));
+      if (
+        a[1] === lower &&
+        b[1] === upper &&
+        a[2] === b[2] &&
+        a[3] === b[3] &&
+        a[5] === b[5] &&
+        distanceM(a[6], a[7], b[6], b[7]) <= 200
+      ) {
+        const site: Site = [
+          0,
+          number,
+          a[2],
+          a[3],
+          a[4],
+          a[5],
+          (a[6] + b[6]) / 2,
+          (a[7] + b[7]) / 2,
+        ];
+        return [
+          {
+            ...result(site, false, false),
+            match_level: "street",
+            coordinates_level: "interpolated",
+            source_id: undefined,
+            source_ids: [a[0], b[0]],
+          },
+        ];
       }
-      return { s, score };
-    })
-    .filter((x) => x.score)
-    .sort((a, b) => b.score - a.score || a.s[0] - b.s[0]);
+    }
+  }
   const ties = scored.filter((x) => x.score === scored[0].score);
+  // With only a common town, prefer the site nearer its registered address median.
+  if (!complete && ties.length > 1 && ties[0].score === 4) {
+    const town = ties[0].s[4],
+      area = ties[0].s[5];
+    if (town && ties.every((x) => x.s[4] === town && x.s[5] === area)) {
+      const center = (await read(["t" + fold(town)])).find((s) => s[5] === area);
+      if (center) {
+        const distance = (s: Site) => distanceM(center[6], center[7], s[6], s[7]);
+        ties.sort((a, b) => distance(a.s) - distance(b.s));
+      }
+    }
+  }
   return ties.slice(0, limit).map((x) => result(x.s, codes, ties.length > 1));
 }
 export async function reverse(read: Read, lat: number, lon: number, limit: number, codes: boolean) {

@@ -1,7 +1,9 @@
 .cache/
 node_modules/
 public/
-src/sdb.generated.ts
+
 src/revision.json
 .sdb/
 src/sdb.generated.ts.tmp
+src/places.generated.ts.tmp
+src/roads.generated.ts.tmp

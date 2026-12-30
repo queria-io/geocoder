@@ -4,6 +4,7 @@ import { rejectUnknown } from "../../../worker/src/api/parameters";
 import { mapLimit } from "../../../worker/src/limit";
 import { search } from "./sdb.generated";
 import { forward, reverse, type Read } from "./match";
+import { search as places } from "./places.generated";
 import revision from "./revision.json";
 type Bucket = {
   get(
@@ -13,16 +14,21 @@ type Bucket = {
 };
 const memory = new Map<string, unknown>();
 function reader(bucket: Bucket): Read {
-  const db = createClient(search, {
-    memory,
-    files: async (key) => (await bucket.get(key))?.arrayBuffer() ?? null,
-    range: async (key, offset, length) => {
-      const value = await bucket.get(key, { range: { offset, length } });
-      if (!value) throw Error("Missing index range");
-      return value.arrayBuffer();
-    },
-  });
-  return async (keys) => (await (await db).entries.lookup.many(keys)).map((x) => JSON.parse(x.v));
+  const open = (config: typeof search | typeof places) =>
+    createClient(config, {
+      memory,
+      files: async (key) => (await bucket.get(key))?.arrayBuffer() ?? null,
+      range: async (key, offset, length) => {
+        const value = await bucket.get(key, { range: { offset, length } });
+        if (!value) throw Error("Missing index range");
+        return value.arrayBuffer();
+      },
+    });
+  let points: ReturnType<typeof open> | undefined, towns: ReturnType<typeof open> | undefined;
+  return async (keys) => {
+    const db = keys[0]?.startsWith("t") ? (towns ??= open(places)) : (points ??= open(search));
+    return (await (await db).entries.lookup.many(keys)).map((x) => JSON.parse(x.v));
+  };
 }
 const source = {
   dataset: "LINZ NZ Addresses",
