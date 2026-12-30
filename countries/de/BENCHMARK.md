@@ -491,3 +491,17 @@ Each row has denominator 23, including misses. Every answered form gave median /
 
 For an indexed control outside Hannover, bench/doubled.py chooses one nearby house per eligible normalized town and state across eight states, using a seeded hash order. Remove one of a repeated pair from a seven or eight character postal name. Of 226 names, nine shortened labels also occur in the postal index. At b3978fd all nine remained unanswered, the other 217 went from zero to 217 correct first IDs. All 226 originals retained the expected ID and all 226 shortened queries with Berlin code 10115 stayed unanswered. Each output array counts inputs, hits, expected first IDs, spelling responses and state mismatches. This checks retrieval only. In 54,338 distinct eligible registry inputs just one postal pair qualified for this edit. Its house answer changed from absent to present with no point-level postcode. Correctness is unknown.
 All 8,500 top IDs including nulls stayed identical across dev, check, audit and outside. Repeat registry.ts with tag repeated and compare its .ids files with final.
+
+### Munich tile and municipal text (2026-12-30 UTC)
+
+The [state catalog](https://geodaten.bayern.de/opengeodata/json/opengeodata_datensaetze.json) lists weekly release and EPSG:25832. The [product notes](https://geodaten.bayern.de/odd/m/3/pdf/hinweise_daten_lod2_download.pdf) describe addresses in CityGML. For the tile locked in munich.json, require municipality 09162000 and München, one ThoroughfareName ending in one plain number with an optional letter, and a single valid ground polygon after union. Keep holes. Drop duplicate street and number combinations. Transform an interior point to WGS84. Of 5,499 buildings, 2,998 lacked the address field, 111 had other formats and 2,390 were retained. No duplicate exclusions were needed. Version changes, mixed-use buildings and multi-address sites require further review.
+
+Use the [municipal directory](https://karten.muenchen.de/resources/gsm/__docs/adressen_aktuell.txt) from GeodatenService München, [dl-de/by-2-0](https://www.govdata.de/dl-de/by-2-0), modified for text comparison only. The script checks the file digest. After building the Munich panel as in README.md, run
+
+```sh
+python bench/munich.py /path/to/adressen_aktuell.txt
+PANEL=munich node_modules/.bin/tsx bench/munich.ts directory
+PANEL=munich node_modules/.bin/tsx bench/munich.ts
+```
+
+Of 162,417 distinct directory pairs, the tile matched 180 literally, 2,206 after folding case, punctuation, German letters and terminal Str., and 2,385 uniquely after expanding terminal Pl. to Platz. Five tile labels remained unpaired. Freeze those 2,385 paired labels for a development check. At a94eddc, 2,206 retrieved the paired ID. At c17ad02, all 2,385 did. The latter build adds 180 forward-only abbreviated keys derived exclusively from the tile, leaving reverse rows unchanged. The panel grew from 2,076,685 to 2,078,500 bytes. All 2,390 original forms returned the expected ID. All 2,390 trials with Berlin postcode 10115 were unanswered. The directory provides no coordinates and may share upstream records. These figures measure text agreement and retrieval. They cannot establish positional accuracy or citywide recall.

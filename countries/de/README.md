@@ -81,3 +81,18 @@ A five-digit postcode can carry a D- or DE- prefix. Preserve leading zeros. An a
 Use `fallback=locality` on forward or batch queries with a postal code to try a town variant when the literal address has no candidate. The default behavior stays strict. The option uses the existing postal index and still requires the street and full house number. It can handle an omitted geographic qualifier, an abbreviated preposition, an appended district or a single edit in a long place name. For six or seven normalized input characters it can restore a missing adjacent repeated letter. This option does not enable area or street estimates.
 
 Recovered results include `locality_variant`, `locality_matched=false` and `postal_evidence` with the postal locality, attribution and source row. A removed district has `district_verified=false`. A null point-level postal code remains null. The lookup checks state agreement, which cannot establish that a building lies inside the requested postal area. A missing literal name or a plausible but wrong spelling may lead to another locality. Review these results before relying on them.
+
+### Optional Munich building panel
+
+The default index remains unchanged. A separate panel combines Haar, one 2 km by 2 km Munich CityGML tile and national postal localities. The panel contains 2,390 additional building points. Neither city nor state coverage is implied. A BY-LOD2 result uses a representative point inside a building ground polygon. It has no verified entrance or postcode. Source IDs carry the BY:LOD2- prefix followed by the original building identifier.
+
+© Bayerische Vermessungsverwaltung, [3D-Gebäudemodelle LoD2](https://geodaten.bayern.de/opengeodata/OpenDataDetail.html?pn=lod2), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), Daten geändert. The [municipal manifest](https://geodaten.bayern.de/odd/a/lod2/citygml/meta/metalink/09162000.meta4) changes over time. Use the snapshot hash and URL in munich.json. A changed tile fails validation and needs a fresh review.
+
+After preparing DE and BY, run the following from the country directory. The panel has separate entries and output files. To include the verified projection in a fresh full build, set WITH_MUNICH=1 for the entries step. The combined full build has not been benchmarked.
+
+```sh
+curl -fS "$(node -p "require('./munich.json').url")" -o .cache/690_5334.gml
+python scripts/munich.py .cache/690_5334.gml
+PANEL=munich python scripts/entries.py
+PANEL=munich node_modules/.bin/sdb build
+```
