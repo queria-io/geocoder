@@ -41,3 +41,13 @@ Allow dots in civic tokens. If a street ending in a number has no candidate
 and the input includes a postcode, retry the preceding street with the numeric
 tail included in the civic string. Retain the full string for exact matching.
 This adds at most one dependent name lookup. A valid numeric street wins.
+
+## Supplemental coordinates
+
+Optionally link the municipal CSV by exact postcode and the complete street
+and house label after trimming, NFC normalization and lowercasing. Require
+a unique municipal record and a unique current registry site before testing
+for missing positions. Never replace a usable registered point. Attach the
+CSV receipt to the internal reference in both point lists and spatial cells.
+Restore the original BeSt ID in responses and expose the municipal provenance
+separately. Neither this file nor the registry is independent evaluation data.

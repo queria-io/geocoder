@@ -42,3 +42,21 @@ derived from two BeSt sites identified by `source.anchor_address_ids`.
 It does not establish that the requested address exists. Street representatives
 use `source.address_id` for the selected point. Require `match_level=house_number`
 when street estimates are unsuitable.
+
+### Optional municipal supplement
+
+To include [Ville de Verviers, Adresses - Verviers](https://www.odwb.be/explore/dataset/adresses-verviers/)
+set VERVIERS_DATA to a separate absolute cache directory and VERVIERS_DATASET
+to the municipal project alongside its shared CSV extractor. Run the same
+build command. Unset both to build solely from BeSt. Use a dedicated cache
+per release and keep the municipal receipt alongside the federal receipts.
+For a cached build, set VERVIERS_DATA before running scripts/entries.py and
+run python bench/municipal.py to verify forward and reverse record linkage.
+
+Credit Ville de Verviers under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+in addition to the BeSt attribution when sharing supplemented data or results.
+Changes include selection, linking and coordinate rounding. The registry
+supplies the address identity. When a position comes from the city,
+`source.coordinate_sources` identifies the BeSt address ID, city, CSV SHA-256
+and one-based data record number after the header. This includes municipal
+anchors used for midpoint estimates. The position may differ from an entrance.

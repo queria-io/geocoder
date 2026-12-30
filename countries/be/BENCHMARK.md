@@ -174,3 +174,27 @@ Of 805 empty Walloon street and postcode groups, only 51 (203 sites) have
 a located point for the same street ID in a different postal zone. Among
 1502 directed numeric neighbor pairs across zones, 62 exceed 1 km.
 This diagnostic counts both directions and uses approximate metric distances.
+
+### Optional Verviers coordinates (4e78e39)
+
+On the 2026-12-23 municipal extract (20962 rows), 126 unique links filled
+missing registry positions. Both forward and reverse SDB input passed the
+receipt check for all 126. Across 15504 one-to-one links already positioned
+in both files, the median separation was approximately 2.43 m and five
+exceeded 100 m. This comparison measures agreement only. Do not treat either
+file as independent ground truth.
+
+Repeated unlocated audit on the same 96372 inputs yielded 138 address points
+(including 126 municipal), 80113 street representatives, 11563 midpoints,
+4558 unanswered and no different street IDs. The original 6871 development
+inputs retained the same grouped scores. Their run used 3396 reads and
+78679087 bytes. The supplemented SDB occupies 126507385 bytes.
+
+A cached full build took 118.827 s and reproduced the SDB manifest and
+Parquet SHA-256 1d5e2d685f5ecce5e5ffb3adb05f6ca8ed2c9f029eb52be7017b5899dff34279.
+The all-null guard in ffb3f28 was tested separately against synthetic inputs
+and returned the identical 126 real additions in a two-way multiset comparison.
+On the same local unlocated sample (100 warm singles), p50/p95 were 14/31 ms
+without added delay and 221/305 ms with 100 ms per read. Average process CPU
+was 10.9/17.7 ms and average reads were 2.00 (46013 bytes). No HTTP errors.
+This small sample does not establish a latency improvement or production limits.
