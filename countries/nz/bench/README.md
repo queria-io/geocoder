@@ -6,3 +6,21 @@ Only the physical register enters the build. Do not put input or prediction file
 * matching.py ADDRESS_PARQUET samples up to five records per authority and kind. Matched-register and practical variants have no postcode and are dependent.
 * photon.py INPUT.json comparator/run.jsonl uses only a local service, no geographic bias parameter. Use an empty output on each new run. Keep ODbL results isolated. Never load them into index or truth.
 * From the country folder run npm run --silent score -- INPUT.json PREDICTIONS.json. Each prediction is an ordered array. Check paired input hashes. Top k is proximity within 100 m, not an identity test. Counts have two denominators. Missing municipality evidence stays unknown. No answers means null distance percentiles. Distances use the Japanese local-distance approximation in metres.
+
+## Reproduce controls
+
+Use an absolute path for the private working directory. Run population.py with the address Parquet, the census coverage CSV and population.json. It uses largest remainders on 2023 usually resident counts. Run panel.py dev.json panel.json for a 200-site development subset. Run region.sh from a directory containing Photon 1.3.0 and the [NZ 1.0 dump](https://download1.graphhopper.com/public/australia-oceania/new-zealand/index.html) saved as nz.zst. Use Java 21. This restricted comparison excludes competing places outside the window. Data © OpenStreetMap contributors, ODbL. The current dump changes over time.
+
+From the country directory after the national build:
+
+```sh
+node bench/run.mjs "$PRIVATE/dev.json" "$PRIVATE/predictions.json"
+npm run --silent score -- "$PRIVATE/dev.json" "$PRIVATE/predictions.json"
+python bench/roads.py "$PRIVATE/roads.parquet"
+ROADS=1 node_modules/.bin/sdb build
+node_modules/.bin/tsx bench/roads.ts "$PRIVATE/panel.json" "$PRIVATE/road-only.json"
+bash bench/perf.sh "$PRIVATE"
+python bench/perf.py "$PRIVATE"
+```
+
+The road control removes all address evidence nationwide. A unique folded road name selects the point halfway along the line. This control has no territorial authority field. Never deploy its index. The performance harness uses local workerd, a ranged file service, the first population sample repeated once and a total of 100 single lookups per condition. Batch uses 250 inputs. The Japanese control reads two fixture town rows via the Japanese SDB client. No Japanese address parsing, production network or full Japanese dataset is measured. Linux /proc ticks are coarse per-process CPU estimates and VmHWM includes the entire workerd process. Waves count intervals with outstanding reads and can overcount at zero simulated delay.

@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync, openSync, readSync, closeSync } from "node:fs";
+import { readdirSync, readFileSync, writeFileSync, openSync, readSync, closeSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { setTimeout as wait } from "node:timers/promises";
@@ -11,12 +11,25 @@ let reads = 0,
   active = 0,
   waves = 0;
 async function get(path, { range } = {}) {
+  let pointer;
+  if (process.env.JAPAN) {
+    if (path.includes("/current/")) {
+      const { revision, sourceVersion } = JSON.parse(readFileSync(root + "/data/manifest.json"));
+      pointer = Buffer.from(
+        JSON.stringify({
+          format: 1,
+          versions: [{ revision, sourceVersion, preload: {}, percent: 100 }],
+        }),
+      );
+    }
+    path = path.replace(/^v2\/builds\/[^/]+\//, "");
+  }
   const file = resolve(root, path);
   if (!file.startsWith(root + "/")) throw Error("Unexpected path");
   reads++;
   if (!active++) waves++;
   try {
-    const buf = range ? Buffer.alloc(range.length) : readFileSync(file);
+    const buf = pointer ?? (range ? Buffer.alloc(range.length) : readFileSync(file));
     if (range) {
       const fd = openSync(file, "r");
       try {
@@ -52,7 +65,7 @@ if (mode === "workerd") {
           compatibilityFlags: ["nodejs_compat"],
           script:
             wrapped +
-            `\nexport default {fetch(req,env,ctx){return handler.fetch(req,{INDEX:{get:async(key,options)=>{
+            `\nlet bucket;export default {fetch(req,env,ctx){return handler.fetch(req,{INDEX:bucket??={get:async(key,options)=>{
   const r=await env.STORE.fetch("https://local/"+key,{headers:{opts:JSON.stringify(options??{})}});
   return r.status===404?null:r;
   }}},ctx)}}`,
@@ -73,16 +86,46 @@ if (mode === "workerd") {
   const worker = (await import(pathToFileURL(moduleName))).default;
   call = (url, options) => worker.fetch(new Request(url, options), { INDEX: { get } });
 }
+// Linux child process counters include workerd runtime overhead.
+let pid;
+function runtime() {
+  try {
+    pid ??= readdirSync("/proc")
+      .filter((id) => /^\d+$/.test(id))
+      .find((id) => {
+        try {
+          return (
+            readFileSync("/proc/" + id + "/comm", "utf8").trim() === "workerd" &&
+            Number(readFileSync("/proc/" + id + "/status", "utf8").match(/PPid:\s+(\d+)/)[1]) ===
+              process.pid
+          );
+        } catch {
+          return false;
+        }
+      });
+    const stat = readFileSync("/proc/" + pid + "/stat", "utf8").split(" ");
+    const peak = Number(
+      readFileSync("/proc/" + pid + "/status", "utf8").match(/VmHWM:\s+(\d+)/)[1],
+    );
+    return { ticks: Number(stat[13]) + Number(stat[14]), peak };
+  } catch {
+    return null;
+  }
+}
 const stats = [],
   output = [];
 async function request(path, opts) {
+  const before = mf ? runtime() : null;
   const start = performance.now(),
     cpu = process.cpuUsage();
   reads = bytes = waves = 0;
   const response = await call("https://local/v1/" + path, opts);
   const data = await response.json();
   const usage = process.cpuUsage(cpu);
+  const after = mf ? runtime() : null;
   stats.push({
+    ticks: before && after ? after.ticks - before.ticks : null,
+    workerdPeakKiB: after?.peak,
     ms: performance.now() - start,
     reads,
     bytes,
