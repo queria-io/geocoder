@@ -214,6 +214,51 @@ export function aliasKeys(q: Query) {
   );
 }
 
+// Danish address-writing guidance, pp. 9–10. These are search hints,
+// never official short-name declarations.
+const contractions: Record<string, string> = {
+  alle: "a",
+  boulevard: "boul",
+  gade: "g",
+  kirke: "kr",
+  kvarter: "kvt",
+  passage: "pas",
+  plads: "pl",
+  station: "st",
+  straede: "str",
+  torv: "t",
+  vej: "v",
+  vaenge: "vg",
+  borgmester: "borgm",
+  prinsesse: "prs",
+  dronning: "dronn",
+  kronprinsesse: "kprs",
+  christian: "chr",
+  edvard: "edv",
+  frederik: "fr",
+  johannes: "johs",
+  vilhelm: "vilh",
+};
+const words = (s: string) =>
+  s
+    .split(/[.\s]+/)
+    .map(fold)
+    .filter(Boolean);
+export function longForm(short: string, full: string) {
+  const a = words(short),
+    b = words(full);
+  if (!a.length || short.length > 20 || full.length <= 20 || a.length !== b.length) return false;
+  return a.every(
+    (w, i) => w === b[i] || contractions[b[i]] === w || (short.length === 20 && b[i].startsWith(w)),
+  );
+}
+
+function longKey(q: Query) {
+  const first = fold(q.street)[0];
+  if (!first || q.street.length > 20 || q.keys.length !== 1 || (!q.zip && q.locality)) return;
+  return "l/" + first + "/" + q.keys[0].split("/")[2];
+}
+
 export function resolveAlias(q: Query, candidates: Site[]) {
   const local = q.zip ? candidates.filter((x) => x[2] === q.zip) : candidates;
   return local.length === 1 ? local[0] : undefined;
@@ -320,7 +365,14 @@ export async function forward(
   const expanded = queries.map((q, i) =>
     q && requested[i].length && (q.zip || !matches[i].length) ? aliasKeys(q) : [],
   );
-  const references = await lookup([...requested.flat(), ...expanded.flat()]);
+  const long = queries.map((q, i) =>
+    q && requested[i].length && (q.zip || !matches[i].length) ? longKey(q) : undefined,
+  );
+  const references = await lookup([
+    ...requested.flat(),
+    ...expanded.flat(),
+    ...long.filter((k): k is string => !!k),
+  ]);
   const alternatives = requested.map((keys) => keys.flatMap((k) => references.get(k) ?? []));
   const streetResult = (q: Query, sites: Site[], code?: string) =>
     rank(q, code ? sites.filter((x) => x[field] === code) : sites, codes, limit, options, true);
@@ -354,11 +406,13 @@ export async function forward(
   const output = queries.map((q, i) => {
     if (!q || answers[i].candidate_count) return answers[i];
     if (alternatives[i].length) return streetResult(q, alternatives[i], shared);
-    if (!expanded[i].length || shared) return answers[i];
-    const alias = resolveAlias(
-      q,
-      expanded[i].flatMap((k) => references.get(k) ?? []),
-    );
+    if (shared) return answers[i];
+    let candidates = expanded[i].flatMap((k) => references.get(k) ?? []);
+    if (q.zip) candidates = candidates.filter((x) => x[2] === q.zip);
+    const key = long[i];
+    if (!candidates.length && key)
+      candidates = (references.get(key) ?? []).filter((x) => longForm(q.street, x[0]));
+    const alias = resolveAlias(q, candidates);
     if (!alias) return answers[i];
     const hit = rank(q, [alias], codes, limit, options);
     return { ...hit, results: hit.results.map((r) => ({ ...r, street_expanded: true })) };

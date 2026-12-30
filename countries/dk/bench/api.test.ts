@@ -196,3 +196,13 @@ test("postal scope can cross municipal borders and requires a unique common post
   assert.equal(sharedCode([[first], [second]], 2), undefined);
   assert.equal(sharedCode([[first], []], 2), undefined);
 });
+
+import { longForm } from "../src/index";
+test("short road names keep each word and require a long registered form", () => {
+  assert.ok(longForm("Prøveby Skovparks V.", "Prøveby Skovparks Vej"));
+  assert.ok(longForm("Prøveby Skovparks Ve", "Prøveby Skovparks Vej"));
+  assert.equal(longForm("Prøveby Skovparks", "Prøveby Skovparks Vej"), false);
+  assert.equal(longForm("Prøveby Nyparks V.", "Prøveby Skovparks Vej"), false);
+  assert.equal(longForm("Prøveby V.", "Prøveby Vej"), false);
+  assert.equal(longForm("Prøveby Skovparks Vej", "Prøveby Skovparks Vejsti"), false);
+});

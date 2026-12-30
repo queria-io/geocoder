@@ -32,5 +32,6 @@ select 'g/'||floor(lat*500)::integer||'/'||floor(lon*250)::integer,v from items
 union all select 'r/'||road||'/'||postal_code,v from items
 union all
 select 'n/'||road||'/'||regexp_extract(num,'[0-9]+'),v from items where regexp_matches(num,'[a-z]$')
+union all select 'l/'||left(road,1)||'/'||num,v from items where length(v->>0)>20
 union all select k,v from suggestions
 ) to '.cache/entries.parquet' (format parquet);
