@@ -185,3 +185,20 @@ least 95% of its area inside the parcel and its uncut centroid inside both.
 The survey is independent of address matching. Capture dates by building
 are unknown. Parcel selection and administrative names can still be shared.
 Do not pool with cadastral tests or interpret a roof center as an entrance.
+
+### Frozen reader changes
+
+A missing house may receive a linear estimate only between two unique integer
+observations of the requested parity. Exclude numbers at or above 5,000 from
+this heuristic because large fiscal numbers need not reflect street order.
+Cap the bracket at 40 numbers and 250 metres to avoid crossing long gaps.
+The match stays at street level. The coordinate level is interpolation and
+the source lists both bounding rows. These are straight chords, not road lines.
+For a merged municipality, search up to three alternate postal directories
+only after a local miss and require a single house match in the same municipality.
+
+The primary SDB uses an 8 KiB compressed block target. Individual large rows,
+adjacent blocks and the cold index can exceed that size. Auxiliary indexes
+keep their original settings. Finish a full build with the primary table.
+Compare warm workerd CPU over all 100 singles, including the repeated first
+request. Record cold requests and the 25-address batch separately.

@@ -1,3 +1,4 @@
+from collections import Counter
 import json
 import urllib.request
 import hashlib
@@ -26,7 +27,11 @@ def get(key, **params):
 
 
 total = get("count", f="json", returnCountOnly="true")["count"]
-seen = set()
+expected = Counter(get("ids", f="json", returnIdsOnly="true")["objectIds"])
+if sum(expected.values()) != total:
+    raise ValueError("Source changed")
+seen = Counter()
+duplicates = {}
 for start in range(0, total, 2000):
     rows = get(
         str(start),
@@ -39,6 +44,12 @@ for start in range(0, total, 2000):
         resultRecordCount=2000,
     )["features"]
     seen.update(x["properties"]["OBJECTID"] for x in rows)
-    if len(seen) != min(start + 2000, total):
+    for row in rows:
+        oid = row["properties"]["OBJECTID"]
+        if expected[oid] > 1 and duplicates.setdefault(oid, row) != row:
+            raise ValueError("Conflicting roof shapes")
+    if len(rows) != min(2000, total - start):
         raise ValueError("incomplete page")
-print(total)
+if seen != expected:
+    raise ValueError("Missing IDs")
+print(total, len(seen))

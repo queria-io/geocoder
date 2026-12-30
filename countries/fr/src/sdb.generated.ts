@@ -23,7 +23,7 @@ export const search = {
       lookup: columns.entries.k,
     }),
   },
-  destination: {"host":{"delivery":"bundled","maxFiles":95000,"maxFile":1073741824,"range":true},"path":"data","manifest":"manifest.json","limits":{"maxReadBytes":524288},"pin":{"bundled":true}},
+  destination: {"host":{"delivery":"bundled","maxFiles":95000,"maxFile":1073741824,"range":true},"path":"data","manifest":"manifest.json","limits":{"maxReadBytes":8192},"pin":{"bundled":true}},
 } as const;
 
 /** Client passed to check.expect and check.compare.answer. */

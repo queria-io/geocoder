@@ -96,8 +96,13 @@ for dep in sys.argv[1:]:
             for i in range(0, count, 2000)
             for x in json.loads((root / f"{i}.json").read_text())["features"]
         ]
-        if len({x["properties"]["OBJECTID"] for x in features}) != count:
+        expected = set(json.loads((root / "ids.json").read_text())["objectIds"])
+        if (
+            len(features) != count
+            or {x["properties"]["OBJECTID"] for x in features} != expected
+        ):
             raise ValueError("Missing roof")
+        features = list({x["properties"]["OBJECTID"]: x for x in features}.values())
         polys = shapely.from_geojson(
             [json.dumps(x["geometry"]) for x in features if x["geometry"]]
         )

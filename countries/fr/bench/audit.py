@@ -34,6 +34,8 @@ def classify(x):
         return "within"
     if any(meters(x, y) <= 100 for y in x["answers"][1:]):
         return "ranking"
+    if a.get("coordinates_level") == "interpolation":
+        return "interpolation"
     if a.get("unmatched_suffix"):
         return "suffix"
     if (

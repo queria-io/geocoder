@@ -222,3 +222,78 @@ test("municipality correction requires one code and an actual house point", asyn
   );
   assert.equal(ambiguous.results.length, 0);
 });
+test("only unambiguous nearby brackets produce a street estimate", async () => {
+  const point = (n: string, lon: string) => [n, "48", lon, "test", n, "entree"];
+  const a = point("10", "2.000"),
+    b = point("14", "2.002");
+  const query = async (pts: string[][], n = "12") => {
+    const lookup = async () => [
+      { key: "s/00000/rue du test", value: { ...street, pts } },
+    ];
+    return (await forward(lookup, n + " rue du test 00000 Exemple", false, 1))
+      .results[0];
+  };
+  const x = await query([a, b, point("11", "2.0008")]);
+  assert.equal(x.match_level, "street");
+  assert.equal(x.coordinates_level, "interpolation");
+  assert.ok(Math.abs(x.longitude - 2.001) < 1e-8);
+  assert.equal(x.source.id, undefined);
+  for (const pts of [
+    [a],
+    [a, a, b],
+    [a, point("13", "2.002")],
+    [a, point("14", "2.1")],
+    [a, point("60", "2.001")],
+  ]) {
+    assert.equal((await query(pts)).coordinates_level, "street");
+  }
+  assert.equal(
+    (await query([point("5000", "2"), point("5004", "2.002")], "5002"))
+      .coordinates_level,
+    "street",
+  );
+});
+test("alternate postal codes require a single house in the same town", async () => {
+  const other = { ...street, z: "00002", street: "Rue Jean Exemple" };
+  const reader = async (keys: string[]) =>
+    keys.flatMap((key) =>
+      key === "c/exemple"
+        ? [{ key, value: "00002" as any }]
+        : key === "s/00002/rue jean exemple"
+          ? [{ key, value: other }]
+          : [],
+    );
+  const lookup = (n: string, code: string) =>
+    forward(
+      reader,
+      n + " rue Jean 00000 Exemple",
+      true,
+      1,
+      async (keys) =>
+        keys.map((key) => ({
+          key,
+          value: [
+            key === "p/00002" ? other.street : "Route du Test",
+            key === "p/00002" ? code : street.c,
+            street.town,
+            "00",
+            "2026",
+            "48",
+            "2",
+            null,
+            null,
+          ],
+        })),
+      async () => [],
+    );
+  const ok = await lookup("12bis", street.c);
+  assert.equal(ok.results[0].codes?.postal_code, "00002");
+  assert.notEqual(
+    (await lookup("20", street.c)).results[0]?.match_level,
+    "address",
+  );
+  assert.notEqual(
+    (await lookup("12bis", "00003")).results[0]?.match_level,
+    "address",
+  );
+});

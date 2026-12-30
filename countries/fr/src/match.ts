@@ -72,12 +72,47 @@ function numbers(s: Street, n: string) {
   const base = n.split(" ")[0];
   return s.pts.filter((p) => p[0] === base);
 }
+// Only bracket a missing number between two distinct, nearby observations.
+// Keep the street match and expose the estimate separately from a BAN point.
+function bracket(s: Street, requested?: string) {
+  const n = Number(requested?.split(" ")[0]);
+  if (!(n > 0 && n < 5000)) return;
+  let lower = 0,
+    upper = 5000;
+  let a: string[] | undefined, b: string[] | undefined;
+  for (const p of s.pts) {
+    const m = Number(p[0]);
+    if (!(m > 0 && m < 5000) || m % 2 !== n % 2) continue;
+    if (m < n && m >= lower) {
+      a = lower === m ? undefined : p;
+      lower = m;
+    }
+    if (m > n && m <= upper) {
+      b = upper === m ? undefined : p;
+      upper = m;
+    }
+  }
+  if (
+    !a ||
+    !b ||
+    upper - lower > 40 ||
+    distanceM(+a[1], +a[2], +b[1], +b[2]) > 250
+  )
+    return;
+  const fraction = (n - lower) / (upper - lower);
+  return {
+    lat: +a[1] + fraction * (+b[1] - +a[1]),
+    lon: +a[2] + fraction * (+b[2] - +a[2]),
+    rows: [+a[4], +b[4]],
+  };
+}
 export function result(
   s: Street,
   p: string[] | undefined,
   codes: boolean,
   requested?: string,
 ) {
+  const estimate = p ? undefined : bracket(s, requested);
   const level = p ? "address" : "street";
   const mean = (i: number) =>
     s.pts.reduce((sum, t) => sum + Number(t[i]), 0) / s.pts.length;
@@ -88,16 +123,17 @@ export function result(
     formatted_address: [p?.[0], s.street, s.z, s.town]
       .filter(Boolean)
       .join(" "),
-    latitude: p ? +p[1] : mean(1),
-    longitude: p ? +p[2] : mean(2),
+    latitude: p ? +p[1] : (estimate?.lat ?? mean(1)),
+    longitude: p ? +p[2] : (estimate?.lon ?? mean(2)),
     match_level: level,
-    coordinates_level: level,
+    coordinates_level: estimate ? "interpolation" : level,
     source: {
       dataset: "Base Adresse Nationale",
       version: s.stamp,
       attribution: "Communes, IGN, Base Adresse Nationale, " + s.stamp,
       department: s.dep,
       id: p?.[3],
+      ...(estimate ? { interpolation_rows: estimate.rows } : {}),
       row: p ? +p[4] : undefined,
       position_type: p?.[5],
       way: p ? undefined : s.street,
@@ -201,6 +237,7 @@ export async function forward(
         ),
       ),
   );
+  const matchedTowns = new Map<string, string>();
   const candidates: {
     rank: number;
     item: ReturnType<typeof result> & { corrected_postcode?: boolean };
@@ -215,6 +252,7 @@ export async function forward(
       ![s.town, s.delivery, s.old].some((t) => t && sameCity(t, city!))
     )
       continue;
+    if (city && sameCity(s.town, city)) matchedTowns.set(s.c, s.town);
     const points = numbers(s, q.number);
     for (const point of points.length ? points : [undefined]) {
       candidates.push({
@@ -233,9 +271,42 @@ export async function forward(
     candidates.some((c) => c.item.match_level === "address")
   )
     return ranked(candidates, limit);
-  const rows = await directory(["p/" + q.zip]);
+  // Verify a unique fiscal alias against the actual BAN municipality
+  // before loading the entire postal directory.
+  const aliasKey = "t/" + q.zip + "/" + q.way;
+  const direct =
+    !candidates.length && places && q.city ? await places([aliasKey]) : [];
+  if (direct.length === 1 && direct[0].key === aliasKey) {
+    const { c, way, id, stamp, row_number } = direct[0].value;
+    const hits = [];
+    for (const { value: s } of await read(["s/" + q.zip + "/" + way])) {
+      if (s.c !== c || !sameCity(s.town, q.city)) continue;
+      const pts = numbers(s, q.number);
+      for (const point of pts.length ? pts : [undefined])
+        hits.push({
+          ...result(s, point, codes, q.number),
+          alias_source: {
+            dataset: "DGFiP TOPO",
+            version: stamp,
+            commune: c,
+            road: id,
+            row_number,
+          },
+        });
+    }
+    if (hits.length)
+      return { results: hits.slice(0, limit), ambiguous: hits.length > 1 };
+  }
+  // A matching street already identifies the municipality. Limit any
+  // alternate postal-code search to that municipality.
+  if (
+    candidates.length &&
+    (!q.number || !q.city || Number(q.number.split(" ")[0]) >= 5000)
+  )
+    return ranked(candidates, limit);
+  const rows = candidates.length ? [] : await directory(["p/" + q.zip]);
   const names = new Map<string, string>();
-  const byCode = new Map<string, string>();
+  const byCode = matchedTowns;
   for (const {
     value: [, code, town],
   } of rows)
@@ -243,15 +314,17 @@ export async function forward(
   if (q.city)
     for (const [code, town] of byCode)
       if (sameCity(town, q.city)) names.set(code, norm(town));
+  let otherZips: string[] = [];
   if (q.number) {
     if (names.size === 1) {
       const alts = await read(["c/" + [...names.values()][0]]);
-      const keys = alts
+      otherZips = alts
         .filter((a) => a.value !== q.zip)
         .slice(0, 8)
-        .flatMap((a) =>
-          [q.way, expand(q.way)].map((w) => "s/" + a.value + "/" + w),
-        );
+        .map((a) => a.value);
+      const keys = otherZips.flatMap((zip) =>
+        [q.way, expand(q.way)].map((w) => "s/" + zip + "/" + w),
+      );
       for (const { value: s } of await read(keys)) {
         if (!names.has(s.c)) continue;
         for (const p of numbers(s, q.number))
@@ -271,7 +344,7 @@ export async function forward(
       ? await places([
           "l/" + q.zip + "/" + q.way,
           "m/" + q.zip,
-          "t/" + q.zip + "/" + q.way,
+
           ...(q.city && !names.size
             ? ["h/" + q.zip + "/" + q.city, "f/" + q.zip + "/" + q.city]
             : []),
@@ -298,32 +371,42 @@ export async function forward(
         if (results.length) return { results, ambiguous: resolved.ambiguous };
       }
     }
-    const fiscal = records.filter(
-      (r) => r.key.startsWith("t/") && names.has(r.value.c),
-    );
-    if (fiscal.length === 1) {
-      const { c, way, id, stamp, row_number } = fiscal[0].value;
-      const hits = [];
-      for (const { value: s } of await read(["s/" + q.zip + "/" + way])) {
-        if (s.c !== c) continue;
-        const pts = numbers(s, q.number);
-        for (const point of pts.length ? pts : [undefined])
-          hits.push({
-            ...result(s, point, codes, q.number),
-            alias_source: {
-              dataset: "DGFiP TOPO",
-              version: stamp,
-              commune: c,
-              road: id,
-              row: row_number,
-            },
-          });
-      }
-      if (hits.length)
-        return { results: hits.slice(0, limit), ambiguous: hits.length > 1 };
-    }
     const retryResult = await retry(read, rows, q, codes, limit);
-    if (retryResult.results.length || !places)
+    // A municipality can have several postal codes after a merger.
+    // Only accept an alternate code when the house and municipality both agree.
+    if (
+      !retryResult.results.length &&
+      otherZips.length &&
+      otherZips.length <= 3 &&
+      Number(q.number.split(" ")[0]) < 5000
+    ) {
+      const extra = await directory(otherZips.map((z) => "p/" + z));
+      const corrected = [];
+      for (const zip of otherZips) {
+        const subset = extra.filter(
+          (r) => r.key === "p/" + zip && names.has(r.value[1]),
+        );
+        const alt = await retry(read, subset, { ...q, zip }, true, limit);
+        for (const hit of alt.results)
+          if (
+            hit.match_level === "address" &&
+            names.has(hit.codes!.commune) &&
+            !hit.unmatched_suffix
+          )
+            corrected.push({
+              ...hit,
+              corrected_postcode: true,
+              codes: codes ? hit.codes : undefined,
+            });
+      }
+      if (corrected.length === 1)
+        return { results: corrected, ambiguous: false };
+    }
+    const preferLocality =
+      Number(q.number.split(" ")[0]) >= 5000 &&
+      retryResult.results[0]?.match_level !== "address" &&
+      records.some((r) => r.key.startsWith("l/") && names.has(r.value.c));
+    if ((retryResult.results.length && !preferLocality) || !places)
       return { results: retryResult.results, ambiguous: retryResult.ambiguous };
     const hits = [];
 
@@ -554,6 +637,8 @@ function similarity(a: string, b: string) {
   }
   if (!x || !y || x.replace(/\D/g, "") !== y.replace(/\D/g, "")) return partial;
   if (x === y) return 0.97;
+  if (x.length >= 4 && y.startsWith(x + " ")) return 0.84;
+  if (y.length >= 4 && x.startsWith(y + " ")) return 0.84;
   if (a.length >= 9 && y.endsWith(" " + a)) return 0.93;
   const last = x.split(" ").at(-1)!;
   if (
@@ -579,6 +664,30 @@ function similarity(a: string, b: string) {
     bb = grams(y);
   let common = 0;
   for (const v of aa) if (bb.has(v)) common++;
+  // A distinctive shared word can survive the omission of a given name
+  // or the addition of a former municipality to a road name.
+  if (
+    parts.some(
+      (t) =>
+        t.length >= 5 &&
+        words.includes(t) &&
+        !streetTypes.has(t) &&
+        ![
+          "saint",
+          "sainte",
+          "notre",
+          "place",
+          "grand",
+          "grande",
+          "ancien",
+          "ancienne",
+          "general",
+          "docteur",
+        ].includes(t),
+    )
+  ) {
+    partial = Math.max(partial, 0.53);
+  }
   return Math.max(partial, (2 * common) / (aa.size + bb.size || 1));
 }
 const numerals: Record<string, string> = {
@@ -600,6 +709,7 @@ const numerals: Record<string, string> = {
 };
 function signature(label: string) {
   return expand(norm(label))
+    .replace(/^lieu dit /, "")
     .replace(
       /\b(?:deux|trois|quatre|cinq|six|sept|huit|neuf|dix|onze|douze|treize|quatorze|quinze)\b/g,
       (t) => numerals[t],
@@ -640,6 +750,8 @@ async function retry(
   const keys = new Set<string>();
   const alternatives = new Map<string, number>();
   const towns = new Map<string, string[][]>();
+  const compareLater: [string, string[]][] = [];
+  const former = new Map<string, string>();
   const valid = new Map<string, boolean>();
   function matches(t: string) {
     if (!valid.has(t)) valid.set(t, sameCity(t, q!.city));
@@ -652,23 +764,31 @@ async function retry(
       if (!towns.has(code)) towns.set(code, []);
       towns.get(code)!.push(value);
     }
-    let exact = false,
-      score = 0;
-    const label = signature(street);
-    for (const name of afnor && afnor !== street
-      ? [label, signature(afnor)]
-      : [label]) {
-      if (near(name, target)) {
-        exact = true;
-        break;
+    const labels = [signature(street)];
+    if (afnor && afnor !== street) labels.push(signature(afnor));
+    if (old) {
+      if (!former.has(old)) former.set(old, signature(old));
+      const suffix = " " + former.get(old);
+      if (
+        target.endsWith(suffix) &&
+        labels.some((label) => near(label, target.slice(0, -suffix.length)))
+      ) {
+        keys.add("s/" + zip + "/" + norm(street));
+        continue;
       }
-      if (q.city && !keys.size)
-        score = Math.max(score, similarity(target, name));
     }
-    if (exact) keys.add("s/" + zip + "/" + norm(street));
-    else if (score >= 0.52)
-      alternatives.set("s/" + zip + "/" + norm(street), score);
+    if (labels.some((label) => near(label, target)))
+      keys.add("s/" + zip + "/" + norm(street));
+    else if (q.city && !keys.size) compareLater.push([street, labels]);
   }
+  if (!keys.size)
+    for (const [street, labels] of compareLater) {
+      let score = 0;
+      for (const name of labels)
+        score = Math.max(score, similarity(target, name));
+      if (score >= 0.52)
+        alternatives.set("s/" + zip + "/" + norm(street), score);
+    }
   if (!keys.size)
     for (const [key] of [...alternatives]
       .sort((a, b) => b[1] - a[1])
