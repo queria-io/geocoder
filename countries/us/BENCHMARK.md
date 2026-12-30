@@ -325,3 +325,56 @@ BASE_TAG=none11 TRIAL_TAG=roads11 python bench/regional_report.py check reg11sou
 BASE_TAG=orig11 TRIAL_TAG=pilot11 python bench/regional_report.py check reg11mi
 BASE_TAG=area11 TRIAL_TAG=km11 python bench/regional_report.py check reg11pr
 ```
+
+## Residential confirmation on December 30, 2026 JST
+
+The change from a2ad64f to 052d449 reuses existing SDB keys and boundaries.
+Without a ZIP, an exact city or postal name, house number and street stem
+can resolve a missing street type when exactly one address point survives.
+For a generic unincorporated locality, test the road sides against boundaries
+before requiring a single compatible result. Neither change applies when
+a ZIP was supplied. No new source went into the resolver.
+
+|Check panel without ZIP|Inputs|Answered before → after|Within 100 m before → after|Over 1 km before → after|
+|---|---:|---:|---:|---:|
+|Miami-Dade, single-family|1,500|1,342 → 1,399|1,312 → 1,367|1 → 1|
+|San Francisco, one to four units|1,500|1,484 → 1,484|1,481 → 1,481|0 → 0|
+|Multi-state imagery diagnostic|1,728|1,592 → 1,628|1,562 → 1,598|1 → 1|
+
+All 57 new Miami-Dade answers came from the boundary check. Two were
+over 100 m away. The 36 new multi-state answers used the omitted type.
+No existing first answer moved farther on these three panels. On development
+data the gains within 100 m were 65/1,500 in Miami-Dade and 34/1,738 in
+the multi-state sample. The San Francisco counts were unchanged.
+
+The [Miami-Dade source](https://www.arcgis.com/home/item.html?id=7abe7f01391b4113b05030414669fef5)
+uses LiDAR building polygons. Additional pages at offsets 5,000, 15,000,
+35,000, 45,000 and 65,000 supplied 1,000 records each. Exclude prior
+addresses, duplicate folios and repeated locations, then take a deterministic
+split capped at 1,500 per half. DataSF uses 750 single-unit and 750
+two-to-four-unit records per half with unique links to building geometry.
+See [residential sources](RESIDENTIAL.md) for the underlying methods.
+
+[USA Structures](https://www.arcgis.com/home/item.html?id=0ec8512ad21e4bb987d7e848d14e7e24)
+provided ORNL imagery footprints for the diagnostic. Derived interior
+points and residential subsets, Oak Ridge National Laboratory and FEMA
+Geospatial Response Office, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+The frame included the largest county and a smaller county where available.
+Require an imagery ID, building ID, a single-family classification, a valid
+polygon in the county, city and ZIP. Use at most 40 per county per split.
+The check sample spans 50 county equivalents in 30 states. Labels may
+overlap NAD. It cannot establish independent nationwide accuracy. Removing
+the point keys and using only the road vocabulary left 594 of 1,728 within
+100 m without ZIP. No conclusions about the whole country follow from
+these three regional comparisons.
+
+With private, authorized panels in the ignored cache and the same index
+snapshot on both revisions, run the following from countries/us. Panel
+files contain public reference addresses and must stay out of Git.
+
+```sh
+node_modules/.bin/tsx bench/direct.ts base16 check n16sf n16usnz n16flnz
+# Switch to 052d449 while keeping the same input files and indexes.
+node_modules/.bin/tsx bench/direct.ts frozen16 check n16sf n16usnz n16flnz
+ROADS_ONLY=1 ROAD_LEXICON=1 node_modules/.bin/tsx bench/direct.ts masked16 check n16usnz
+```
