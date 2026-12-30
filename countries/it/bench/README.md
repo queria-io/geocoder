@@ -15,3 +15,9 @@ Only after freezing, run the same two readers on check and call the same scorer.
 Run python bench/sardinia.py after preparing the pinned sources, then node_modules/.bin/tsx bench/run.ts sardinia and python bench/score.py .cache/it-sardinia.json. This compares seat and named locality lookups with the same census coordinates used for indexing. It does not measure positional accuracy against independent observations.
 
 For the separate Verona control, use python bench/verona.py, node_modules/.bin/tsx bench/run.ts verona and python bench/score.py .cache/it-verona.json. The historical matching and practical panels exclude this new provider to keep the comparison population fixed. To compare builds, preserve the older output off-index and run python bench/compare.py OLD NEW on identically ordered inputs.
+
+### Independent extension
+
+From the same pinned boundary vintage, verify both python scripts/sources.py --reference and python scripts/sources.py --extension. Run python bench/panel.py --extension. The second lock covers offsets 50,000 through 107,000. Reject duplicate orthophoto UUIDs across both sets. Ignore previously observed normalized street and civic combinations. Keep all original check municipalities out of the extension. Separate new municipalities (extra-dev and extra-check) from additional development observations in previously observed municipalities (extra-repeat-dev). Apply the original municipality split to the new geography. No original panel is overwritten. Do not pool these follow-ups with the frozen benchmark.
+
+Run node_modules/.bin/tsx bench/run.ts extra-dev extra-repeat-dev and, separately in the Addok environment, python bench/offline.py for each panel name. Score the resulting JSON as above. Keep extra-check sealed until a fixed method is selected.

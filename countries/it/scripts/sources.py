@@ -16,6 +16,10 @@ sources = {
 }
 truth = {f"pi{i}":f"https://geoservices.csi.it/ms/wfs/taims/rp-01/taimswfs/bdtre_viab?service=WFS&version=2.0.0&request=GetFeature&typeNames=acc_pc&count=1000&startIndex={i}&outputFormat=geojson" for i in range(0,50000,1000)}
 
+# Pin the follow-up separately to preserve the original split and its lock.
+extension = {f"pi{i}":truth["pi0"].replace("startIndex=0&",f"startIndex={i}&")
+             for i in range(50000,108000,1000)}
+
 def digest(path):
     with path.open("rb") as f:
         return hashlib.file_digest(f,"sha256").hexdigest()
@@ -45,6 +49,8 @@ if __name__=="__main__":
     ref="--reference" in sys.argv
     lock=Path("reference.json" if ref else "sources.json")
     files=truth if ref else sources
+    if "--extension" in sys.argv:
+        lock,files=Path("extension.json"),extension
     review="--review" in sys.argv
     hashes={} if review else json.loads(lock.read_text())
     result={k:fetch(k,url,None if review else hashes[k]) for k,url in files.items()}
