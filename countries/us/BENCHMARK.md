@@ -491,3 +491,18 @@ eligible sides, 1,537,828 had a locality hint. With `BAND_REGION=FL
 node_modules/.bin/tsx bench/direct.ts area19 dev n16flnz n16fl`, both
 sets of 1,500 inputs had byte-identical candidate output compared with
 the original companion. The paired inputs represent 1,500 homes.
+
+A second Florida run on December 30 used the same published reader and
+inputs. Rotate four configurations across eight rounds (32 fresh processes).
+Do not pool these observations with the shorter run above.
+
+| Catalog reuse | Locality hints | Reads | Bytes | Elapsed ms | Process CPU ms |
+|---|---|---:|---:|---:|---:|
+| Off | Off | 124 | 5,085,917 | 2,947.5 | 1,420 |
+| On | Off | 91 | 4,080,726 | 2,631.5 | 975 |
+| Off | On | 96 | 2,313,665 | 1,596.5 | 1,070 |
+| On | On | 63 | 1,308,474 | 1,460.5 | 830 |
+
+All response digests agreed. Both options together reduced CPU relative
+to the baseline in seven of eight rounds. Their observed CPU ranged from
+540 to 1,130 ms. Treat these small, local results as directional only.
