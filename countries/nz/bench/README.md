@@ -1,0 +1,8 @@
+# Private inputs
+
+Only the physical register enters the build. Do not put input or prediction files in Git. Run from an isolated data directory with the Python dependencies in the national build plus pyproj 3.8 and shapely 2.2.
+
+* plots.py reads the complete STDC Assessment capture, using ADDRESS and OBJECTID and EPSG:2193 rings. Use service 9500c6f5a6c14d84a8dc1171b5ab65ba layer 1, ascending OBJECTID pages of 1000, original geometry. Check the revision on both ends. Exclude unnumbered entries, repeated normalized text, complex geometry, outside centroids and plots crossing 2 km NZTM cells. Seed nz20261230 hashes the entire cell into one fold. Unit strings at a shared site stay together geographically. Large rural sites are underrepresented. Use only dev.json until freeze. CC BY 4.0, South Taranaki District Council, parcel centroids calculated here.
+* matching.py ADDRESS_PARQUET samples up to five records per authority and kind. Matched-register and practical variants have no postcode and are dependent.
+* photon.py INPUT.json comparator/run.jsonl uses only a local service, no geographic bias parameter. Use an empty output on each new run. Keep ODbL results isolated. Never load them into index or truth.
+* From the country folder run npm run --silent score -- INPUT.json PREDICTIONS.json. Each prediction is an ordered array. Check paired input hashes. Top k is proximity within 100 m, not an identity test. Counts have two denominators. Missing municipality evidence stays unknown. No answers means null distance percentiles. Distances use the Japanese local-distance approximation in metres.
