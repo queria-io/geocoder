@@ -397,3 +397,33 @@ The effects varied across development samples. On rows 16,001–26,000, answers 
 After fixing the method, the next 3,000 rows yielded 2,662 answers, one additional answer. The 100 m and 1 km counts remained 1,888 and 43. Photon returned 2,387 answers with 1,731 within 100 m and 220 beyond 1 km. Median errors were 31 and 29 m respectively. On the 2,202 compact parcels, answers trailed by 13 (2,010 versus 2,023) with more results within 100 m (1,809 versus 1,685). These are Manitoba development samples. See [the reproduction procedure](bench/README.md).
 
 The national 7,800-row register replay still answered all inputs with 7,752 within 100 m and six over 1 km. Literal city agreement fell from 7,790 to 7,788. Two postal queries supplied an unqualified municipality but the reference expected a qualified census subdivision. For both losses and all 1,867 label gains on previously answered Manitoba parcels, the returned coordinates and codes were identical to the prior result and the prior label remained in the evidence. The original literal metric is unchanged.
+
+### Manitoba road labels and point bands (2026-12-30)
+
+The repeated residential parcel replay excludes Winnipeg and Brandon. It
+is a development diagnostic, with parcel reference points, not a national
+estimate. See the road-label section of bench/README.md for commands.
+
+| 35,918 queries | Answers | Address level | Within 100 m | Beyond 1 km | Median among answers |
+|---|---:|---:|---:|---:|---:|
+| Recovery 25 | 32,344 | 31,489 | 22,870 | 525 | 38 m |
+| Recovery 28 | 32,391 | 31,536 | 22,907 | 525 | 38 m |
+| Photon 1.3.0 with local import | 29,798 | 29,798 | 20,706 | 2,482 | 38 m |
+
+The additional 47 answers comprise 17 direction, 17 route, eight road
+allowance and five spacing matches. No previous answer or 100 m hit was
+lost. On the 28,834 compact parcels the answer deficit against Photon
+fell from 602 to 565. The new matcher returned 22,135 points within
+100 m versus 20,145 for Photon. Of the 209 compact misses previously
+answered by Photon within 100 m, 31 were recovered within that radius.
+This last subset was selected using comparator outcomes.
+
+The 13-region register replay retained 7,800 answers, 7,788 literal city
+matches, 7,752 hits within 100 m and six errors beyond 1 km.
+
+On a further 3,000 Manitoba development inputs selected after fixing
+the rules, answers increased from 2,637 to 2,638 and hits within 100 m
+from 1,919 to 1,920. Both runs had 35 errors beyond 1 km. Photon answered
+2,403, with 1,747 within 100 m and 236 beyond 1 km. Median error among
+answers was 31 m before, 30 m after and 29 m for Photon. The answer sets
+differ. Do not extrapolate these figures to other provinces.

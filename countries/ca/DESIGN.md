@@ -81,3 +81,15 @@ The new 15,029 label rows grew AUX-MB from 2,120,356 to 2,241,532 bytes using th
 The prefix suggestions use census subdivision names. The existing ending lookup also covers postal localities. Reuse it to find a missing or extra trailing direction on an otherwise identical label. Two different explicit directions still conflict. After earlier lookups return no hits, try a bounded list of municipal spelling and type variants. For example, a leading French type can occur after the name, with a direction at the very end. CH and PROM follow [Postes Canada](https://www.canadapost-postescanada.ca/scp/fr/soutien/sujet/directives-adressage/symboles-et-abreviations.page). The additional spellings and translations are candidate hypotheses. Each needs a point with the requested civic number in the same locality. None of these new variants can trigger range interpolation. Existing SDB files suffice.
 
 For Manitoba point records only, when the normalized municipality supplied by the user equals the source subdivision after stripping a parenthetical North, South or Part, display that municipality and retain the source subdivision in evidence.subdivision_label. This also applies to exact postal-locality lookups. A supplied qualified label keeps its qualification. Coordinates and subdivision codes are unchanged by this display choice.
+
+### Manitoba point bands
+
+Point keys group civic numbers by hundreds. A nonempty band can consist
+entirely of different numbers. Keep it available to the existing nearby
+street estimate, then discard those unrelated points before attempting
+locality and suffix variants. Keep road ranges eligible for interpolation.
+After stronger evidence fails, try road allowance abbreviations, route
+class order and joined words against civic points in the same locality.
+The new road forms retain supplied compass directions. The lookup still
+requires the requested civic number including any suffix. No extra index
+or runtime data source is needed.

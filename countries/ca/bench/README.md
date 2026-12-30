@@ -335,3 +335,29 @@ $run bench/local.ts register 7800 "$regions" vNational
 $run bench/label_changes.ts register locNational vNational
 $run bench/label_changes.ts test safeRepeat variantRepeat
 ```
+
+### Manitoba road labels and number bands
+
+Use recovery 25 explicitly to reproduce the preceding baseline. Recovery 26
+adds road allowance and provincial route forms, 27 lets an unsuccessful
+point band reach the later matching stages, and 28 adds joined words.
+Use the same Manitoba Photon import with register and blockface points as
+above. The additional development slice has SHA-256
+`0c33fe9f5bfbfb17b877cf02f995a0feca886da717c2cc7239c633574760aec4`.
+
+```sh
+run=node_modules/.bin/tsx
+RECOVERY=25 $run bench/local.ts test 35918 MB variantRepeat
+RECOVERY=28 $run bench/local.ts test 35918 MB roads28
+python bench/deltas.py variantRepeat roads28
+python bench/point_gaps.py "$ASSESSMENTS" "$STATCAN_GEO" test variantRepeat photon-blocks-repeat roads28
+python bench/extent.py "$ASSESSMENTS" test 35918 variantRepeat roads28 photon-blocks-repeat
+python bench/paired.py test roads28 photon-blocks-repeat
+sed -n '42001,45000p' .cache/dev.jsonl >.cache/roadFresh.jsonl
+RECOVERY=25 $run bench/local.ts roadFresh 3000 MB roadBase
+RECOVERY=28 $run bench/local.ts roadFresh 3000 MB roadFresh
+python bench/deltas.py roadBase roadFresh
+$run bench/compare.ts roadFresh 3000 roadFresh
+python bench/paired.py roadFresh roadFresh photon-roadFresh
+RECOVERY=28 $run bench/local.ts register 7800 AB,BC,MB,NB,NL,NS,NT,NU,ON,PE,QC,SK,YT roadNational
+```
