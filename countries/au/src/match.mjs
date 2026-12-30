@@ -127,7 +127,18 @@ async function streetPosition(read,p,codes) {
   const ordered=()=>[...points.keys()].sort((a,b)=>Math.abs(a)-Math.abs(b) || a-b);
   let steps=ordered();
   if (!steps.length) return;
-  const extended=steps.length===1 || Math.abs(steps[0])>2;
+  // For an isolated bracket without an immediate neighbour, require a
+  // third nearby property and retain every observation in the wider window.
+  const bracket=steps.length===2 && steps[0]*steps[1]<0 && Math.abs(steps[0])>1;
+  if (bracket) {
+    if (steps.some(i=>!points.get(i))) return;
+    const [a,b]=steps.map(i=>points.get(i));
+    if (distance(a.latitude,a.longitude,b)>100) return;
+    if (!await collect([-6,-5,5,6].filter(i=>n+i>0))) return;
+    steps=ordered();
+    if (steps.length<3) return;
+  }
+  const extended=!bracket && (steps.length===1 || Math.abs(steps[0])>2);
   if (extended) {
     if (steps.some(i=>!points.get(i) || i*steps[0]<0)) return;
     const direction=Math.sign(steps[0]);
@@ -140,7 +151,6 @@ async function streetPosition(read,p,codes) {
   // For a group outside the compact limits require both directions and
   // constrain every site relative to the returned centre.
   const pair=steps.length===2;
-  if (mixed && pair && Math.abs(steps[0])!==1) return;
   const maxSpan=extended ? 60 : mixed ? (pair ? 100 : 120) : (pair ? 60 : 80);
   const rows=steps.map(i=>points.get(i));
   if (rows.some(r=>!r) || new Set(rows.map(r=>r.id)).size!==rows.length) return;
@@ -159,6 +169,7 @@ async function streetPosition(read,p,codes) {
     match_level:"street_vicinity",coordinates_level:"vicinity",method:"centroid",
     evidence:{anchor_pids:rows.map(r=>r.id),anchor_numbers:steps.map(i=>n+i),
       ...(extended ? {extended_group:true} : {}),
+      ...(bracket ? {outer_bracket:true} : {}),
       manifest_sha256:rows[0].sha,span_m:Math.round(span*10)/10,number_verified:false,
       ...(p.unit ? {unit_verified:false} : {})},
     ...(codes ? {codes:{state:p.state,postcode:p.postcode}} : {})
@@ -229,6 +240,13 @@ export async function forward(read, address, limit=5, codes=false, suggest=false
           ...parent,evidence:{...parent.evidence,unit_verified:false,
             ...(p.postcode ? {} : {postcode_inferred:true}),parent_links_sha256:row.parentDigest}
         }]};
+      }
+      if (p.postcode && !row.parentDigest && row.type==="GG" && !skipped) {
+        const nearby=await streetPosition(read,p,codes);
+        if (nearby && distance(nearby.latitude,nearby.longitude,row)<=50) {
+          return {address,ambiguous:true,unmatched_unit:p.unit,results:[{...nearby,
+            evidence:{...nearby.evidence,gap_corroborated:true}}]};
+        }
       }
       if (p.postcode && !row.parentDigest && directSite(row)) {
         const siteHit=result(row,codes,"civic_site");

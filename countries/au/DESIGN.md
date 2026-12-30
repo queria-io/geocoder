@@ -71,3 +71,9 @@ After all existing answers, split a two-part alphabetic street token before a re
 Generate the table without reading evaluation queries or reference coordinates. Group all city street names and QLD primary streets by name and locality. Require one unsuffixed type on each side, one G-NAF street ID and one postcode. Check operational current segments on either side of the locality boundary. Require one state road ID, no suffix and agreement with the indexed type. Measure distances to the union of its centreline segments in MGA zone 56. Require three or more distinct principal locations to avoid a single site deciding the mapping. A median within 50 m requires typical sites near the street and a maximum of 100 m excludes dispersed clusters. These checks support a correspondence, without proving street identity.
 
 Only a complete miss can trigger one additional primary lookup. Reject an unexpected release, competing principals, non-direct points and skipped prefixes. Preserve all supplied address components except the registered street type. No crosswalk applies to autocomplete, reverse, interpolation or missing postcodes. Rebuild the table on release changes.
+
+## Additional support after a street miss
+
+A pair that brackets the requested number without an immediate neighbour cannot produce a vicinity on its own. After normal interpolation fails, require the pair to be within 100 m and check offsets five and six in both directions. Retain all observed conflicts. Require at least three distinct direct points and apply the usual bracket diameter and centre-radius checks. These lookups require an explicit postcode.
+
+For a missing residential unit at a unique civic gap geocode without a parent link, calculate a street position from direct neighbours. Keep it only within 50 m of the gap geocode, matching the reverse lookup radius. A gap geocode never serves as an anchor or proof of a unit. Skip this path on a removed prefix or missing postcode.

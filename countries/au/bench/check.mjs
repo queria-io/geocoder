@@ -327,3 +327,29 @@ try {
 } finally {
   delete register.forms[testStreet];
 }
+
+// An isolated bracket beyond the interpolation cap needs separate support.
+const outerSites=[house(7,-40),house(12,38),house(15,50)];
+const supported=(await estimate(outerSites)).results[0];
+assert.equal(supported.match_level,"street_vicinity");
+assert.equal(supported.evidence.outer_bracket,true);
+assert.equal(supported.evidence.number_verified,false);
+assert.deepEqual(supported.evidence.anchor_numbers,[12,7,15]);
+for(const bad of [outerSites.slice(0,2),[...outerSites,house(16,125)],
+  [...outerSites,house(16,48,{type:"GG"})],[...outerSites,outerSites[2]],
+  [house(6,-45),house(14,45)]])
+  assert.equal((await estimate(bad)).results.length,0);
+assert.equal((await estimate(outerSites,omit(input))).results.length,0);
+
+// A gap geocode can corroborate an estimate but cannot be an anchor.
+const gapSite=house(10,10,{type:"GG",parentDigest:undefined});
+const nearGap=await estimate([...sides,gapSite],unitQuery);
+assert.ok(nearGap.ambiguous && nearGap.unmatched_unit==="99");
+assert.equal(nearGap.results[0].match_level,"street_estimate");
+assert.ok(nearGap.results[0].evidence.gap_corroborated);
+assert.equal(nearGap.results[0].evidence.unit_verified,false);
+assert.deepEqual(nearGap.results[0].evidence.anchor_pids,["p8","p12"]);
+for(const bad of [[gapSite],[...sides,house(10,90,{type:"GG"})],
+    [...sides,{...gapSite,parentDigest:"links"}],[...sides,gapSite,gapSite]])
+  assert.equal((await estimate(bad,unitQuery)).results.length,0);
+assert.equal((await estimate([...sides,gapSite],omit(unitQuery))).results.length,0);

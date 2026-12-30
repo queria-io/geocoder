@@ -194,3 +194,7 @@ Of 166 remaining comparator-only queries, 72 lacked a matching street, locality,
 ### Brisbane road type follow-up
 
 Across 30,000 development inputs, responses rose from 29,862 to 29,879 and first results within 100 m from 29,741 to 29,758. All previous responses were unchanged. There were still eight errors over 1 km. The three panels gained 3, 5 and 9 responses. The postcode-partitioned Data61 Lucene component had 29,999 responses, 29,581 within 100 m and 42 errors over 1 km. Of the 20 road type discrepancies, 17 were recovered. Replaying these 17 in workerd increased reads from 218 to 235 and bytes from 7,871,567 to 8,453,380. The extra 407 inputs had no gains. The council street register and evaluation properties share a publisher. These development measurements do not establish independent accuracy.
+
+### Corroborated street estimates
+
+Of 120 comparator-only responses in the Brisbane panels, two unit queries gained unverified street positions within 100 m, one through a wider bracket and one through gap corroboration. Replaying the two queries in workerd increased reads from 21 to 33 and bytes from 889,276 to 1,305,027. Responses across 30,000 queries rose from 29,879 to 29,881 and first results within 100 m from 29,758 to 29,760. Errors beyond 1 km remained at eight. The postcode-partitioned Data61 Lucene component had 29,999 responses, 29,581 within 100 m and 42 beyond 1 km. Both gains came from the first development panel. The other two panels and the extra 407 inputs showed no gains. Existing answers were unchanged.

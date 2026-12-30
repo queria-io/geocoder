@@ -73,3 +73,7 @@ After a national forward miss with state and postcode, the Worker can recognise 
 A final national forward fallback accepts selected city street types when the state road register and the indexed principal street use a different type. It requires the supplied postcode, locality, state and civic number, including any unit. The response uses the indexed label. The two digests under `evidence.road_type_crosswalk` identify the municipal and state snapshots. The correspondence does not establish a historical rename.
 
 The street table adapts [Street Names with Suburbs](https://data.brisbane.qld.gov.au/explore/dataset/street-names-with-suburbs/) © Brisbane City Council 2026 and [Queensland roads and tracks](https://www.data.qld.gov.au/dataset/queensland-roads-and-tracks) © State of Queensland (Department of Resources) 2023, both under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Names were normalised and checked against G-NAF using the release and attribution above.
+
+### Corroborated street estimates
+
+A national lookup with a supplied postcode can return an ambiguous estimate for a missing unit even when the civic record has only a gap geocode. The estimate comes from nearby primary points. A gap geocode within 50 m of the estimate sets `evidence.gap_corroborated`. A wider search for a third point around two bracketing numbers sets `evidence.outer_bracket`. Check `number_verified` and `unit_verified` before using partial results.
