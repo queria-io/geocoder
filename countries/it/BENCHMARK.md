@@ -157,3 +157,25 @@ Of the 17,873 previously scored Piemonte development observations, 3,092 fell in
 |Outside footprint, within 5 m|455|400.99|9.0110|27.4725|
 
 All 481 matched the municipality and none matched a civic number. Residential use is inferred from the nearby building. Only nine observations were near terraced houses and five near rural buildings. This does not establish apartment or detached-house accuracy. The address targets come from the original orthophoto controls and were never replaced with a building center.
+
+## Lombardy municipal views, 2026-12-30
+
+The eight new municipal views contain 69,080 records. One lacks a coordinate
+pair and 7,013 have zero numbers. The national build includes 4,166,073
+point observations and 3,585,416 indexed civic rows across 851 municipalities
+in six regions. Building from cached inputs took 152.802 s including SDB.
+Index size increased from 139,407,843 to 141,922,983 bytes.
+
+Compare the same 62,066 numbered rows with CAP removed before and after
+adding these views. This measures same-source retrieval only. Both builds
+answered every input in the expected municipality.
+
+|Index|Civic %|Median m|Within 100 m %|Over 1 km %|
+|---|---:|---:|---:|---:|
+|414f849|0|1304.77|0.7991|61.6843|
+|Eight views|99.9162|0.00|99.8421|0.0403|
+
+The first candidate recovered the original door ID 60,260 times, rising
+to 61,870 in the top five. Distances improved for 62,005 inputs and
+worsened for nine. Multiple entrances can share one lookup key.
+All 52 municipality-only results involved multipart civic qualifiers.

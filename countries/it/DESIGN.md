@@ -43,3 +43,14 @@ Ferrara and Bologna share a region. Keep coverage by source distinct and dedupli
 Use decimal sums (15 fractional digits) before dividing by the number of accesses to find each street center. A parallel sum in binary floating point can change the selected nearest access across builds. Break distance ties by publisher and source ID. Compare logical key/value multisets, since neither Parquet physical row order nor compressed bytes are part of the lookup contract.
 
 For slash or hyphen qualifiers containing a letter followed by bis, ter or quater, remove the internal space before looking up the compact civic key. Restrict this to a complete qualifier token.
+
+### Municipal civic rows in Lombardy
+
+Use the publisher's street type with the street name or DESCRIZION.
+DENOMINAZI in the access exports can refer to a settlement. Keep the
+qualifier when present. Omit invalid CAP values. The row key combines
+the view ID and one-based record position in a SHA-256 pinned CSV sorted
+by Socrata ID. It is snapshot-specific. Preserve zero numbers and missing
+coordinate pairs in the dataset. Require a point for geographic coverage
+and a nonzero number for civic indexing. No coordinate is inferred from
+an adjacent building or another source.

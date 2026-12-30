@@ -43,3 +43,23 @@ For the reverse control, run REVERSE=1 node_modules/.bin/tsx bench/run.ts munici
 Reuse only the point-only extra-repeat-dev service and Addok files from the development run. Run python bench/housing.py .cache/strict-it-extra-repeat-dev.json .cache/strict-addok-extra-repeat-dev.json (omit the strict- prefix for fresh point-only runs). The command verifies the two input sequences and the 120 building tiles pinned in housing.json. Run python bench/test_housing.py for controls.
 
 Rank 500 m EPSG:32632 cells by observed query count and break ties by grid coordinates. The first 120 concentrate the audit on high-density samples and bound the WFS download. Request a 5 m halo to avoid clipping the search at cell seams. Require a complete response, a single nearby footprint of any use within 5 m, a valid geometry, built status and either abitativa or residenziale. Five metres is a proximity sensitivity check for entrances offset from a facade, not a positional accuracy specification. Report polygon coverage separately from proximity. Keep building data out of the index. Category counts overlap the reported combined cohort.
+
+### Lombardy municipal controls
+
+After the build run the following from countries/it. Keep both the input
+and answers local. The panel drops missing coordinates and zero numbers,
+omits CAP and retains duplicate addresses. The identity report requires
+the exact pinned view and record, while the standard scorer uses a 100 m
+radius and municipality agreement for top-k.
+
+```sh
+python bench/lombardy_audit.py
+python bench/lombardy.py
+node_modules/.bin/tsx bench/run.ts lombardy
+python bench/score.py .cache/it-lombardy.json
+python bench/lombardy_identity.py
+```
+
+For the baseline, use the previous build and its Worker at 414f849 with
+the identical input JSON. Save the result as .cache/before-lombardy.json
+and compare with python bench/delta.py .cache/{before,it}-lombardy.json.

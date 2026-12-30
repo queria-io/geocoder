@@ -1,3 +1,4 @@
+import lombardy
 import csv, io, shutil, zipfile
 from pathlib import Path
 import duckdb, shapefile, shapely
@@ -28,6 +29,7 @@ if __name__=='__main__':
         with z.open(next(x for x in z.namelist() if x.endswith('.csv'))) as raw:
             shutil.copyfileobj(io.TextIOWrapper(raw,encoding='cp1252'),f)
     db=duckdb.connect(config={'memory_limit':'3GB','threads':3})
+    lombardy.project(db)
     db.execute(Path('models/data.sql').read_text())
     for name in ('cities','points','localita'):
         print(name, db.execute(f'select count(*) from {name}').fetchone()[0])

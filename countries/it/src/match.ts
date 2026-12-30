@@ -80,6 +80,11 @@ const sources: Record<string, string[]> = {
     "2026-01-01",
     "ISTAT, CC BY 4.0, derived interior point",
   ],
+  lombardy: [
+    "Numeri civici, Dati Lombardia",
+    "2026-12-30",
+    "Lombardy municipalities, CC0 1.0, view ID and one-based CSV record",
+  ],
   ferrara: [
     "Numeri civici ACI",
     "2026-12-30",

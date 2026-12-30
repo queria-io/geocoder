@@ -67,3 +67,29 @@ before joining CLASSREF. Keep distinct use codes at that same grain.
 If multiple distinct attribute combinations remain, report their count
 and leave type, status and scale null. Check geometry counts against the
 original layer. In particular CLASSID alone is non-unique in Milano.
+
+### Municipal civic views in Lombardy
+
+The regional catalog lists CC0 1.0 for each of these municipal views.
+Check the license and update date at the linked metadata before refreshing.
+Use the public resource API because the older rows.csv export returns HTTP 410.
+The eight ordered exports fit below the 50,000 row limit. Verify the complete
+record count against the publisher before changing the lock.
+
+|Municipality|View|Rows|Last data update (UTC)|
+|---|---|---:|---|
+|Cremona|[tcf3-tiq6](https://www.dati.lombardia.it/api/views/tcf3-tiq6)|26,127|2026-04-16|
+|Bergamo|[pcif-9jj7](https://www.dati.lombardia.it/api/views/pcif-9jj7)|20,920|2024-09-19|
+|Vobarno|[nrjs-kse2](https://www.dati.lombardia.it/api/views/nrjs-kse2)|5,234|2018-09-25|
+|Vestone|[qr3e-i3f7](https://www.dati.lombardia.it/api/views/qr3e-i3f7)|2,859|2018-09-26|
+|Bagolino|[i9zz-j7yd](https://www.dati.lombardia.it/api/views/i9zz-j7yd)|4,999|2018-09-26|
+|Sabbio Chiese|[k3p3-5prp](https://www.dati.lombardia.it/api/views/k3p3-5prp)|2,733|2018-09-26|
+|Roè Volciano|[bkm2-yh8f](https://www.dati.lombardia.it/api/views/bkm2-yh8f)|2,661|2018-09-27|
+|Villanuova sul Clisi|[3t92-hvvu](https://www.dati.lombardia.it/api/views/3t92-hvvu)|3,547|2018-09-27|
+
+These municipal releases are separate from DBGT. Longitude and latitude
+or WKT point positions were checked against generalized ISTAT boundaries.
+Survey methods and positional accuracy remain unverified. Use the records
+for retrieval and same-source controls only. In particular the six Brescia
+province releases have 2018 update dates. Some omit a qualifier field.
+A missing qualifier can leave multiple entrances at one street number.
