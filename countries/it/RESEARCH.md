@@ -1,0 +1,29 @@
+# Italy | evidence reviewed 2026-12-30 UTC
+
+## Address evidence
+
+IT covers all ISTAT regions and islands. San Marino and Vatican City have separate country codes despite postal links. DPR 223/1989 arts. 41–43 distinguish circulation areas, external accesses and internal numbering. See the [national register](https://www.anncsu.gov.it/it/consultazione-dellarchivio/open-data/) and [Bologna regulation](https://www.comune.bologna.it/amministrazione/documenti-e-dati/regolamenti/regolamento-toponomastico).
+
+A typical query has a road class, dedication, civic and optional suffix, then five-digit CAP, comune and province abbreviation. Preserve leading zeros, articles and numerals in dedications. CAP may cover several comuni or part of one. Province boundaries and codes change. A frazione can precede the comune. Retain both names in bilingual municipalities including German and French forms. Fold accents and apostrophes for retrieval only. Preserve D and Dell tokens. Avoid translating directions or Roman numerals indiscriminately.
+
+Civics can be attached, slash-separated or qualified by colour (red series in Florence and Genoa). Venice may use sestiere-wide numbers. Rural località, kilometre markers and scattered dwellings need distinct evidence. Scala, piano and interno identify subdivisions. SNC gives no civic. Avoid inferring positions from a PO box, intersection, building name, historic comune or bare number. Multiple accesses may share a building. Parity alone cannot establish an interpolation interval.
+
+## Software inspection
+
+|Repository and revision|Evidence and implications|
+|---|---|
+|[Nominatim](https://github.com/osm-search/Nominatim/tree/d871eb6) GPL and Apache components|src/nominatim_api/search/db_searches/address_search.py combines token penalty, optional postcode and viewbox penalties and importance. Separate interpolation branch uses numbered lines. Postgres/PostGIS and OSM name variants are comparison-only.|
+|[Photon](https://github.com/komoot/photon/tree/1b102de) Apache 2|OpenSearch queries combine boosts and fuzzy terms, disabling fuzziness on short tokens. Nominatim import supplies multilingual names. Keep short civics exact.|
+|[Pelias API](https://github.com/pelias/api/tree/48f7c88) MIT|middleware/confidenceScore.js distinguishes linguistic agreement and result type from Elasticsearch score. Structured fields, optional libpostal and separate interpolation require services and separately licensed imports.|
+|[libpostal](https://github.com/openvenues/libpostal/tree/25099c5) MIT code|src/address_parser.c uses sequence features and trained weights. Italian dictionaries. No coordinates. Large model and mixed training provenance preclude bundling.|
+|[OpenAddresses](https://github.com/openaddresses/openaddresses/tree/6a208ce/sources/it)|Discovery only. Piemonte maps civico_num and civico_sub, Lombardia points to province downloads. Verify upstream rights independently.|
+
+CPU, storage and accuracy remain unmeasured. [Public Nominatim policy](https://operations.osmfoundation.org/policies/nominatim/) discourages bulk queries.
+
+## Data and studies
+
+* [ISTAT](https://www.istat.it/notizia/basi-territoriali-e-variabili-censuarie/) supplies census localities and housing counts. Version codes separately from current boundaries. [Terms](https://www.istat.it/note-legali/).
+* ANNCSU offers monthly regional CSV archives. A denied download prevents establishing actual point completeness.
+* [Bologna SIT](https://opendata.comune.bologna.it/explore/dataset/rifter_civici_pt/) publishes daily civic records with CAP, building and street identifiers. Coordinate acquisition is insufficiently documented for truth.
+* [Piemonte BDTRE](https://www.geoportale.piemonte.it/geonetwork/srv/api/records/r_piemon:294c64e5-5888-43c4-9bb7-e3636721230e/formatters/xml) exposes production method per access. Orthophoto interpretation at map scale has uncertainty. Exclude automatic processing.
+* [Lazio study](https://doi.org/10.19191/ep22.3.a463.031) reports 99% geocoded and above 56% at civic level across over a million residential addresses. Good accuracy by their classification varies from 82.7% in Rieti to 97.1% in Rome province. These resolution classes give no observed distances. Report regional distributions and retain misses. See also [selection bias in student addresses](https://doi.org/10.1289/ehp.11542).
