@@ -1,0 +1,47 @@
+"""Cache verified public files. Keep reference pages opt-in and separate."""
+import hashlib, json, shutil, sys, time, urllib.request, urllib.error
+from pathlib import Path
+
+cache = Path(".cache")
+cache.mkdir(exist_ok=True)
+sources = {
+    "lim":"https://www.istat.it/storage/cartografia/confini_amministrativi/generalizzati/2026/Limiti01012026_g.zip",
+    "loc":"https://www.istat.it/storage/cartografia/basi_territoriali/2021/LocalitaPuntuali_21.zip",
+    "bcsv":"https://opendata.comune.bologna.it/api/explore/v2.1/catalog/datasets/rifter_civici_pt/exports/csv",
+    **{f"fvg{i}":f"https://www.dati.friuliveneziagiulia.it/resource/fcre-uegn.csv?$limit=50000&$offset={i}&$order=id" for i in range(0,400000,50000)}
+}
+truth = {f"pi{i}":f"https://geoservices.csi.it/ms/wfs/taims/rp-01/taimswfs/bdtre_viab?service=WFS&version=2.0.0&request=GetFeature&typeNames=acc_pc&count=1000&startIndex={i}&outputFormat=geojson" for i in range(0,50000,1000)}
+
+def digest(path):
+    with path.open("rb") as f:
+        return hashlib.file_digest(f,"sha256").hexdigest()
+
+def fetch(key,url,expected):
+    dest = cache/key
+    if not dest.exists():
+        stop = cache/("stop-"+urllib.parse.urlsplit(url).hostname)
+        if stop.exists() or shutil.disk_usage(cache).free < 6_000_000_000:
+            raise RuntimeError("Access suspended or insufficient disk")
+        time.sleep(1.1)
+        tmp = dest.with_suffix(".part")
+        try:
+            with urllib.request.urlopen(url,timeout=180) as r, tmp.open("wb") as out:
+                shutil.copyfileobj(r,out)
+        except urllib.error.HTTPError as e:
+            if e.code in (403,429): stop.touch()
+            raise
+        if expected and digest(tmp)!=expected:
+            raise ValueError(f"Snapshot changed for {key}. Review before updating lock.")
+        tmp.replace(dest)
+    actual=digest(dest)
+    if expected and actual!=expected: raise ValueError(key)
+    return actual
+
+if __name__=="__main__":
+    ref="--reference" in sys.argv
+    lock=Path("reference.json" if ref else "sources.json")
+    files=truth if ref else sources
+    review="--review" in sys.argv
+    hashes={} if review else json.loads(lock.read_text())
+    result={k:fetch(k,url,None if review else hashes[k]) for k,url in files.items()}
+    if review: (cache/lock.name).write_text(json.dumps(result,indent=2)+"\n")
