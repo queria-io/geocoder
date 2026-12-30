@@ -20,7 +20,7 @@ const modes = control
   ? ["plain", "joined", "marker", "prefix"]
   : ["plain", "joined", "marker"];
 const rows = [];
-for (const mode of modes) {
+for (const mode of process.env.MARKER_ONLY ? ["marker"] : modes) {
   const samples = mode === "prefix" ? data.filter((r: any) => r.plz) : data;
   const keys: string[] = [];
   const digest = createHash("sha256");

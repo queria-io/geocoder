@@ -207,18 +207,18 @@ function engine(env: Env, p: Record<string, unknown>) {
       const q = parse(address);
       if (!q) return result([]);
       if (q.street && q.city) {
-        const [literal, names] = await Promise.all([
+        const [literal, names, alternate] = await Promise.all([
           read(["h:" + q.city + ":" + q.street + ":" + q.number]),
           q.zip ? Promise.resolve([]) : byPlace("c:" + q.city),
+          q.markerStreet
+            ? read(["h:" + q.city + ":" + q.markerStreet + ":" + q.number])
+            : Promise.resolve([]),
         ]);
         // Some official street names end in "Nr.". A literal candidate
         // (even with a conflicting postcode) blocks reinterpretation.
         const street =
           !literal.length && q.markerStreet ? q.markerStreet : q.street;
-        const matches =
-          street === q.street
-            ? literal
-            : await read(["h:" + q.city + ":" + street + ":" + q.number]);
+        const matches = literal.length ? literal : alternate;
         let points = matches.filter(
           (x) =>
             x[7]?.replace(/\s/g, "").toLowerCase() === q.number &&

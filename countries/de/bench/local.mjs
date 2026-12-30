@@ -136,10 +136,16 @@ if (+runs) {
   }
   const heapSamples = [],
     requests = [];
+  const separator =
+    process.env.VARIANT === "marker"
+      ? " Nr. "
+      : process.env.VARIANT === "joined"
+        ? ""
+        : " ";
   const sample = jp
     ? []
     : JSON.parse(readFileSync(".cache/dev.json")).map(
-        (r) => r.street + " " + r.number + ", " + r.municipality,
+        (r) => r.street + separator + r.number + ", " + r.municipality,
       );
   const batch = process.env.BATCH;
   const start = cpu(),
