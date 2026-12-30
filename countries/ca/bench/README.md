@@ -302,3 +302,26 @@ The API updates daily. The download uses selected fields, sorted page offsets an
 Require a residential primary class and positive dwelling count. Use a single valid parcel polygon, with an interior point computed locally. Construct the civic input from number, suffix, name, type and direction. Exclude repeated roll identifiers, normalized addresses or rounded interior points. The comparison is at building address granularity. Single and multi refer to reported dwelling counts. The street split hashes wpg1| plus the upper-case street label stripped to ASCII letters and digits, reserving residue zero modulo five. Order by the same SHA-256 seed with roll identifier. Development SHA-256 was 4b4cddca196c961d0662ba783906422f53e9188d7886fa2f334476f6ca4789fc and holdout cf28008ed513cb6972bb2dfa5aedb669f3a066981a4d6cffacdade8ccfd9498f.
 
 The point indexes and assessment control share many coordinates. Use this to study coverage and the effect of withholding points. Do not interpret the scores as independent accuracy.
+
+### Manitoba point gaps
+
+Use the same local Manitoba register and Photon 1.3.0 import. Recovery 23 denotes the prior matcher, 24 adds ending-based direction checks and municipality display consistency, and 25 adds bilingual point variants. The diagnostic uses the repeated parcel set. It selects previous misses on compact parcels where the comparator answered within 100 m. It then searches only the register, using a 100 m spherical radius from the assessment reference and exact civic number. The nearest such point is diagnostic evidence. It could still belong to a different property. Comparator coordinates are never passed to the matcher. The city-label transition counts cover all repeated answers.
+
+```sh
+run=node_modules/.bin/tsx
+RECOVERY=23 $run bench/local.ts test 35918 MB safeRepeat
+$run bench/local.ts test 35918 MB variantRepeat
+python bench/point_gaps.py "$ASSESSMENTS" "$STATCAN_GEO" test safeRepeat photon-blocks-repeat variantRepeat
+python bench/extent.py "$ASSESSMENTS" test 35918 variantRepeat photon-blocks-repeat
+sed -n '29001,39000p' .cache/dev.jsonl >.cache/v10k.jsonl
+sed -n '39001,42000p' .cache/dev.jsonl >.cache/vFresh.jsonl
+for n in 23 25; do
+  RECOVERY=$n $run bench/local.ts v10k 10000 MB vx$n
+done
+RECOVERY=23 $run bench/local.ts vFresh 3000 MB vBase
+$run bench/local.ts vFresh 3000 MB vFresh
+$run bench/compare.ts vFresh 3000 vFresh
+python bench/paired.py vFresh vFresh photon-vFresh
+```
+
+SHA-256 for the two files, in order, is 49dde4bd7139b90e463bf8a4fe1d8b38d67d856528627e4fb941449873fae3c7 and 5574b0bd5b75e997c6228f27f5f032b8e8a568962d638768cf6ebd6d1c70d762. Both are development samples. Keep the raw files private.

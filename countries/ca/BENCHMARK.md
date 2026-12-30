@@ -379,3 +379,19 @@ On Manitoba development rows 26,001–29,000, the previous method returned 2,576
 On the 2,199 compact parcels in that sample, the current method answered 1,967 versus 2,011, and matched 1,961 city labels versus 1,962. It placed 1,778 within 100 m versus 1,657. The city lead on the repeated sample did not carry over.
 
 The remaining answer gap on the larger repeated compact set is a net measure. Both engines answered 25,564 cases and neither answered 1,048. Of 1,442 Photon-only answers, 266 were within 100 m and 902 exceeded 1 km. Of 780 answers returned only by the current service, 539 were within 100 m and 12 exceeded 1 km.
+
+### Manitoba bilingual street variants
+
+2026-12-30, matcher 27dfbb8. The change reuses existing SDB indexes. On 35,918 repeated parcels, the service gained 65 answers and 62 results within 100 m. Errors over 1 km remained at 525. Of 266 compact parcels where only Photon had previously answered and its result was within 100 m, the new method answered 57 within 100 m. This group informed development.
+
+|Repeated inputs|Answers|Matching city label|Number level|Within 100 m|Over 1 km|Median m|
+|---|---:|---:|---:|---:|---:|---:|
+|Previous|32,279|30,256|31,424|22,808|525|38|
+|Current|32,344|32,185|31,489|22,870|525|38|
+|Photon 1.3.0|29,798|26,977|29,798|20,706|2,482|38|
+
+The city metric is sensitive to the distinction between an administrative label and a postal locality. The change in 1,867 previously answered cases was due to presenting the municipality without the parenthesized subdivision qualifier. A label change alone does not improve the location. On 28,834 compact parcels, answers still trailed Photon by 602. Number-level matches trailed by 1,414. There were 22,102 results within 100 m versus 20,145 for Photon.
+
+The effects varied across development samples. On rows 16,001–26,000, answers and 100 m successes were unchanged. On rows 29,001–39,000, answers rose from 8,806 to 8,810 and 100 m successes from 6,323 to 6,326. Severe errors remained at 122.
+
+After fixing the method, the next 3,000 rows yielded 2,662 answers, one additional answer. The 100 m and 1 km counts remained 1,888 and 43. Photon returned 2,387 answers with 1,731 within 100 m and 220 beyond 1 km. Median errors were 31 and 29 m respectively. On the 2,202 compact parcels, answers trailed by 13 (2,010 versus 2,023) with more results within 100 m (1,809 versus 1,685). These are Manitoba development samples. See [the reproduction procedure](bench/README.md).
