@@ -130,8 +130,30 @@ export function result(
   const group = p ? undefined : suffixGroup(s, requested);
   const estimate = p || group ? undefined : bracket(s, requested);
   const level = p ? "address" : "street";
-  const mean = (i: number) =>
-    s.pts.reduce((sum, t) => sum + Number(t[i]), 0) / s.pts.length;
+  // Pull the street mean halfway toward the coordinate medians.
+  // If the centers disagree by over 250 m, retain the original estimate.
+  function streetCenter() {
+    const axis = (i: number) => s.pts.map((t) => Number(t[i]));
+    const mean = (xs: number[]) =>
+      xs.reduce((sum, x) => sum + x, 0) / xs.length;
+    const median = (xs: number[]) => {
+      xs.sort((a, b) => a - b);
+      const mid = xs.length >> 1;
+      return xs.length % 2 ? xs[mid] : (xs[mid - 1] + xs[mid]) / 2;
+    };
+    const ys = axis(1),
+      xs = axis(2);
+    const lat = mean(ys),
+      lon = mean(xs);
+    if (xs.length < 3) return { lat, lon };
+    const a = median(ys),
+      b = median(xs);
+    if (distanceM(lat, lon, a, b) > 250) return { lat, lon };
+    return { lat: (lat + a) / 2, lon: (lon + b) / 2 };
+  }
+  const position = p
+    ? { lat: +p[1], lon: +p[2] }
+    : (group ?? estimate ?? streetCenter());
   return {
     ...(requested && p && requested.includes(" ") && !norm(p[0]).includes(" ")
       ? { unmatched_suffix: requested.split(" ")[1] }
@@ -139,8 +161,8 @@ export function result(
     formatted_address: [p?.[0], s.street, s.z, s.town]
       .filter(Boolean)
       .join(" "),
-    latitude: p ? +p[1] : (group?.lat ?? estimate?.lat ?? mean(1)),
-    longitude: p ? +p[2] : (group?.lon ?? estimate?.lon ?? mean(2)),
+    latitude: position.lat,
+    longitude: position.lon,
     match_level: level,
     coordinates_level: estimate ? "interpolation" : level,
     source: {
@@ -733,8 +755,36 @@ const numerals: Record<string, string> = {
   quatorze: "14",
   quinze: "15",
 };
+const honorifics: Record<string, string> = {
+  dr: "docteur",
+  pr: "professeur",
+  prof: "professeur",
+  mal: "marechal",
+  gal: "general",
+  gen: "general",
+  cdt: "commandant",
+  mgr: "monseigneur",
+  lt: "lieutenant",
+  col: "colonel",
+  pres: "president",
+};
 function signature(label: string) {
   return expand(norm(label))
+    .replace(
+      /^(?:chem|dom|hab|cd|cr) /,
+      (key) =>
+        ({
+          "chem ": "chemin ",
+          "dom ": "domaine ",
+          "hab ": "habitation ",
+          "cd ": "chemin departemental ",
+          "cr ": "chemin rural ",
+        })[key] ?? key,
+    )
+    .replace(
+      /\b(?:dr|pr|prof|mal|gal|gen|cdt|mgr|lt|col|pres)\b(?= [a-z])/,
+      (key) => honorifics[key],
+    )
     .replace(/^lieu dit /, "")
     .replace(
       /\b(?:deux|trois|quatre|cinq|six|sept|huit|neuf|dix|onze|douze|treize|quatorze|quinze)\b/g,

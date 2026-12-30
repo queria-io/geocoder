@@ -1,0 +1,189 @@
+"""Link sales to DLR settlement pixels without querying an address index."""
+
+import csv
+import gzip
+import hashlib
+import json
+import math
+import re
+import sys
+from pathlib import Path
+
+import duckdb
+import numpy as np
+import rasterio
+import shapely
+from earth_sources import areas, replication, root
+from pyproj import Transformer
+from scipy.ndimage import label
+
+grid = {}
+
+
+def locate(dep, plot, building):
+    # Use a local, padded window. Never mistake a cropped patch for a whole one.
+    x, y = building.centroid.coords[0]
+    key = (2 * math.floor(x / 2), 2 * math.floor(y / 2))
+    if key not in grid:
+        grid[key] = rasterio.open(root / f"WSF2019_v1_{key[0]}_{key[1]}.tif")
+    ds = grid[key]
+    r, c = ds.index(x, y)
+    w = rasterio.windows.Window(c - 20, r - 20, 41, 41)
+    data = ds.read(1, window=w)
+    if data.shape != (41, 41):
+        return
+    rows, cols = np.nonzero(data == 255)
+    t = ds.window_transform(w)
+    xs, ys = t * (cols + 0.5, rows + 0.5)
+    inside = shapely.contains_xy(building, xs, ys)
+    if not inside.any():
+        return
+    labels, _ = label(data == 255, structure=np.ones((3, 3)))
+    ids = labels[rows, cols]
+    choices = np.unique(ids[inside])
+    if len(choices) != 1:
+        return
+    use = ids == choices[0]
+    # The first estimate uses the complete component, with the roof only a check.
+    if not use[(rows == 0) | (rows == 40) | (cols == 0) | (cols == 40)].any():
+        a, b = float(xs[use].mean()), float(ys[use].mean())
+        if (
+            shapely.contains_xy(building, a, b)
+            and np.ptp(rows[use]) <= 10
+            and np.ptp(cols[use]) <= 10
+        ):
+            return a, b, "whole"
+    # The second estimate is conditional on the administrative parcel.
+    pixels = shapely.contains_xy(plot, xs, ys)
+    if pixels.sum() == 1:
+        return float(xs[inside][0]), float(ys[inside][0]), "single"
+    a, b = float(xs[inside].mean()), float(ys[inside].mean())
+    if shapely.contains_xy(building, a, b):
+        return a, b, "clipped"
+
+
+db = duckdb.connect(config={"threads": 1, "memory_limit": "2GB"})
+files = [
+    Path(".cache/roof") / name
+    for name in [
+        "full-2022.gz",
+        "full-2023.gz",
+        "full-2024.gz",
+        "sales.gz",
+        "../dvf.csv.gz",
+    ]
+]
+for year, path in enumerate(files, 2022):
+    with path.open("rb") as f:
+        digest = hashlib.file_digest(f, "sha256").hexdigest()
+    out = root / f"{digest}.parquet"
+    if not out.exists():
+        db.execute(f"""copy (select code_commune city,id_parcelle parcel,type_local kind,
+        concat_ws(' ',adresse_numero,adresse_suffixe,adresse_nom_voie,code_postal,nom_commune) as address
+        from read_csv('{path}',all_varchar=true,delim=',',quote='"',escape='"')
+        where code_departement in {tuple(areas)} and type_local in ('Maison','Appartement')
+        and adresse_numero is not null and adresse_nom_voie is not null and code_postal is not null and id_parcelle is not null)
+        to '{out}.part' (format parquet)""")
+        Path(str(out) + ".part").replace(out)
+    print(year, digest, flush=True)
+    db.execute(f"create view y{year} as from '{out}'")
+# The earlier regional panel used 2024-25 and excluded 2022-23.
+years = "from y2022 union all from y2023"
+if replication:
+    years += " union all from y2024 where left(city,2) != '97' union all from y2025 where left(city,2) != '97'"
+else:
+    years += " union all from y2024 union all from y2025"
+homes = {
+    p: (c, k, a)
+    for c, p, k, a in db.execute(f"""
+with sales as ({years}),
+clean as (select distinct * from sales
+qualify min(address) over(partition by parcel)=max(address) over(partition by parcel)
+and min(kind) over(partition by parcel)=max(kind) over(partition by parcel)
+and min(parcel) over(partition by city,address)=max(parcel) over(partition by city,address))
+from clean anti join y2026 using(parcel) anti join y2026 e using(city,address)""").fetchall()
+}
+print("unique", len(homes), flush=True)
+with Path(".cache/research/flight.csv").open() as flight:
+    towns = {r["code_insee"]: r for r in csv.DictReader(flight)}
+
+
+def footprints(dep):
+    geoms = []
+    dates = []
+    with gzip.open(root / f"building{dep}.gz") as f:
+        for line in f:
+            if not line.startswith(b'{"type":"Feature",'):
+                continue
+            m = re.search(rb'"created":\s*"([0-9-]+)"', line)
+            dates.append(bool(m and m[1] < b"2019-01-01"))
+            geoms.append(line.strip().removesuffix(b"]}").rstrip(b","))
+    if len(geoms) < 10000:
+        raise ValueError("Incomplete file")
+    polys = shapely.from_geojson(geoms)
+    valid = shapely.is_valid(polys)
+    return shapely.STRtree(polys[valid]), np.array(dates)[valid]
+
+
+for dep in sys.argv[1:] or areas:
+    target = root / f"test-{dep}.json"
+    tree, old = footprints(dep)
+    transform = Transformer.from_crs(
+        4326,
+        {"971": 5490, "972": 5490, "973": 2972, "974": 2975}.get(dep, 2154),
+        always_xy=True,
+    )
+
+    def area(poly, transform=transform):
+        return shapely.transform(poly, transform.transform, interleaved=False).area
+
+    rows = []
+    seen = set()
+    with gzip.open(root / f"plot{dep}.gz") as f:
+        for line in f:
+            if (
+                not line.startswith(b'{"type":"Feature",')
+                or line.split(b'"', 8)[7].decode() not in homes
+            ):
+                continue
+            item, _ = json.JSONDecoder().raw_decode(line.decode())
+            parcel = item["id"]
+            city, kind, address = homes[parcel]
+            if not city.startswith(dep):
+                continue
+            plot = shapely.geometry.shape(item["geometry"])
+            if not plot.is_valid or not 60 < area(plot) < 5000:
+                continue
+            matches = [
+                i
+                for i in tree.query(plot, predicate="intersects")
+                if area(plot.intersection(tree.geometries[i])) >= 20
+            ]
+            if len(matches) != 1:
+                continue
+            i = matches[0]
+            roof = tree.geometries[i]
+            if not old[i] or not plot.covers(roof) or not 40 <= area(roof) <= 1000:
+                continue
+            pos = locate(dep, plot, roof)
+            if not pos:
+                continue
+            lon, lat, method = pos
+            if i in seen:
+                raise ValueError("Repeated building")
+            seen.add(i)
+            pop = towns.get(city, {}).get("population")
+            rows.append(
+                {
+                    "city": city,
+                    "kind": kind,
+                    "address": address,
+                    "dep": dep,
+                    "lat": lat,
+                    "lon": lon,
+                    "method": method,
+                    "small": int(pop) < 2500 if pop else None,
+                }
+            )
+    target.write_text(json.dumps(rows))
+    print(dep, len(rows), hashlib.sha256(target.read_bytes()).hexdigest(), flush=True)

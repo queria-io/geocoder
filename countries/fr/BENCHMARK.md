@@ -243,3 +243,69 @@ specific house ID. No external address data or additional index is needed.
 
 Use `python bench/suffix_audit.py BEFORE AFTER` on paired score.ts outputs
 to separate single and multiple suffixes and report threshold crossings.
+
+### Settlement observations in seven departments
+
+Reserve the entire new panel until the reader is frozen. Use 100 m top-one
+success over all queries and a paired municipality bootstrap. A positive
+95% interval is evidence for this sample only. Also report coverage,
+subgroups, long errors and separate before/after comparisons.
+
+1. Fetch the existing 2022–26 DVF files listed in survey_sources.py and
+   the municipal population file used by regional_sources.py. Run
+   `python bench/earth_sources.py`, then `python bench/settlement.py`.
+   Credit DLR/EOC, [World Settlement Footprint 2019 v1](https://geoservice.dlr.de/eoc/ogc/stac/v1/collections/WSF_2019)
+   ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). The settlement
+   mask comes from multitemporal Sentinel-1 and Sentinel-2 imagery. It is
+   a nominal 10 m settlement product, not a survey of individual entrances.
+2. Run `python bench/earth_panel.py`. Join 2022–25 residential sales to the
+   June 2026 DGFiP cadastral parcels. Never read transaction coordinates.
+   Require one address and housing class per plot, one plot per address,
+   no parcel or address in the 2026 sample, and one substantial building
+   recorded before 2019 and entirely inside the parcel. Remove ambiguous
+   intersections. All records and coordinates stay local.
+3. The primary group (whole) takes the uncut mean of an eight-connected
+   settlement component at most 11 pixels across either axis. It must
+   avoid the window boundary and its center must fall inside the selected
+   building. The building acts as a filter. Secondary groups use the sole
+   settled pixel in the plot (single), or the mean of pixels in the building
+   (clipped). Do not pool those groups as independent survey truth. Small
+   means recorded population below 2,500. Report unknown populations separately.
+   All groups can share administrative names and parcel lineage with BAN.
+   This procedure selects compact settlements with stable boundaries.
+4. Run `python bench/early.py --earth --bridge` and
+   `python bench/earth_compare.py REPORT_FOLDER` from countries/fr in the
+   repository with history. Use the same June 2023 BAN and municipal events
+   in the three reader revisions and department-local Addok. Keep the
+   transaction and satellite files out of index construction. Use a clean
+   cache for a different release. Keep all raw result files private.
+5. Separately select the next 40 Lyon tiles beyond the previous 60 reserve
+   tiles using `python bench/lidar.py 40 --reserve --extension --stage`,
+   then repeat without --stage. Run `python bench/earth_compare.py OTHER_FOLDER --extension`
+   using the existing bridged Lyon reader. Reject any previously evaluated
+   input. This sample uses post-index airborne returns, not satellite pixels.
+
+For a second geographic test, set `export FR_REPLICATION=1` for steps 1–4.
+Use a separate report directory. This selects departments 46, 15, 12, 87,
+16, 971 and 974 in an isolated cache. For 971 and 974 take 2022–23 sales
+only. The earlier regional panel excluded all 2022–23 parcels and addresses
+before drawing 2024–25 sales. Keep its dev and check files to verify
+disjointness at scoring time. Unset FR_REPLICATION for the first panel.
+Run `python bench/earth_errors.py > REPORT_FOLDER/errors.json` after
+each run. Use `python bench/earth_sensitivity.py FIRST/errors.json SECOND/errors.json`
+to inspect equal department weights, leave-one-out estimates and resampling
+by department. These are exploratory checks on geographic concentration.
+The comparison covers selected departments and cannot estimate national
+performance without a defensible sampling design.
+
+The street fallback expands French road and title abbreviations in
+candidate signatures only. See the [Addok French synonyms](https://github.com/addok/addok-fr/blob/5b0ad17/addok_fr/resources/synonyms.txt)
+for related examples. Where no number, suffix cluster or interpolation is
+available, temper the point mean with the coordinate median for streets
+with at least three observations and at most 250 m between both estimates.
+The response keeps its original precision level.
+
+After both panels finish, run `python bench/earth_pool.py SUMMARY_FOLDER`
+for descriptive pooled municipality intervals. The "other" group excludes
+Dordogne as a post-hoc sensitivity test after the first run. Report the
+second panel on its own, even if it disagrees with the first.

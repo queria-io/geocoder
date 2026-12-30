@@ -366,3 +366,52 @@ test("nearby suffixes locate a base number without claiming a house match", asyn
   assert.ok(!("suffix_rows" in (await query("12", "2.04")).source));
   assert.ok(!("suffix_rows" in (await query("12 quater")).source));
 });
+test("unresolved house locations limit the influence of an outlying point", async () => {
+  const locate = async (longitudes: number[], number = "5001") => {
+    const pts = longitudes.map((lon, i) => [
+      String(i + 1),
+      "48",
+      String(lon),
+      "test",
+      String(i + 1),
+      "entree",
+    ]);
+    const lookup = async () => [
+      { key: "s/00000/rue du test", value: { ...street, pts } },
+    ];
+    return (
+      await forward(lookup, number + " rue du test 00000 Exemple", false, 1)
+    ).results[0];
+  };
+  const near = [2, 2.001, 2.005];
+  const hit = await locate(near);
+  assert.equal(hit.coordinates_level, "street");
+  assert.ok(Math.abs(hit.longitude - 2.0015) < 1e-8);
+  assert.equal((await locate(near, "3")).longitude, 2.005);
+  assert.ok(
+    Math.abs((await locate([2, 2.001, 2.059])).longitude - 2.02) < 1e-8,
+  );
+});
+test("French title and road abbreviations expand only in the retry directory", async () => {
+  const name = "Chemin du Maréchal Exemple";
+  const label = "s/00000/" + norm(name);
+  const lookup = async (keys: string[]) =>
+    keys.includes(label)
+      ? [{ key: label, value: { ...street, street: name } }]
+      : [];
+  const directory = async () => [
+    {
+      key: "p/00000",
+      value: [name, street.c, street.town, "00", "2026", "48", "2", null, null],
+    },
+  ];
+  const hit = await forward(
+    lookup,
+    "12bis CHEM du MAL Exemple 00000 Exemple",
+    false,
+    1,
+    directory,
+    async () => [],
+  );
+  assert.equal(hit.results[0]?.source.id, "test");
+});

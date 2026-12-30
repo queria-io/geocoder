@@ -13,14 +13,22 @@ import duckdb
 root = Path.cwd()
 bridge = "--bridge" in sys.argv
 brest = "--brest" in sys.argv
-regional = "--regions" in sys.argv or brest
+earth = "--earth" in sys.argv
+regional = "--regions" in sys.argv or brest or earth
+if earth:
+    from earth_sources import areas
+    from earth_sources import root as earth_dir
 folder = (
-    root / ".cache/finistere"
-    if brest
+    root / earth_dir / "index"
+    if earth
     else (
-        root / ".cache/regions"
-        if regional
-        else root / (".cache/bridged" if bridge else ".cache/early")
+        root / ".cache/finistere"
+        if brest
+        else (
+            root / ".cache/regions"
+            if regional
+            else root / (".cache/bridged" if bridge else ".cache/early")
+        )
     )
 )
 (folder / ".cache/points").mkdir(parents=True, exist_ok=True)
@@ -32,11 +40,17 @@ for name in ["sdb.config.ts", "package.json"]:
     shutil.copyfile(root / name, folder / name)
 db = duckdb.connect(config={"memory_limit": "1GB", "threads": 1})
 deps = ["29"] if brest else ["08", "53", "61", "971", "974"] if regional else ["69"]
+if earth:
+    deps = areas
 for dep in deps:
     raw = (
-        root / f".cache/panel/ban{dep}.gz"
-        if regional
-        else root / ".cache/roof/archive.gz"
+        root / earth_dir / f"ban{dep}.gz"
+        if earth
+        else (
+            root / f".cache/panel/ban{dep}.gz"
+            if regional
+            else root / ".cache/roof/archive.gz"
+        )
     )
     raw.parent.mkdir(exist_ok=True)
     if not raw.exists():

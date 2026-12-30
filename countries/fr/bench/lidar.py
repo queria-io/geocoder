@@ -5,8 +5,8 @@ import json
 import re
 import shutil
 import sys
-import time
 import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from pathlib import Path
@@ -190,6 +190,11 @@ if reserve:
         [t for t in plan if t["rows"]],
         key=lambda t: (-len(t["rows"]), t["tile"]["nom"]),
     )
+extension = "--extension" in sys.argv
+if extension:
+    if not reserve:
+        raise SystemExit("Use --reserve with --extension")
+    plan = plan[60:]
 if "--stage" in sys.argv:
     if not reserve:
         raise SystemExit("Reserve only")
@@ -227,7 +232,9 @@ for key, rows in sets.items():
     if (additional or reserve) and key == "dev":
         continue
     prefix = (
-        "reserve-"
+        "extension-"
+        if extension
+        else "reserve-"
         if reserve
         else "additional-"
         if additional
