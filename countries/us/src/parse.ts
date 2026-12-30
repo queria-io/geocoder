@@ -141,3 +141,17 @@ export function civicVariants(road: string) {
   forms.delete(road);
   return forms;
 }
+
+// A state name can replace "State" on a numbered highway in its own state.
+// Use the same normalization as the parsed street (e.g. North becomes N).
+const stateNames = new Map(Object.entries(regions).map(([name, st]) => [st, street(name)]));
+export function routePointNames(road: string, state: string) {
+  const route = road.match(/^(.+) (?:HIGHWAY|HWY|ROUTE|RTE) (\d+[A-Z]?(?: (?:N|S|E|W|NE|NW|SE|SW))?)$/);
+  if (route && (route[1] === stateNames.get(state) || route[1] === state))
+    return ["SR " + route[2]];
+  const county = road.match(/^([NSEW]) COUNTY (?:RD|HWY) ([A-Z]+)$/);
+  if (county)
+    return ["CR", "COUNTY HWY", "CTH"].map((type) => county[1] + " " + type + " " + county[2])
+      .filter((name) => name !== road);
+  return [];
+}

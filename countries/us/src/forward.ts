@@ -1,7 +1,7 @@
 import { expand, missingTypes } from "./relax";
 import { crossings } from "./intersection";
 import { distanceM } from "../../../worker/src/nearby";
-import { clean, parse, civicVariants, routeNames, street } from "./parse";
+import { clean, parse, civicVariants, routeNames, routePointNames, street } from "./parse";
 import type { store } from "./store";
 export type Read = ReturnType<typeof store>;
 export type Row = {
@@ -435,6 +435,23 @@ export async function forward(
       best[0].strategy = "postal_city_street_variant";
       best[0].postalEvidence = postalHint.id;
     } else best.length = 0;
+  }
+  // Preserve the number and direction. Never interpolate a route alias.
+  if (
+    !best.length && !streets.length && !alternatives.length &&
+    q.st && q.house && q.ways.length === 1 && (q.zip || q.city) && !unincorporated
+  ) {
+    const keys = routePointNames(q.ways[0].road, q.st).map((name) => "P:" + q.house + " " + name);
+    if (keys.length) {
+      const hits = (await read(q.st, keys)).filter((r: Row) =>
+        r.kind === "address" && (q.zip ? r.zip === q.zip :
+          [r.city, r.postal].some((x) => x && clean(x) === q.city)),
+      );
+      if (hits.length === 1) {
+        hits[0].strategy = "route_point";
+        best.push(hits[0]);
+      }
+    }
   }
   if (best.length > 1 && best.every((r) => r.kind === "range")) {
     // A neighboring road side can start just beyond a band boundary.
