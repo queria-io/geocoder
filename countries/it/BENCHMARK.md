@@ -247,3 +247,23 @@ ambiguous value. This decision can also suppress real civic numbers.
 The separate Brescia control matched 1,385 of 1,387 street codes before
 numeric-ending street retrieval and all 1,387 afterwards. All positions
 and coordinate levels remained equal to the original ISTAT fallback.
+
+## Romagna union releases (2026-12-30)
+
+From cached inputs the national build took 260.166 seconds. It includes
+4,353,782 source points and 3,759,936 indexed civic records in 943
+municipalities. The SDB grew from 145,537,614 to 149,225,687 bytes.
+
+The control uses the same 87,178 addresses without postal codes in both
+runs. Each build answered every input in the expected municipality.
+All distances improved. This is a same-source retrieval check. It cannot
+measure the accuracy of the source coordinates or coverage of missing homes.
+
+|Build|Civic %|Median m|Within 100 m %|Over 1 km %|
+|---|---:|---:|---:|---:|
+|4a1bfa8|0|2232.03|1.2996|72.6789|
+|83307b0|100|0.00|100|0|
+
+Four records share a lookup key. The top result recovered the exact
+source identifier for 87,175 inputs, the top three for 87,177 and the
+top five for all 87,178.
