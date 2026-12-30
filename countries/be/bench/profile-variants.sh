@@ -8,7 +8,14 @@ git archive "${1:-949fd42}" src bench/smoke.mjs | tar -x -C "$control"
 cp bench/local.mjs "$control/bench/"
 ln -s "$root/node_modules" "$control/node_modules"
 ln -s "$root/public" "$control/public"
-node -e 'console.log(JSON.stringify(require("./.cache/variants-dev.json").filter((r,i)=>i%23===0).slice(0,500)))' >"$control/sample.json"
+if [[ ${2:-variants} == unlocated ]]; then
+  node -e 'console.log(JSON.stringify(require("./.cache/unlocated.json").filter((r,i)=>i%181===0 && r.address).slice(0,500)))' >"$control/sample.json"
+elif [[ ${2:-variants} == variants ]]; then
+  node -e 'console.log(JSON.stringify(require("./.cache/variants-dev.json").filter((r,i)=>i%23===0).slice(0,500)))' >"$control/sample.json"
+else
+  echo "Unknown profile sample" >&2
+  exit 2
+fi
 export PROFILE="$control/sample.json" SINGLES=100 BATCHES=20
 (cd "$control" && node bench/local.mjs be 0) >.cache/old-perf.json
 node bench/local.mjs be 0 >.cache/new-perf.json

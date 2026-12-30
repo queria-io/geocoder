@@ -399,3 +399,51 @@ At 0c4c19a local warm singles took 14/26/35 ms at p50/p95/p99, with
 percentiles were 220/239/252 ms. At zero delay the 20 batches averaged
 175 ms of process CPU, up from 110 ms on 949fd42 as more lookups reached
 the address points.
+
+### Missing numbers on sparse streets
+
+With a populated local index and the variants development file, use
+`python bench/gaps.py --extension` to create a separate confirmation
+panel. Within each region, skip the previous check partition and the
+first 2,500 eligible development streets. Exclude the street IDs in the
+variants development panel, order the remaining clusters by the seeded
+extension hash and take up to 5,000 per region. This separates the streets
+from the two masked development panels for this experiment. It does not
+guarantee isolation from all historic experiments or an independent survey.
+
+* Run `node bench/control.mjs b42f78a`.
+* Use `node bench/tail.mjs .cache/variants-dev.json` and repeat with
+  `.cache/gap-dev.json` for development. The diagnostic attributes the
+  old result to its fallback method. Far rows give region, error in metres,
+  point count and up to three pairs of number offset and error. Loss rows
+  give region, old and new error in metres, point count and number offset.
+* Use `node bench/run.mjs .cache/gap-extension.json --mask --paired` after
+  freezing the method. Remove the target number and points sharing the
+  rounded target location from each queried group. Keep the street name
+  and other addresses, including the rest of that municipality.
+
+Of six errors above 1 km on 2,596 full variants, five came from using the
+middle record. The remaining case came from an adjacent same-parity
+number. Using the closest plain number when both adjacent same-parity
+numbers are missing removed those five errors and introduced one new
+error above 1 km. On 7,500 masked development inputs the number above
+1 km fell from 11 to four. Twenty inputs moved outside 100 m while 169
+moved inside. These results describe simulated missing positions.
+
+Confirmation at d471668 used 11,003 inputs, SHA-256
+`9d0590d777c2fa6283c205df7c45a74df2f1ee6bbae10df9707385cb92f5a4b3`.
+Both versions answered 10,997. Threshold counts use all inputs.
+
+| Region | Inputs | Within 100 m before | After | Over 1 km before | After |
+|---|---:|---:|---:|---:|---:|
+| Brussels | 1,003 | 980 | 989 | 0 | 0 |
+| Flanders | 5,000 | 4,499 | 4,583 | 15 | 3 |
+| Wallonia | 5,000 | 4,479 | 4,618 | 17 | 12 |
+| Total | 11,003 | 9,958 | 10,190 | 32 | 15 |
+
+Of the joint answers, 690 got closer and 184 moved farther away.
+Forty moved outside 100 m and three moved beyond 1 km. The 95th percentile
+among answers fell from 191.71 to 141.60 m. This panel is region-capped,
+not population-weighted. For local timing run `python bench/unlocated.py`
+then `bash bench/profile-variants.sh b42f78a unlocated`. This uses 500
+unlocated registry inputs at stride 181 and cannot measure accuracy.
