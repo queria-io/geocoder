@@ -6,8 +6,9 @@ import duckdb
 
 db = duckdb.connect(config={"threads": 3, "memory_limit": "5GB"})
 root = next(Path(".cache").glob("*/READY")).parent
-sql = Path("models/entries.sql").read_text()
-out = Path(".cache/entries")
+rev = os.getenv("REVERSE") == "1"
+sql = Path("models/reverse.sql" if rev else "models/entries.sql").read_text()
+out = Path(".cache/grid" if rev else ".cache/entries")
 out.mkdir(exist_ok=True)
 tag = hashlib.sha256((root.name + sql).encode()).hexdigest()
 for region in sorted(root.glob("province=*")):

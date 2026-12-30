@@ -6,7 +6,7 @@ import {
 } from "../../../worker/src/api/app";
 import { rejectUnknown } from "../../../worker/src/api/parameters";
 import { mapLimit } from "../../../worker/src/limit";
-import { forward, reader, type Bucket } from "./match";
+import { reverse, forward, reader, type Bucket } from "./match";
 type Env = ApiBindings & { INDEX: Bucket };
 const batch = "/v1/forward/batch";
 const app = apiApp<{ Bindings: Env }>("geocoder", undefined, {
@@ -47,4 +47,66 @@ app.get("/v1/forward", async (c) => {
     ),
   );
 });
+app.on(["GET", "POST"], batch, async (c) => {
+  const query = new URL(c.req.url).searchParams;
+  const post = c.req.method === "POST";
+  rejectUnknown(query, post ? [] : ["address", "limit", "include"]);
+  const data = post ? await c.req.json().catch(() => null) : c.req.query();
+  if (!data || typeof data !== "object" || Array.isArray(data))
+    return reject("invalid_request", "Expected a JSON object");
+  if (post) rejectUnknown(data, ["addresses", "limit", "include"]);
+  const list = post ? data.addresses : query.getAll("address");
+  if (!Array.isArray(list) || !rows(list, 25))
+    return reject("invalid_request", "Pass 1 to 25 addresses");
+  const { codes, limit } = options(data);
+  const addresses: string[] = list.map(validate);
+  const read = reader(c.env.INDEX);
+  return c.json({
+    results: await mapLimit(addresses, 4, (address) =>
+      forward(read, address, codes, limit),
+    ),
+  });
+});
+app.get("/v1/reverse", async (c) => {
+  rejectUnknown(new URL(c.req.url).searchParams, [
+    "latitude",
+    "longitude",
+    "include",
+    "limit",
+  ]);
+  const p = c.req.query(),
+    { codes, limit } = options(p);
+  const lat = Number(p.latitude),
+    lon = Number(p.longitude);
+  if (
+    !p.latitude?.trim() ||
+    !p.longitude?.trim() ||
+    !(Math.abs(lat) <= 90 && Math.abs(lon) <= 180)
+  )
+    return reject("invalid_request", "Invalid coordinates");
+  return c.json(
+    await reverse(reader(c.env.INDEX, true), lat, lon, codes, limit),
+  );
+});
+app.get("/v1/autocomplete", async (c) => {
+  rejectUnknown(new URL(c.req.url).searchParams, [
+    "address",
+    "include",
+    "limit",
+  ]);
+  const p = c.req.query(),
+    { codes, limit } = options(p);
+  return c.json(
+    await forward(reader(c.env.INDEX), validate(p.address), codes, limit, true),
+  );
+});
+import { spec } from "./docs";
+app.get("/openapi.json", (c) => c.json(spec));
+app.get("/docs", (c) =>
+  c.text(
+    "Spain address search. See /openapi.json for parameters and response fields. Use GET /v1/forward?address= with a postcode or comma-separated municipality. POST /v1/forward/batch accepts up to 25 addresses to bound memory. Reverse searches within 150 metres. Show source.attribution with published results. Obra derivada de CartoCiudad 2026 CC-BY 4.0 scne.es. https://creativecommons.org/licenses/by/4.0/",
+  ),
+);
+for (const path of ["/v1/forward", batch, "/v1/autocomplete", "/v1/reverse"])
+  app.all(path, () => reject("method_not_allowed", "Unsupported method"));
 export default app;

@@ -1,21 +1,29 @@
 import { createClient } from "static-db-builder/client";
 import { search } from "./sdb.generated";
+import { search as gridSearch } from "./reverse.generated";
 export type Bucket = {
   get(
     path: string,
     options?: { range: { offset: number; length: number } },
   ): Promise<{ arrayBuffer(): Promise<ArrayBuffer> } | null>;
 };
-const caches = new WeakMap<Bucket, Map<string, unknown>>();
-export function reader(bucket: Bucket) {
+const pools = [
+  new WeakMap<Bucket, Map<string, unknown>>(),
+  new WeakMap<Bucket, Map<string, unknown>>(),
+];
+export function reader(bucket: Bucket, grid = false) {
+  const caches = pools[grid ? 1 : 0],
+    prefix = grid ? "reverse/" : "";
   const memory = caches.get(bucket) ?? new Map();
   caches.set(bucket, memory);
   const start = () =>
-    createClient(search, {
+    createClient(grid ? gridSearch : search, {
       memory,
-      files: async (p) => (await bucket.get(p))?.arrayBuffer() ?? null,
+      files: async (p) => (await bucket.get(prefix + p))?.arrayBuffer() ?? null,
       range: async (p, offset, length) => {
-        const block = await bucket.get(p, { range: { offset, length } });
+        const block = await bucket.get(prefix + p, {
+          range: { offset, length },
+        });
         if (!block) throw Error("Missing SDB block");
         return block.arrayBuffer();
       },
@@ -51,12 +59,20 @@ const types: Record<string, string> = {
   ctra: "carretera",
 };
 export function parse(input: string) {
-  const q = input
+  let q = input
     .trim()
+    .replace(/,\s*(?:edificio|bloque|escalera|piso|puerta)\s+[^,]+(?=,)/giu, "")
     .replace(/,?\s*españa$/iu, "")
     .replace(/,\s*\d+[ºª°]\s*\w*\s*,/u, ",");
   if (/\bapartado (?:de )?correos\b/i.test(q)) return;
   const zip = q.match(/\b\d{5}\b/);
+  if (!zip && !q.includes(",")) {
+    // Separate the last number from a trailing town without rewriting numbered road names.
+    q = q.replace(
+      /(\s\d+(?:[a-z]|bis|acc[a-z]?)?)\s+(?=\p{L}[^\d]*$)/iu,
+      "$1, ",
+    );
+  }
   // A municipality can contain commas. Prefer the separator following the portal.
   const separator = [...q.matchAll(/\d(?:[a-z]|bis|acc[a-z]?)?\s*,/gi)].at(-1);
   const split = zip
@@ -128,6 +144,23 @@ async function cities(read: Read, q: Query) {
     .flatMap((x) => x.value as string[])
     .slice(0, 32);
 }
+// Limit a spelling repair to one edit in short names and two in longer names.
+function similarTown(a: string, b: string) {
+  const budget = Math.min(a.length, b.length) >= 8 ? 2 : 1;
+  if (Math.abs(a.length - b.length) > budget) return false;
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const row = [i];
+    for (let j = 1; j <= b.length; j++)
+      row[j] = Math.min(
+        row[j - 1] + 1,
+        prev[j] + 1,
+        prev[j - 1] + Number(a[i - 1] !== b[j - 1]),
+      );
+    prev = row;
+  }
+  return prev[b.length] <= budget;
+}
 export async function forward(
   read: Read,
   input: string,
@@ -161,6 +194,16 @@ export async function forward(
     );
     hits = await lookup(alternatives);
   }
+  let repaired = false;
+  if (!hits.length && q.city && q.zip && q.num && !suggest) {
+    const close = (await cities(read, { ...q, city: "" })).filter((x) =>
+      similarTown(q.city, x),
+    );
+    if (close.length === 1) {
+      hits = await lookup(close);
+      repaired = true;
+    }
+  }
   const ranked: { score: number; item: ReturnType<typeof result> }[] = [];
   for (const { value } of hits) {
     const s = value as Street;
@@ -170,6 +213,7 @@ export async function forward(
     const exact = q.num
       ? points.filter((p) => p[0].toUpperCase().replace(/\s+/g, "") === q.num)
       : [];
+    if (repaired && !exact.length) continue;
     const score =
       (exact.length ? 4 : 0) +
       (norm(s[2] ?? "") === q.kind ? 2 : 0) +
@@ -194,7 +238,49 @@ export async function forward(
       a.item.source.id_porpk.localeCompare(b.item.source.id_porpk),
   );
   return {
-    results: ranked.slice(0, limit).map((x) => x.item),
+    results: ranked
+      .slice(0, limit)
+      .map((x) => ({ ...x.item, municipality_corrected: repaired })),
     ambiguous: ranked.length > 1 && ranked[0].score === ranked[1].score,
+  };
+}
+import { distanceM } from "../../../worker/src/nearby";
+export async function reverse(
+  read: Read,
+  lat: number,
+  lon: number,
+  codes: boolean,
+  limit: number,
+) {
+  const cells = [];
+  for (let i = -1; i <= 1; i++)
+    for (let j = -1; j <= 1; j++)
+      cells.push(
+        "r:" + (Math.floor(lat * 500) + i) + ":" + (Math.floor(lon * 500) + j),
+      );
+  const found = [];
+  for (const { value } of await read(cells)) {
+    for (const [city, ine, kind, name, type, p] of value) {
+      const distance = distanceM(lat, lon, p[2] / 1e6, p[3] / 1e6);
+      if (distance <= 150)
+        found.push({
+          ...result(
+            [city, ine, kind, name, type, [p]],
+            p,
+            p[0] ? "number" : "street",
+            codes,
+          ),
+          distance,
+        });
+    }
+  }
+  found.sort(
+    (a, b) =>
+      a.distance - b.distance ||
+      a.source.id_porpk.localeCompare(b.source.id_porpk),
+  );
+  return {
+    results: found.slice(0, limit),
+    ambiguous: found.length > 1 && found[0].distance === found[1].distance,
   };
 }

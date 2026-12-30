@@ -48,3 +48,34 @@ test("points, ties, postal conflicts and fallback", async () => {
     0,
   );
 });
+test("building details are separate from a number and locality", () => {
+  assert.equal(
+    parse("Calle Prueba 4, Edificio Ejemplo, 00000 Ejemplo")?.num,
+    "4",
+  );
+  assert.equal(parse("Calle Prueba 4 Ejemplo")?.city, "ejemplo");
+  assert.equal(parse("Avenida 12 de Octubre 3 Ejemplo")?.num, "3");
+});
+test("a near municipality needs a matching postcode and number", async () => {
+  const withZip: Read = async (keys) =>
+    keys.includes("z:00000")
+      ? [{ k: "z:00000", value: ["ejemplo"] }]
+      : read(keys);
+  const repaired = await forward(
+    withZip,
+    "Calle Prueba 3A, 00000 Ejemplx",
+    false,
+    1,
+  );
+  assert.equal(repaired.results[0].municipality_corrected, true);
+  assert.equal(
+    (await forward(withZip, "Calle Prueba 4, 00000 Ejemplx", false, 1)).results
+      .length,
+    0,
+  );
+  assert.equal(
+    (await forward(withZip, "Calle Prueba 3A, 00000 Otro", false, 1)).results
+      .length,
+    0,
+  );
+});

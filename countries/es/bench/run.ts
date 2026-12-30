@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { forward, reader } from "../src/match";
 const panel = process.argv[2] ?? "dev";
 const pilot = process.env.REGIONS?.split(",");
-const root = pilot ? "pilot" : "index";
+const root = pilot || panel === "omitted" ? "pilot" : "index";
 const files = new Map<string, Buffer>();
 const read = reader({
   async get(path, opt) {
