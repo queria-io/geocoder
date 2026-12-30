@@ -13,3 +13,5 @@ Use node_modules/.bin/tsx bench/run.ts dev matching practical municipal after bu
 Only after freezing, run the same two readers on check and call the same scorer. For updating changing reference files retain the last verified lock and inputs, regenerate splits in a fresh directory and retire the previous check panel.
 
 Run python bench/sardinia.py after preparing the pinned sources, then node_modules/.bin/tsx bench/run.ts sardinia and python bench/score.py .cache/it-sardinia.json. This compares seat and named locality lookups with the same census coordinates used for indexing. It does not measure positional accuracy against independent observations.
+
+For the separate Verona control, use python bench/verona.py, node_modules/.bin/tsx bench/run.ts verona and python bench/score.py .cache/it-verona.json. The historical matching and practical panels exclude this new provider to keep the comparison population fixed. To compare builds, preserve the older output off-index and run python bench/compare.py OLD NEW on identically ordered inputs.

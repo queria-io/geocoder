@@ -37,3 +37,5 @@ CPU, storage and accuracy remain unmeasured. [Public Nominatim policy](https://o
 * [Regione Friuli Venezia Giulia](https://www.dati.friuliveneziagiulia.it/d/fcre-uegn) reports checks against participating municipal registers. Membership and road spelling do not guarantee positional accuracy.
 
 ISTAT publishes [old and new municipality codes for Sardinia](https://www.istat.it/classificazione/codici-dei-comuni-delle-province-e-delle-regioni/). The 2026 province reform breaks the direct join to 2021 localities across the entire region. The statistical code is a versioned key.
+
+The [Veneto open data portal](https://dati.veneto.it/opendata/Numerazione_civica_Comune_di_Verona) describes municipal external accesses in Verona, updated 23 April 2026 under CC BY 4.0. The published WGS84 shapefile has separate number and qualifier fields. Three points without a civic number are retained in the public projection only. Survey provenance is insufficient for independent validation.

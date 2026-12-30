@@ -5,6 +5,7 @@ from pathlib import Path
 cache = Path(".cache")
 cache.mkdir(exist_ok=True)
 sources = {
+    "verona.zip":"https://dati.veneto.it/sites/default/files/metadata_updfile/numerazione_civica_23_aprile_26.zip",
     "sard.zip":"https://www.istat.it/wp-content/uploads/2024/09/Codici-statistici-e-denominazioni-delle-unita-amministrative-della-Sardegna.zip",
     "tus.zip":"https://www502.regione.toscana.it/geoscopio/download/grafo_stradale/iternet.zip",
     "sic.zip":"https://dati.regione.sicilia.it/dataset/2049b673-dd05-497a-884f-2048b1f99502/resource/dc1cfe2f-199b-48e5-aa5d-c0f7f3cf2f7e/download/numeri_civici_ctn2000.zip",

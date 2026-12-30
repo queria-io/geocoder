@@ -58,6 +58,11 @@ const sources: Record<string, string[]> = {
     "2021",
     "ISTAT, CC BY 4.0, transformed locality point with 2026 municipality codes",
   ],
+  verona: [
+    "Numerazione civica",
+    "2026-04-23",
+    "Comune di Verona, CC BY 4.0, extracted access point",
+  ],
   iternet: [
     "ITER.NET",
     "4.48",

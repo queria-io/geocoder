@@ -40,7 +40,7 @@ def panel(q):
     return [dict(zip([c[0] for c in cur.description],row)) for row in cur.fetchall()]
 save('matching',panel("""select concat(street,' ',num,if(suffix is null,'','/'||ltrim(suffix,'/')),', ',city) address,id as input_id,code,lat,lon,source,if(suffix is null,'simple','suffix') kind
 from '.cache/points.parquet' join (select code,city from '.cache/cities.parquet') using(code)
-where street is not null and num!='0' qualify row_number() over(partition by source order by md5(id))<=2500 order by source, address"""))
+where source <> 'verona' and street is not null and num!='0' qualify row_number() over(partition by source order by md5(id))<=2500 order by source, address"""))
 save('municipal',panel("""select city||' '||province address,code,lat,lon,'istat' as source,region::varchar as kind from '.cache/cities.parquet' order by code"""))
 variants=[]
 for r in json.loads((cache/'matching.json').read_text()):

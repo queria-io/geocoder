@@ -1,9 +1,15 @@
-"""Project two historical regional releases. Keep only civic fields."""
+"""Project regional and municipal releases. Keep only civic fields."""
 from pathlib import Path
 from sources import cache,digest
 import csv,subprocess,zipfile,json,shutil
 
 def convert():
+    tmp=cache/'verona.tmp.csv'
+    tmp.unlink(missing_ok=True)
+    subprocess.run(['ogr2ogr','-f','CSV','-lco','GEOMETRY=AS_XY',
+                    '-select','ID_OGGETTO,NUM_CIV,ESP,NOME_VIA',str(tmp),
+                    '/vsizip/'+str((cache/'verona.zip').resolve())],check=True)
+    tmp.replace(cache/'verona.csv')
     tus=cache/'tus.zip'
     sic=cache/'sic.zip'
     target=cache/'tuscany.csv'
