@@ -120,20 +120,147 @@ export async function forward(
     truncated: streets.length > 20 || list.length > limit,
   };
 }
+async function reverse(
+  lookup: Lookup,
+  latitude: number,
+  longitude: number,
+  codes: boolean,
+  limit: number,
+) {
+  // At Belgian latitudes a 0.005 degree cell spans at least 340 m in each direction.
+  const keys: string[] = [];
+  for (const dy of [-1, 0, 1])
+    for (const dx of [-1, 0, 1])
+      keys.push(
+        "g" +
+          (Math.floor(latitude * 200) + dy) +
+          ":" +
+          (Math.floor(longitude * 200) + dx),
+      );
+  const meters = (p: Point) =>
+    Math.hypot(
+      (p.y / 1e5 - latitude) * 111195,
+      (p.x / 1e5 - longitude) * 111195 * Math.cos((latitude * Math.PI) / 180),
+    );
+  const nearest = (await lookup<Point & { id: string }>(keys))
+    .map((p) => ({ p, d: meters(p) }))
+    .filter((x) => x.d <= 300)
+    .sort((a, b) => a.d - b.d || a.p.id.localeCompare(b.p.id))
+    .slice(0, limit);
+  const info = new Map(
+    (await lookup<Street>(nearest.map((x) => "s" + x.p.id))).map((s) => [
+      s.id,
+      s,
+    ]),
+  );
+  return {
+    results: nearest.map(({ p, d }) => ({
+      ...result(info.get(p.id)!, p, codes, true),
+      distance: Math.round(d),
+    })),
+    ambiguous: nearest.length > 1 && nearest[0].d === nearest[1].d,
+  };
+}
+async function suggest(
+  lookup: Lookup,
+  address: string,
+  codes: boolean,
+  limit: number,
+) {
+  const prefix = fold(address);
+  const names = (await lookup<string>(["a" + prefix.slice(0, 4)]))
+    .filter((n) => n.startsWith(prefix))
+    .slice(0, limit);
+  const streets = await lookup<Street>(names.map((n) => "n" + n));
+  const unique = [...new Map(streets.map((s) => [s.id, s])).values()].slice(
+    0,
+    limit,
+  );
+  return {
+    results: unique.map((s) => ({
+      formatted_address: [
+        [s.sf, s.sn, s.sd].find((n) => n && fold(n).startsWith(prefix)),
+        s.z,
+        s.cf || s.cn || s.cd,
+      ].join(" "),
+      source: { name: "BeSt", region: s.r, street_id: s.id.split(":")[2] },
+      match_level: "street",
+      coordinates_level: null,
+      ...(codes
+        ? { codes: { region_code: s.r, municipality_id: s.m, postcode: s.z } }
+        : {}),
+    })),
+    ambiguous: streets.length > 1,
+  };
+}
+const valid = (x: unknown): x is string =>
+  typeof x === "string" && !!x.trim() && x.length <= 300;
 export default {
   async fetch(req: Request, env: { INDEX: R2Bucket }) {
     const url = new URL(req.url),
-      q = url.searchParams;
-    if (url.pathname != "/v1/forward")
-      return new Response(null, { status: 404 });
+      q = url.searchParams,
+      path = url.pathname;
+    const limit = Number(q.get("limit") ?? 10),
+      codes = q.get("include") === "codes";
+    const fail = (error: string, status = 400) =>
+      Response.json({ error }, { status });
+    if (!Number.isInteger(limit) || limit < 1 || limit > 20)
+      return fail("Invalid limit");
+    if (
+      ![
+        "/v1/forward",
+        "/v1/forward/batch",
+        "/v1/reverse",
+        "/v1/autocomplete",
+      ].includes(path)
+    )
+      return fail("Not found", 404);
+    const batch = path.endsWith("/batch");
+    if (req.method !== (batch ? "POST" : "GET"))
+      return fail("Method not allowed", 405);
+    if (batch) {
+      if (Number(req.headers.get("content-length")) > 200000)
+        return fail("Body too large", 413);
+      const payload = await req
+        .json<{ addresses?: unknown }>()
+        .catch(() => null);
+      const items = payload?.addresses;
+      if (
+        !Array.isArray(items) ||
+        !items.length ||
+        items.length > 100 ||
+        !items.every(valid)
+      )
+        return fail("Invalid addresses");
+      const lookup = await open(env.INDEX);
+      const results = [];
+      for (let i = 0; i < items.length; i += 4)
+        results.push(
+          ...(await Promise.all(
+            items.slice(i, i + 4).map((a) => forward(lookup, a, codes, limit)),
+          )),
+        );
+      return Response.json({ results });
+    }
+    if (path.endsWith("/reverse")) {
+      const lat = Number(q.get("latitude")),
+        lon = Number(q.get("longitude"));
+      if (!(lat >= 49 && lat <= 52 && lon >= 2 && lon <= 7))
+        return fail("Invalid coordinates");
+      return Response.json(
+        await reverse(await open(env.INDEX), lat, lon, codes, limit),
+      );
+    }
     const address = q.get("address");
-    if (!address || address.length > 300)
-      return Response.json({ error: "Invalid address" }, { status: 400 });
+    if (!valid(address)) return fail("Invalid address");
+    if (path.endsWith("/autocomplete") && fold(address).length < 4)
+      return fail("Enter at least four letters or digits");
     return Response.json(
-      await forward(
+      await (path.endsWith("/autocomplete") ? suggest : forward)(
         await open(env.INDEX),
         address,
-        q.get("include") === "codes",
+        codes,
+        limit,
       ),
     );
   },

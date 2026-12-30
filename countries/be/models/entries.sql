@@ -21,4 +21,14 @@ select 'n'||s as k, to_json(list(struct_pack(id,r,m,z,sf,sn,sd,cf,cn,cd,pf,pn) o
 from names where s!='' group by s
 union all
 select 'p'||id, to_json(list(struct_pack(h,a,y,x) order by h,a))::varchar from points group by id
+union all
+select 'g'||(y//500)||':'||(x//500),
+ to_json(list(struct_pack(id,h,a,y,x) order by id,h,a))::varchar
+from points group by y//500,x//500
+union all
+select 's'||id,to_json(list(struct_pack(id,r,m,z,sf,sn,sd,cf,cn,cd,pf,pn) order by sf,sn,sd))::varchar
+from catalog group by id
+union all
+select 'a'||left(s,4),to_json(list(distinct s order by s))::varchar
+from names where length(s)>=4 group by left(s,4)
 ) to '.cache/entries.parquet' (format parquet,compression zstd);

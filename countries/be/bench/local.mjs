@@ -1,22 +1,13 @@
+import { smoke } from "./smoke.mjs";
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import { build } from "esbuild";
-import {
-  readFileSync,
-  statSync,
-  openSync,
-  readSync,
-  closeSync,
-  readdirSync,
-  existsSync,
-} from "node:fs";
+import { readFileSync, statSync, openSync, readSync, closeSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 const jp = process.argv[2] === "jp";
 const lag = Number(process.argv[3] ?? 100);
 const root = jp ? "../../worker/test/fixture-index" : "public";
-const override = false,
-  regions = [];
 const bundle = await build({
   nodePaths: ["../../worker/node_modules"],
   stdin: {
@@ -30,7 +21,7 @@ export default {fetch(req,env,ctx){
  const res=await env.STORE.fetch("https://local/"+path,{headers:range?{offset:String(range.offset),length:String(range.length)}:{}})
  return res.status===404?null:res
  }}
- return worker.fetch(req,{INDEX:bucket,REGIONS:${JSON.stringify(regions)}},ctx)
+ return worker.fetch(req,{INDEX:bucket},ctx)
 }}`,
   },
   conditions: ["workerd", "worker"],
@@ -102,6 +93,14 @@ const mf = new Miniflare(
   }),
 );
 await mf.ready;
+if (process.env.SMOKE) {
+  try {
+    await smoke(mf);
+  } finally {
+    await mf.dispose();
+  }
+  process.exit(0);
+}
 if (process.env.PROFILE) {
   // Linux process counters include workerd runtime and inspector overhead.
   // They do not measure billed Worker CPU or isolate memory.

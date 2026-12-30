@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+: "${BE_DATA:?Set BE_DATA to an absolute private cache directory}"
+: "${BE_DATASET:?Set BE_DATASET to the be_bosa project directory}"
+[[ $BE_DATA = /* && $BE_DATASET = /* ]]
+mkdir -p .cache "$BE_DATA"
+npm ci
+(cd "$BE_DATASET" && python fetch.py && dbt build --profiles-dir .)
+python scripts/coverage.py
+python scripts/entries.py
+node_modules/.bin/sdb build
+node_modules/.bin/tsc
+node bench/test.mjs
+SMOKE=1 node bench/local.mjs be 0

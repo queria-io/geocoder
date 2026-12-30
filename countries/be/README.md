@@ -1,0 +1,37 @@
+# Belgian address lookup
+
+Local development only. Run from this directory with Node 24, Python 3.12 and DuckDB 2.0.1. The Worker uses only Static Database Builder (SDB) and an R2 binding named INDEX.
+
+## Data
+
+Source and attribution for derived results and indexes: FPS BOSA BeSt, Digitaal Vlaanderen, Paradigm and Wallonia ICAR, [weekly regional files](https://opendata.bosa.be/index.fr.html), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changes include current-status filtering, grouping by civic site, key normalization and representative point selection. Include this credit and indicate changes when sharing. No ownership, occupancy or guaranteed entrance information.
+
+Set BE_DATA to an absolute private directory. For a complete refresh set BE_DATASET to the separate be_bosa project with fetch.py, install its requirements in a virtual environment and run:
+
+```sh
+REFRESH=1 bash scripts/build.sh
+```
+
+Omit REFRESH to verify and reuse local snapshots. The companion project is pending publication. To reproduce from existing bru.parquet, wal.parquet and vlg.parquet under BE_DATA, run:
+
+```sh
+npm ci
+mkdir -p .cache
+python scripts/coverage.py
+python scripts/entries.py
+npx sdb build
+npx tsc
+SMOKE=1 node bench/local.mjs be 0
+node bench/local.mjs be 0
+```
+
+The local endpoint listens on port 8799. Keep the three source receipts with each immutable build. For a future deployment bind a dedicated index root containing data/ as laid out under public/. Publish blocks before the manifest and change the binding or restart isolates on version changes. Never expose benchmark inputs or intermediate data with the Worker.
+
+## Requests
+
+* GET /v1/forward?address=Rue%20de%20la%20Loi%2016%2C%201000%20Bruxelles&include=codes
+* POST /v1/forward/batch with JSON `{"addresses":["Wetstraat 16, 1000 Brussel"]}`. Supply 1–100 strings, each up to 300 characters. Results preserve input order.
+* GET /v1/reverse?latitude=50.846&longitude=4.36 returns nearby sites within approximately 300 m.
+* GET /v1/autocomplete?address=Wetstra returns street suggestions without coordinates. Supply at least four normalized letters or digits.
+
+Use limit=1 through 20 (default 10). Include codes with include=codes. No hit returns an empty results array. Inspect ambiguous and truncated flags before using the first result. A street coordinate is a representative address on that street. Units are stripped and never certified. Credentials, public routes and production policies are outside this local Worker.

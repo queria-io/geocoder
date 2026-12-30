@@ -5,3 +5,11 @@ The three regions share BeSt, including stable region-qualified record reference
 Use an SDB exact catalog of folded street names and a second SDB lookup for the selected street groups. Keep all official languages on a group. Drop accents, punctuation and spacing, expand sharp s, preserve numbers and directions. Postcodes constrain candidates. Compare locality against both administrative and postal names. Prefer full numbers. Missing numbers can only produce an explicitly labelled street representative. No interpolation without verified segments and number ranges. Retain ties.
 
 Plan for one manifest, directory and data blocks for two dependent lookups. Budget a few hundred MB on disk for millions of grouped points. Inspect long streets and duplicate names. Bound candidate expansion and batch concurrency. Target under 128 MB per isolate. Local process memory is not isolate heap.
+
+## National layout
+
+The n keys hold street aliases. Each p key resolves a street, municipality and postcode to current civic points. A missing number returns the middle element in lexical house order, not a geometric center. Catalog fanout is capped at 20 groups before checking house numbers. High-frequency street names without context can lose valid candidates. A wrong explicit locality or postcode can suppress the entire answer. Numeric street names and four-digit civic numbers may be ambiguous.
+
+The g keys group points into 0.005 degree cells. A 3 by 3 neighborhood covers the 300 m reverse search radius throughout Belgium. Rank with a local equirectangular approximation. Resolve the resulting street IDs through s keys. Reverse is proximity only and does not test containment. The a keys store normalized names by four-character prefix. Return up to the requested number of distinct streets, with no fabricated number or point. No other search structure is used.
+
+One manifest and SDB directory are needed on a cold lookup. Warm forward requires two sequential key reads in the measured case. The latest local build has 3 files and 126,441,596 bytes. Four concurrent forward operations per batch window bound request fanout. High-ambiguity batches still need production load tests.
