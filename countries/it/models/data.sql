@@ -3,7 +3,7 @@ create table localita as select * exclude(point_x,point_y),
 replace(point_x,',','.')::double point_x,replace(point_y,',','.')::double point_y
 from read_csv('.cache/loc.tsv',delim='\t',quote='',types={'point_x':'VARCHAR','point_y':'VARCHAR','pro_com':'VARCHAR','loc_id':'VARCHAR'});
 create table points as
-select * from '.cache/lombardy.parquet' where lon is not null and lat is not null
+select * from '.cache/lombardy.parquet' where lon is not null and lat is not null and code is not null
 union all
 select 'bologna' as source,id_civ as id,'037006' as code,denominazi as street,regexp_replace(civico,'\.0+$','') as num,subciv as suffix,cap,
 split_part(geo_point_2d,',',2)::double as lon,split_part(geo_point_2d,',',1)::double as lat

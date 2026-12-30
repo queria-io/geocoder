@@ -34,6 +34,13 @@ select 's:'||code||':'||road as k,
 arg_min(rowdata('street',source,id,lon,lat,street,'',null),
 struct_pack(distance:=((lon-cx)*0.72)^2+(lat-cy)^2,provider:=source,ref:=id)) as v
 from usable join centers using(code,road) group by code,road;
+-- Official names without road geometry keep the ISTAT seat and its provenance.
+insert into streets
+select 's:'||code||':'||norm(classe_toponimo||' '||nome_toponimo),
+       rowdata('street','brescia',codice_toponimo||':'||id,lon,lat,
+               classe_toponimo||' '||nome_toponimo,'',null)
+from '.cache/brescia.parquet' join labels using(code)
+where source='localita';
 create table civic as
 select 'a:'||code||':'||road||' '||replace(norm(civic),' ','') k,
 rowdata('address',source,id,lon,lat,street,civic,cap) v,

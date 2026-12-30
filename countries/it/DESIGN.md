@@ -63,3 +63,12 @@ a dedicated release before writing the shared table. Count records before
 filtering, across both ordered CSV pages, to retain original source IDs.
 The coverage audit compares projected positions with the generalized
 municipal boundaries without moving near-border points.
+
+### Street registers without line geometry
+
+For Brescia, use the existing SDB street and prefix keys with the locality
+seat from ISTAT. The source ID combines CODICE_TOPONIMO and the ISTAT
+locality key, separated by a colon. Return street match precision and
+locality coordinate precision, even when a number is supplied. Leave
+civic and reverse point keys empty for these streets. Do not infer a
+street midpoint from the municipal seat.

@@ -25,6 +25,9 @@ class ProjectionTest(unittest.TestCase):
         config = {"fake":dict(code="000001",rows=1)}
         data = patch.multiple(lombardy, cache=root, lombardy=config)
         data.start()
+        extra = patch("lombardy.lodi")
+        extra.start()
+        self.addCleanup(extra.stop)
         valley = patch("lombardy.valley")
         valley.start()
         self.addCleanup(valley.stop)
@@ -39,6 +42,12 @@ class ProjectionTest(unittest.TestCase):
         result = self.project("point,classe_top,descrizion,denominazi,numero,cap\n"
                               "POINT (10 45),VIA,TEST,OTHER,12,00001\n")
         self.assertEqual(result[1:], ("fake:1","000001","VIA TEST","12",None,"00001",10,45))
+
+    def test_projected_entrance(self):
+        row = self.project("nome_strada,civico,bis,coordinate_x,coordinatey\n"
+                           "VIA TEST,12,B,520000,5047000\n")
+        self.assertEqual(row[3:7], ("VIA TEST","12","B",None))
+        self.assertTrue(9.25 < row[7] < 9.26 and 45.57 < row[8] < 45.59)
 
     def test_missing_pair(self):
         result = self.project("classetoponimo,descrizionetoponimo,numero,subalterno,cap,lon,lat\n"

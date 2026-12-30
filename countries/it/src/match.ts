@@ -80,6 +80,11 @@ const sources: Record<string, string[]> = {
     "2026-01-01",
     "ISTAT, CC BY 4.0, derived interior point",
   ],
+  brescia: [
+    "Brescia street names and ISTAT locality",
+    "2026-12-30",
+    "Comune di Brescia k2xa-yjg3, CC0 1.0, and ISTAT 2021, CC BY 4.0, locality point",
+  ],
   lombardy: [
     "Numeri civici, Dati Lombardia",
     "2026-12-30",
@@ -124,7 +129,8 @@ function result(row: Row, codes: boolean) {
     latitude,
     longitude,
     match_level: level,
-    coordinates_level: src === "localita" ? "locality" : level,
+    coordinates_level:
+      src === "localita" || src === "brescia" ? "locality" : level,
     source: { dataset, version, attribution, id },
     ...(codes ? { codes: { municipality: code, province, region, cap } } : {}),
   };

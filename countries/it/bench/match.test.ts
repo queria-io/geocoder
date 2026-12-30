@@ -288,3 +288,29 @@ test("disambiguate a compound civic from the same compact letters", async () => 
   );
   assert.deepEqual(spaced.results, result.results);
 });
+
+test("street-only registers preserve locality precision", async () => {
+  const read: typeof lookup = async (keys) => {
+    const rows = await lookup(keys);
+    if (keys.includes("s:000000:via fittizia"))
+      rows.push([
+        "street",
+        "000000",
+        "Città Fittizia",
+        "ZZ",
+        3,
+        "brescia",
+        "road:seat",
+        11,
+        43,
+        "Via Fittizia",
+        "",
+        null,
+      ]);
+    return rows;
+  };
+  const r = await forward(read, "Via Fittizia 9, Città Fittizia ZZ", true, 1);
+  assert.equal(r.results[0].match_level, "street");
+  assert.equal(r.results[0].coordinates_level, "locality");
+  assert.equal(r.results[0].source.id, "road:seat");
+});

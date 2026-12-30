@@ -30,6 +30,7 @@ if __name__=='__main__':
             shutil.copyfileobj(io.TextIOWrapper(raw,encoding='cp1252'),f)
     db=duckdb.connect(config={'memory_limit':'3GB','threads':3})
     lombardy.project(db)
+    lombardy.roads(db)
     db.execute(Path('models/data.sql').read_text())
     for name in ('cities','points','localita'):
         print(name, db.execute(f'select count(*) from {name}').fetchone()[0])

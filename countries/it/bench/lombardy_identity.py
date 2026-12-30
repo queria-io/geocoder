@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 
 parser = argparse.ArgumentParser()
-parser.add_argument("panel", choices=["lombardy","valley"], default="lombardy", nargs="?")
+parser.add_argument("panel", choices=["lombardy","valley","additions"], default="lombardy", nargs="?")
 rows = json.loads(Path(f".cache/it-{parser.parse_args().panel}.json").read_bytes())
 summary = defaultdict(Counter)
 for row in rows:

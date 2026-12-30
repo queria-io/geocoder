@@ -12,9 +12,10 @@ rows = db.sql("""
     where p.lon is not null and p.lat is not null and num is not null and num not in ('0','-1') and street is not null
     order by input_id
 """)
-panels = {"lombardy": [], "valley": []}
+panels = {"lombardy": [], "valley": [], "additions": []}
 for row in rows.fetchall():
     record = dict(zip(rows.columns,row))
-    panels["valley" if record["source"] == "kakt-jtas" else "lombardy"].append(record)
+    target = {"5nty-g6dv":"additions", "8vuy-6e5d":"additions", "kakt-jtas":"valley"}
+    panels[target.get(record["source"],"lombardy")].append(record)
 for name,panel in panels.items():
     Path(f".cache/{name}.json").write_text(json.dumps(panel,ensure_ascii=False))

@@ -6,6 +6,9 @@ cache = Path(".cache")
 cache.mkdir(exist_ok=True)
 lombardy = json.loads(Path("lombardy.json").read_text())
 sources = {
+    "k2xa-yjg3.csv": "https://www.dati.lombardia.it/resource/k2xa-yjg3.csv?$limit=50000&$order=:id",
+    **{f"lodi{i}": f"https://www.dati.lombardia.it/resource/8vuy-6e5d.csv?$limit=50000&$offset={i}&$order=:id"
+       for i in (0,50000)},
     **{f"valle{i}": f"https://www.dati.lombardia.it/resource/kakt-jtas.csv?$limit=50000&$offset={i}&$order=:id"
        for i in (0,50000)},
     **{view+".csv": f"https://www.dati.lombardia.it/resource/{view}.csv?$limit=50000&$order=:id"

@@ -109,3 +109,31 @@ the pair as UTM 32N (EPSG:32632) agrees with the published geographic column
 within one metre throughout. This is an inferred CRS and a consistency
 check, not a measurement of survey accuracy. Compute output positions
 from POINT_X and POINT_Y. Do not use the geographic column as ground truth.
+
+### Monza, the province of Lodi and Brescia
+
+The regional portal marks all three views CC0 1.0. These are source
+observations, with no independent survey accuracy claim.
+
+* [Monza municipal civic register](https://www.dati.lombardia.it/api/views/5nty-g6dv),
+  2019-03-28. The published X and Y fields lack an explicit CRS.
+  Treat them as UTM 32N (EPSG:32632) based on the independent coordinate
+  representation check below. Exclude empty street names from serving.
+* [Provincia di Lodi civic points](https://www.dati.lombardia.it/api/views/8vuy-6e5d),
+  2023-08-02. The longitude and latitude fields are in degrees. The
+  seven-digit Sezione_ISTAT values encode the region digit and a municipal
+  identifier in this export. Validate against current ISTAT boundaries.
+  Map Camairago and Cavacurta to Castelgerundo. Preserve 21 records without
+  a municipal key in the dataset only. No nearest-town assignment.
+* [Brescia municipal street names](https://www.dati.lombardia.it/api/views/k2xa-yjg3),
+  2019-06-24. All 1,387 street codes are unique and marked non-historical
+  in the snapshot. The register does not supply civic positions or roadway
+  geometry. See also the [city documentation](https://www.comune.brescia.it/it/documenti_pubblici/toponomastica).
+
+Compare Monza positions with the nearest of 11,556 DBGT accesses, using a
+common metric CRS. Median distance was 2.29 m for both EPSG:32632 and
+EPSG:7791, versus 25.96 m for ED50 / UTM zone 32N. This distinguishes
+the broad projection choice but cannot establish the exact datum. There
+are 53 observations over 100 m from a mapped access. DBGT is used only
+for checking, with no transfer of identifiers or coordinates. The two
+releases may share upstream records. Never score this as independent truth.

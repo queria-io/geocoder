@@ -74,3 +74,16 @@ Run python bench/valley_overlap.py to compare the six overlapping municipal
 sources with the intermunicipal release. Require identical municipality,
 street type, name and civic number and a unique valley position within
 one centimetre. This diagnoses correspondence between exports only.
+
+### Monza, Lodi and Brescia
+
+Run python bench/lombardy.py and python bench/brescia.py before querying
+both panels with node_modules/.bin/tsx bench/run.ts additions brescia.
+Save baseline it-*.json outputs under .cache/before-{additions,brescia}.json
+using the e819af2 index, then repeat on the current build.
+Run python bench/score.py .cache/it-additions.json and
+python bench/lombardy_identity.py additions for the civic panel.
+Run python bench/brescia.py --verify for street identity and preservation
+of the original position and precision. This panel receives no distance
+credit. For the optional coordinate check run python scripts/dbgt.py 108033
+and python bench/monza_crs.py. No DBGT data enters the search index.
