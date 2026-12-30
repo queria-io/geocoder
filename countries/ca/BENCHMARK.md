@@ -326,3 +326,21 @@ Contains information licenced under the [Open Government Licence—Halifax](http
 On the first 3,000 development records, the full index answered 3,000, returned the requested number for 2,997, and placed 2,975 within 100 m with nine over 1 km. Median error was 2 m. Road keys alone answered 2,964, returned the requested number for 2,953 and placed 2,562 within 100 m with 32 over 1 km. Median error was 35 m. Shared upstream street naming is still possible in this ablation.
 
 Of 3,000 full results, 2,990 returned Halifax census subdivision 1209034, seven lacked a subdivision code and three returned a different code. The input community matched the city field on 873 and the locality evidence on the other 2,127. A community string and a municipality code measure different things.
+
+### Street spread and qualified municipalities
+
+2026-12-30, matcher 7320daa. On the same 35,918 Manitoba parcels, 79 new street references included 66 within 100 m and none beyond 1 km. The spread check withheld 24 previous references, including 11 within 100 m and seven beyond 1 km. Two of the nine previously introduced severe errors remained. The gains came from street references. The number-level count stayed at 31,214.
+
+|Repeated parcels|Answers|City|Within 100 m|Over 1 km|Median m|P95 m|
+|---|---:|---:|---:|---:|---:|---:|
+|Previous|32,014|30,000|22,558|532|39|536|
+|Current|32,069|30,047|22,613|525|39|534|
+|Photon 1.3.0|29,798|26,977|20,706|2,482|38|5,570|
+
+For 28,834 compact parcels, the answer deficit fell from 917 to 862. Current answers totalled 26,144 with 21,853 within 100 m, versus 27,006 and 20,145 for Photon. The median rose from 25 to 26 m, compared with 31 m for Photon. The Canadian register replay of 7,800 inputs had unchanged answer, 100 m and 1 km counts.
+
+### Repentigny housing control
+
+The municipality traces buildings using georeferenced aerial imagery and scanned construction plans. The address join to the housing roll retained 21,682 polygons, with 17,293 for development and 4,389 reserved. Of the development points, 4,960 overlapped ODA and 138 overlapped NAR building points to five decimal places. The same publisher contributes addresses to ODA. Do not count this as independent evidence.
+
+In the first 3,000 development cases the full service answered all within 100 m (median 1 m). Road keys alone answered all, with 2,913 within 100 m, a median of 27 m and no errors over 1 km. See [attribution, controls and commands](bench/README.md).

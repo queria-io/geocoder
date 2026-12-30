@@ -27,7 +27,14 @@ for (const [i, score] of scores.entries()) {
   const points = await lookup(q.region, [key]);
   const {
     results: [answer],
-  } = await forward(lookup, address);
+  } = await forward(
+    lookup,
+    address,
+    5,
+    false,
+    true,
+    Number(process.env.RECOVERY ?? 15),
+  );
   if (
     !answer ||
     answer.match_level !== "street" ||

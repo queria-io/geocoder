@@ -224,3 +224,39 @@ $run bench/neighbours.ts test evidenceRepeat compactRepeat
 Use the local Manitoba Photon import for compare.ts. The fresh slice is a development sample. Its SHA-256 is 4d1d1a2e85aeb57d70ef8cb53b4765cc83ef47a2f1c8b8d26f53f6818880f33b. The repeat uses previously scored municipalities. Neighbour strata list added answers, matching city labels, distances up to 100 m and distances over 1 km, in that order.
 
 For the Halifax label audit run `node_modules/.bin/tsx bench/halifax_labels.ts`. Use the 2026-12-30 snapshot. The concatenated SHA-256 values in ascending object ID page order were 53264ea9834d86e9dc7328e37d703791752891d58cc0a742c5e42d024bacb647 for BuildingDetails and d9cb1cb00652a0e44a00eb2bb534ad3c391a97ef7c5d289879b732c71cefa2d2 for Buildings. The dev and confirmation file hashes were edadf2a9ac9f0b5e536b468ac44d386b499cd2f27b7722712b76410a9b887514 and 955755dcc35c7f015b71e8e7d065fb32016d2e8ead2a8dfcf2257ac2d39e6782.
+
+### Street evidence experiments (2026-12-30)
+
+Use the same Manitoba input order, SDB files and local Photon import described above. The older neighbours diagnostic defaults to recovery 15 for replay. Recovery 16 rejects a scattered band, 17 also accepts compact bands without a number gap limit, 18 caps that extension, and 19 adds the exact qualified-subdivision fallback. The unbounded option is for ablation only.
+
+```sh
+run=node_modules/.bin/tsx
+for n in 15 16 17 18 19; do
+  RECOVERY=$n $run bench/local.ts dev 5000 MB st$n
+done
+RECOVERY=13 $run bench/local.ts test 35918 MB evidenceRepeat
+RECOVERY=15 $run bench/local.ts test 35918 MB compactRepeat
+$run bench/local.ts test 35918 MB streetRepeat
+python bench/street_deltas.py evidenceRepeat compactRepeat streetRepeat
+python bench/extent.py "$ASSESSMENTS" test 35918 streetRepeat photon-blocks-repeat
+sed -n '13001,16000p' .cache/dev.jsonl >.cache/stFresh.jsonl
+RECOVERY=15 $run bench/local.ts stFresh 3000 MB stBase
+$run bench/local.ts stFresh 3000 MB stFresh
+$run bench/compare.ts stFresh 3000 stFresh
+python bench/paired.py stFresh stFresh photon-stFresh
+```
+
+The additional development file has SHA-256 37316d9e0e051ef785c2df609a449d4cd9d7f6e88579ef5aef32502eaea6815f. Never interpret a replay as a new confirmation sample.
+
+### Repentigny building control
+
+Adapted from [Ville de Repentigny, Bâtiments](https://www.donneesquebec.ca/recherche/dataset/c14d1ead-6b64-4088-ba19-37376724f7cd) and [Québec, MAMH property roll](https://www.donneesquebec.ca/recherche/dataset/roles-d-evaluation-fonciere-du-quebec), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Use the verified qc.zip and extracted qc.gpkg from the private provincial controls. Keep the municipal file and all derived rows out of the index and Git.
+
+```sh
+python bench/repentigny.py "$CATALOG"
+python bench/halifax_audit.py "$STATCAN_GEO" QC
+node_modules/.bin/tsx bench/local.ts rptDev 3000 QC rptFull
+ROADS_ONLY=1 node_modules/.bin/tsx bench/local.ts rptDev 3000 QC rptRoad
+```
+
+The municipal category combines residential and commercial buildings. Require a unique normalized address join to a roll record with dwellings in municipality 60013. Use the roll for eligibility and unit count only. Keep valid single polygons and use an interior point. The source feature ordinal is zero-based within the pinned GeoJSON. Split on the street label after removing the leading number, using SHA-256 seeded with rpt1| modulo five, with zero held out. Order by seeded roll ID hash. Development and holdout SHA-256 values are 4773347fea8287d15d589cc9c7b3173eab0ccbc78e898fe0d237f9a01fed698e and 5b15c04c8d595721ee3dffa20847b510ecb350fc975972a261f04534620866a0. The city also supplies civic data to ODA. This is a separate control with strong selection bias towards matching labels.

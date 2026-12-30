@@ -1,21 +1,27 @@
 """Screen for coordinate reuse. Zero exact matches cannot establish independence."""
-from pathlib import Path
+
 import json
 import sys
+from pathlib import Path
 
 import duckdb
 
 
-def audit(stage):
+def audit(stage, region="NS"):
     db = duckdb.connect(config={"threads": 2, "memory_limit": "1GB"})
-    db.read_json(".cache/hrmDev.jsonl", format="newline_delimited").create_view("sample")
+    name = {"NS": "hrmDev", "QC": "rptDev"}[region]
+    db.read_json(f".cache/{name}.jsonl", format="newline_delimited").create_view(
+        "sample"
+    )
     output = {}
     for source, lat, lng in [
         ("oda", "latitude", "longitude"),
         ("nar", "bg_latitude", "bg_longitude"),
         ("nar", "bf_reppoint_latitude", "bf_reppoint_longitude"),
     ]:
-        db.read_parquet(str(stage / source / "NS.parquet")).create_view("points", replace=True)
+        db.read_parquet(str(stage / source / f"{region}.parquet")).create_view(
+            "points", replace=True
+        )
         output[lat] = {
             digits: db.sql(f"""
                 select count(*) from sample s semi join points p
@@ -28,4 +34,4 @@ def audit(stage):
 
 
 if __name__ == "__main__":
-    audit(Path(sys.argv[1]))
+    audit(Path(sys.argv[1]), *sys.argv[2:])
