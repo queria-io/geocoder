@@ -109,6 +109,7 @@ function adapt(p: Prediction) {
 const rows = [];
 const errors = [];
 const reviewed = [];
+const variants: string[] = [];
 for (const ref of input) {
   const response = control ? null : await forward(db, ref.address, true, 5);
   const results = response ? response.results : adapt(control![ref.idx]);
@@ -118,6 +119,8 @@ for (const ref of input) {
     Number(response.max_distance_from_first_m) > 1000;
   reviewed.push({ ref, results: remote ? [] : results });
   const p = results[0];
+  if (panel === "bairro-dev" && layout === "district" && p && "locality_evidence" in p)
+    variants.push(JSON.stringify({ address: ref.address }));
   rows.push({ ref, results });
   errors.push(
     p
@@ -125,7 +128,9 @@ for (const ref of input) {
       : null,
   );
 }
-if ((!check || panel === "bairro-dev") && !paired)
+if (panel === "bairro-dev" && layout === "district" && !paired && !control)
+  writeFileSync(".cache/variants.jsonl", variants.join("\n") + "\n");
+if (!check && !paired)
   writeFileSync(
     control ? ".cache/control/errors.json" : ".cache/errors.json",
     JSON.stringify(errors),

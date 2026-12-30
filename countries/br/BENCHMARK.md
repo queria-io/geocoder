@@ -502,3 +502,36 @@ With 100 ms per read, 12 single requests had p50/p95 111/424 ms.
 For the existing district-batch workload, mean reads rose from 51.33
 to 53.25 and bytes from 350,848 to 373,599. All HTTP requests succeeded.
 These short runs use local files and do not establish production limits.
+
+## District evidence for spelling variants
+
+Search frozen at dd718ed. See the [bridge protocol](bench/RIO.md).
+The comparison covers 10,194 independent Rio building footprints with
+a unique municipal district label and no postal code. It excludes
+previous panels. geocodebr Python 8122074 used structured fields offline.
+
+| Metric | Worker | geocodebr |
+|---|---:|---:|
+| Answers and correct municipalities | 8901 | 10194 |
+| House number including estimates, % all | 85.98 | 82.08 |
+| Within 100 m, % all | 77.78 | 72.85 |
+| Over 1 km, % all | 6.99 | 18.00 |
+| Median / p90 / p95 m, answered | 16 / 147 / 21547 | 20 / 3536 / 21145 |
+| Within 100 m, % answered | 89.08 | 72.85 |
+
+Against 498ee60 only two unanswered inputs gained a result. Both were
+within 100 m. Development gains (70 of 71 new answers within 100 m in
+26,204 cases) did not generalize at the same rate. All 713 prior errors
+over 1 km remained. Among 8,036 cases with a house number from both
+engines, 89.22% vs 87.08% fell within 100 m and 8.05% vs 7.78% exceeded
+1 km. The Worker still loses on coverage and on this paired tail metric.
+This sample cannot establish national accuracy.
+
+The street SDB grew from 64,317,618 to 147,752,745 bytes (2,618,610
+keys), bringing the total to 887,543,576. On the 71 selected development
+successes, local workerd over 72 requests took 22.04/42.93 ms p50/p95,
+17.50 ms mean process CPU and 7.39 reads of 50,487 bytes total on average.
+For 12 batches of 25, mean CPU was 67.5 ms with 41.75 reads and 290,567
+bytes per batch. A separate inspector run sampled 31 MiB peak used heap.
+Adding 100 ms per read yielded a 348 ms median and 1,232 ms first request
+over ten singles. Selection and cache reuse limit these timing results.

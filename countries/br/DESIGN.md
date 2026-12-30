@@ -220,9 +220,9 @@ list of candidate groups. Preserve the postal code as text. Use only
 groups of at least two observations to avoid treating a singleton's zero
 dispersion as confirmation. The maximum dispersion of 50 m is half the
 100 m evaluation distance, a conservative screening choice and not a
-guarantee of coverage. Drop streets with no eligible groups and those
-with more than 64 groups to bound decoding work. Keep less precise rows
-on all other streets so they can prevent false uniqueness.
+guarantee of coverage. Exclude streets with more than 64 groups to bound decoding
+work. Retain diffuse rows for checking locality and postal conflicts,
+even on streets that cannot return street-level coordinates.
 
 For an explicit S/N, require the UF and at least one of district or CEP.
 Reject PO boxes, anonymous streets and kilometre markers. For numbered
@@ -232,3 +232,19 @@ or CEP permits the same street search. Require all supplied constraints
 and one remaining group before checking precision. The added lookup is
 serial on fallback. No additional request is needed for a successful
 numbered match. Thirty-one prefixes now share directory metadata.
+
+### Corroborating a street variant
+
+When direct and existing spelling searches yield no candidate streets,
+use an explicit district to check an additional spelling. Reuse the
+existing prefix, suffix and consonant hits. Require the same street type,
+no digits, the same number of words after folding, one differing word and
+at least one unchanged word of four or more characters. Two-word names
+must also preserve both initials. Reject more than four street candidates.
+
+Read the numbered rows and street groups concurrently. Require one exact
+number across the candidates. Every group for its street and CEP must
+agree with the supplied district, including when the user omitted the
+CEP. Exclude candidates without corroborating rows. Use only the point
+for coordinates. Return its source row and the corroborating group row.
+Two distinct names can still satisfy these conditions in a single district.

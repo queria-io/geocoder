@@ -314,3 +314,26 @@ use the earlier archive instructions with ddaa87a and
 .cache/compact-base in place of b97b4eb and .cache/evidence-base.
 The original indexes are unchanged and the additional prefix is ignored
 by that checkout. Run `RIO_SPLIT=offset ../../worker/node_modules/.bin/tsx bench/changes.ts`.
+
+## Bridge sample for numbered variants
+
+After the offset sample, run `python bench/rio.py --bridge`. The fifty
+2,000-feature windows use (16i + 3) / 800 of the FID span. Check window
+disjointness, then remove overlaps against all seven previous splits by
+record, building, site, parcel and address. Of 100,000 features, 12,531
+passed the initial screens. Exclude 808 overlaps and 1,529 without a
+unique district. The lock pins 9,958 A101 and 236 A102 references.
+
+Repeat the offset commands with RIO_SPLIT=bridge and RIO_LAYOUT=district,
+omitting the masking experiment. For `tsx bench/changes.ts` use the archive
+procedure above with 498ee60 and .cache/variant-base, preserving its
+original compact street SDB. Run `tsx bench/conflicts.ts` separately for
+a development-only breakdown. The district development audit below writes
+a local timing workload of successful variants, with no reference points.
+
+```sh
+RIO_SPLIT=bairro-dev RIO_LAYOUT=district ../../worker/node_modules/.bin/tsx bench/audit.ts
+node bench/runtime.mjs variant 0 72
+node bench/runtime.mjs variant-batch 0 12
+node bench/runtime.mjs variant 100 10
+```

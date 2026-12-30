@@ -140,3 +140,9 @@ is the same [Ipea release](https://github.com/ipea/padronizacao_cnefe/releases/t
 file municipio_logradouro_cep_localidade.parquet. The suffix of
 source_record is the one-based source row. The same attribution and
 MIT notice apply as for the other Ipea tables.
+
+For numbered input with an explicit district, some spelling variants
+include `street_variant: true` and `locality_evidence`. The latter
+identifies a one-based Ipea street group row supporting the match.
+`source_record` still identifies the numbered coordinate. Rebuild
+`clusters/data/` with the Worker to include the additional evidence.
