@@ -1,0 +1,31 @@
+# Housing, component matching and road estimates
+
+Experimental snapshot prepared 2026-12-30 UTC. These records supplement the existing GB address index. UK coverage is incomplete. The three tables have different meanings and must not be summed as additional dwellings.
+
+## Housing completions
+
+[Highland Council house completions](https://www.arcgis.com/home/item.html?id=ff1578bcc166404287aa4f2969328da0), layer 225. Contains Highland Council information licensed under the Open Government Licence 3.0. The [OGL](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/) excludes personal data and third-party rights outside the grant. Do not infer occupants, ownership or entrance positions.
+
+From 30,823 completion rows, the build uses plot addresses, explicit identifiers, postcode and coordinates. It rejects conflicting label links and repeated identifiers across selected labels. It requires the same postcode and district S12000017 in the September 2026 ONS UPRN Directory and a distance of at most 25 m from the reported point. The result contains 8,537 unique UPRNs across 1,399 postal units. Of these, 6,655 labels start with a number and optional suffix. A completion record does not guarantee current residential status.
+
+The API returns a directory point with evidence `housing_completion_uprn`. Request `include=codes` for the UPRN. Provide the complete label. With no postcode, only 7,611 keys are eligible under the locality filter. It checks the end of the label against OS Locator place tokens in the north plus Inverness and Fort William. This is a heuristic. With a supplied postcode it must match the linked postal unit. Preserve [directory and postcode credits](REGISTERS.md) and [Locator credits](STREETS.md).
+
+## Component matching
+
+The [UK Address Matcher cleaning notes](https://github.com/moj-analytical-services/uk_address_matcher/blob/42fdb4eb3d89d089c0d52ee19b0d80184c2f045b/uk_address_matcher/cleaning/README.md) informed the separation of unit and building numbers. No model, source code or address corpus is bundled. For example, the fictional `Flat2, 14 Example Rd, Sampleton` keeps unit 2 and building 14. The parser handles ONE and TWO only after a unit marker and before a separate building number. It preserves letters and avoids swapping numeric roles.
+
+The Copeland register has 10,455 additional lookup keys that tolerate missing commas inside a multi-component label. Retain the final comma before the town. Only a full unique token sequence is eligible. These are aliases of existing properties. They do not add UPRNs.
+
+## Estimates
+
+[OS Open Roads, mature support snapshot](https://www.arcgis.com/home/item.html?id=7514ab2371b642ac93275a10f8611dbc), 7,882 named links in a bounding box covering the former Copeland district. Contains Ordnance Survey data © Crown copyright and database right 2026. Contains public sector information licensed under the Open Government Licence v3.0. Copeland Borough Council, [LLPG notices](README.md#property-points). The road service is historical and may be retired. Review replacements before updating inputs.
+
+For a plain number with town and no postcode, after higher precision lookups, the API can return a street estimate. It requires two numbered residential anchors on the same street in the same town, of the same parity, with a gap of 4, 6 or 8. Both must have the same closest named road link and compatible setback directions. The projected span must be 6–70 m, with limited curvature and setbacks no greater than 35 m. The estimate follows the road and interpolates both setback vectors. No extrapolation. No inference of a particular unit.
+
+The 236 possible gaps on 142 links in 25 localities may include deliberately skipped numbers. Their existence has not been established. Responses use `match_level=street`, `coordinates_level=interpolated` and no target UPRN. Source identifiers refer only to the road and the two anchors. Keep estimates separate from address data.
+
+## Rebuild and checks
+
+[Input URLs and SHA-256](scripts/housing.json). The main build runs `scripts/housing.py` after the directory projection and council imports. Original files are needed because live services change. Compare input terms and hashes on every update. Keep the cache and generated files private.
+
+Run `npm test` and `node --import tsx bench/housing.mjs` after building. Snapshot retrieval tests exercise the actual SDB. For interpolation the build hides numeric residential UPRNs divisible by five before creating brackets. It compares the estimated position with the hidden council point in British National Grid metres. It also measures a straight-line estimate on exactly the same eligible cases. This check uses one register and does not establish independent accuracy or the existence of missing addresses.

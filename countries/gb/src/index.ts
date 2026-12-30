@@ -9,7 +9,8 @@ import { planningKey, planned } from "./planning";
 import { registerKey, registered } from "./registers";
 import { selectStreet } from "./streets";
 import { building } from "./designations";
-import { house, compound, twoPlaces, streetInput } from "./house.mjs";
+import { completedHome, componentKey, estimated, homeKeys, rangeKey } from "./housing";
+import { unitVariant, house, compound, twoPlaces, streetInput } from "./house.mjs";
 import { parseUnit, agrees } from "./postal.mjs";
 
 type Env = ApiBindings & { INDEX: R2Bucket };
@@ -37,6 +38,9 @@ function reader(bucket: R2Bucket) {
   });
   return {
     units: async (keys: string[]): Promise<Unit[]> => (await db).entries.lookup.many(keys),
+    homes: async (keys: string[]) => (await db).homes.lookup.many(keys),
+    components: async (key: string) => (await db).components.lookup(key),
+    ranges: async (key: string) => (await db).ranges.lookup(key),
     planning: async (key: string) => (await db).planning.lookup(key),
     register: async (key: string) => (await db).registers.lookup(key),
     streets: async (keys: string[]) => (await db).streets.lookup.many(keys),
@@ -91,7 +95,10 @@ function forward(env: Env, codes: boolean) {
     const label = parsed ? parsed.before.replace(/[, ]+$/, "") : address;
     const key = registerKey(label);
     const planning = planningKey(label);
-    if (!parsed && !query && !road && !key && !planning) return { address, results: [] };
+    const homes = homeKeys(label, parsed?.code);
+    const compact = !parsed && componentKey(label);
+    const variant = !parsed && unitVariant(label);
+    if (!parsed && !query && !road && !key && !planning && !homes.length && !variant && !compact) return { address, results: [] };
     const store = (read ??= reader(env.INDEX));
     let lookup: Promise<Unit[]> | undefined;
     if (parsed) {
@@ -101,11 +108,12 @@ function forward(env: Env, codes: boolean) {
         pending.set(parsed.code, lookup);
       }
     }
-    const [units, points, hits, plans] = await Promise.all([
+    const [units, points, hits, plans, completions] = await Promise.all([
       lookup ?? [],
       query ? store.buildings(query.k) : [],
       key ? store.register(key) : [],
       planning ? store.planning(planning) : [],
+      homes.length ? store.homes(homes) : [],
     ]);
     const unit = units.find(
       (u) => parsed && agrees(parsed, snapshot.dataset === "Open Postcode Geo" ? u.district : null),
@@ -117,6 +125,9 @@ function forward(env: Env, codes: boolean) {
     const plan = plans.length === 1 ? plans[0] : undefined;
     if (plan?.uprn && (!parsed || (unit && plan.pc === parsed.code)))
       return { address, results: [planned(plan, codes)] };
+    const eligible = completions.filter((r) => parsed ? unit && r.pc === parsed.code : r.located);
+    if (eligible.length === 1)
+      return { address, results: [completedHome(eligible[0], codes)] };
     if (query && (!parsed || unit)) {
       const nearby = points.filter((p) => {
         if (!unit) return p.locality && p.locality === query.place;
@@ -162,6 +173,28 @@ function forward(env: Env, codes: boolean) {
     }
     if (!parsed && plan) return { address, results: [planned(plan, codes)] };
     if (!parsed && hit) return { address, results: [registered(hit, codes)] };
+    if (compact) {
+      const matches = await store.components(compact);
+      if (matches.length === 1) {
+        const match = building({ ...matches[0], k: "Q:" + compact }, codes, undefined, false);
+        return { address, results: [{ ...match, evidence: "register_components_compact" }] };
+      }
+    }
+    if (variant) {
+      const alt = compound(variant, null);
+      if (alt && alt.k !== query?.k) {
+        const matches = (await store.buildings(alt.k)).filter(
+          (p) => p.reference.startsWith("LLPG/") && p.locality === alt.place,
+        );
+        if (matches.length === 1)
+          return { address, results: [building(matches[0], codes, undefined, false)] };
+      }
+    }
+    const range = !parsed && rangeKey(query);
+    if (range) {
+      const guesses = await store.ranges(range);
+      if (guesses.length === 1) return { address, results: [estimated(guesses[0], codes)] };
+    }
     if (road) {
       const candidate = selectStreet(await store.streets(road.keys), road.keys, codes);
       if (candidate) return { address, results: [candidate] };

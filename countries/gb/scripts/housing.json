@@ -1,0 +1,82 @@
+{
+  "high-0.json": [
+    "https://services-eu1.arcgis.com/tc4hh050NPZgWq0B/arcgis/rest/services/House_Completions_-_open_data/FeatureServer/225/query?where=1%3D1&outFields=OBJECTID%2CPlot_Address%2CPost_Code%2CUPRN%2CEASTING%2CNORTHING%2CBLPU_Class&outSR=27700&returnGeometry=false&resultOffset=0&resultRecordCount=2000&orderByFields=OBJECTID&f=json",
+    "2b78bf39d248bbb0a4afb988344edfeab53b45bc0b93672a6b473015907ba4e9"
+  ],
+  "high-2000.json": [
+    "https://services-eu1.arcgis.com/tc4hh050NPZgWq0B/arcgis/rest/services/House_Completions_-_open_data/FeatureServer/225/query?where=1%3D1&outFields=OBJECTID%2CPlot_Address%2CPost_Code%2CUPRN%2CEASTING%2CNORTHING%2CBLPU_Class&outSR=27700&returnGeometry=false&resultOffset=2000&resultRecordCount=2000&orderByFields=OBJECTID&f=json",
+    "f9b3dd19a2b3e3897ead905dd03725bda65d2e9d41ad1b854d73d97c3827c146"
+  ],
+  "high-4000.json": [
+    "https://services-eu1.arcgis.com/tc4hh050NPZgWq0B/arcgis/rest/services/House_Completions_-_open_data/FeatureServer/225/query?where=1%3D1&outFields=OBJECTID%2CPlot_Address%2CPost_Code%2CUPRN%2CEASTING%2CNORTHING%2CBLPU_Class&outSR=27700&returnGeometry=false&resultOffset=4000&resultRecordCount=2000&orderByFields=OBJECTID&f=json",
+    "021e8065c88ed3640ed5efc6a307e9308d6a56180ae9323baee8e08901bdfd89"
+  ],
+  "high-6000.json": [
+    "https://services-eu1.arcgis.com/tc4hh050NPZgWq0B/arcgis/rest/services/House_Completions_-_open_data/FeatureServer/225/query?where=1%3D1&outFields=OBJECTID%2CPlot_Address%2CPost_Code%2CUPRN%2CEASTING%2CNORTHING%2CBLPU_Class&outSR=27700&returnGeometry=false&resultOffset=6000&resultRecordCount=2000&orderByFields=OBJECTID&f=json",
+    "361df9ed7de08aca28e1c5aff9c66ee8aa177709d81477d63b8da829fed721c8"
+  ],
+  "high-8000.json": [
+    "https://services-eu1.arcgis.com/tc4hh050NPZgWq0B/arcgis/rest/services/House_Completions_-_open_data/FeatureServer/225/query?where=1%3D1&outFields=OBJECTID%2CPlot_Address%2CPost_Code%2CUPRN%2CEASTING%2CNORTHING%2CBLPU_Class&outSR=27700&returnGeometry=false&resultOffset=8000&resultRecordCount=2000&orderByFields=OBJECTID&f=json",
+    "76710d45b5e7ced63469c99345579edd2d5c9f9caf60d6e998f3101105b3d001"
+  ],
+  "high-10000.json": [
+    "https://services-eu1.arcgis.com/tc4hh050NPZgWq0B/arcgis/rest/services/House_Completions_-_open_data/FeatureServer/225/query?where=1%3D1&outFields=OBJECTID%2CPlot_Address%2CPost_Code%2CUPRN%2CEASTING%2CNORTHING%2CBLPU_Class&outSR=27700&returnGeometry=false&resultOffset=10000&resultRecordCount=2000&orderByFields=OBJECTID&f=json",
+    "ec258765832e47595256e48c2e199394a4ab36a223bde2f85bb3d2f9e55f3109"
+  ],
+  "high-12000.json": [
+    "https://services-eu1.arcgis.com/tc4hh050NPZgWq0B/arcgis/rest/services/House_Completions_-_open_data/FeatureServer/225/query?where=1%3D1&outFields=OBJECTID%2CPlot_Address%2CPost_Code%2CUPRN%2CEASTING%2CNORTHING%2CBLPU_Class&outSR=27700&returnGeometry=false&resultOffset=12000&resultRecordCount=2000&orderByFields=OBJECTID&f=json",
+    "4f3fd521e1106b1c375ce5cac633fe1527bab4441a3a628cfd0f9ebc321fa59e"
+  ],
+  "high-14000.json": [
+    "https://services-eu1.arcgis.com/tc4hh050NPZgWq0B/arcgis/rest/services/House_Completions_-_open_data/FeatureServer/225/query?where=1%3D1&outFields=OBJECTID%2CPlot_Address%2CPost_Code%2CUPRN%2CEASTING%2CNORTHING%2CBLPU_Class&outSR=27700&returnGeometry=false&resultOffset=14000&resultRecordCount=2000&orderByFields=OBJECTID&f=json",
+    "74a323cd1ee1d8466eeab13f7531431901a29705af808fd3fb236763a2762470"
+  ],
+  "high-16000.json": [
+    "https://services-eu1.arcgis.com/tc4hh050NPZgWq0B/arcgis/rest/services/House_Completions_-_open_data/FeatureServer/225/query?where=1%3D1&outFields=OBJECTID%2CPlot_Address%2CPost_Code%2CUPRN%2CEASTING%2CNORTHING%2CBLPU_Class&outSR=27700&returnGeometry=false&resultOffset=16000&resultRecordCount=2000&orderByFields=OBJECTID&f=json",
+    "766a082c06e535a9a58e6307e0236059464025a31a411b0ca0aa6403f962f0bb"
+  ],
+  "high-18000.json": [
+    "https://services-eu1.arcgis.com/tc4hh050NPZgWq0B/arcgis/rest/services/House_Completions_-_open_data/FeatureServer/225/query?where=1%3D1&outFields=OBJECTID%2CPlot_Address%2CPost_Code%2CUPRN%2CEASTING%2CNORTHING%2CBLPU_Class&outSR=27700&returnGeometry=false&resultOffset=18000&resultRecordCount=2000&orderByFields=OBJECTID&f=json",
+    "80700eacf5b6140699bc42fed545d289b2e965ed9095265cddc92a53c3427554"
+  ],
+  "high-20000.json": [
+    "https://services-eu1.arcgis.com/tc4hh050NPZgWq0B/arcgis/rest/services/House_Completions_-_open_data/FeatureServer/225/query?where=1%3D1&outFields=OBJECTID%2CPlot_Address%2CPost_Code%2CUPRN%2CEASTING%2CNORTHING%2CBLPU_Class&outSR=27700&returnGeometry=false&resultOffset=20000&resultRecordCount=2000&orderByFields=OBJECTID&f=json",
+    "a861af02eb49d6cbe237fd28d0fb419b8195d44e7c1ba2d3cc636dd016cf442f"
+  ],
+  "high-22000.json": [
+    "https://services-eu1.arcgis.com/tc4hh050NPZgWq0B/arcgis/rest/services/House_Completions_-_open_data/FeatureServer/225/query?where=1%3D1&outFields=OBJECTID%2CPlot_Address%2CPost_Code%2CUPRN%2CEASTING%2CNORTHING%2CBLPU_Class&outSR=27700&returnGeometry=false&resultOffset=22000&resultRecordCount=2000&orderByFields=OBJECTID&f=json",
+    "ed90c286d2b659d3a3e6f8e7edab2751ff37f399d9782b30be951b1c59ac2506"
+  ],
+  "high-24000.json": [
+    "https://services-eu1.arcgis.com/tc4hh050NPZgWq0B/arcgis/rest/services/House_Completions_-_open_data/FeatureServer/225/query?where=1%3D1&outFields=OBJECTID%2CPlot_Address%2CPost_Code%2CUPRN%2CEASTING%2CNORTHING%2CBLPU_Class&outSR=27700&returnGeometry=false&resultOffset=24000&resultRecordCount=2000&orderByFields=OBJECTID&f=json",
+    "eb2a861926202fe2fe44f2ba2279add03efe8b9f092224318c4dea53457297a8"
+  ],
+  "high-26000.json": [
+    "https://services-eu1.arcgis.com/tc4hh050NPZgWq0B/arcgis/rest/services/House_Completions_-_open_data/FeatureServer/225/query?where=1%3D1&outFields=OBJECTID%2CPlot_Address%2CPost_Code%2CUPRN%2CEASTING%2CNORTHING%2CBLPU_Class&outSR=27700&returnGeometry=false&resultOffset=26000&resultRecordCount=2000&orderByFields=OBJECTID&f=json",
+    "aec79456bd481b71a1fb06f3dd955bc9face436a94cda0a1e6448079fe7f7f39"
+  ],
+  "high-28000.json": [
+    "https://services-eu1.arcgis.com/tc4hh050NPZgWq0B/arcgis/rest/services/House_Completions_-_open_data/FeatureServer/225/query?where=1%3D1&outFields=OBJECTID%2CPlot_Address%2CPost_Code%2CUPRN%2CEASTING%2CNORTHING%2CBLPU_Class&outSR=27700&returnGeometry=false&resultOffset=28000&resultRecordCount=2000&orderByFields=OBJECTID&f=json",
+    "ca1a15e01a686c9356f8786677b35b00e03c8747acdad3ec96340b0fd0d700ed"
+  ],
+  "high-30000.json": [
+    "https://services-eu1.arcgis.com/tc4hh050NPZgWq0B/arcgis/rest/services/House_Completions_-_open_data/FeatureServer/225/query?where=1%3D1&outFields=OBJECTID%2CPlot_Address%2CPost_Code%2CUPRN%2CEASTING%2CNORTHING%2CBLPU_Class&outSR=27700&returnGeometry=false&resultOffset=30000&resultRecordCount=2000&orderByFields=OBJECTID&f=json",
+    "3a9c4f43507f67172331a57fcbb9f2a6816ab464e99be6c895b3249eb8168a5f"
+  ],
+  "roads-0.json": [
+    "https://services.arcgis.com/qHLhLQrcvEnxjtPr/arcgis/rest/services/OSOpenRoads/FeatureServer/0/query?where=name1+IS+NOT+NULL&geometry=294000%2C478000%2C324000%2C524500&geometryType=esriGeometryEnvelope&inSR=27700&spatialRel=esriSpatialRelIntersects&outFields=OBJECTID%2Cname1%2Cfictitious&outSR=27700&returnGeometry=true&resultOffset=0&resultRecordCount=2000&orderByFields=OBJECTID&f=json",
+    "c9815910bae75b3e4a6b126153bd693f74d22b810484102a6aa49a770dff0686"
+  ],
+  "roads-2000.json": [
+    "https://services.arcgis.com/qHLhLQrcvEnxjtPr/arcgis/rest/services/OSOpenRoads/FeatureServer/0/query?where=name1+IS+NOT+NULL&geometry=294000%2C478000%2C324000%2C524500&geometryType=esriGeometryEnvelope&inSR=27700&spatialRel=esriSpatialRelIntersects&outFields=OBJECTID%2Cname1%2Cfictitious&outSR=27700&returnGeometry=true&resultOffset=2000&resultRecordCount=2000&orderByFields=OBJECTID&f=json",
+    "3c969b227a78b3864d6a3c853a07a9692653c4f60073605ecc21d5f1ca1bcf64"
+  ],
+  "roads-4000.json": [
+    "https://services.arcgis.com/qHLhLQrcvEnxjtPr/arcgis/rest/services/OSOpenRoads/FeatureServer/0/query?where=name1+IS+NOT+NULL&geometry=294000%2C478000%2C324000%2C524500&geometryType=esriGeometryEnvelope&inSR=27700&spatialRel=esriSpatialRelIntersects&outFields=OBJECTID%2Cname1%2Cfictitious&outSR=27700&returnGeometry=true&resultOffset=4000&resultRecordCount=2000&orderByFields=OBJECTID&f=json",
+    "26f0e4959d8486623bc90c678a91a0b1188b8de249020e73dc6702c7c752f3e6"
+  ],
+  "roads-6000.json": [
+    "https://services.arcgis.com/qHLhLQrcvEnxjtPr/arcgis/rest/services/OSOpenRoads/FeatureServer/0/query?where=name1+IS+NOT+NULL&geometry=294000%2C478000%2C324000%2C524500&geometryType=esriGeometryEnvelope&inSR=27700&spatialRel=esriSpatialRelIntersects&outFields=OBJECTID%2Cname1%2Cfictitious&outSR=27700&returnGeometry=true&resultOffset=6000&resultRecordCount=2000&orderByFields=OBJECTID&f=json",
+    "587ed25fc2ed72cbbb774e4f295286f8d26ae82bfc66975c8bff36063708bfb6"
+  ]
+}

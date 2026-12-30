@@ -2,6 +2,7 @@
 
 The Worker searches 38,082 residential and non-residential property points in the former Copeland district of England and 60,248 numbered listed features across the four UK countries. These are source records. Some properties may appear in both registers. Coverage is selective. For other premises in England, Scotland and Wales it can return a postcode representative point. Northern Ireland has no postcode fallback. See [evidence](RESEARCH.md), [design](DESIGN.md) and [evaluation](BENCHMARK.md). See [street and site coverage](STREETS.md) for postcode-free searches. See [council label lookup](REGISTERS.md) for the additional 4,237 keys.
 See [planning records](PLANNING.md) for 20,679 additional exact labels in England.
+See [housing and estimates](HOUSING.md) for Highland property points, Copeland unit matching and road interpolation.
 
 Use Node 24, Python 3.12 and GDAL with ogr2ogr plus Poppler pdftotext on Linux. Install the shared Worker dependencies with its frozen pnpm lockfile. From this directory run
 

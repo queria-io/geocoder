@@ -127,3 +127,28 @@ export function streetInput(address) {
   }
   return { keys, number: m[1] ?? null };
 }
+
+// Preserve both numeric roles. A leading flat marker may be attached to its
+// identifier, but a bare number is never promoted to a flat.
+export function unitVariant(label) {
+  const match = /^(FLAT|APT|APARTMENT)\s*(ONE|TWO|\d+[A-Z]?)\s*,?\s+(\d+[A-Z]?) ([\p{L} -]+), (.+)$/u.exec(
+    clean(label).replace(/\s*,\s*/g, ", "),
+  );
+  if (!match) return null;
+  const [, type, flat, number, street, place] = match;
+  const id = flat === "ONE" ? "1" : flat === "TWO" ? "2" : flat;
+  return (type === "APT" ? "APARTMENT" : type) + " " + id + ", " + key(number, street) + ", " + place;
+}
+
+export function homeLabels(label) {
+  const raw = clean(label).replace(/\s*,\s*/g, ", ");
+  const variants = [raw];
+  const unit = unitVariant(raw);
+  if (unit) variants.push(unit);
+  const parts = raw.split(", ");
+  if (parts.length > 1 && /^\d+[A-Z]? /.test(parts[0])) {
+    parts[0] = parts[0].replace(/\b[A-Z]+$/, (word) => endings.get(word) ?? word);
+    variants.push(parts.join(", "));
+  }
+  return [...new Set(variants.map(x => x.replace(/, */g, " ").trim()))];
+}

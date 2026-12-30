@@ -7,4 +7,5 @@ python scripts/streets.py
 python scripts/registers.py
 python scripts/grid.py
 python scripts/planning.py
+python scripts/housing.py
 node_modules/.bin/sdb build

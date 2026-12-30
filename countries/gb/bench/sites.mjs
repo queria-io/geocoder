@@ -46,7 +46,7 @@ async function run() {
           latitude: r.latitude,
           longitude: r.longitude,
           numberMatched: r.match_level === "house_number",
-          method: ["building", "property"].includes(r.coordinates_level) ? "point" : r.coordinates_level,
+          method: r.coordinates_level === "interpolated" ? "range" : ["building", "property"].includes(r.coordinates_level) ? "point" : r.coordinates_level,
         })),
       }),
     );

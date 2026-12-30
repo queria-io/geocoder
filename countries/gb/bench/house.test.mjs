@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { house, designation, compound, twoPlaces, streetInput } from "../src/house.mjs";
+import { house, designation, compound, twoPlaces, streetInput, unitVariant, homeLabels } from "../src/house.mjs";
 import { parseUnit } from "../src/postal.mjs";
 
 test("preserve number suffix, saint and directions", () => {
@@ -103,4 +103,15 @@ test("scope a road to a place, retain house suffix and reject unit and range red
     "7 Sample Road, Room A, Teston",
   ])
     assert.equal(streetInput(s), null);
+});
+
+test("unit spelling never swaps primary and secondary numbers", () => {
+  assert.equal(unitVariant("Flat One, 42A Example Rd, Sampleton"), "FLAT 1, 42A EXAMPLE ROAD, SAMPLETON");
+  assert.equal(unitVariant("Apt2B 35 Example St, Sampleton"), "APARTMENT 2B, 35 EXAMPLE STREET, SAMPLETON");
+  for (const s of ["Flat One, Hall, Sampleton", "Unit 1, Example Rd", "1/2 Example Rd", "Flat 1, 32-42 Example Road, Sampleton"])
+    assert.equal(unitVariant(s), null);
+});
+test("keep full housing label through punctuation and abbreviation cleanup", () => {
+  assert.deepEqual(homeLabels("12A Example Rd, Sampleton"), ["12A EXAMPLE RD SAMPLETON", "12A EXAMPLE ROAD SAMPLETON"]);
+  assert.deepEqual(homeLabels("7/3 St Example, Sampleton"), ["7/3 ST EXAMPLE SAMPLETON"]);
 });

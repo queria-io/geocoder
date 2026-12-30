@@ -172,3 +172,38 @@ On the original 4,149 council labels without postcodes, eba52b6 returned 1,108 a
 Before adding the Epsom and Ewell rows, 66 of 111 queries returned street points and 45 were within 100 m of the directory point. All 111 now resolve by UPRN to the same directory used to build the index. No independent improvement in physical accuracy can be inferred from that round trip.
 
 All predictions on the existing 5,643 residential application sites in Bradford, Bristol and Nottingham were byte-identical to eba52b6 with and without postcodes. The independent-source distance scores are unchanged. These cities do not measure accuracy within the five added councils.
+
+## Copeland interpolation experiment
+
+In the frozen 2023 register, 5,295 numeric residential entries were withheld. A same-parity road estimate was possible for 2,309 (43.61%). The median and p95 on those answers were 2.12 m and 11.74 m. Road-following estimates were within 10 m on 2,172 cases, compared with 2,160 for straight lines between the same endpoints. Both methods had 2,299 answers within 25 m and 2,309 within 100 m. These are unrounded projected distances. The unanswerable cases count against all-input coverage. See [method and restrictions](HOUSING.md).
+
+## Three-city comparison, 2026-12-30 UTC
+
+These are previously measured residential planning sites, not an unseen national sample. The references are compact application polygons represented by their centroids. Both modes use the same sites. The only input change is removal of the final postcode. Every projected GB result is byte-identical to 43bebf4. None of the new source areas is represented here.
+
+Local Nominatim 5.3.3 used default imports of Geofabrik West Yorkshire, Bristol and Nottinghamshire respectively. No extra postcode files. Extract boundaries can affect results. © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL. Only offline comparison used those data. The postal district comparator pgeocode 0.5.0 uses [GeoNames](https://www.geonames.org/) under CC BY 4.0. It cannot resolve house numbers.
+
+Top-one distance thresholds use all inputs, including misses. Median and p95 use answers only. The number column counts house-number-level GB results or matching first numbers on Nominatim results. Neither confirms the address or dwelling. Pooled rows weight each query equally.
+
+|Panel|Postcode|Method|Answers / total|Number|≤10m|≤25m|≤100m|Median / p95 m|>1km|
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|
+|Bradford|No|GB|3155 / 3656|0|0.16%|15.29%|63.57%|57 / 294|21|
+|Bradford|No|Nominatim 5.3.3|3126 / 3656|222|5.36%|18.74%|61.21%|54 / 655|115|
+|Bristol|No|GB|966 / 1200|2|0.17%|9.83%|52.08%|66 / 374|7|
+|Bristol|No|Nominatim 5.3.3|1155 / 1200|972|74.83%|83.75%|90.83%|6 / 116|4|
+|Nottingham|No|GB|651 / 787|1|0.25%|10.29%|54.38%|70 / 360|4|
+|Nottingham|No|Nominatim 5.3.3|775 / 787|527|57.94%|67.47%|85.26%|8 / 263|21|
+|Pooled|No|GB|4772 / 5643|3|0.18%|13.43%|59.84%|60 / 323|32|
+|Pooled|No|Nominatim 5.3.3|5056 / 5643|1721|27.47%|39.36%|70.87%|32 / 447|140|
+|Bradford|Yes|GB|3656 / 3656|0|10.72%|26.81%|91.9%|41 / 118|0|
+|Bradford|Yes|Nominatim 5.3.3|3126 / 3656|221|5.36%|19.06%|62.94%|53 / 446|89|
+|Bradford|Yes|pgeocode 0.5.0|3656 / 3656|0|0.0%|0.0%|0.22%|1646 / 4861|2769|
+|Bristol|Yes|GB|1200 / 1200|2|12.92%|33.83%|95.75%|36 / 97|0|
+|Bristol|Yes|Nominatim 5.3.3|1155 / 1200|972|74.92%|84.25%|92.67%|6 / 81|1|
+|Bristol|Yes|pgeocode 0.5.0|1200 / 1200|0|0.0%|0.0%|0.17%|1535 / 2991|875|
+|Nottingham|Yes|GB|787 / 787|2|7.5%|21.09%|84.88%|47 / 148|0|
+|Nottingham|Yes|Nominatim 5.3.3|775 / 787|527|57.94%|67.85%|86.66%|8 / 180|20|
+|Nottingham|Yes|pgeocode 0.5.0|787 / 787|0|0.0%|0.0%|0.0%|2019 / 3824|706|
+|Pooled|Yes|GB|5643 / 5643|4|10.74%|27.5%|91.74%|41 / 120|0|
+|Pooled|Yes|Nominatim 5.3.3|5056 / 5643|1720|27.49%|39.73%|72.57%|31 / 328|110|
+|Pooled|Yes|pgeocode 0.5.0|5643 / 5643|0|0.0%|0.0%|0.18%|1681 / 4443|4350|

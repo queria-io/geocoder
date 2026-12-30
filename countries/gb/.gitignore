@@ -10,3 +10,4 @@ src/snapshot.generated.ts
 src/sdb.generated.ts.tmp
 src/register-places.generated.ts
 src/planning-places.generated.ts
+src/housing-places.generated.ts
