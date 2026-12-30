@@ -12,6 +12,8 @@ type Street = {
   shortened?: boolean;
   swapped?: boolean;
   road?: boolean;
+  // Present only for groups without points. Older indexes omit the hint.
+  pair_targets?: string[];
   aliases?: string[] | null;
   sr?: number | null;
   viaAlias?: boolean;
@@ -256,7 +258,8 @@ export async function forward(
   const hits = (
     await Promise.all(
       candidates.map(async (s) => {
-        const points = await lookup<Point>(["p" + s.id]);
+        const points =
+          s.pair_targets === undefined ? await lookup<Point>(["p" + s.id]) : [];
 
         const exact = points.find((p) => p.h.toLowerCase() === house);
         if (!exact && (requireSite || s.swapped || s.shortened)) return null;
@@ -266,6 +269,7 @@ export async function forward(
           let pair: PostalPair | undefined;
           if (
             !points.length &&
+            (s.pair_targets === undefined || s.pair_targets.includes(house)) &&
             postal &&
             s.r === "BE-WAL" &&
             /^[1-9]\d{0,5}$/.test(house) &&

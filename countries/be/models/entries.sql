@@ -60,11 +60,20 @@ select id,source_row as sr,list(distinct fold(label) order by fold(label)) as al
 from labels join catalog using(id)
 where fold(label)!='' and not list_contains([fold(cf),fold(cn),fold(cd),fold(pn),fold(pf)],fold(label))
 group by id,source_row;
+-- Non-null only when no point block exists. Keep the optional key list
+-- separate from the interpolated positions so name hits stay small.
+create temp table empty_groups as
+select e.id, coalesce(list(p.h order by p.h) filter(p.h is not null), []::varchar[]) pair_targets
+from (select distinct id from catalog anti join points using(id)) e
+left join postal_pairs p using(id) group by e.id;
 create temp table names as
 select distinct unnest([fold(sf),fold(sn),fold(sd)]) as s, *,
- id in (select id from estimates) as road from catalog left join locality using(id);
+ id in (select id from estimates) as road from catalog left join locality using(id) left join empty_groups using(id);
 copy (
-select 'n'||s as k, to_json(list(struct_pack(id,r,m,z,sf,sn,sd,cf,cn,cd,pf,pn,road,aliases,sr) order by id,sf,sn,sd,cf,cn,cd,pf,pn))::varchar as v
+select 'n'||s as k, to_json(list(
+ case when pair_targets is null then to_json(struct_pack(id,r,m,z,sf,sn,sd,cf,cn,cd,pf,pn,road,aliases,sr))
+ else to_json(struct_pack(id,r,m,z,sf,sn,sd,cf,cn,cd,pf,pn,road,aliases,sr,pair_targets)) end
+ order by id,sf,sn,sd,cf,cn,cd,pf,pn))::varchar as v
 from names where s!='' group by s
 union all
 select 'x'||id,to_json(list(struct_pack(h,anchor_zone,anchors) order by h))::varchar from postal_pairs group by id

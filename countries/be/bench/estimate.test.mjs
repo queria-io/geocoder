@@ -352,3 +352,21 @@ assert.equal(
   ).results.length,
   0,
 );
+
+// The optional name hint avoids negative point and postal pair lookups.
+// It must not suppress an eligible pair or change the legacy result.
+for (const [targets, keys] of [
+  [[], ["n"]],
+  [["6"], ["n"]],
+  [["4"], ["n", "x"]],
+]) {
+  const calls = [];
+  const answer = await forward(async ([k]) => {
+    calls.push(k[0]);
+    if (k[0] === "n") return [{ ...street, pair_targets: targets }, adjoining];
+    if (k[0] === "x") return [{ h: "4", anchor_zone: "9998", anchors: points }];
+    throw Error("Unexpected empty point read");
+  }, query);
+  assert.deepEqual(calls, keys);
+  assert.deepEqual(answer.results, targets.includes("4") ? [cross] : []);
+}

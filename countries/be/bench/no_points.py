@@ -103,3 +103,46 @@ where e.other_zone and not e.has_road and u.address is not null
 order by md5(e.id||'/'||e.h)
 ) to '.cache/cross-postal.json' (format json,array true)
 """)
+
+# Check both directions. A false hint would hide real sites, while an
+# incomplete target list would suppress a valid interpolation.
+db.execute("""
+create temp table hints as
+select n.id id,n.pair_targets targets from (
+ select unnest(from_json(v,'[{"id":"VARCHAR","pair_targets":["VARCHAR"]}]')) n
+ from '.cache/entries.parquet' where starts_with(k,'n')
+);
+create temp table expected as
+select distinct e.id,coalesce(x.targets,[]::varchar[]) targets from empty e
+left join (
+ select substr(k,2) id,list_transform(from_json(v,'[{"h":"VARCHAR"}]'), lambda p: p.h) targets
+ from '.cache/entries.parquet' where starts_with(k,'x')
+) x using(id)
+""")
+audit = db.execute("""
+select count(distinct e.id),count(distinct h.id) filter(h.targets is not null),
+ countif(e.targets is distinct from h.targets)
+from expected e full join hints h using(id)
+""").fetchall()[0]
+print("empty, hinted, mismatched", audit)
+assert audit[0] == audit[1] and audit[2] == 0
+
+# Textual prioritization only. A label is not an HP designation, address
+# point, land use, occupancy or proof that anyone resides in a development.
+db.execute("""
+copy (
+with labels as (
+ select distinct municipality_id m, street_id t, postcode z,
+ regexp_extract(lower(strip_accents(trim(streetname_fr))),
+ '^(domaine|parc residentiel|residence|cite|camping|village de vacances|lotissement)( |$)',1) kind
+ from raw where region_code='BE-WAL' and status='current'
+), sites as (
+ select e.id,e.h,e.m,e.city,min(l.kind) kind
+ from empty e join labels l using(m,t,z)
+ where not other_zone and not has_road and l.kind!=''
+ group by all
+)
+select m municipality,city,kind,count(distinct id) groups_total,count(*) sites_total
+from sites group by all order by sites_total desc,m,kind
+) to '.cache/development-labels.csv' (header)
+""")
