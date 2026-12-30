@@ -14,3 +14,22 @@ node_modules/.bin/tsx bench/test.ts
 Split by assessment municipality after removing its type to keep whole localities on the same side. SHA-256 of ca1|town modulo five using the first eight hex digits selects confirmation bucket zero. Do not inspect confirmation inputs until the method is fixed. Reuse cached pages for reproduction as the live service is mutable. No assessment rows enter the index. NRN road coordinates come from line geometry, mostly federal GPS in MB. The provenance of the side number bounds is less clear. Report separately from verified independent building truth.
 
 ODA variants are circular tests of extraction and matching. Two spellings per selected row, 300 per file where available. Compare on exactly the same rows, include unanswered inputs in all-input rates and compute distance percentiles over answered rows. A top-k hit requires a numbered match in the same normalized town and province within 100 m. A city comparison by string cannot resolve historic or postal aliases.
+
+## Regional controls
+
+Use the same stage as the index build. Run `python bench/roads.py "$STATCAN_GEO"` and `python bench/yukon.py "$STATCAN_GEO"` to produce endpoints and yukon inputs, respectively. For example, `node_modules/.bin/tsx bench/local.ts endpoints 300 NL,YT,NU` groups the first 300 rows by region, pattern and source. Endpoint tests check round trips. In YT, evaluate the same civic records with and without the point layer. After inclusion those records are no longer withheld.
+
+## Local Photon control
+
+The MB control isolates source and search effects. It uses the same point data with source locality names. Photon does not model NRN ranges directly. The offline adapter expands parity-compatible numbers along the full line using DuckDB interpolation. It excludes intervals spanning 1,000 or more numbers to limit import expansion. Some ranges have hundreds of thousands of numbers. These synthetic candidates do not establish an address exists. This custom import is different from a stock OSM extract.
+
+Use Java 21 and [Photon 1.3.0](https://github.com/komoot/photon/releases/tag/1.3.0). Run the following in a fresh local directory for comparison artifacts, with P pointing there and the working directory here. The import command replaces any Photon database at its destination.
+
+```sh
+python bench/photon.py "$STATCAN_GEO" "$P/mb.jsonl"
+java -Xmx3g -jar "$P/photon-1.3.0.jar" import -data-dir "$P/mb" -import-file "$P/mb.jsonl"
+java -Xmx3g -jar "$P/photon-1.3.0.jar" serve -data-dir "$P/mb" -listen-ip 127.0.0.1
+# In another shell
+node_modules/.bin/tsx bench/compare.ts dev 500
+node_modules/.bin/tsx bench/local.ts dev 500 MB local
+```

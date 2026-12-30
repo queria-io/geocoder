@@ -5,16 +5,22 @@ import { bucket, stats } from "./local";
 import { setTimeout as wait } from "node:timers/promises";
 const [count = "25", latency = "0", region = "MB", dataset = "variants"] =
   process.argv.slice(2);
-const inputs = readFileSync(".cache/" + dataset + ".jsonl", "utf8")
-  .trim()
-  .split("\n")
-  .map((s) => JSON.parse(s))
-  .filter((t) => t.region === region)
-  .map((t) => t.address);
+const jp = region === "JP";
+const inputs = jp
+  ? Array(200).fill("fixture")
+  : readFileSync(".cache/" + dataset + ".jsonl", "utf8")
+      .trim()
+      .split("\n")
+      .map((s) => JSON.parse(s))
+      .filter((t) => t.region === region)
+      .map((t) => t.address);
 if (inputs.length < 25) throw Error("Need 25 inputs");
 await build({
-  entryPoints: ["bench/bridge.ts"],
+  nodePaths: ["../../worker/node_modules"],
+  entryPoints: [jp ? "bench/japan.ts" : "bench/bridge.ts"],
   format: "esm",
+  conditions: ["workerd", "worker"],
+  external: ["cloudflare:*", "node:*"],
   bundle: true,
   outfile: ".cache/bridge.mjs",
 });
@@ -27,11 +33,33 @@ const mf = new Miniflare(
         name: "ca",
         modules: true,
         scriptPath: ".cache/bridge.mjs",
+        compatibilityFlags: ["nodejs_compat"],
         compatibilityDate: "2026-01-01",
         serviceBindings: {
           FILES: async (req) => {
             const url = new URL(req.url);
             if (!active++) stages++;
+            if (jp && url.pathname.includes("/current/")) {
+              const { revision, sourceVersion } = JSON.parse(
+                readFileSync(
+                  "../../worker/test/fixture-index/data/manifest.json",
+                  "utf8",
+                ),
+              );
+              const value = JSON.stringify({
+                format: 1,
+                versions: [
+                  { revision, sourceVersion, preload: {}, percent: 100 },
+                ],
+              });
+              stats.reads++;
+              stats.bytes += value.length;
+              if (+latency) await wait(+latency);
+              active--;
+              return new Response(value);
+            }
+            if (jp)
+              url.pathname = url.pathname.replace(/^.*?\/builds\/[^/]+\//, "/");
             const result = await bucket.get(
               url.pathname.slice(1),
               url.search
@@ -73,6 +101,7 @@ try {
   await mf.ready;
   for (let i = 0; i <= +count; i++) {
     const batch = i === +count;
+    if (jp && batch) break;
     stats.reads = stats.bytes = stages = 0;
     const before = usage(),
       start = performance.now();

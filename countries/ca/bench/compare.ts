@@ -1,0 +1,42 @@
+import { readFileSync, writeFileSync } from "node:fs";
+import { row, report } from "./score";
+const [dataset = "dev", count = "500"] = process.argv.slice(2);
+const inputs = readFileSync(".cache/" + dataset + ".jsonl", "utf8")
+  .trim()
+  .split("\n")
+  .map((s) => JSON.parse(s))
+  .filter((t) => t.region === "MB")
+  .slice(0, Number(count));
+const rows = [];
+for (const t of inputs) {
+  const url = new URL("http://127.0.0.1:2322/api/");
+  url.searchParams.set("q", t.address);
+  url.searchParams.set("limit", "5");
+  const res = await fetch(url);
+  if (!res.ok) throw Error("Photon " + res.status);
+  const { features } = await res.json();
+  rows.push(
+    row(
+      t,
+      features.map(({ properties: p, geometry: g }: any) => ({
+        city: p.city ?? "",
+        region: p.countrycode === "CA" || p.countrycode === "ca" ? "MB" : "",
+        latitude: g.coordinates[1],
+        longitude: g.coordinates[0],
+        match_level: p.housenumber ? "address" : "street",
+        coordinates_level:
+          p.osm_type === "NRN"
+            ? "interpolated"
+            : p.osm_type === "ODA"
+              ? "address"
+              : "unknown",
+      })),
+    ),
+  );
+}
+const summary = report(rows);
+writeFileSync(
+  ".cache/photon-" + dataset + ".json",
+  JSON.stringify(summary, null, 2),
+);
+console.log(summary.all);

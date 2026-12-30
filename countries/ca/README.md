@@ -28,3 +28,7 @@ Supply a two-letter province or territory. Use commas between the civic line, lo
 ## Attribution
 
 Contains information licensed under the [Open Government Licence – Canada](https://open.canada.ca/en/open-government-licence-canada). Statistics Canada [Open Database of Addresses](https://www.statcan.gc.ca/en/lode/databases/oda) version 1 and [National Road Network](https://open.canada.ca/data/en/dataset/3d282116-e556-400c-9306-ca1a3cada77f). Preserve the ODA Data_Sources.csv provider statements for redistribution. Resolve evidence using region and id for addresses or region and fid for roads together with the archive hash in the pinned dataset checkout.
+
+The build also verifies GeoYukon Civic Address Point and Building Footprints. It uses active civic points for YT. Coordinates and address authority records are described in [the catalogue](https://open.canada.ca/data/en/dataset/8b572680-f86a-44bd-8075-fdf7575e6d48). Contains information licensed under the [Open Government Licence – Yukon](https://open.yukon.ca/open-government-licence-yukon). Do not redistribute records without retaining the notices. The data server refreshes the same URLs. Preserve the dated archives from the build to reproduce these results.
+
+Run scripts/notices.py with the stage directory if developing against a prebuilt index. It generates the ignored .cache/notices.json module used by the Worker. ODA evidence includes the provider notice or provider name when no statement was supplied. The data package and API require a final attribution review.

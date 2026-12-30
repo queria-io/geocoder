@@ -1,5 +1,6 @@
 import { createClient } from "static-db-builder/client";
 import { search, type Database } from "./sdb.generated";
+import notices from "../.cache/notices.json";
 import forms from "./forms.json";
 import { distanceM } from "../../../worker/src/nearby";
 import { mapLimit } from "../../../worker/src/limit";
@@ -77,8 +78,8 @@ export function parse(input: string) {
   const parts = text.split(/\s*,\s*/).filter(Boolean);
   const tokens = norm(text).split(" ");
   const pairs =
-    parts.length === 2
-      ? [[norm(parts[0]), norm(parts[1])]]
+    parts.length >= 2
+      ? [[norm(parts[0]), norm(parts.slice(1).join(" "))]]
       : parts.length === 1
         ? Array.from({ length: Math.min(5, tokens.length - 1) }, (_, i) => [
             tokens.slice(0, -1 - i).join(" "),
@@ -108,7 +109,19 @@ function site(p: Point, region: string, codes: boolean) {
     longitude,
     match_level: "address",
     coordinates_level: "address",
-    evidence: { dataset: "oda.addresses", id, provider, locality },
+    evidence: {
+      dataset:
+        region === "YT" ? "GeoYukon.Civic_Address_Point" : "oda.addresses",
+      id,
+      provider,
+      locality,
+      ...(region === "YT"
+        ? {}
+        : {
+            notices:
+              notices[provider.trim().toLowerCase() as keyof typeof notices],
+          }),
+    },
     ...(codes ? { codes: { province: region, csduid, postal_code } } : {}),
   };
 }
@@ -137,11 +150,24 @@ function interpolate(s: Side, n: number, region: string, codes: boolean) {
     ...(codes ? { codes: { province: region } } : {}),
   };
 }
+// Alternate only the first token of a numbered street, preserving type and direction.
+export function ordinal(street: string) {
+  const match = street.match(/^(\d+)(st|nd|rd|th)?( .+)$/);
+  if (!match) return;
+  const n = Number(match[1]);
+  const suffix =
+    n % 100 >= 11 && n % 100 <= 13
+      ? "th"
+      : (["th", "st", "nd", "rd"][n % 10] ?? "th");
+  if (match[2] && match[2] !== suffix) return;
+  return match[1] + (match[2] ? "" : suffix) + match[3];
+}
 export async function forward(
   read: Lookup,
   address: string,
   limit = 5,
   codes = false,
+  allowOrdinal = true,
 ) {
   const q = parse(address);
   if (!q?.number) return { address, results: [], ambiguous: false };
@@ -150,7 +176,20 @@ export async function forward(
     "p|" + t + "|" + s + "|" + Math.floor(n / 100),
     "r|" + t + "|" + s,
   ]);
-  const hits = await read(q.region, keys);
+  let hits = await read(q.region, keys);
+  let alias = false;
+  if (allowOrdinal && !hits.length) {
+    const extra = q.pairs.flatMap(([s, t]) => {
+      const v = ordinal(s);
+      return v
+        ? ["p|" + t + "|" + v + "|" + Math.floor(n / 100), "r|" + t + "|" + v]
+        : [];
+    });
+    if (extra.length) {
+      hits = await read(q.region, extra);
+      alias = true;
+    }
+  }
   const candidates = hits
     .flatMap<{
       priority: number;
@@ -187,7 +226,9 @@ export async function forward(
   return {
     address,
     ambiguous: unique.length > 1 && unique[0].priority === unique[1].priority,
-    results: unique.slice(0, limit).map((r) => r.result),
+    results: unique
+      .slice(0, limit)
+      .map((r) => (alias ? { ...r.result, alias: "ordinal" } : r.result)),
   };
 }
 export async function autocomplete(

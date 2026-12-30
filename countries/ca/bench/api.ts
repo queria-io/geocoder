@@ -36,3 +36,8 @@ const b = await request("forward/batch", {
 const batch = (await b.json()).results;
 assert.equal(batch[0].results.length, 1);
 assert.equal(batch[1].results.length, 0);
+import { ordinal } from "../src/search";
+assert.equal(ordinal("11 st"), "11th st");
+assert.equal(ordinal("23rd ave n"), "23 ave n");
+assert.equal(ordinal("21th st"), undefined);
+assert.ok(results[0].evidence.notices.length > 0);

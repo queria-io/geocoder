@@ -1,4 +1,4 @@
-"""Build only the search projection. All raw data belongs to dataset-statcan."""
+"""Build only the search projection. Read shared, source-specific extracts."""
 import csv
 import json
 import os
@@ -26,10 +26,13 @@ def norm(name):
 roads = root / "nrn" / (region+".parquet")
 db.execute(f"create view roads as select * from read_parquet('{roads}')")
 points = root / "oda" / (region+".parquet")
-if points.exists() and os.getenv("OMIT") != region:
+if region=="YT" and os.getenv("OMIT")!="YT":
+    db.read_parquet(str(root/"yukon/Civic_Address_Point.parquet")).create_view("civic")
+    db.execute("create view points as "+Path("models/yukon.sql").read_text())
+elif points.exists() and os.getenv("OMIT") != region:
     db.execute(f"create view points as select * from read_parquet('{points}')")
 else:
-    db.execute("create view points as select * from read_parquet(?) limit 0".replace("?", "'"+str(root/"oda/NT.parquet")+"'"))
+    db.read_parquet(str(root/"oda/NT.parquet")).limit(0).create_view("points")
 names = db.execute("""select distinct unnest([street,city,csdname]) from points
                        union select distinct unnest([l_stname_c,r_stname_c,l_placenam,r_placenam]) from roads""").fetchall()
 with open(".cache/names.csv","w") as f:

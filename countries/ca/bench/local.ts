@@ -13,7 +13,10 @@ export const bucket: Bucket = {
   async get(path, opts) {
     if (!/^[A-Za-z0-9./_-]+$/.test(path) || path.includes(".."))
       throw Error("Unsafe path");
-    const name = "public/" + path;
+    const name =
+      (process.argv[4] === "JP"
+        ? "../../worker/test/fixture-index/"
+        : "public/") + path;
     const size = opts?.range.length ?? statSync(name).size;
     const buffer = new ArrayBuffer(size);
     const fd = openSync(name, "r");
@@ -51,7 +54,13 @@ if (process.argv[1].endsWith("/local.ts")) {
   let read = store(bucket);
   for (const t of inputs) {
     if (results.length % 250 === 0) read = store(bucket);
-    const { results: hits } = await forward(read, t.address);
+    const { results: hits } = await forward(
+      read,
+      t.address,
+      5,
+      false,
+      process.env.ORDINAL !== "0",
+    );
     results.push(row(t, hits));
   }
   const summary = {
