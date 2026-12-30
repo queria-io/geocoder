@@ -27,16 +27,11 @@ assert.deepEqual(
   ]).within[25],
   { all: 0.5, answered: 1 },
 );
-const bracket = async (keys: string[]) =>
-  keys.length === 1
-    ? []
-    : [
-        ["l", "○○tie", "8", ...sample.slice(3)],
-        ["r", "○○tie", "12", ...sample.slice(3)],
-      ];
-const approx = await forward(bracket, "○○tie 10 00001", false, 1, true);
-assert.equal(approx.results[0]?.coordinates_level, "interpolated");
+const street = async (keys: string[]) =>
+  keys[0].startsWith("r:") ? [sample] : [];
+const approx = await forward(street, "ÅÄÖväg 10 00001", false, 1, true);
+assert.equal(approx.results[0]?.coordinates_level, "street");
 assert.equal(
-  (await forward(bracket, "○○tie 10", false, 1, true)).results.length,
+  (await forward(street, "ÅÄÖväg 10", false, 1, true)).results.length,
   0,
 );

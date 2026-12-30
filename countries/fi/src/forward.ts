@@ -53,8 +53,21 @@ export async function forward(
       )
     : [];
   if (!rows.length && fallback && q?.pc) {
-    const estimate = await bracket(read, q, codes);
-    if (estimate) return { address, ambiguous: false, results: [estimate] };
+    const street = q.key.split(":")[1];
+    const anchors = (await read(["r:" + street + ":" + q.pc])).filter(
+      (r) => !q.city || [r[4], r[5]].some((s) => s && norm(s) === q.city),
+    );
+    anchors.sort((a, b) => a[0].localeCompare(b[0]));
+    return {
+      address,
+      ambiguous: anchors.length > 1,
+      results: anchors.slice(0, limit).map((r) => ({
+        ...result(r, codes),
+        match_level: "street",
+        coordinates_level: "street",
+        evidence: { method: "nearest_observed_building_to_street_mean" },
+      })),
+    };
   }
   rows.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
   // A repeated house identifier can cover a group of buildings.
@@ -72,46 +85,28 @@ export async function forward(
       (Number(r[7]) - lat) ** 2 + ((Number(r[8]) - lng) * scale) ** 2;
     rows.sort((a, b) => d(a) - d(b));
   }
+  if (
+    rows.length > 1 &&
+    rows.every((r) => r[6] === rows[0][6] && r[3] === rows[0][3])
+  ) {
+    rows.sort((a, b) => Number(b[9] === "1") - Number(a[9] === "1"));
+  }
   return {
     address,
     ambiguous: rows.length > 1,
-    results: rows.slice(0, limit).map((r) => result(r, codes)),
-  };
-}
-
-// Only two unambiguous, consecutive same-side neighbours qualify.
-// No road geometry is available, so never label this a measured point.
-async function bracket(
-  read: Read,
-  q: NonNullable<ReturnType<typeof parse>>,
-  codes: boolean,
-) {
-  const [_, street, house] = q.key.split(":");
-  if (!/^[1-9]\d{0,4}$/.test(house) || Number(house) <= 2) return;
-  const neighbors = [Number(house) - 2, Number(house) + 2];
-  const points = (
-    await read(neighbors.map((n) => "a:" + street + ":" + n))
-  ).filter(
-    (r) =>
-      r[3] === q.pc &&
-      (!q.city || [r[4], r[5]].some((s) => s && norm(s) === q.city)),
-  );
-  if (
-    points.length !== 2 ||
-    !points[0][6] ||
-    points[0][6] !== points[1][6] ||
-    !neighbors.every((n) => points.some((p) => p[2] === String(n)))
-  )
-    return;
-  const [a, b] = points.map((r) => result(r, codes));
-  return {
-    source_ids: [a.source_id, b.source_id],
-    matched_address: [points[0][1], q.pc].join(" "),
-    latitude: (a.latitude + b.latitude) / 2,
-    longitude: (a.longitude + b.longitude) / 2,
-    match_level: "street",
-    coordinates_level: "interpolated",
-    evidence: { method: "same_parity_building_midpoint" },
-    ...(codes ? { codes: a.codes } : {}),
+    results: rows
+      .slice(0, limit)
+      .map((r) => ({
+        ...result(r, codes),
+        ...(r[10]
+          ? {
+              evidence: {
+                source: "Syke Ryhti open_building",
+                building_key: r[10],
+                has_dwelling: true,
+              },
+            }
+          : {}),
+      })),
   };
 }
