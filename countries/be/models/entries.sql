@@ -1,0 +1,24 @@
+create macro fold(s) as regexp_replace(replace(lower(strip_accents(s)),'ß','ss'),'[^a-z0-9]','','g');
+create temp table sites as
+select region_code||':'||municipality_id||':'||street_id||':'||postcode as id,
+house_number as h, arg_min(address_id, (box_number is not null,address_id)) as a
+from raw where status='current' and latitude between 49 and 52 and longitude between 2 and 7
+and house_number is not null and street_id is not null and postcode is not null
+group by all;
+create temp table points as
+select id,h,a,region_code as r,municipality_id as m,postcode as z,
+streetname_fr as sf,streetname_nl as sn,streetname_de as sd,
+municipality_name_fr as cf,municipality_name_nl as cn,municipality_name_de as cd,
+postname_fr as pf,postname_nl as pn,
+round(latitude*100000)::int as y,round(longitude*100000)::int as x
+from sites join raw on address_id=a and region_code=left(id,6);
+create temp table catalog as
+select id,r,m,z,sf,sn,sd,cf,cn,cd,pf,pn from points group by all;
+create temp table names as
+select distinct unnest([fold(sf),fold(sn),fold(sd)]) as s, * from catalog;
+copy (
+select 'n'||s as k, to_json(list(struct_pack(id,r,m,z,sf,sn,sd,cf,cn,cd,pf,pn) order by id))::varchar as v
+from names where s!='' group by s
+union all
+select 'p'||id, to_json(list(struct_pack(h,a,y,x) order by h,a))::varchar from points group by id
+) to '.cache/entries.parquet' (format parquet,compression zstd);
