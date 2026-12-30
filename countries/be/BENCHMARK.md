@@ -274,3 +274,29 @@ Some city parts already match a post name in the address file.
 
 * Development 6000 SHA-256 7026a750d7f64d9d2f12ac2048348027236276835a3ff33f868e815d669a8caf
 * Confirmation 6000 SHA-256 532710738e6084affb921a75fbcc70ef2e8e23d7080d97066bf0d97c6127716b
+
+### Locality results (2026-12-30)
+
+Frozen 9496c28 against 8aa85a1. Run `node bench/control.mjs 8aa85a1` and
+`node bench/run.mjs .cache/localities-check.json --paired`. Both use the same
+lookup responses. The earlier control ignores the new locality fields.
+Distance thresholds and municipality counts use all inputs.
+
+|Split|Answered|Right municipality|House level|Within 100 m|Over 1 km|
+|---|---:|---:|---:|---:|---:|
+|Development, 6000|2924 → 6000|2922 → 6000|2922 → 6000|2922 → 6000|2 → 0|
+|Confirmation, 6000|2922 → 6000|2920 → 5999|2921 → 6000|2920 → 5999|2 → 1|
+
+In confirmation all 3000 postal-code queries returned the intended group.
+Without a postcode, 2999 of 3000 did. The remaining Flemish postal-name
+query selected a different municipality more than 1 km away. The correct
+municipality and a point within 25 m appeared in the top three for all 6000.
+These paired variants represent 3000 streets, not 6000 independent sites.
+A house-level response does not imply a correct result.
+
+The original 6871 development probes had no distance changes. The Walloon
+unlocated audit still has 4550 unanswered and no different street IDs.
+The new index is 127637784 bytes. On the same local 100 mixed singles
+p50/p95 were 12/24 ms with no added delay and 221/267 ms with 100 ms per
+read. Mean workerd CPU was 9.5 and 17.3 ms. Mean reads were 2.01 and
+44388 bytes. This sample does not isolate locality queries.

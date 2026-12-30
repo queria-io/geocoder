@@ -12,7 +12,7 @@ Set BE_DATA to an absolute private directory. For a complete refresh set BE_DATA
 REFRESH=1 bash scripts/build.sh
 ```
 
-Omit REFRESH to verify and reuse local snapshots. The companion project is pending publication. To reproduce from existing bru.parquet, wal.parquet and vlg.parquet under BE_DATA, run:
+Omit REFRESH to verify and reuse local snapshots. The companion project is pending publication. To reproduce from existing bru.parquet, wal.parquet, vlg.parquet and the three postal-BE-*.parquet files under BE_DATA, run:
 
 ```sh
 npm ci
@@ -78,3 +78,19 @@ and method. The BeSt address_id identifies the unlocated registration.
 Midpoint estimates use street coordinate level. Other range estimates use
 interpolation. Both retain street match level. Only two-point civic
 interpolation has anchor_address_ids.
+
+### Postal localities
+
+The full build runs the companion postal.py importer. Keep postal.json and
+the addressed street ZIP with each release. Only streets with addresses
+supply aliases. Empty-street postcodes can be approximate and are excluded.
+Credit the same [FPS BOSA BeSt sources](https://opendata.bosa.be/index.fr.html)
+and CC BY 4.0 terms as for addresses. Changes include splitting postal names,
+normalizing labels and joining current street records.
+
+When an alternate label is used, locality_source identifies the kind
+(postal_name or city_part) and one-based data record after the header.
+Use source.region to select Flanders_postal_street.csv for BE-VLG or
+Wallonia_postal_street.csv for BE-WAL under the SHA-256 in postal.json.
+The locality is evidence for matching a street, not proof of a village boundary.
+Use the postcode where possible and check ambiguous before accepting a result.

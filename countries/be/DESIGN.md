@@ -70,3 +70,21 @@ two-point bracket. Use the exact civic string within this range block.
 No estimated coordinate can be a reverse result, an interpolation anchor,
 or an exact house match. A road record may supply a position even if the
 street has no located registry sites.
+
+## Locality evidence
+
+Join the addressed BeSt street export on region, municipality, street ID and
+postcode. In Flanders split the slash-delimited postal labels. In Wallonia
+retain French and German city parts. Fold and deduplicate these names during
+the build and exclude names already recognized for the group. Store the
+remaining alternatives and regional CSV record in the SDB street value.
+No additional index read is needed for an alias. Prefer direct locality
+evidence in candidate order, retain alternative groups and still prefer
+exact house matches. Do not combine names across postal zones.
+
+If a four-digit token parsed as a postcode leaves no street candidates,
+a comma-separated locality can justify retrying the preceding text as
+street plus civic number. Require a registered exact site for this retry.
+Never relax an explicit B- postcode. This handles four-digit house numbers
+and street names containing a year. An ambiguous input can still identify
+another municipality, particularly with no postcode.
