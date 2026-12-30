@@ -257,3 +257,51 @@ test("street spelling uses one explicit expansion at a boundary", async () => {
   ])
     assert.equal(streetAlternative(input), undefined);
 });
+
+test("state constrains single and batch postal results before limits", async () => {
+  const line = "forward?address=Neuendorf&limit=1&include=codes";
+  for (const state of ["MV", "RP"]) {
+    const r = await get(line + "&state=" + state);
+    assert.equal(r.results[0].codes.state, state);
+  }
+  assert.equal(
+    (await get("forward?state=MV&fallback=area&address=10115%20Berlin")).results
+      .length,
+    0,
+  );
+  const res = await direct("http://local/v1/forward/batch", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      state: "BE",
+      include: "codes",
+      addresses: ["10115 Berlin", "20095 Hamburg"],
+    }),
+  });
+  assert.equal(res.status, 200);
+  const { results } = await res.json();
+  assert.equal(results[0].results[0].codes.state, "BE");
+  assert.equal(results[1].results.length, 0);
+});
+
+test("invalid state inputs fail closed", async () => {
+  for (const state of ["", "DE", "mv", "XX", "DE-MV"]) {
+    assert.equal(
+      (
+        await direct(
+          "http://local/v1/forward?address=Berlin&state=" + state,
+          {},
+        )
+      ).status,
+      400,
+    );
+  }
+  for (const state of [null, ["BE"], 42]) {
+    const res = await direct("http://local/v1/forward/batch", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ state, addresses: ["Berlin"] }),
+    });
+    assert.equal(res.status, 400);
+  }
+});

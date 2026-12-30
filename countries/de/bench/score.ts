@@ -69,6 +69,7 @@ async function local(group: any[]) {
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
         addresses: group.map(query),
+        ...(process.env.DE_STATE ? { state: process.env.DE_STATE } : {}),
         ...(process.env.STREET
           ? { fallback: "street" }
           : process.env.AREA
@@ -137,14 +138,19 @@ for (const group of chunks<any>(data, 25)) {
 }
 if (!replay && panel === "schools-ni" && system === "nominatim")
   writeFileSync(cacheFile, JSON.stringify([...saved]), { mode: 0o600 });
+const suffix =
+  !system && process.env.DE_STATE ? "-" + process.env.DE_STATE : "";
 if (panel.startsWith("front-")) {
   writeFileSync(
-    ".cache/" + panel + "-" + mode + "-" + (system ?? "de") + ".hits",
+    ".cache/" + panel + "-" + mode + "-" + (system ?? "de") + suffix + ".hits",
     JSON.stringify(close),
   );
 }
 if (!system)
-  writeFileSync(".cache/" + panel + "-" + mode + ".ids", JSON.stringify(ids));
+  writeFileSync(
+    ".cache/" + panel + "-" + mode + suffix + ".ids",
+    JSON.stringify(ids),
+  );
 errors.sort((a, b) => a - b);
 const n = data.length,
   a = errors.length;
@@ -156,6 +162,7 @@ const rate = (m: number) => ({
 console.log(
   JSON.stringify({
     system: system ?? "de",
+    ...(!system && process.env.DE_STATE ? { state: process.env.DE_STATE } : {}),
     panel,
     mode,
     n,

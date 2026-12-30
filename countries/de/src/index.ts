@@ -267,8 +267,18 @@ function checked(s: unknown) {
     return reject("invalid_request", "Pass 1 to 250 characters");
   return s;
 }
+const stateCodes = new Set(
+  "BW BY BE BB HB HH HE MV NI NW RP SL SN ST SH TH".split(" "),
+);
 function engine(env: Env, p: Record<string, unknown>) {
   const limit = Number(p.limit ?? 1);
+  const state = p.state;
+  if (
+    state !== undefined &&
+    (typeof state !== "string" || !stateCodes.has(state))
+  ) {
+    return reject("invalid_request", "Pass a two-letter German state code");
+  }
   if (
     !Number.isInteger(limit) ||
     limit < 1 ||
@@ -281,7 +291,13 @@ function engine(env: Env, p: Record<string, unknown>) {
       p.fallback !== "spelling")
   )
     return reject("invalid_request", "Invalid options");
-  const read = reader(env.INDEX);
+  const lookup = reader(env.INDEX);
+  // Filter every lookup before ambiguity checks, alternative selection and limits.
+  const read =
+    state === undefined
+      ? lookup
+      : async (keys: string[]) =>
+          (await lookup(keys)).filter((r) => r[0] === state);
   const postal = new Map<string, Promise<Row[]>>();
   const byPlace = (key: string) => {
     const pending = postal.get(key) ?? read([key]);
@@ -445,7 +461,10 @@ function engine(env: Env, p: Record<string, unknown>) {
             ),
           );
           // A single indexed address does not rule out a namesake in another state.
-          if (!q.zip && names.some((x) => x[0] !== points[0][0])) {
+          if (
+            points.some((x) => x[0] !== points[0][0]) ||
+            (!q.zip && names.some((x) => x[0] !== points[0][0]))
+          ) {
             return { ...answer, ambiguous: true, state_ambiguous: true };
           }
           return answer;
@@ -520,6 +539,7 @@ const common = ["include", "limit"];
 app.get("/v1/forward", async (c) => {
   rejectUnknown(new URL(c.req.url).searchParams, [
     "address",
+    "state",
     "fallback",
     ...common,
   ]);
@@ -532,7 +552,7 @@ app.post(batch, async (c) => {
   const p = await c.req.json().catch(() => null);
   if (!p || !Array.isArray(p.addresses) || !rows(p.addresses, 25))
     return reject("invalid_request", "Pass 1 to 25 addresses");
-  rejectUnknown(p, ["addresses", "fallback", ...common]);
+  rejectUnknown(p, ["addresses", "state", "fallback", ...common]);
   return c.json({
     results: await mapLimit<string, unknown>(
       p.addresses.map(checked),
