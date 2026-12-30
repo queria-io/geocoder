@@ -443,3 +443,23 @@ After two single requests the same batch of 25 ZIP-free addresses had
 median process CPU 1,520 → 1,320 ms, median wall 3,019 → 2,984 ms and
 median read count 162 → 124. All six batch bodies matched byte for byte.
 This small local sample does not measure production throughput or billed CPU.
+
+### Postal-locality development trial, December 30, 2026 JST
+
+With the same 1,738 ZIP-free development queries and state-wide exclusion
+of each sampled house number from the postal evidence, the supplementary
+catalog added 7 answers, 4 within 100 m, to 1,634 answers and 1,607 within
+100 m. The single answer beyond 1 km remained. The trial left existing
+answers unchanged.
+
+With the ordinary point keys removed and the road vocabulary substituted,
+within 100 m rose from 620 to 1,026 and beyond 1 km rose from 2 to 5. This
+comparison still depends on postal aggregates from NAD. It does not predict
+performance in jurisdictions with no address data. The three new large
+errors are a reason to keep this experiment disabled by default.
+
+```sh
+POSTAL_EXCLUSIONS=1 bash scripts/postal.sh
+CATALOG=public/withheld/postal node_modules/.bin/tsx bench/direct.ts fullPostal18 dev n16usnz
+CATALOG=public/withheld/postal ROADS_ONLY=1 ROAD_LEXICON=1 node_modules/.bin/tsx bench/direct.ts roadPostal18 dev n16usnz
+```

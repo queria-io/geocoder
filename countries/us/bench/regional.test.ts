@@ -214,3 +214,19 @@ test("ZIP-based street fallback always reads full streets", async () => {
   };
   await forward(read, "500 … ST, Brooklyn, NY 11201", true, 2);
 });
+
+test("a postal locality can validate one side but cannot create a place", async () => {
+  const catalog = [{ kind: "postal_city", st: "NY", key: "C:BROOKLYN", zip: "11201", id: "test" }];
+  const sides = ["a", "b"].map((id) => ({ ...side(id), zip: "11201" }));
+  const lookup = (n: number, st = "NY") => forward(
+    reader(sides.slice(0, n), [{ ...catalog[0], st }]),
+    "10 … ST, Brooklyn, NY", true, 1, async () => ({}),
+  );
+  const r = (await lookup(1)).results[0];
+  assert.equal(r.evidence.postal_id, "test");
+  assert.equal(r.evidence.id, "a");
+  assert.equal(r.coordinates_level, "interpolated");
+  assert.equal((await lookup(2)).results.length, 0);
+  assert.equal((await lookup(1, "NJ")).results.length, 0);
+  assert.equal((await forward(reader([], catalog), "Brooklyn, NY", true, 1)).results.length, 0);
+});

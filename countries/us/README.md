@@ -168,3 +168,21 @@ numeric inputs without a ZIP use it. Road continuity ties read the original
 street. Never mix a companion with a withheld, partial or enriched road set.
 Rebuild the companion whenever the statewide road inputs or normalization
 change. The default national build does not activate this experiment.
+
+### Postal-locality experiment
+
+`bash scripts/postal.sh` builds a separate US catalog in
+`public/withheld/postal/US` using the local NAD Parquet source.
+For development sampling, set POSTAL_EXCLUSIONS=1 and supply a
+`.cache/postal_exclusions.parquet` table with state and num columns to
+exclude every sampled house number across its state. The trial stores the
+smallest contributing NAD ID for each state, postal name and five-digit
+ZIP. These records do not represent administrative areas or ZIP polygons.
+
+Pass `CATALOG=public/withheld/postal` to the direct benchmark to test the
+catalog. Only an otherwise unanswered state-qualified query without a ZIP
+can use a single road side corroborated by a postal record. The result
+retains the road ID and interpolation level. The supplemental NAD evidence
+is in postal_source and postal_id. No production catalog is switched by
+this command. Do not release the trial without independent validation and
+source clearance.

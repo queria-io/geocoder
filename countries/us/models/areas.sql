@@ -21,3 +21,20 @@ where FUNCSTAT in ('A','B','C','G') and regexp_matches(NAME,' (borough|township|
 union all
 select 'D:'||USPS, to_json({kind:'cdp',placeIds:list(GEOID order by GEOID)})::varchar
 from read_csv('.cache/gaz.txt',delim='|',all_varchar=true) where LSAD='57' group by USPS
+{% if env_var('POSTAL_TRIAL','') == '1' %}
+union all
+-- These rows only corroborate a road ZIP. They never identify a municipality.
+select 'C:' || city, to_json({kind:'postal_city', st:st, zip:zip, id:example})::varchar
+from (
+ select st, {{ clean('postal') }} as city, zip, min(id) as example
+ from read_parquet('.cache/nad/*.parquet')
+ {% if env_var('POSTAL_EXCLUSIONS','') == '1' %}
+ anti join read_parquet('.cache/postal_exclusions.parquet') omitted
+ on omitted.state=st and omitted.num=try_cast(regexp_extract(house,'[0-9]+') as bigint)
+ {% endif %}
+ where regexp_full_match(zip,'[0-9]{5}') and regexp_matches(st,'^[A-Z]{2}$')
+   and regexp_matches(house,'[0-9]') and {{ clean('postal') }} <> ''
+   and coalesce(upper(lifecycle),'') not in ('RETIRED','INACTIVE','DELETED')
+ group by st, {{ clean('postal') }}, zip
+)
+{% endif %}

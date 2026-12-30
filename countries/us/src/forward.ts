@@ -27,6 +27,7 @@ export type Row = {
   strategy?: string;
   prefix?: string;
   banded?: boolean;
+  postalEvidence?: string;
   urb?: string;
   a: number;
   b: number;
@@ -115,6 +116,7 @@ export function result(r: Row, codes: boolean) {
       provider: r.provider,
       placement: r.placement,
       strategy: r.strategy,
+      ...(r.postalEvidence && { postal_source: "NAD", postal_id: r.postalEvidence }),
       ...(adjusted && { support: adjusted.support }),
     },
     ...(codes
@@ -340,6 +342,20 @@ export async function forward(
       if (matches.length === 1) {
         matches[0].strategy = "unique_city_street_type";
         scored.push({ r: matches[0], score: 1 });
+      }
+    }
+  }
+  // A postal city can cross a place boundary. Require a single eligible
+  // road side and preserve its source separately from the supporting row.
+  if (!scored.length && q.st && !q.zip && q.city && !unincorporated && !allowArea) {
+    const links = areas.filter((x) => x.kind === "postal_city" && x.st === q.st && x.key === "C:" + q.city);
+    if (links.length) {
+      const eligible = verify.filter(({ city, r }) => city === q.city && links.some((x) => x.zip === r.zip));
+      if (eligible.length && new Set(eligible.map(({ r }) => r.id)).size === 1) {
+        const r = eligible[0].r;
+        r.strategy = "postal_city_range";
+        r.postalEvidence = links.find((x) => x.zip === r.zip)!.id;
+        scored.push({ r, score: 1 });
       }
     }
   }
