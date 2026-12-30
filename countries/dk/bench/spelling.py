@@ -34,3 +34,13 @@ for panel in [
     print(
         panel, db.sql(f"select count(*) from '.cache/spelling-{panel}.json'").fetchall()
     )
+
+# A separate, unqualified comparator panel on the same selected rows.
+db.execute("""
+copy (select * replace (street||' '||house_number as address)
+from '.cache/spelling-geofa-test.json')
+to '.cache/competing.json' (format json,array);
+""")
+db.execute(
+    "copy (select k from competing order by k) to '.cache/spelling-keys.json' (format json,array)"
+)

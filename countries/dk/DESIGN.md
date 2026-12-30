@@ -168,3 +168,20 @@ ambiguity decision. A preference can reorder ties even across distant
 municipalities. Ignore the hint for parsed postcodes, localities, units
 and nearby street references. Never infer a type just because a user
 omitted the apartment number.
+
+### Retained separators
+
+Keep the punctuation-free SDB lookup. For a bare house query with
+several eligible entrances, compare NFC lowercased street names before
+using registration counts. Apply this tie breaker only when the input
+contains separators and an eligible registered name has exactly that
+spelling. Require the same sequence of letters and digits and check
+that every typed character occurs in order in the registered name.
+With equal letters and digits the check can only skip separators.
+Thus a missing dot is not negative evidence, while a supplied hyphen
+can distinguish a name from its joined variant.
+
+Explicit unit or housing evidence takes precedence. The check never
+filters a candidate, changes the ambiguity flag or applies to a street
+reference. It requires no new index, dictionary or storage reads.
+Extra marks inserted by a user may still favor the wrong municipality.

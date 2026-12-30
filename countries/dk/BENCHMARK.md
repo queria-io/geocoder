@@ -1273,3 +1273,49 @@ Mean process CPU was 12.00/13.67 ms. The extra hinted single probe read
 20,710 bytes once. Each hinted batch of 25 read 516,164 bytes in 24
 reads. Peak process RSS was 176.71/212.04 MiB and cannot certify the
 128 MiB isolate target.
+
+## Retained street separators in bare inputs
+
+Compare the national index with the previous Worker at b2e570e using
+the same SDB files. No housing type, postal code, town, municipality,
+unit or shared-list scope is supplied. Run from countries/dk with the
+existing controls and locally generated SDB client.
+
+```sh
+git show b2e570e:countries/dk/src/index.ts > .cache/before-spelling.ts
+cp src/sdb.generated.ts .cache/
+python bench/spelling.py
+node_modules/.bin/tsx bench/spelling.ts spelling-{dk2-train,lists-dev,save-dev-bare,geofa-dev,dk2-test,lists-test,save-bare,geofa-test}
+node_modules/.bin/tsx bench/spelling_census.ts
+MODE=housing-base node_modules/.bin/tsx bench/run.ts geofa-test
+DK_TOP5=1 node_modules/.bin/tsx bench/external.ts geofa-dev-paired geofa-test-paired
+node_modules/.bin/tsx bench/ordering.ts geofa-dev-paired geofa-test-paired
+```
+
+The selector finds 8,413 national street-number keys containing
+multiple names with the same letters and digits. On the selected
+1,613 GeoFA development rows, blindly preferring exact punctuation
+gained 336 hits on source spelling but lost 95 and gained only 73
+after all separators were removed. Retaining only positive character
+evidence without requiring a registered spelling still lost two hits
+on source names. The final rule requires both conditions.
+
+The table counts transitions between over 1 km and within 100 m
+for selected rows. The second variant strips punctuation while
+keeping spaces. Removing both punctuation and spaces produced no
+band changes in any of these panels.
+
+|Panel|Selected|Source gains|Source losses|Stripped gains|Stripped losses|
+|---|---:|---:|---:|---:|---:|
+|GeoFA development|1613|197|0|94|0|
+|GeoFA test|1619|187|1|84|1|
+|Aarhus SAVE development|36|3|0|1|0|
+|Aarhus SAVE test|40|1|0|1|0|
+|DAR dk2 train|83|6|0|4|0|
+|DAR dk2 test|77|7|0|6|0|
+|DAR lists development|35|7|0|6|0|
+|DAR lists test|40|5|0|5|0|
+
+These are regression and matching controls. They share address sources
+with the index. A choice made using the official spelling of a known
+address does not measure how often customers preserve that spelling.

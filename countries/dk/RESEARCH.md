@@ -302,3 +302,16 @@ The official [BBR file service](https://datafordeler.dk/dataoversigt/bygnings-og
 lists buildings, units, floors and entrances. The provider requires
 a registered system with an API key or other supported authentication.
 No BBR classification was added to the index.
+
+### Street spelling and historical address sources
+
+Page 6 of the [Danish street spelling guide](https://www.danmarksadresser.dk/media/2919511/ds-vejledning-retskrivning.pdf)
+discusses abbreviation dots and spacing, including the treatment of
+initials. The national point file contains distinct registered forms
+that collapse to the same search key. Use retained characters only as
+ranking evidence, since input formatting can change during export.
+
+Section 2.2 of the [OIS migration plan](https://gammelt.ois.dk/Documents/PDFPrint/OIS%20Tilpasningsplan%20version%202.1.pdf)
+describes transferring BBR 1.8 addresses to DAR and feeding updates
+back during migration. An older extract alone does not establish
+independent origins for residential address labels.

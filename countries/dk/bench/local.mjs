@@ -423,6 +423,28 @@ try {
       checkBatch,
     );
   }
+  if (!jp && process.env.SPELLING_TEST) {
+    const sample = JSON.parse(readFileSync(".cache/spelling-geofa-dev.json"))
+      .filter((r) => /[^\p{L}\d]/u.test(r.street))
+      .slice(0, 25);
+    const addresses = sample.map((r) => r.street + " " + r.house_number);
+    await probe(
+      "forward/batch",
+      {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ addresses, limit: 1 }),
+      },
+      (b) =>
+        b.results.length === 25 &&
+        b.results.every((r) => r.ambiguous && r.candidate_count > 1 && r.results.length === 1),
+    );
+    await probe(
+      "forward?" + new URLSearchParams({ address: addresses[0], ambiguity: "reject" }),
+      undefined,
+      (b) => b.ambiguous && b.withheld && !b.results.length,
+    );
+  }
   console.log(JSON.stringify(output));
 } finally {
   profiling?.close();

@@ -195,3 +195,11 @@ For example, a list known to contain only detached houses can use
 `housing=single_family`. An address string without a floor is insufficient
 evidence on its own. In the [sensitivity test](BENCHMARK.md#sensitivity-to-incorrect-type-information),
 misclassifying apartment buildings caused particularly large losses.
+
+### Spaces and punctuation in a street name
+
+Preserve spaces, hyphens and abbreviation dots when available. A bare
+street and number can refer to different places whose names differ
+only in these marks. The service can use the supplied marks to order
+otherwise tied entrances. Removing all marks leaves the prior ordering
+in place. Review alternatives whenever `ambiguous` is true.
