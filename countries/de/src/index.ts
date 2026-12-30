@@ -300,12 +300,16 @@ function engine(env: Env, p: Record<string, unknown>) {
       const q = parse(address);
       if (!q) return result([]);
       if (q.street && q.city) {
+        // Warm the shared postal lookup in parallel only for locality recovery.
         const [literal, names, alternate] = await Promise.all([
           read(["h:" + q.city + ":" + q.street + ":" + q.number]),
           q.zip ? Promise.resolve([]) : byPlace("c:" + q.city),
           q.markerStreet
             ? read(["h:" + q.city + ":" + q.markerStreet + ":" + q.number])
             : Promise.resolve([]),
+          q.zip && p.fallback === "locality"
+            ? byPlace("p:" + q.zip)
+            : undefined,
         ]);
         // Some official street names end in "Nr.". A literal candidate
         // (even with a conflicting postcode) blocks reinterpretation.
