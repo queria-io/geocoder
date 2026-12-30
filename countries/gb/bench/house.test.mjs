@@ -62,3 +62,12 @@ test("accept two locality components only for a single numbered street", () => {
     "12 Sample St, Town, West, District", "12-14 Sample St, District, Town"])
     assert.equal(twoPlaces(input), null);
 });
+
+test("accept the listing authority's comma after a number, preserving suffix and town", () => {
+  assert.deepEqual(house("12B, Sample Rd, Sampleton", null), {
+    k: "12B SAMPLE ROAD", place: "SAMPLETON",
+  });
+  assert.equal(house("12B, Sample Rd", null), null);
+  assert.equal(house("12B, 14 Sample Rd, Sampleton", null), null);
+  assert.equal(house("12B, Flat 2, Sample Rd, Sampleton", null), null);
+});

@@ -1,0 +1,118 @@
+{
+  "bua0.geojson": [
+    "https://services1.arcgis.com/ESMARspQHYMw9BZ9/ArcGIS/rest/services/main_ONS_BUA_2024_EW_V2/FeatureServer/0/query?where=BUA24CD+LIKE+%27E%25%27&outFields=FID%2CBUA24CD%2CBUA24NM&outSR=27700&orderByFields=FID&resultOffset=0&resultRecordCount=250&returnGeometry=true&f=geojson",
+    "818705bcc3a96d349989ecee684425e45d7f1e6cb0e911771aabb0e4f255a8b9"
+  ],
+  "bua250.geojson": [
+    "https://services1.arcgis.com/ESMARspQHYMw9BZ9/ArcGIS/rest/services/main_ONS_BUA_2024_EW_V2/FeatureServer/0/query?where=BUA24CD+LIKE+%27E%25%27&outFields=FID%2CBUA24CD%2CBUA24NM&outSR=27700&orderByFields=FID&resultOffset=250&resultRecordCount=250&returnGeometry=true&f=geojson",
+    "708208a881acf67b3760d47be4c3a10e0c76c5484b271ae42ae786303db718e6"
+  ],
+  "bua500.geojson": [
+    "https://services1.arcgis.com/ESMARspQHYMw9BZ9/ArcGIS/rest/services/main_ONS_BUA_2024_EW_V2/FeatureServer/0/query?where=BUA24CD+LIKE+%27E%25%27&outFields=FID%2CBUA24CD%2CBUA24NM&outSR=27700&orderByFields=FID&resultOffset=500&resultRecordCount=250&returnGeometry=true&f=geojson",
+    "2678d77e413f1aad80b08b11efda472ccafbd83def40ed065a3ee543c5f75db2"
+  ],
+  "bua750.geojson": [
+    "https://services1.arcgis.com/ESMARspQHYMw9BZ9/ArcGIS/rest/services/main_ONS_BUA_2024_EW_V2/FeatureServer/0/query?where=BUA24CD+LIKE+%27E%25%27&outFields=FID%2CBUA24CD%2CBUA24NM&outSR=27700&orderByFields=FID&resultOffset=750&resultRecordCount=250&returnGeometry=true&f=geojson",
+    "ab5a39f0b278361f6a14414336b282016f2fafbd71988996a87dddd0528259c4"
+  ],
+  "bua1000.geojson": [
+    "https://services1.arcgis.com/ESMARspQHYMw9BZ9/ArcGIS/rest/services/main_ONS_BUA_2024_EW_V2/FeatureServer/0/query?where=BUA24CD+LIKE+%27E%25%27&outFields=FID%2CBUA24CD%2CBUA24NM&outSR=27700&orderByFields=FID&resultOffset=1000&resultRecordCount=250&returnGeometry=true&f=geojson",
+    "cf23862b4d3d9fb81aa9838fe06c732f5f105f89ef992f823d6d37fb9f83865d"
+  ],
+  "bua1250.geojson": [
+    "https://services1.arcgis.com/ESMARspQHYMw9BZ9/ArcGIS/rest/services/main_ONS_BUA_2024_EW_V2/FeatureServer/0/query?where=BUA24CD+LIKE+%27E%25%27&outFields=FID%2CBUA24CD%2CBUA24NM&outSR=27700&orderByFields=FID&resultOffset=1250&resultRecordCount=250&returnGeometry=true&f=geojson",
+    "16d195e4b0d5bffae8e9cb3b880348b397abb6254e863ed9c01f3b37959396af"
+  ],
+  "bua1500.geojson": [
+    "https://services1.arcgis.com/ESMARspQHYMw9BZ9/ArcGIS/rest/services/main_ONS_BUA_2024_EW_V2/FeatureServer/0/query?where=BUA24CD+LIKE+%27E%25%27&outFields=FID%2CBUA24CD%2CBUA24NM&outSR=27700&orderByFields=FID&resultOffset=1500&resultRecordCount=250&returnGeometry=true&f=geojson",
+    "aa4aa2764d96dc80dd4e6e1033a680f7fd22ca24d34631b07b0015547c993d65"
+  ],
+  "bua1750.geojson": [
+    "https://services1.arcgis.com/ESMARspQHYMw9BZ9/ArcGIS/rest/services/main_ONS_BUA_2024_EW_V2/FeatureServer/0/query?where=BUA24CD+LIKE+%27E%25%27&outFields=FID%2CBUA24CD%2CBUA24NM&outSR=27700&orderByFields=FID&resultOffset=1750&resultRecordCount=250&returnGeometry=true&f=geojson",
+    "f34a33764dba178285b6a8dd9042604d3b1eac2652b5104064a71797205e45fc"
+  ],
+  "bua2000.geojson": [
+    "https://services1.arcgis.com/ESMARspQHYMw9BZ9/ArcGIS/rest/services/main_ONS_BUA_2024_EW_V2/FeatureServer/0/query?where=BUA24CD+LIKE+%27E%25%27&outFields=FID%2CBUA24CD%2CBUA24NM&outSR=27700&orderByFields=FID&resultOffset=2000&resultRecordCount=250&returnGeometry=true&f=geojson",
+    "a648b1679b544aeed1724c335369503731b6239f46d71109028c9f944276117d"
+  ],
+  "bua2250.geojson": [
+    "https://services1.arcgis.com/ESMARspQHYMw9BZ9/ArcGIS/rest/services/main_ONS_BUA_2024_EW_V2/FeatureServer/0/query?where=BUA24CD+LIKE+%27E%25%27&outFields=FID%2CBUA24CD%2CBUA24NM&outSR=27700&orderByFields=FID&resultOffset=2250&resultRecordCount=250&returnGeometry=true&f=geojson",
+    "a0cbbcbc54d589a75c9bfd3500c51ba65636ce213134d3eb81e822ad2e19518d"
+  ],
+  "bua2500.geojson": [
+    "https://services1.arcgis.com/ESMARspQHYMw9BZ9/ArcGIS/rest/services/main_ONS_BUA_2024_EW_V2/FeatureServer/0/query?where=BUA24CD+LIKE+%27E%25%27&outFields=FID%2CBUA24CD%2CBUA24NM&outSR=27700&orderByFields=FID&resultOffset=2500&resultRecordCount=250&returnGeometry=true&f=geojson",
+    "53e24328214a59bccb6ec371ce03d12a3db53f090a735de0f1dfa343eada2179"
+  ],
+  "bua2750.geojson": [
+    "https://services1.arcgis.com/ESMARspQHYMw9BZ9/ArcGIS/rest/services/main_ONS_BUA_2024_EW_V2/FeatureServer/0/query?where=BUA24CD+LIKE+%27E%25%27&outFields=FID%2CBUA24CD%2CBUA24NM&outSR=27700&orderByFields=FID&resultOffset=2750&resultRecordCount=250&returnGeometry=true&f=geojson",
+    "82a5720f125a193a854c5e33281ed9248a38c47a7c2b60d2253d11db180b3c73"
+  ],
+  "bua3000.geojson": [
+    "https://services1.arcgis.com/ESMARspQHYMw9BZ9/ArcGIS/rest/services/main_ONS_BUA_2024_EW_V2/FeatureServer/0/query?where=BUA24CD+LIKE+%27E%25%27&outFields=FID%2CBUA24CD%2CBUA24NM&outSR=27700&orderByFields=FID&resultOffset=3000&resultRecordCount=250&returnGeometry=true&f=geojson",
+    "b04802645ad9b71b8c8199d36d9f221bddbe80338f8579b4e9c0f727d5252430"
+  ],
+  "bua3250.geojson": [
+    "https://services1.arcgis.com/ESMARspQHYMw9BZ9/ArcGIS/rest/services/main_ONS_BUA_2024_EW_V2/FeatureServer/0/query?where=BUA24CD+LIKE+%27E%25%27&outFields=FID%2CBUA24CD%2CBUA24NM&outSR=27700&orderByFields=FID&resultOffset=3250&resultRecordCount=250&returnGeometry=true&f=geojson",
+    "509c14f5c3ed90d0b6d188650758f85072e2099424f4c9db40d4b2a3b4e9d621"
+  ],
+  "bua3500.geojson": [
+    "https://services1.arcgis.com/ESMARspQHYMw9BZ9/ArcGIS/rest/services/main_ONS_BUA_2024_EW_V2/FeatureServer/0/query?where=BUA24CD+LIKE+%27E%25%27&outFields=FID%2CBUA24CD%2CBUA24NM&outSR=27700&orderByFields=FID&resultOffset=3500&resultRecordCount=250&returnGeometry=true&f=geojson",
+    "044e09707e87d7348480ab36af01870d8a7f7da8a1fcf0f0d766464fd3c1b633"
+  ],
+  "bua3750.geojson": [
+    "https://services1.arcgis.com/ESMARspQHYMw9BZ9/ArcGIS/rest/services/main_ONS_BUA_2024_EW_V2/FeatureServer/0/query?where=BUA24CD+LIKE+%27E%25%27&outFields=FID%2CBUA24CD%2CBUA24NM&outSR=27700&orderByFields=FID&resultOffset=3750&resultRecordCount=250&returnGeometry=true&f=geojson",
+    "ea945d241fad2594dd88e7ce0a7d25cae5dcdc9c0e569f0ae17b4585be8fb567"
+  ],
+  "bua4000.geojson": [
+    "https://services1.arcgis.com/ESMARspQHYMw9BZ9/ArcGIS/rest/services/main_ONS_BUA_2024_EW_V2/FeatureServer/0/query?where=BUA24CD+LIKE+%27E%25%27&outFields=FID%2CBUA24CD%2CBUA24NM&outSR=27700&orderByFields=FID&resultOffset=4000&resultRecordCount=250&returnGeometry=true&f=geojson",
+    "6aa4701a5bfde701902f5f6ad76f58bb9e5739b77001704cb486d592a4dbd5a8"
+  ],
+  "bua4250.geojson": [
+    "https://services1.arcgis.com/ESMARspQHYMw9BZ9/ArcGIS/rest/services/main_ONS_BUA_2024_EW_V2/FeatureServer/0/query?where=BUA24CD+LIKE+%27E%25%27&outFields=FID%2CBUA24CD%2CBUA24NM&outSR=27700&orderByFields=FID&resultOffset=4250&resultRecordCount=250&returnGeometry=true&f=geojson",
+    "00a5a2fa9bf8df21ab5710c846fc09ecbb5af9e49112647e46d0cd3a1371af27"
+  ],
+  "bua4500.geojson": [
+    "https://services1.arcgis.com/ESMARspQHYMw9BZ9/ArcGIS/rest/services/main_ONS_BUA_2024_EW_V2/FeatureServer/0/query?where=BUA24CD+LIKE+%27E%25%27&outFields=FID%2CBUA24CD%2CBUA24NM&outSR=27700&orderByFields=FID&resultOffset=4500&resultRecordCount=250&returnGeometry=true&f=geojson",
+    "2fe2f99911a854c633f608939edb7f844b58a4005e1484a10b9e3ed3b86d949c"
+  ],
+  "bua4750.geojson": [
+    "https://services1.arcgis.com/ESMARspQHYMw9BZ9/ArcGIS/rest/services/main_ONS_BUA_2024_EW_V2/FeatureServer/0/query?where=BUA24CD+LIKE+%27E%25%27&outFields=FID%2CBUA24CD%2CBUA24NM&outSR=27700&orderByFields=FID&resultOffset=4750&resultRecordCount=250&returnGeometry=true&f=geojson",
+    "6d35c9f51ec40e3cd749883793a3ad516210a7f2552a444f45fda3c610a39739"
+  ],
+  "bua5000.geojson": [
+    "https://services1.arcgis.com/ESMARspQHYMw9BZ9/ArcGIS/rest/services/main_ONS_BUA_2024_EW_V2/FeatureServer/0/query?where=BUA24CD+LIKE+%27E%25%27&outFields=FID%2CBUA24CD%2CBUA24NM&outSR=27700&orderByFields=FID&resultOffset=5000&resultRecordCount=250&returnGeometry=true&f=geojson",
+    "d3d4b9bc8f1b2ca58b8407092082e34397ff4c6ac3af6a978d1cb270c1f6dcb2"
+  ],
+  "bua5250.geojson": [
+    "https://services1.arcgis.com/ESMARspQHYMw9BZ9/ArcGIS/rest/services/main_ONS_BUA_2024_EW_V2/FeatureServer/0/query?where=BUA24CD+LIKE+%27E%25%27&outFields=FID%2CBUA24CD%2CBUA24NM&outSR=27700&orderByFields=FID&resultOffset=5250&resultRecordCount=250&returnGeometry=true&f=geojson",
+    "6b9cf354d0e9c413d3db0b510f8613f1c3b77d912760abae11eb964a1511da6a"
+  ],
+  "bua5500.geojson": [
+    "https://services1.arcgis.com/ESMARspQHYMw9BZ9/ArcGIS/rest/services/main_ONS_BUA_2024_EW_V2/FeatureServer/0/query?where=BUA24CD+LIKE+%27E%25%27&outFields=FID%2CBUA24CD%2CBUA24NM&outSR=27700&orderByFields=FID&resultOffset=5500&resultRecordCount=250&returnGeometry=true&f=geojson",
+    "58a7c51fa7a79e51865a6aa7242272a634cd3fa0b4881060d76248b87400370a"
+  ],
+  "bua5750.geojson": [
+    "https://services1.arcgis.com/ESMARspQHYMw9BZ9/ArcGIS/rest/services/main_ONS_BUA_2024_EW_V2/FeatureServer/0/query?where=BUA24CD+LIKE+%27E%25%27&outFields=FID%2CBUA24CD%2CBUA24NM&outSR=27700&orderByFields=FID&resultOffset=5750&resultRecordCount=250&returnGeometry=true&f=geojson",
+    "b5d7abc67339095abb186783e90fe0b1fc1b91b6dd735c69bfb564265f1c3df8"
+  ],
+  "bua6000.geojson": [
+    "https://services1.arcgis.com/ESMARspQHYMw9BZ9/ArcGIS/rest/services/main_ONS_BUA_2024_EW_V2/FeatureServer/0/query?where=BUA24CD+LIKE+%27E%25%27&outFields=FID%2CBUA24CD%2CBUA24NM&outSR=27700&orderByFields=FID&resultOffset=6000&resultRecordCount=250&returnGeometry=true&f=geojson",
+    "6adf7154bd7fa2a0dadfb07641de3698d6ddfdfe1f3896632c29846bf79e8ad6"
+  ],
+  "bua6250.geojson": [
+    "https://services1.arcgis.com/ESMARspQHYMw9BZ9/ArcGIS/rest/services/main_ONS_BUA_2024_EW_V2/FeatureServer/0/query?where=BUA24CD+LIKE+%27E%25%27&outFields=FID%2CBUA24CD%2CBUA24NM&outSR=27700&orderByFields=FID&resultOffset=6250&resultRecordCount=250&returnGeometry=true&f=geojson",
+    "eba34bdd33294b3bc0d62e3ffee0a7de171e8096bbe4a45f409f7554094b5b42"
+  ],
+  "bua6500.geojson": [
+    "https://services1.arcgis.com/ESMARspQHYMw9BZ9/ArcGIS/rest/services/main_ONS_BUA_2024_EW_V2/FeatureServer/0/query?where=BUA24CD+LIKE+%27E%25%27&outFields=FID%2CBUA24CD%2CBUA24NM&outSR=27700&orderByFields=FID&resultOffset=6500&resultRecordCount=250&returnGeometry=true&f=geojson",
+    "e0f383a66e6ecc5c74d0086cca3b48df02ff0bc5f1448f5df6af034843d80df9"
+  ],
+  "bua6750.geojson": [
+    "https://services1.arcgis.com/ESMARspQHYMw9BZ9/ArcGIS/rest/services/main_ONS_BUA_2024_EW_V2/FeatureServer/0/query?where=BUA24CD+LIKE+%27E%25%27&outFields=FID%2CBUA24CD%2CBUA24NM&outSR=27700&orderByFields=FID&resultOffset=6750&resultRecordCount=250&returnGeometry=true&f=geojson",
+    "49f0b86db5472bf2139273590abc7696326dbb88f6a4e1e229be17a646665e66"
+  ],
+  "bua7000.geojson": [
+    "https://services1.arcgis.com/ESMARspQHYMw9BZ9/ArcGIS/rest/services/main_ONS_BUA_2024_EW_V2/FeatureServer/0/query?where=BUA24CD+LIKE+%27E%25%27&outFields=FID%2CBUA24CD%2CBUA24NM&outSR=27700&orderByFields=FID&resultOffset=7000&resultRecordCount=250&returnGeometry=true&f=geojson",
+    "25232058a9c9ece855ee23d84fe4a73ece3538904ec827d6de709a8bdef6ff0d"
+  ]
+}

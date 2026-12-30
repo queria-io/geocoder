@@ -1,5 +1,27 @@
 import type { Rows } from "./sdb.generated";
 
+import { outlines } from "../.cache/outlines";
+
+const councils = {
+  dbc: {
+    dataset: "Dartford Borough Council listed building outlines",
+    item: "3d87ee6650bb486281937828950ff9b8",
+    attribution:
+      "©Dartford Borough Council 2026. ©Ordnance Survey AC0000809511 ©Geoplace ©Historic England. Open Government Licence v3.0.",
+  },
+  cdc: {
+    dataset: "Cotswold District Council listed buildings",
+    item: "03d2b15ed5e94c79bf15f33a9ac5148d",
+    attribution: "©Cotswold District Council. Open Government Licence v3.0.",
+  },
+  hdc: {
+    dataset: "Horsham District Council listed buildings",
+    item: "b68e0e1fd0b945f2b7eba2c8ef3acdc2",
+    attribution:
+      "Open Government Licence. Contains OS data © Crown copyright and database right, 2026.",
+  },
+};
+
 const sources = {
   England: {
     dataset: "Historic England listed buildings",
@@ -47,6 +69,9 @@ export function building(
     country !== "Scotland"
   )
     throw Error("Unknown designation source");
+  const english = country === "England" && !register;
+  const link = english ? outlines[row.reference] : undefined;
+  const area = english && row.locality;
   return {
     matched_address:
       row.locality && country !== "Scotland" ? row.title + ", " + row.locality : row.title,
@@ -59,19 +84,48 @@ export function building(
       : register
         ? "Council property point from 2023. Current occupancy and entrance are unknown."
         : "Listed feature point. A designation can include multiple premises.",
-    evidence: row.k.startsWith("N:") ? "register_name_locality" : row.k.startsWith("Q:") ? "register_components_locality" : postal ? "number_street_near_postcode" : "number_street_locality",
+    ...(area
+      ? {
+          locality_source: {
+            dataset: "ONS Built Up Areas December 2024 EW BGG V2",
+            item: "8d5b9097972c41a2b3d84e2a10c9c8dc",
+            attribution:
+              "Contains OS data © Crown copyright and database right 2026. Contains National Statistics data © Crown copyright and database right 2026.",
+          },
+        }
+      : {}),
+    ...(codes && link
+      ? { uprn_source: { ...councils[link.council], record: link.object_id } }
+      : {}),
+    evidence:
+      area && !postal
+        ? "number_street_built_up_area"
+        : row.k.startsWith("N:")
+          ? "register_name_locality"
+          : row.k.startsWith("Q:")
+            ? "register_components_locality"
+            : postal
+              ? "number_street_near_postcode"
+              : "number_street_locality",
     source: register
       ? {
           dataset: "Copeland Borough Council LLPG Addresses",
           archive_sha256: "d5339c4eecc58cd2c895c0725c2e2d33f43b1aa36a918f340b7d29767d139050",
-          attribution: "Contains public sector information licensed under the Open Government Licence v3.0. Copeland Borough Council.",
+          attribution:
+            "Contains public sector information licensed under the Open Government Licence v3.0. Copeland Borough Council.",
           version: "2023-04-13",
           record: row.reference,
         }
       : { ...sources[country], version: "2026-12-29", record: row.reference },
     postcode_source: postal?.source ?? null,
     ...(codes
-      ? { codes: { ...(register ? { uprn: row.reference.slice(5) } : {}), postcode: postal?.matched_address ?? null, admin_district_code: null } }
+      ? {
+          codes: {
+            ...(register ? { uprn: row.reference.slice(5) } : link ? { uprn: link.uprn } : {}),
+            postcode: postal?.matched_address ?? null,
+            admin_district_code: null,
+          },
+        }
       : {}),
   };
 }

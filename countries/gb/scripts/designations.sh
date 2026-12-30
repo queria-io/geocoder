@@ -2,7 +2,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 python scripts/listings.py
-node scripts/keys.mjs < .cache/designations/numbered.jsonl > .cache/designations/keys.jsonl
+node scripts/keys.mjs < .cache/designations/numbered.jsonl > .cache/designations/labels.jsonl
+python scripts/locality.py
+python scripts/identifiers.py
 python - <<'PY'
 import duckdb
 db=duckdb.connect(config={'memory_limit':'1500MB','threads':1})

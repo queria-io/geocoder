@@ -138,3 +138,17 @@ On the same 2,269 development pairs, the previous Worker reproduced the previous
 |Ranges and second locality|690|26|1,553|30.41%|96.37%|
 
 These are identifier matches on same-council planning records. They do not measure independent residential or positional accuracy. The 5,643 confirmation queries across Bradford, Nottingham and Bristol gave byte-identical predictions to the prior runs both with and without postcodes. All 38,082 primary register labels and 3,863 short names returned the indexed identifier and coordinates. That check tests retrieval only.
+
+## Built-up area lookup, December 30, 2026
+
+Use the same previously released confirmation partitions and compare against 5dc7a0c. No application addresses or site polygons were imported. The areas are independent statistical settlement boundaries. The three cities are outside the new identifier sources. This is a repeated evaluation of site distances, not a new blind sample or an independent UPRN test.
+
+|City|Cases|Without postcode before|Without postcode after|After within 100 m, all queries without postcode|
+|---|---:|---:|---:|---:|
+|Bradford|3,656|0|0|0%|
+|Nottingham|787|0|1|0.13%|
+|Bristol|1,200|0|2|0.17%|
+
+Three new first results were within 100 m of the reference site centroid. All other queries without postcodes abstained. With postcodes the 5,643 output projections were byte-identical to the previous results. The independent panels cannot establish identifier accuracy. On the same-council Copeland development panel the counts remained 690 correct, 26 different identifiers and 1,553 unanswered identifiers.
+
+The outline audit checks all 295 identifier joins against the SDB and verifies 261 forward queries that have an unambiguous built-up area. The other 34 require postcode evidence. Round trips check implementation consistency only.

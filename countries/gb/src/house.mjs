@@ -40,7 +40,9 @@ export function house(address, parsed) {
   // Unrecognized codes, PO boxes, number ranges and multipart premises must not
   // accidentally become a no-postcode query.
   const prefix = parsed ? parsed.before : address;
+  // The listing authority often separates the house number with a comma.
   const parts = clean(prefix)
+    .replace(/^(\d+[A-Z]?),\s*/, "$1 ")
     .replace(/[, ]+$/, "")
     .split(/\s*,\s*/);
   const m = single.exec(parts.shift());

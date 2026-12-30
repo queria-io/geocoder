@@ -6,7 +6,7 @@ Use Node 24, Python 3.12 and GDAL with ogr2ogr on Linux. Install the shared Work
 
 ```sh
 npm ci
-python -m pip install duckdb==2.0.1 pyproj==3.8.0
+python -m pip install duckdb==2.0.1 pyproj==3.8.0 shapely==2.2.0
 bash scripts/snapshot.sh
 npm test
 ../../worker/node_modules/.bin/tsc -p .
@@ -16,6 +16,7 @@ node --import tsx bench/designations.mjs
 node --import tsx bench/roundtrip.mjs
 node --import tsx bench/register.mjs
 node --import tsx bench/register.mjs --names
+node --import tsx bench/outlines.mjs
 node bench/worker.mjs
 ```
 
@@ -35,7 +36,7 @@ Derived from the ONS Postcode Directory under the [published terms](https://www.
 
 ## Property points
 
-Contains public sector information licensed under the [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/). Copeland Borough Council. The council register was last edited in April 2023. The property identifier follows LLPG/ in source.record. With include=codes, codes.uprn returns it as a string for register hits. A postcode or a listed feature alone cannot supply a UPRN.
+Contains public sector information licensed under the [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/). Copeland Borough Council. The council register was last edited in April 2023. The property identifier follows LLPG/ in source.record. With include=codes, codes.uprn returns it as a string for register hits. A postcode alone cannot supply a UPRN. See the linked building outlines below for additional council identifiers.
 
 For named properties or units, use the complete comma-separated council label followed by the street town. The Worker also accepts an unambiguous multi-word building name followed by its street town on the selected snapshot. Examples with fictional labels are `Flat 2, Orchard House, Example Road, Sampleton` and `Orchard House, Sampleton`. The match_level value premise denotes a register label. The evidence value register_name_locality identifies the shorter, less specific route. It does not establish nationwide uniqueness. Treat these as candidates and check the source before linking records. The coordinates_level value property means a council property point. No positional accuracy or present occupancy is implied.
 
@@ -57,3 +58,16 @@ Rebuild from the same archives and compare every manifest, SST and index digest.
 A recorded primary range such as `12-14 Sample Street, Sampleton` is a single premise. Enter the complete range with the hyphen, street and town. Individual numbers within the range cannot resolve to the range.
 
 For a single number and street with two comma-separated locality names and no postcode, the Worker first checks the full register label. If that fails, one of the localities can select a unique council point. The response flags this with `number_street_one_of_two_localities`. Check the unmatched locality before accepting this candidate. Omit these candidates where all components must be verified.
+
+## Settlement names and outline identifiers
+
+The English designation lookup now accepts a number, street and a unique built-up area name. For example, the fictional inputs `12 Sample Road, Sampleton` and `12, Sample Road, Sampleton` are equivalent. A built-up area is a statistical settlement, and may differ from the postal town. The response includes `locality_source` for inferred names. Where the match relies on that name the evidence is `number_street_built_up_area`. Full postcodes retain the existing distance check.
+
+For 295 numbered features, `include=codes` can return a council-linked UPRN alongside `uprn_source`. The coordinate remains the Historic England feature point. The identifier is not proof that a specific flat, household or entrance is at that point. The export of all linked titles is a separate reference index. Do not count it as household coverage.
+
+### Additional credits
+
+- [ONS Built Up Areas December 2024, England and Wales, V2](https://www.arcgis.com/home/item.html?id=8d5b9097972c41a2b3d84e2a10c9c8dc), English records only. Contains OS data © Crown copyright and database right 2026. Contains National Statistics data © Crown copyright and database right 2026. [Terms](https://www.ons.gov.uk/methodology/geography/licences).
+- [Dartford](https://www.arcgis.com/home/item.html?id=3d87ee6650bb486281937828950ff9b8). ©Dartford Borough Council 2026. ©Ordnance Survey AC0000809511 ©Geoplace ©Historic England. Open Government Licence v3.0.
+- [Cotswold](https://www.arcgis.com/home/item.html?id=03d2b15ed5e94c79bf15f33a9ac5148d). ©Cotswold District Council. Open Government Licence v3.0.
+- [Horsham](https://www.arcgis.com/home/item.html?id=b68e0e1fd0b945f2b7eba2c8ef3acdc2). Horsham District Council. Open Government Licence. Contains OS data © Crown copyright and database right, 2026.

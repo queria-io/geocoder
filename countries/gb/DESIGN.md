@@ -35,3 +35,11 @@ Keys beginning with Q encode the complete compound label. Keys beginning with N 
 Retain ascending, unsuffixed primary ranges as literal Q labels, including any unit. Reject secondary ranges. The 162 additional records include 50 with a secondary label. The five files total 92,636,195 bytes. The projection has 98,330 source records and 3,863 aliases.
 
 A failed full-label lookup can incur one further exact read for a number and street followed by two distinct place names without a postcode. Both places compete against the same key. Require exactly one matching row across both places and require that row to come from the local register. The unmatched place is unverified. A unique result in a partial index does not imply a unique national match.
+
+## English built-up areas and identifiers
+
+The files scripts/bua.json and scripts/links.json pin all additional downloads by URL and SHA-256. Use the same source archives when rebuilding the Worker and its SDB. The local designation build generates .cache/outlines.ts before bundling.
+
+Intersect the 36,467 numbered English designation points with 7,147 statistical built-up areas in EPSG 27700. Keep an area only if the point lies strictly within one polygon and the normalized name is unique across those areas. Drop area labels where the street key and locality collide in the index. This adds 31,991 place labels and zero invented points. The five SDB files total 92,773,018 bytes.
+
+For each of three council outline snapshots, retain a unique numeric national list reference with one unique UPRN across the extracts. Count identifiers even within multi-ID fields when rejecting duplicates. Reject ended records, invalid polygons, multiple rings and distances over one metre between the official point and its outline. The threshold is a consistency filter, not a claim of positional accuracy. An identifier lookup uses the list reference, never nearest-neighbour assignment. Only report the identifier with codes requested.
