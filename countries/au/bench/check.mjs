@@ -73,7 +73,7 @@ assert.equal(parent.results[0].match_level,"parent_site");
 assert.equal(parent.results[0].evidence.unit_verified,false);
 assert.equal(parent.results[0].codes.postcode,"0800");
 assert.equal(score([{truth,results:parent.results}]).numbered.all,0);
-for(const q of [unitQuery.replace("Unit","SHOP"),unitQuery.replace("0800",""),
+for(const q of [unitQuery.replace("Unit","SHOP"),
   unitQuery.replace("NT","NSW"),unitQuery.replace("0800","0900")])
   assert.equal((await forward(byKey,q,1,false,false,parentRead)).results.length,0);
 for(const bad of [[base,base],[{...base,principal:false}],[{...base,type:"GG"}]])
@@ -141,7 +141,7 @@ for(const rows of [
   [sides[0],house(12,20,{region:"WA"})],[sides[0],house(12,20,{postcode:"0900"})],
   [sides[0],house(12,20,{principal:false})],[sides[0],house(12,20,{id:"p8"})]
 ]) assert.equal((await estimate(rows)).results.length,0);
-for(const q of [input.replace("0800",""),input.replace("NT",""),"Shop 8 "+input,
+for(const q of [input.replace("NT",""),"Shop 8 "+input,
   input.replace("10","10A"),input.replace("10","10-20"),"Example Hall "+input])
   assert.equal((await estimate(sides,q)).results.length,0);
 assert.equal((await estimate(sides,input,true)).results.length,0);
@@ -194,3 +194,36 @@ for(const invalid of [[house(6,10),house(7,20)], [...cluster,house(7,65)],
   [house(8,1),house(9,1)], [house(8,1),house(9,2,{id:"p8"})],
   [house(8,1),house(9,2,{principal:false})]])
   assert.equal((await estimate(invalid)).results.length,0);
+
+// No supplied postcode. Require a unique primary site with recorded links
+// or consistent surrounding postcodes and an actual bracket.
+const omit=q=>q.replace(/ 0800$/,"");
+const inferred=await estimate(sides,omit(input));
+assert.equal(inferred.results[0].evidence.postcode_inferred,true);
+assert.equal(inferred.results[0].codes.postcode,"0800");
+assert.equal((await estimate([...sides,house(13,24,{postcode:"0900"})],omit(input))).results.length,0);
+assert.equal((await estimate(cluster,omit(input))).results.length,0);
+const noCodeParent=await estimate([base],omit(unitQuery));
+assert.equal(noCodeParent.results[0].evidence.postcode_inferred,true);
+assert.equal(noCodeParent.results[0].evidence.unit_verified,false);
+for (const invalid of [[base,{...base,postcode:"0999"}],[{...base,parentDigest:null}],
+    [{...base,postcode:""}],[{...base,type:"STL"}]])
+  assert.equal((await estimate(invalid,omit(unitQuery))).results.length,0);
+const mount={...base,address:input.replace("EXAMPLE","MOUNT EXAMPLE")};
+const mt=omit(mount.address).replace("MOUNT","MT");
+assert.equal((await estimate([mount],mt)).results[0].evidence.postcode_inferred,true);
+assert.equal((await estimate([mount,mount],mt)).results.length,0);
+
+const letter=input.replace("10 ","10A ");
+const partialBase=await estimate([base],"5/"+letter);
+assert.equal(partialBase.results[0].match_level,"base_site");
+assert.ok(partialBase.ambiguous && partialBase.unmatched_unit==="5");
+assert.equal(partialBase.results[0].evidence.unmatched_suffix,"A");
+assert.equal(partialBase.results[0].evidence.number_verified,false);
+assert.equal(partialBase.results[0].evidence.unit_verified,false);
+assert.equal((await estimate([base,house("10A",3)],letter)).results[0].match_level,"number");
+for (const invalid of [[base,base],[{...base,type:"GG"}],[{...base,principal:false}],
+    [{...base,postcode:"0999"}],[{...base,region:"SA"}]])
+  assert.equal((await estimate(invalid,letter)).results.length,0);
+for(const bad of [omit(letter),"Shop 3 "+letter,"Example Hall "+letter])
+  assert.equal((await estimate([base],bad)).results.length,0);

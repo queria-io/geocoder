@@ -58,10 +58,15 @@ async function streetPosition(read,p,codes) {
   const terms=new Map(offsets.map(i=>[(n+i)+" "+number[2],i]));
   const keys=[...new Set([...terms.keys()].map(t=>"P:"+t.slice(0,12)))];
   const points=new Map();
+  let postcode=p.postcode;
   for (const row of await read(keys)) {
-    if (!row.principal || row.region!==p.state || row.postcode!==p.postcode) continue;
+    if (!row.principal || row.region!==p.state || (p.postcode && row.postcode!==p.postcode)) continue;
     const offset=terms.get(parse(row.address)?.key);
     if (offset===undefined) continue;
+    if (!p.postcode) {
+      if (!/^\d{4}$/.test(row.postcode) || (postcode && postcode!==row.postcode)) return;
+      postcode=row.postcode;
+    }
     const direct=directSite(row);
     points.set(offset,!points.has(offset) && direct ? row : null);
   }
@@ -79,16 +84,18 @@ async function streetPosition(read,p,codes) {
     if (!(span>0 && span<=60)) continue;
     const fraction=-lo/(hi-lo);
     return {
-      address:site+" "+p.state+" "+p.postcode,
+      address:site+" "+p.state+" "+postcode,
       latitude:a.latitude+(b.latitude-a.latitude)*fraction,
       longitude:a.longitude+(b.longitude-a.longitude)*fraction,
       match_level:"street_estimate",coordinates_level:"interpolated",method:"interpolation",
       evidence:{anchor_pids:[a.id,b.id],anchor_numbers:[n+lo,n+hi],
+        ...(p.postcode ? {} : {postcode_inferred:true}),
         manifest_sha256:a.sha,span_m:Math.round(span*10)/10,number_verified:false,
         ...(p.unit ? {unit_verified:false} : {})},
-      ...(codes ? {codes:{state:p.state,postcode:p.postcode}} : {})
+      ...(codes ? {codes:{state:p.state,postcode}} : {})
     };
   }
+  if (!p.postcode) return;
   // With evidence on one side only, report the centre of a compact group.
   // Never extend the road past the observed points or select a neighbour's PID.
   const steps=[...points.keys()].sort((a,b)=>Math.abs(a)-Math.abs(b));
@@ -144,40 +151,42 @@ export async function forward(read, address, limit=5, codes=false, suggest=false
   }
   // Expand only the first word of a street after a literal miss. A trailing
   // ST is a street type. Never rewrite locality words or relax the unit.
-  if (!hits.length && !suggest && p.state && p.postcode) {
+  if (!hits.length && !suggest && p.state && (p.postcode || aliases)) {
     const initial=p.key.match(/^(\S+) (ST|MT) (.+)$/);
     if (initial) {
       const expanded=initial[2]==="ST" ? "SAINT" : "MOUNT";
       const key=initial[1]+" "+expanded+" "+initial[3];
       const candidates=(await read(["P:"+key.slice(0,12)])).filter(row=>
         row.principal && matches(row,key));
-      if (candidates.length===1) {
+      if (candidates.length===1 && (p.postcode || /^\d{4}$/.test(candidates[0].postcode))) {
         const hit=result(candidates[0],codes,p.unit ? "unit" : "number");
         return {address,ambiguous:false,...(skipped ? {unmatched_prefix:skipped} : {}),
-          results:[{...hit,evidence:{...hit.evidence,street_initial_expansion:expanded}}]};
+          results:[{...hit,evidence:{...hit.evidence,street_initial_expansion:expanded,
+            ...(p.postcode ? {} : {postcode_inferred:true})}}]};
       }
     }
   }
   // An unmatched residential unit may identify a site, never a confirmed unit.
   // Only a recorded relationship justifies parent_site.
   let existingSite=false;
-  if (!hits.length && !suggest && aliases && p.state && p.postcode && p.unit &&
+  if (!hits.length && !suggest && aliases && p.state && p.unit &&
       (!p.kind || ["UNIT","FLAT","APARTMENT"].includes(p.kind))) {
     const site=p.key.slice(p.unit.length+1);
     const candidates=(await read(["P:"+site.slice(0,12)])).filter(row=>
-      row.principal && row.region===p.state && row.postcode===p.postcode &&
+      row.principal && row.region===p.state && (!p.postcode || row.postcode===p.postcode) &&
       parse(row.address)?.key===site);
     existingSite=candidates.length>0;
     if (candidates.length===1) {
       const row=candidates[0];
       const parent=result(row,codes,"parent_site");
-      if (parent.method==="point" && row.parentDigest) {
+      if (parent.method==="point" && row.parentDigest &&
+          (p.postcode || (directSite(row) && /^\d{4}$/.test(row.postcode)))) {
         return {address,ambiguous:true,unmatched_unit:p.unit,results:[{
           ...parent,evidence:{...parent.evidence,unit_verified:false,
-            parent_links_sha256:row.parentDigest}
+            ...(p.postcode ? {} : {postcode_inferred:true}),parent_links_sha256:row.parentDigest}
         }]};
       }
-      if (!row.parentDigest && directSite(row)) {
+      if (p.postcode && !row.parentDigest && directSite(row)) {
         const siteHit=result(row,codes,"civic_site");
         return {address,ambiguous:true,unmatched_unit:p.unit,results:[{
           ...siteHit,evidence:{...siteHit.evidence,unit_verified:false,parent_verified:false}
@@ -210,14 +219,29 @@ export async function forward(read, address, limit=5, codes=false, suggest=false
       }
     }
   }
-  if (!hits.length && !suggest && aliases && !skipped && !existingSite && p.state && p.postcode &&
+  if (!hits.length && !suggest && aliases && !skipped && !existingSite && p.state &&
       (!p.kind || ["UNIT","FLAT","APARTMENT"].includes(p.kind))) {
     const estimate=await streetPosition(read,p,codes);
     if (estimate?.method==="interpolation") return {address,ambiguous:true,...(p.unit ? {unmatched_unit:p.unit} : {}),
       results:[estimate]};
     const site=p.unit ? p.key.slice(p.unit.length+1) : p.key;
     const literal=site.match(/^([1-9]\d{0,5}) (.+)$/);
-    if (literal) {
+    // A missing lettered subdivision may share a base number. Keep the
+    // unverified suffix explicit and never report the base as a unit hit.
+    const suffix=p.postcode && site.match(/^([1-9]\d{0,5})([A-Z]) (.+)$/);
+    if (suffix) {
+      const key=suffix[1]+" "+suffix[3];
+      const bases=(await read(["P:"+key.slice(0,12)])).filter(r=>r.principal &&
+        r.region===p.state && r.postcode===p.postcode && parse(r.address)?.key===key);
+      if (bases.length===1 && directSite(bases[0])) {
+        const hit=result(bases[0],codes,"base_site");
+        return {address,ambiguous:true,...(p.unit ? {unmatched_unit:p.unit} : {}),results:[{
+          ...hit,evidence:{...hit.evidence,number_verified:false,unmatched_suffix:suffix[2],
+            ...(p.unit ? {unit_verified:false} : {})}
+        }]};
+      }
+    }
+    if (literal && p.postcode) {
       const n=Number(literal[1]);
       // Probe only short recorded ranges sharing the literal endpoint.
       const terms=[[n-2,n],[n-1,n],[n,n+1],[n,n+2]]
