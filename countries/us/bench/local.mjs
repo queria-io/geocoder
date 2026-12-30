@@ -1,3 +1,4 @@
+import { rangeProfile } from "./ranges.mjs";
 import { roadBands } from "./bands.mjs";
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import { build } from "esbuild";
@@ -58,6 +59,8 @@ export default {fetch(req,env,ctx){
 let reads = 0,
   bytes = 0;
 const breakdown = !jp && process.env.PROFILE_REGIONS === "1";
+const measureRanges = !jp && process.env.PROFILE_RANGES === "1";
+let ranges;
 let regional = Object.create(null);
 const mf = new Miniflare(
   convertV4MiniflareOptions({
@@ -115,6 +118,7 @@ const mf = new Miniflare(
             }
             reads++;
             bytes += buf.length;
+            ranges?.add(path, Number(req.headers.get("offset") ?? 0), buf.length);
             if (breakdown) {
               const region = path.split("/")[1];
               const total = regional[region] ??= { reads: 0, bytes: 0 };
@@ -178,6 +182,7 @@ if (process.env.PROFILE) {
     throw Error("Invalid profile sample");
   for (let i = 0; i < n + 2; i++) {
     reads = bytes = 0;
+    if (measureRanges) ranges = rangeProfile();
     if (breakdown) regional = Object.create(null);
     const start = performance.now();
     const batch = i === n + 1;
@@ -201,6 +206,7 @@ if (process.env.PROFILE) {
       status: res.status,
       reads,
       bytes,
+      ...(ranges ? ranges.summary() : {}),
       ...(breakdown ? { regional } : {}),
       ...(await heap()),
       workerdCpuMs: child ? after.cpu - before.cpu : null,

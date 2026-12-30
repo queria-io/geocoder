@@ -517,3 +517,10 @@ used by the primary. The benchmark checks the state and the presence of
 the manifest. It cannot establish that two releases have identical inputs.
 The `regional` field reports read counts and bytes by SDB directory for
 each request. Check both the regional totals and the full response time.
+
+Set `PROFILE_RANGES=1` with `PROFILE` to measure overlapping reads in the
+US benchmark. For each request, `uniqueBytes` counts the union of the byte
+ranges per object, and `repeatedBytes` counts all additional transfers of
+those bytes. Their sum equals `bytes`. A batch is one request. This measures
+transfers, including partial overlaps, and cannot count block decodes.
+The report omits object paths and offsets.
