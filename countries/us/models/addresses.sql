@@ -3,16 +3,33 @@ with locations as (
  from '.cache/points.parquet'
  where coalesce(upper(lifecycle),'') not in ('RETIRED','INACTIVE','DELETED')
  qualify row_number() over(partition by house,street,zip,lat,lng,city,urb order by id)=1
+{% if env_var('FL_PARCELS','') and env_var('FL_CITY_HINTS','') == '1' %}
+), hints as (
+ select zip, city as hint
+ from locations
+ where starts_with(id,'FLDOR:') and city is not null
+ group by zip, city
+ qualify count(*) * 2 > sum(count(*)) over(partition by zip)
+     and regexp_full_match(city,'[A-Za-z .''-]+')
+), candidates as (
+ select locations.* replace (
+   if(starts_with(id,'FLDOR:') and city is null, hint, postal) as postal,
+   if(starts_with(id,'FLDOR:') and city is null and hint is not null,
+      'Parcel center (city inferred from ZIP majority)', placement) as placement
+ )
+ from locations left join hints using (zip)
+{% endif %}
 ), points as (
  select 'P:'||{{clean('house')}}||' '||name_key k,
  to_json({kind:'address',id:id,house:house,street:street,zip:zip,city:city,postal:postal,urb:urb,county:county,
  lat:lat,lng:lng,provider:provider,placement:placement
- {% if env_var('OAKLAND_PARCELS','') == '1' %}
- ,pointLevel:if(starts_with(id,'OC:'),'parcel',null),
- pointSource:if(starts_with(id,'OC:'),provider,null)
+ {% if env_var('OAKLAND_PARCELS','') == '1' or env_var('FL_PARCELS','') %}
+ ,pointLevel:if(starts_with(id,'OC:') or starts_with(id,'FLDOR:'),'parcel',null),
+ pointSource:if(starts_with(id,'OC:') or starts_with(id,'FLDOR:'),provider,null)
  {% endif %}
  })::varchar v
- from locations join {{ref('streets')}} using(street)
+ from {% if env_var('FL_PARCELS','') and env_var('FL_CITY_HINTS','') == '1' %}candidates{% else %}locations{% endif %}
+ join {{ref('streets')}} using(street)
 ), sides as (
  select 'R:'||name_key k,to_json({kind:'range',id:id,street:street,zip:zip,a:a::bigint,b:b::bigint,
  parity:parity,line:line::json,geoid:geoid

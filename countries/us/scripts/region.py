@@ -19,6 +19,19 @@ if "ROAD_CODES" in os.environ:
 points = list((root / "points" / ("st=" + st)).glob("*.parquet"))
 if st == "CA" and (root / "la.parquet").exists():
     points.append(root / "la.parquet")
+if os.getenv("FL_PARCELS"):
+    from florida import verified
+
+    if (
+        st != "FL"
+        or os.getenv("HOLDOUT") != "parcel"
+        or os.getenv("OMIT_POINTS")
+        or os.getenv("RURAL_COUNTIES")
+        or os.getenv("OUTPUT_REGION")
+    ):
+        raise ValueError("Florida parcels require an isolated Florida build")
+    for county in sorted(set(os.environ["FL_PARCELS"].split(","))):
+        points.append(verified(county, files))
 if os.getenv("OAKLAND_PARCELS") == "1":
     counties = os.getenv("RURAL_COUNTIES")
     isolated = not counties and os.getenv("HOLDOUT") == "parcel"

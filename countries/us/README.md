@@ -214,3 +214,38 @@ RURAL_REGION=MI RURAL_ROOT=public/withheld node_modules/.bin/tsx bench/direct.ts
 The override excludes RMI because each trial already covers all Michigan
 roads. A parcel match identifies a civic number with a parcel-center
 coordinate. It does not identify a unit, entrance or rooftop.
+
+### Florida parcel comparison
+
+This isolated experiment uses [Florida Department of Revenue, August 2026
+cadastral centroids](https://www.arcgis.com/home/item.html?id=0307355f1818412fa97fbde39b30f640).
+The county property appraisers own and maintain the underlying data. Review
+the source notice and permitted uses before running or distributing results.
+The source carries no accuracy guarantee. Never treat a center as a survey
+or rooftop. Keep the original map, records and experimental output private.
+
+Stage Florida roads and the regular point inputs first. From this directory,
+run the following to compare DeSoto, Franklin, Orange and Palm Beach counties.
+
+```sh
+bash scripts/florida.sh 12027,12037,12095,12099
+```
+
+The default pair is DeSoto and Franklin. The build checks the pinned layer
+revision, county counts and exact object IDs per page. It selects physical
+addresses only, dropping conflicting centers for the same parsed street,
+number and ZIP within a county. See the
+[county code workbook](https://www.arcgis.com/home/item.html?id=55e830fd6c8948baae1601fbfc33a3b2).
+The output replaces the Florida comparison under `public/withheld`. Use
+`RURAL_REGION=FL` and set `RURAL_ROOT` to `public/withheld/baseline` for
+the control or `public/withheld` for the trial. Exclude both from deployment.
+The existing address key and parcel response use
+`FLDOR:<layer edit time>:<county code>:<OBJECTID>` for attribution.
+The county code in this ID is the department's code, distinct from a GEOID.
+
+For a missing city, the trial uses a city only when it occurs on more
+than half the retained parcels with a known city in that ZIP across the
+selected counties. This is a matching hint, not a postal designation.
+The response marks the inference in `evidence.placement`. Set
+`FL_CITY_HINTS=0` to disable it. A ZIP spanning several towns can still
+lead to an incorrect match.
