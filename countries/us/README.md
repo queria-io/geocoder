@@ -540,3 +540,25 @@ optional fields use null. Keep the slot order in `models/entries.sql` and
 `src/payload.ts` synchronized and use a new tag if the layout changes.
 Run `python -m unittest bench/payload_test.py` from this directory to check
 the dbt projection against the TypeScript reader.
+
+### Profile reads by lookup family
+
+Use `PROFILE_KEYS=1` with the direct benchmark to report aggregate lookup
+counts for each panel. With a local panel in `.cache/sample-check.json`:
+
+```bash
+PROFILE_KEYS=1 node_modules/.bin/tsx bench/direct.ts profile check sample
+```
+
+The diagnostic splits mixed requests into point, road and other lookups.
+It counts distinct keys per call, distinct returned keys per call, rows,
+successful range reads and bytes. Shared blocks count against the first
+lookup to load them. Full file reads and polygon checks are excluded.
+It writes no predictions. Splitting requests changes read coalescing, so
+use the normal benchmark for accuracy and workerd for timing.
+
+For an isolated build, set `US_SDB_MAX_READ_BYTES=16384` before running
+`scripts/index.sh` to try smaller SDB blocks. The default is 262144.
+This setting affects block splitting at build time. Adjacent blocks can
+still share one range read and a single large row can exceed the setting.
+Compare the directory size and cold reads as well as warm batches.

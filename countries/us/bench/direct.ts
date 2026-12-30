@@ -1,4 +1,5 @@
 // Run the same forward resolver against local SDB files without HTTP overhead.
+import { profileFamilies } from "./families";
 import { roadBands } from "./bands.mjs";
 import {
   readFileSync,
@@ -52,13 +53,15 @@ const db = await openAreas(bucket);
 for (const panel of panels) {
   const regions = readdirSync(root).filter((r) => existsSync(root + r + "/data/manifest.json"));
   if (bands && !regions.includes(bands.region)) regions.push(bands.region);
-  const lookup = store(
-    bucket,
+  const profile = process.env.PROFILE_KEYS === "1" ? profileFamilies(bucket) : undefined;
+  const raw = store(
+    profile?.bucket ?? bucket,
     regions
       .filter((r) => r !== "R" + process.env.RURAL_REGION &&
         (!/^B[A-Z]{2}$/.test(r) || bands?.region === r))
       .join(","),
   );
+  const lookup = profile ? profile.wrap(raw) : raw;
   const withhold = ["apt", "borough"].includes(panel) || roadsOnly;
   const read: typeof lookup = withhold
     ? (region, keys) =>
@@ -82,6 +85,7 @@ for (const panel of panels) {
     );
     if (withhold && res.results.some((r) => ["address", "parcel"].includes(r.coordinates_level)))
       throw Error("Point leakage");
+    if (profile) continue;
     const hits = res.results.map((r) => ({
       lat: r.latitude,
       lng: r.longitude,
@@ -97,6 +101,10 @@ for (const panel of panels) {
       hits,
       ambiguous: res.ambiguous,
     });
+  }
+  if (profile) {
+    console.log(JSON.stringify({ panel, families: profile.summary() }));
+    continue;
   }
   writeFileSync(".cache/" + panel + "-" + split + "-" + version, JSON.stringify(out));
   const errs = out.flatMap((r) => r.hits.slice(0, 1).map((h) => h.error)).sort((a, b) => a - b);

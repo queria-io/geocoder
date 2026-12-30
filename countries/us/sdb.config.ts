@@ -2,6 +2,9 @@ import { defineConfig } from "static-db-builder/config";
 import { exact } from "static-db-builder/engine/sstable";
 import { parquet } from "static-db-builder/source/parquet";
 import { local } from "static-db-builder/host/local";
+const maxReadBytes = Number(process.env.US_SDB_MAX_READ_BYTES ?? 262144);
+if (!Number.isSafeInteger(maxReadBytes) || maxReadBytes <= 0)
+  throw Error("US_SDB_MAX_READ_BYTES must be a positive integer");
 export default defineConfig({
   source: parquet({
     entries:
@@ -23,5 +26,5 @@ export default defineConfig({
     maxFile: 1073741824,
     range: true,
   },
-  limits: { buildMemoryBytes: 2_000_000_000, maxReadBytes: 262144 },
+  limits: { buildMemoryBytes: 2_000_000_000, maxReadBytes },
 });
