@@ -130,7 +130,7 @@ export async function forward(
   const cap = q.match(/\b\d{5}\b/)?.[0];
   const filtered = q
     .replace(
-      /(\d(?:[/\-]?[a-z0-9]+)?)\s*,?\s+(?:(?:interno|int|scala|piano)\b\.?\s+[a-z0-9]+\b\s*)+/gi,
+      /(\d(?:[/\-]?[a-z0-9]+|\/\.)?)\s*,?\s+(?:(?:interno|int|scala|piano)\b\.?\s+[a-z0-9]+\b\s*)+/gi,
       "$1 ",
     )
     .replace(/\b\d{5}\b/g, " ")
@@ -144,7 +144,17 @@ export async function forward(
     .replace(/(\d)\s*[/\-]\s*([a-z0-9]+)\b/gi, "$1~$2");
   const clean = norm(filtered).replace(/ (italia|italy|it)$/, "");
   if (!clean) return empty;
-  const words = clean.split(" ");
+  // With an explicit trailing municipality, avoid probing every street token.
+  const afterComma = norm(
+    filtered.slice(filtered.lastIndexOf(",") + 1),
+  ).replace(/ (italia|italy|it)$/, "");
+  const scoped =
+    filtered.includes(",") &&
+    afterComma.length > 2 &&
+    !/^(italia|italy)$/.test(afterComma) &&
+    !/\d/.test(afterComma) &&
+    /\d/.test(filtered.slice(0, filtered.lastIndexOf(",")));
+  const words = (scoped ? afterComma : clean).split(" ");
   const keys: string[] = [];
   // Index municipality candidates in one request, including an optional province.
   for (const end of [words.length, words.length - 1]) {
@@ -153,7 +163,7 @@ export async function forward(
       keys.push("c:" + words.slice(i, end).join(" "));
   }
   const first = q.includes(",") ? norm(q.split(",")[0]) : "";
-  if (first) keys.push("c:" + first);
+  if (first && !scoped) keys.push("c:" + first);
   if (cap) keys.push("z:" + cap);
   const cities = await read(keys);
   const candidates = cities
@@ -183,8 +193,11 @@ export async function forward(
   if (!candidates.length) return empty;
   const best = candidates.filter((a) => a.name === candidates[0].name);
   const rest = best[0].rest;
+  const separated = rest.match(/^(.+?) (\d+) ([a-z0-9]+)$/);
   const parts =
-    (filtered.includes("~") && rest.match(/^(.+?) (\d+) ([a-z0-9]+)$/)) ||
+    (separated &&
+      filtered.toLowerCase().includes(separated[2] + "~" + separated[3]) &&
+      separated) ||
     rest.match(/^(.+?) (\d+)(?: ?([a-z]+))?$/);
   const street = parts?.[1] ?? rest;
   if (street) {

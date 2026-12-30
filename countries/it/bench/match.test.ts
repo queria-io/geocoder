@@ -98,3 +98,22 @@ test("a floor or stair label can be part of a municipality", async () => {
     assert.equal(response.results[0]?.match_level, "municipality");
   }
 });
+test("a commemorative year span belongs to the street", async () => {
+  const keysSeen: string[] = [];
+  const read: typeof lookup = async (keys) => {
+    keysSeen.push(...keys);
+    return lookup(keys);
+  };
+  await forward(read, "Via 1915-1918 12, Città Fittizia ZZ", false, 1);
+  assert.ok(keysSeen.includes("a:000000:via 1915 1918 12"));
+});
+test("country and province after commas do not replace a municipality", async () => {
+  for (const q of [
+    "Via Fittizia 1, Città Fittizia, ZZ",
+    "Via Fittizia 1, Città Fittizia, Italia",
+  ])
+    assert.equal(
+      (await forward(lookup, q, false, 1)).results[0]?.match_level,
+      "municipality",
+    );
+});
