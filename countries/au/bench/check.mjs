@@ -227,3 +227,16 @@ for (const invalid of [[base,base],[{...base,type:"GG"}],[{...base,principal:fal
   assert.equal((await estimate(invalid,letter)).results.length,0);
 for(const bad of [omit(letter),"Shop 3 "+letter,"Example Hall "+letter])
   assert.equal((await estimate([base],bad)).results.length,0);
+
+// Only a third distinct direct site can support a wider vicinity.
+const wider=[house(8,-33),house(9,-30),house(12,40)];
+const corroborated=await estimate(wider);
+assert.equal(corroborated.results[0].match_level,"street_vicinity");
+assert.deepEqual(corroborated.results[0].evidence.anchor_numbers,[9,8,12]);
+assert.equal(corroborated.results[0].evidence.span_m,73);
+assert.equal((await estimate(wider,omit(input))).results.length,0);
+assert.equal((await estimate([house(8,-55),house(9,0)])).results[0].match_level,"street_vicinity");
+for (const invalid of [wider.slice(1),[house(8,-61),house(9,0)],
+  [...wider,house(13,50)],[...wider,house(14,42,{type:"GG"})],
+  [house(7,-33),house(8,-30),house(9,40,{id:"p8"})]])
+  assert.equal((await estimate(invalid)).results.length,0);

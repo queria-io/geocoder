@@ -96,17 +96,20 @@ async function streetPosition(read,p,codes) {
     };
   }
   if (!p.postcode) return;
-  // With evidence on one side only, report the centre of a compact group.
+  // A wider group needs a third independent site. Keep the complete group.
   // Never extend the road past the observed points or select a neighbour's PID.
   const steps=[...points.keys()].sort((a,b)=>Math.abs(a)-Math.abs(b));
-  if (steps.length<2 || Math.abs(steps[0])>2 || steps.some(i=>i*steps[0]<0)) return;
+  if (steps.length<2 || Math.abs(steps[0])>2) return;
+  const mixed=steps.some(i=>i*steps[0]<0);
+  if (mixed && steps.length<3) return;
+  const maxSpan=steps.length>=3 ? 80 : 60;
   const rows=steps.map(i=>points.get(i));
   if (rows.some(r=>!r) || new Set(rows.map(r=>r.id)).size!==rows.length) return;
   let span=0;
   for (const a of rows) for (const b of rows) {
     if (a===b) continue;
     const d=distance(a.latitude,a.longitude,b);
-    if (!(d>0 && d<=50)) return;
+    if (!(d>0 && d<=maxSpan)) return;
     span=Math.max(span,d);
   }
   return {
