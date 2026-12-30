@@ -12,6 +12,7 @@ class ParcelKeys(unittest.TestCase):
         source = Path(__file__).resolve().parents[1] / "macros/parcel_keys.sql"
         env = Environment()
         env.globals["ref"] = lambda name: name
+        env.globals["env_var"] = lambda name, default: default
         sql = env.from_string(source.read_text()).module.parcel_keys()
         with duckdb.connect(config={"memory_limit": "256MB", "threads": 1}) as db:
             db.execute("""
@@ -39,5 +40,20 @@ class ParcelKeys(unittest.TestCase):
                     ("1", "AB RD", "LOCAL:a"),
                     ("1", "W A B RD", "LOCAL:a"),
                     ("2", "E A B RD", "LOCAL:c"),
+                ],
+            )
+            env.globals["env_var"] = lambda name, default: "1"
+            db.execute("delete from roads where street='W A B RD'")
+            sql = env.from_string(source.read_text()).module.parcel_keys()
+            result = db.execute(
+                "with locations as (select * from test) "
+                + sql.replace("'.cache/roads.parquet'", "roads")
+                + " select id,provider from alternate where street='W A B RD' order by id"
+            ).fetchall()
+            self.assertEqual(
+                result,
+                [
+                    (k, "source (compass moved from number)")
+                    for k in ["LOCAL:a", "LOCAL:d"]
                 ],
             )

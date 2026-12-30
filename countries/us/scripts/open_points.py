@@ -240,7 +240,7 @@ def pages(key, receipts):
     verify(s, receipts)
 
 
-def project(key, row):
+def project(key, row, *, town_only=False):
     s = sources[key]
     a = row["attributes"]
 
@@ -255,7 +255,10 @@ def project(key, row):
         not re.fullmatch(r"[A-Z0-9]+(?:-[A-Z0-9]+)?", house)
         or house == "0"
         or not street
-        or not re.fullmatch(r"[0-9]{5}", z)
+        or (
+            not re.fullmatch(r"[0-9]{5}", z)
+            and not (town_only and s.get("parcel") and city and not z)
+        )
     ):
         return
     if s.get("parcel"):
@@ -340,6 +343,28 @@ def verified(key, state, roads):
     ):
         raise ValueError("Invalid site snapshot")
     return path
+
+
+def town_rows(key):
+    """Read parcels without a ZIP from the same verified county release."""
+    s = sources[key]
+    if not s.get("parcel"):
+        return
+    info = json.loads((root / f"sites-{key}.json").read_bytes())
+    offset = 0
+    for page in info["pages"]:
+        if not page.get("rows"):
+            continue
+        path = root / f"sites-{key}-{s['revision']}-{offset}"
+        data = path.read_bytes()
+        if hashlib.sha256(data).hexdigest() != page["sha256"]:
+            raise ValueError("Parcel input hash mismatch")
+        offset += page["rows"]
+        for feature in json.loads(data)["features"]:
+            if not feature["attributes"].get(s["zip"]):
+                row = project(key, feature, town_only=True)
+                if row and not row[5]:
+                    yield row
 
 
 if __name__ == "__main__":

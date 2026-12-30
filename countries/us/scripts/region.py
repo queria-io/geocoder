@@ -26,7 +26,8 @@ if os.getenv("LOCAL_SITES"):
         os.getenv(k) for k in ("OUTPUT_REGION", "OMIT_POINTS", "RURAL_COUNTIES","FL_PARCELS","OAKLAND_PARCELS")
     ):
         raise ValueError("Use a separate local site comparison")
-    for key in sorted(set(os.environ["LOCAL_SITES"].split(","))):
+    local_keys = sorted(set(os.environ["LOCAL_SITES"].split(",")))
+    for key in local_keys:
         points.append(verified(key, st, files))
 if os.getenv("FL_PARCELS"):
     from florida import verified
@@ -85,6 +86,11 @@ for table, paths, schema in [
         from site_aliases import augment, city_pairs
 
         augment(db, city_pairs(st))
+        if os.getenv("PARCEL_LOCALITY") == "1":
+            from open_points import town_rows
+            from site_aliases import town_sites
+
+            town_sites(db, [row for key in local_keys for row in town_rows(key)])
         db.execute("copy augmented to '.cache/points.parquet' (format parquet)")
         continue
     db.execute(f"copy {table} to '.cache/{table}.parquet' (format parquet)")

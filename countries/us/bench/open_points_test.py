@@ -50,6 +50,9 @@ class OpenPoints(unittest.TestCase):
         self.assertEqual((result[4], result[8]), ("EAU CLAIRE", "Parcel center"))
         row["attributes"]["ZIPCODE"] = None
         self.assertIsNone(sites.project("wi55035", row))
+        self.assertEqual(sites.project("wi55035", row, town_only=True)[5], "")
+        row["attributes"]["PLACENAME"] = None
+        self.assertIsNone(sites.project("wi55035", row, town_only=True))
 
     def test_changed_rights(self):
         with (
@@ -111,3 +114,17 @@ class OpenPoints(unittest.TestCase):
         self.assertEqual(
             sites.project("dekalb", feature)[0], f"LOCAL:dekalb:{source['revision']}:42"
         )
+
+    def test_reject_changed_parcel_pages(self):
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch.object(sites, "root", Path(tmp)),
+        ):
+            key = "wi55125"
+            version = sites.sources[key]["revision"]
+            (Path(tmp) / f"sites-{key}.json").write_text(
+                json.dumps({"pages": [{"rows": 1, "sha256": "invalid"}]})
+            )
+            (Path(tmp) / f"sites-{key}-{version}-0").write_text("{}")
+            with self.assertRaisesRegex(ValueError, "hash"):
+                list(sites.town_rows(key))

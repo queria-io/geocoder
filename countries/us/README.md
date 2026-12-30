@@ -325,6 +325,29 @@ the alias. This tests a spelling, not the position of the road segment.
 The original parcel ID remains in the result. A parcel center can be
 farther from the building than a road estimate. The switch defaults to off.
 
+#### Optional parcel locality comparison
+
+Run the isolated Wisconsin build with the original county query pages
+in the cache. The refresh command downloads any missing pages and checks
+the release. Keep these pages with the per-county SHA-256 receipts.
+
+```sh
+PARCEL_LOCALITY=1 PARCEL_ROAD_KEYS=1 SITE_ALIASES=1 bash scripts/sites.sh WI
+```
+
+* A parcel without a ZIP can match by town. A unique ZIP on other
+  parcels on the same street in the same town and county can supply a
+  ZBP city label. The ZIP stays unknown. Conflicting town addresses and
+  duplicates of a literal address in the same town are excluded.
+* A compass letter at the end of a parcel number can also be read at
+  the start of the street. This alternate key retains the source ID
+  and requires a unique parcel and no literal match in the ZIP.
+  The provider text marks this transformation, including cases without
+  a corresponding TIGER spelling.
+
+All changes apply at build time. Responses retain parcel precision.
+The default build does not use these experimental keys.
+
 #### National ZIP city comparison
 
 Run `bash scripts/zbp.sh` after staging the standard US area inputs.

@@ -67,6 +67,29 @@ def augment(db, pairs):
     """)
 
 
+def town_sites(db, rows):
+    """Keep a missing ZIP unknown. Borrow only an unambiguous city label."""
+    db.execute("""create temp table town_input as
+        select id,house,street,county,city,zip,lng,lat,placement,provider
+        from points where false""")
+    if rows:
+        db.executemany("insert into town_input values (?,?,?,?,?,?,?,?,?,?)", rows)
+    db.execute("""
+        insert into sites by name
+        with hints as (
+          select county, city, street, min(postal) as postal
+          from sites where placement='Parcel center'
+          group by county,city,street having count(distinct zip)=1
+        )
+        select t.* exclude(zip,provider), null::varchar zip, h.postal,
+               t.provider || ' (no ZIP)' ||
+                 if(h.postal is null,'',' + U.S. Census Bureau ZBP 2023 (same street and town)') provider
+        from town_input t left join hints h using(county,city,street)
+        anti join points p using(county,city,street,house)
+        qualify count(*) over(partition by t.county,t.city,t.street,t.house)=1
+    """)
+
+
 if __name__ == "__main__":
     from download import root
 

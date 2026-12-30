@@ -40,3 +40,36 @@ class AlternateKeys(unittest.TestCase):
                 db.execute("select postal,provider from augmented").fetchall(),
                 [(None, "source")],
             )
+
+    def test_town_rows_keep_zip_unknown(self):
+        from site_aliases import town_sites
+
+        with duckdb.connect(config={"memory_limit": "256MB", "threads": 1}) as db:
+            db.execute("""create table points as
+              select 'LOCAL:1' id,'1' house,'TEST' street,'COUNTY' county,'TOWN' city,
+              null::varchar postal,'00000' zip,0.0 lng,0.0 lat,'Parcel center' placement,'source' provider""")
+            augment(db, [("00000", "CITY")])
+            town_sites(
+                db,
+                [
+                    (
+                        "LOCAL:" + n,
+                        n,
+                        "TEST",
+                        "COUNTY",
+                        "TOWN",
+                        "",
+                        0,
+                        0,
+                        "Parcel center",
+                        "source",
+                    )
+                    for n in ["1", "2", "3", "3"]
+                ],
+            )
+            self.assertEqual(
+                db.execute(
+                    "select house,postal from augmented where zip is null"
+                ).fetchall(),
+                [("2", "CITY")],
+            )
