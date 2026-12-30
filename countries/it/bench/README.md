@@ -144,3 +144,34 @@ for panel in abbr matching dev; do
 done
 python bench/perf.py .cache/perf-{abbr,matching,dev}-{0,100}.json
 ```
+
+### Additional residential observations
+
+Regenerate the point-only development panels with `python bench/panel.py`
+and `python bench/panel.py --extension`. Run the following from the
+country directory, using the separate Addok environment for the two
+offline runs. An existing strict, point-only Addok repeat file takes
+precedence over the unfiltered legacy run. The evaluator checks both
+sequences against the development panels before assigning building use.
+
+```sh
+node_modules/.bin/tsx bench/run.ts dev extra-repeat-dev
+python bench/offline.py dev
+python bench/offline.py extra-repeat-dev
+python bench/test_housing.py
+python bench/housing.py --expanded
+```
+
+Keep the initial 120 cells and add 120 new cells ranked by the combined
+number of development accesses, with ties broken by grid coordinates.
+Regione Piemonte BDTRE EDIFC building footprints are used under CC BY 4.0.
+The hashes in housing-more.json pin the additional WFS responses. A cell
+with a truncated response uses four complete 250 m quadrants instead.
+All bounds include a 5 m buffer. Reject conflicting duplicate UUIDs.
+
+The one-access-per-building control chooses the lowest SHA-256 digest of
+the development input serialized with sorted keys and prefixed with
+`it-housing-42/`. The fixed-order control replaces Addok municipality
+coordinates with ISTAT seat points where available. It keeps the returned
+codes, misses and ranking, including incorrect municipalities. It is a
+diagnostic transformation of saved results, not a separate engine run.

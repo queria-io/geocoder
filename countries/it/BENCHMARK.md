@@ -316,3 +316,28 @@ controls. The first three snapshots came from 9b6f561 and the original
 Romagna snapshot from 83307b0. The abbreviated controls reuse a subset
 of the original accesses. This total measures requests, not independent
 locations. The comparison checked all fields in up to five ordered results.
+
+## Expanded residential context in Piemonte
+
+The two development panels contain 33,545 distinct address inputs from
+orthophoto-derived point accesses. Of these, 9,131 fell in the selected
+240 dense cells. The Regione Piemonte EDIFC extracts contained 71,923
+distinct buildings. Within 5 m, 4,155 accesses had no building, 2,681
+had several and 873 lacked the required use or construction status.
+The remaining 1,422 were associated with 929 buildings in 125 municipalities.
+The access point remains the reference coordinate. Building use is an
+inference and the different rows below overlap.
+
+|Development group|Inputs|Median m|Within 100 m %|Over 1 km %|
+|---|---:|---:|---:|---:|
+|All associated accesses|1,422|435.91|7.0323|25.9494|
+|Inside or on footprint|81|432.57|4.9383|16.0494|
+|Outside footprint, within 5 m|1,341|436.85|7.1588|26.5474|
+|One access per building|929|431.73|6.3509|25.7266|
+
+Every associated access received a result in the correct municipality.
+None reached civic precision. Only 14 were linked to rural buildings
+and 41 to terraced houses. This sample overrepresents dense areas and
+does not establish national residential or apartment accuracy. The
+additional EDIFC files are evaluation-only. See bench/README.md for the
+selection procedure and the independent access provenance requirements.
