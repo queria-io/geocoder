@@ -13,7 +13,9 @@ for (const panel of process.argv.slice(2)) {
   const labels: Label[] = load(panel);
   const sql: Hits[] = load("gsearch-" + panel);
   if (labels.length !== sql.length) throw Error("Panel length mismatch");
-  const rows = labels.map((r, i) => ({ r, h: sql[i] })).filter((x) => x.r.pattern === "bare");
+  const rows = labels
+    .map((r, i) => ({ r, h: sql[i] }))
+    .filter((x) => panel === "competing" || x.r.pattern === "bare");
   const counts: Record<string, number> = {};
   for (const batch of chunks(rows, 25)) {
     const answers = await forward(

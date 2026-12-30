@@ -1319,3 +1319,77 @@ band changes in any of these panels.
 These are regression and matching controls. They share address sources
 with the index. A choice made using the official spelling of a known
 address does not measure how often customers preserve that spelling.
+
+The full default run at 6fc476f used the same street and number
+strings as the preceding unhinted housing baseline. The harness mode
+name specifies batching order only. No type or location hint reaches
+the Worker. Counts below use all 94,638 GeoFA test inputs.
+
+|Version|Answers|Municipality|House|Within 100 m|Over 1 km|Top 1/3/5|Median / p95 m|
+|---|---:|---:|---:|---:|---:|---:|---:|
+|b2e570e|94281|66725|94264|66269|28001|65913/78455/82450|4 / 208611|
+|6fc476f|94281|66904|94264|66455|27815|66100/78538/82499|4 / 208173|
+
+The net gain of 186 hits included 152 detached, three farmhouse,
+ten apartment and 21 terraced rows. Within 100 m rose from 70.024%
+to 70.220% of inputs. Reprocessing took 189.41 seconds locally.
+Both runs read 2,006,007,695 bytes in 94,435 range/file accesses.
+The national SDB was unchanged at 150,721,136 bytes.
+
+The previous paired controls stayed at 242/387 and 234/386 within
+100 m, versus 236/387 and 235/386 for GSearch SQL respectively.
+
+### Local GSearch comparison on spelling collisions
+
+Use the archived GSearch SQL and the same local database as above.
+The selector writes the same 1,619 unqualified test inputs for both
+engines. These difficult cases were selected using the DK index.
+
+```sh
+python bench/gsearch_query.py competing
+GSEARCH=1 node_modules/.bin/tsx bench/external.ts competing
+DK_TOP5=1 node_modules/.bin/tsx bench/external.ts competing
+node_modules/.bin/tsx bench/ordering.ts competing
+```
+
+GSearch completed in 292.24 seconds without query errors. All 1,619
+queries returned house-level results on both engines.
+
+|Engine|Municipality|Within 100 m|Over 1 km|Strict top 1/3/5|Median / p95 m|
+|---|---:|---:|---:|---:|---:|
+|DK|753|744|875|744/1228/1371|34215 / 219370|
+|GSearch SQL|734|724|893|723/1195/1339|26700 / 221981|
+
+DK gained 20 hits overall but its median was 7,515 m worse.
+The net gain came from apartment buildings (217 versus 170).
+GSearch led on detached houses (456 versus 446), terraced houses
+(84 versus 71) and farmhouses (14 versus 10). More than half of this
+selected subset still exceeded 1 km on either engine.
+
+Both engines were within 100 m for 511 inputs and neither for 662.
+Of the 213 SQL-only hits, 207 had a nearby DK result at ranks 2–5.
+Of the 233 DK-only hits, 194 had a nearby SQL result at ranks 2–5.
+These are distance checks, not exact identities. In particular,
+absent from the top five does not mean absent from the index.
+
+### National spelling mechanism check
+
+Read all 8,413 selected keys from SDB. Group identical queries per key,
+run both rankers on the complete candidate set and score each of the
+38,541 indexed entrances once per variant against its own coordinates.
+No parse failures or key mismatches were skipped. This is a self-match
+control, not an independent position test or an estimate of user demand.
+
+|Input|Distinct queries|Previous within 100 m|New within 100 m|Lost hits|
+|---|---:|---:|---:|---:|
+|Registered spelling|18304|9199|14106|0|
+|Remove punctuation|16950|9199|12433|0|
+|Remove punctuation and spaces|16074|9199|9199|0|
+
+With SPELLING_TEST=1 and all nine previous workerd flags, 53 probes
+passed at each delay. Warm p50/p95/p99 over 30 requests was
+12.87/19.55/20.72 ms without delay and 114.15/129.86/153.99 ms
+with 100 ms per read. Mean process CPU was 7.33 and 8.33 ms.
+The 25-row spelling probe used 20 reads and 431,310 bytes in both
+runs. Peak process RSS was 190.41 and 198.58 MiB, which cannot certify
+the isolate memory limit. No production measurements were made.
