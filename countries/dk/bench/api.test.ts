@@ -43,7 +43,7 @@ test("invalid requests fail before storage", async () => {
   assert.equal(res.status, 400);
 });
 
-import { proposal, rank, sharedCode, type Site } from "../src/index";
+import { postalReference, proposal, rank, sharedCode, type Site } from "../src/index";
 const first: Site = ["Prøvevej", "12A", "1111", "Testby", null, "0101", 55, 12, 1, 1];
 const second: Site = ["Prøvevej", "12A", "2222", "Andenby", null, "0202", 56, 10, 2, 6];
 test("registration count breaks a tie but cannot remove uncertainty", () => {
@@ -113,4 +113,25 @@ test("a street reference proposal requires unique majority support across rows",
     undefined,
   );
   assert.equal(proposal([[first, first], []]), undefined);
+});
+
+test("complete road memberships can narrow a reference without assuming a town", () => {
+  const areas: [string, string][] = [
+    ["1111", "0101"],
+    ["2222", "0202"],
+    ["3333", "0202"],
+  ];
+  assert.equal(postalReference(areas), undefined);
+  assert.equal(postalReference(areas, "0202"), undefined);
+  assert.deepEqual(postalReference(areas, "0101"), { zip: "1111", conditional: true });
+  assert.deepEqual(
+    postalReference(
+      [
+        ["2222", "0202"],
+        ["2222", "0303"],
+      ],
+      "0101",
+    ),
+    { zip: "2222", conditional: false },
+  );
 });
