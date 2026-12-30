@@ -1083,3 +1083,84 @@ outside these cases because the new branch only affects partially
 inferred batches. Fail on changes to rows without inference.
 Labels and building geometry never enter the SDB. These controls
 share DAR address information and have been used for development.
+
+The two runs took 330.02 s together. The prior implementation was
+replayed on 12,112 development rows and 12,330 test rows. Counts are
+out of all inputs, with distances summarized on answers.
+
+|Split and mode|Inputs|Answers|Municipality|Within 100 m|Over 1 km|Median / p95 m|
+|---|---:|---:|---:|---:|---:|---:|
+|Dev previous|94833|94472|92158|92122|2339|3 / 16|
+|Dev partial|94833|94472|94276|94259|201|3 / 11|
+|Test previous|94638|94281|91911|91874|2393|3 / 15|
+|Test partial|94638|94281|94009|93993|274|3 / 10|
+
+Test results moved from over 1 km to within 100 m on 2,119 rows.
+No row changed in the opposite direction or became unanswered.
+Of 92,630 test rows with inferred postcodes, two disagreed with the
+label, both already present under the earlier policy. Strict top 1/3/5
+counts rose from 91,518/92,768/93,100 to 93,637/93,748/93,777.
+House-level answers stayed at 94,264.
+
+|Test type|Inputs|Previous over 1 km|Partial over 1 km|
+|---|---:|---:|---:|
+|Detached|61395|1619|142|
+|Terraced|12647|389|60|
+|Multifamily|17586|354|66|
+|Farmhouse|3010|31|6|
+
+The mixed-list stress test intentionally violates the postcode constraint.
+With GAP_TEST=1 append one nonexistent synthetic street after every
+mixed batch of 2, 5 or 24 real inputs. No row in those batches inferred
+a postcode. Without that extra row, 22 rows of 384 in pairs received
+an inference and 14 had a wrong code, as before. This is not a test
+of all possible mixed lists. Check the constraint before using the flag.
+
+With GAP_TEST=1 and all seven preceding workerd probe flags, GET and POST
+both preserved an unknown row while inferring a code on the other 15.
+Both requests read 302,232 bytes in 13 reads. All 48 probes passed at
+each delay. With zero and 100 ms simulated delay the warm single-query
+p50/p95/p99 values were 19.31/39.32/44.45 and 117.66/144.35/183.44 ms.
+Mean process CPU was 13.00 and 10.33 ms. Process RSS peaked at 179.62
+and 182.45 MiB. This does not establish a 128 MiB isolate footprint.
+The 150,721,136-byte SDB was unchanged.
+
+A separate literal-key diagnostic, `python bench/postal_residuals.py`,
+reconstructs first-choice ranking for 93,949 test rows with exact keys in
+DuckDB. Of 260 distant results there, 167 belonged to batches with a
+conflicting postcode (57 of the 167 lacked the labelled code themselves),
+78 to ambiguous or singleton batches, 12 to groups with insufficient
+street evidence and 3 to inferred groups. This approximation uses raw
+street equality and is not a row-by-row attribution of all 274 Worker
+errors. Resolving the conflicts requires better historical or alternate
+name and number evidence. Do not remove contradictory rows by majority vote.
+
+### Replication of the unscoped GSearch comparison
+
+Use the local read-only SQL setup above, not a hosted endpoint.
+
+```sh
+python bench/gsearch_query.py geofa-dev-paired
+GSEARCH=1 node_modules/.bin/tsx bench/external.ts geofa-dev-paired
+DK_TOP5=1 node_modules/.bin/tsx bench/external.ts geofa-dev-paired
+node_modules/.bin/tsx bench/ordering.ts geofa-dev-paired geofa-test-paired
+```
+
+The additional development panel contains 387 sites. GSearch SQL
+processed 774 requests in 124.57 s with no query errors. Both engines
+answered all queries at house level. The postal input gave DK 387 hits
+within 100 m and zero beyond 1 km against 385 and one for SQL.
+With bare inputs DK had 242 within 100 m, 145 beyond 1 km and 243
+correct municipalities. SQL had 236, 151 and 236. The median was 5 m
+for both on bare inputs. These figures use no shared postcode constraint.
+
+|Bare sites|Both within 100 m|Only DK|Only SQL|Neither|
+|---|---:|---:|---:|---:|
+|Dev 387|221|21|15|130|
+|Test 386|218|16|17|135|
+
+Of SQL-only hits, 14/15 on development and 17/17 on test were within
+100 m at DK ranks 2–5. Conversely, SQL had a nearby result at ranks 2–5
+for 19/21 and 13/16 DK-only hits. This is a distance diagnostic, not
+strict address identity. The lead changes sign across samples. Neither
+sample supports a national superiority claim.
