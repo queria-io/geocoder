@@ -878,3 +878,47 @@ one remained unanswered. The unresolved Gammel case has an existing
 postal street under the shortened key. This control deliberately
 uses labels from the same index and does not test arbitrary misspellings
 or abbreviations with different meanings.
+
+## Residential addresses without town or postcode (2026-12-30 UTC)
+
+This regression uses the GeoFA building controls above. DAR contributes
+to address labels. This is neither an independent national test nor a
+fresh holdout. Compare the same 386 sites, one bare input per site.
+The first four rows use single queries. For the next four, group by
+known equality of postcode, withholding the value, and intersect the
+returned top five postcodes before taking the first surviving result.
+Keep the original ranking if the intersection is empty or nonunique.
+The last row uses all eligible matches inside SDB before truncation.
+Singletons stay independent. The 386 sites span 163 postal districts.
+
+|Method|Answers|House|Municipality|≤100 m|>1 km|Top 1/3/5|
+|---|---:|---:|---:|---:|---:|---:|
+|DK|385|385|235|233|152|233/301/322|
+|GSearch SQL|386|386|238|235|151|234/300/318|
+|Photon|386|380|230|226|159|222/270/286|
+|Addok|386|327|219|205|173|191/235/250|
+|DK grouped top five|385|385|273|272|113|272/312/322|
+|GSearch SQL grouped top five|386|386|280|279|107|278/310/318|
+|Photon grouped top five|386|380|253|250|135|246/275/285|
+|Addok grouped top five|386|329|241|226|151|211/239/249|
+|DK grouped full set|385|385|344|343|42|343/362/365|
+
+With postcode, Addok returned 386 answers, 336 house matches, 358 within
+100 m and two beyond 1 km. The DK answer gap is one on each input type.
+The missing site parses but has no direct answer. The official short name
+field is absent from the index, and a name discrepancy remains a hypothesis.
+GSearch SQL leads by two bare hits within 100 m and seven after identical
+top-five filtering. The larger DK gain comes from retaining deeper candidates.
+The same full-set comparison remains unmeasured for the other engines.
+This uses the local GSearch SQL implementation and the earlier Photon run.
+Addok 1.3.2 uses the same national street file and number-first adapter as
+the unit run. Grouping is external postprocessing for all top-five rows.
+
+```sh
+NATIONAL=1 NUMBER_FIRST=1 GEOFA=1 "$ADDOK_PY" bench/comparator.py
+ADDOK=1 node_modules/.bin/tsx bench/external.ts geofa-test-paired
+GSEARCH=1 node_modules/.bin/tsx bench/external.ts geofa-test-paired
+node_modules/.bin/tsx bench/external.ts geofa-test-paired
+DK_TOP5=1 node_modules/.bin/tsx bench/external.ts geofa-test-paired
+node_modules/.bin/tsx bench/bare.ts geofa-dev geofa-test geofa-test-paired
+```

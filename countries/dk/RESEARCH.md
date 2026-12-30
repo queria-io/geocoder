@@ -240,3 +240,17 @@ of a linkage process and cannot establish independent positional accuracy agains
 No person-level records are needed or used. The [FBB inventory](https://www.kulturarv.dk/fbb/omfbb.html)
 also synchronizes building details with BBR. It would need independent address provenance
 before inclusion in a strict control.
+
+### Road names used by legacy systems
+
+The [DAR NavngivenVej definition](https://grunddatamodel.datafordeler.dk/objekttypekatalog/Danmarks%20Adresseregister/NavngivenVej.html)
+specifies a shortened *vejadresseringsnavn* of at most 20 characters.
+It agrees with the full name for roads up to 20 characters. A shortened
+name need not be a simple prefix. The current point extract lacks the
+pair. A licensed [DAR road extract](https://confluence.kds.dk/spaces/DML/pages/187105632/GraphQL%2BDAR)
+could supply this evidence without learning street aliases from evaluation labels.
+
+The [CPR road register](https://www.cpr.dk/kunder/gratis-download/vejregister)
+offers a nationwide download and history. The [customer conditions](https://www.cpr.dk/Media/639171960402317815/vk30-vejregistret_pr_20260616-.pdf)
+restrict redistribution in sections 3–4. We could not establish a separate
+open grant for the downloadable copy and did not import it.
