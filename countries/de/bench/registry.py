@@ -93,6 +93,18 @@ with p.open(encoding="utf-8-sig", newline="") as f:
         st = states[row["Bundesland"]]
         pool.add((st, c, z, s, n))
 print(counts, len(pool))
+if "--street" in sys.argv:
+    pattern = re.compile(
+        r"^(?:Dr[.]|Prof[.]|St[.]|Doktor|Professor|Sankt)[ -]|pl[.]$|platz$", re.I
+    )
+    sample = sorted(r for r in pool if pattern.search(r[3]))
+    path = Path(".cache/registry-street.json")
+    path.write_text(
+        json.dumps([["registry", r[0], r[1], r[2], r[3], r[4]] for r in sample])
+    )
+    print("street", len(sample), hashlib.sha256(path.read_bytes()).hexdigest())
+    sys.exit(0)
+
 if "--doubles" in sys.argv:
     import duckdb
 
