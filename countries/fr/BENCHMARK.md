@@ -112,3 +112,43 @@ python bench/frozen.py --bridge
 ```
 
 The two panels measure different samples. Do not subtract their hit rates to estimate the effect of updating administrative labels.
+
+### December 30, 2026 UTC comparison
+
+The additional LiDAR panel used **330 previously unseen addresses from 15 other municipalities**. Both regional builds used the pre-survey coordinates, with the same INSEE name and code changes. This experiment used the d70996e matching rules with the administrative projection documented above. It preceded the final spelling fallback. Neither survey reserve was used to design that fallback.
+
+| Within 100 m | Reader | Addok |
+| --- | ---: | ---: |
+| Houses | 262/285 | 260/285 |
+| Apartments | 41/45 | 42/45 |
+| Isolated components, both kinds | 146/160 | 146/160 |
+| All | 303/330 | 302/330 |
+
+Both answered 330, got every municipality right, returned 298 address points and had a median of 17 m. The reader had zero errors over 1 km versus two. The 95% municipality bootstrap interval for the 100 m difference spans −0.72 to +1.33 percentage points. The one-case margin and the earlier one-case deficit leave the independent comparison inconclusive.
+
+#### Larger development panel
+
+With the nationwide SDB index and a **regional** Addok index for each department, the first 500 eligible development cases per department gave 47,701 queries over 97 departments. This panel uses DVF parcel coordinates. It overrepresents small departments and shares fiscal names with TOPO. The figures describe a development panel, with no population weighting or claim of independent national accuracy.
+
+```sh
+python bench/compare_all.py
+node_modules/.bin/tsx bench/score.ts .cache/reference.json external 500 > .cache/reference-metrics.json
+OUT=.cache/reader.json node_modules/.bin/tsx bench/score.ts .cache/dev.json run 500 > .cache/reader-metrics.json
+python bench/regional.py .cache/reference-metrics.json .cache/reader-metrics.json
+python bench/paired_report.py .cache/reference.json .cache/reader.json 500
+python bench/audit.py .cache/reference.json .cache/reader.json
+```
+
+| Metric | Reader | Addok |
+| --- | ---: | ---: |
+| Responses | 47,681 | 47,657 |
+| Correct municipality, all queries | 99.96% | 99.38% |
+| Address point returned | 86.86% | 86.75% |
+| Median / p95 of responses | 17 / 396 m | 17 / 479 m |
+| Within 100 m, all queries | 42,717 (89.55%) | 42,442 (88.98%) |
+| Within 100 m, responses | 89.59% | 89.06% |
+| Over 1 km, responses | 1,398 (2.93%) | 1,709 (3.59%) |
+
+An address point describes the returned level. In 415 reader results the requested suffix was unresolved. The comparator does not expose a comparable suffix flag. Within 100 m, 613 cases favored the reader, 338 favored Addok, and 46,750 had the same threshold outcome. The municipality bootstrap interval for the difference was +0.43 to +0.72 percentage points. The reader led in 62 departments, tied in 16 and trailed in 19. Of 338 losses, 186 were municipality fallbacks and 71 had a closer candidate within 100 m. The final correction recovered 42 missed queries with a unique postal-area municipality alias or spelling and a house point. On the smaller 2,425-case panel the change was neutral.
+
+For 100 warm singles using the local weighted profile with zero simulated latency, p50 was 12 ms and p95 was 61 ms. Mean process CPU was 15.4 ms. Adding 100 ms per read produced p50 118 ms and p95 652 ms. No HTTP failures occurred. These measurements exclude real object storage and do not establish deployed CPU or memory compliance.

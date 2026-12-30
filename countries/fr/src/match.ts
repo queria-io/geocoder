@@ -272,7 +272,9 @@ export async function forward(
           "l/" + q.zip + "/" + q.way,
           "m/" + q.zip,
           "t/" + q.zip + "/" + q.way,
-          ...(q.city && !names.size ? ["h/" + q.zip + "/" + q.city] : []),
+          ...(q.city && !names.size
+            ? ["h/" + q.zip + "/" + q.city, "f/" + q.zip + "/" + q.city]
+            : []),
         ])
       : [];
     if (q.city && !names.size) {
@@ -392,6 +394,53 @@ export async function forward(
           },
           ...(codes ? { codes: { commune: s.c, postal_code: q.zip } } : {}),
         });
+      }
+    }
+    if (!hits.length && q.city && !names.size) {
+      // Require a unique local name and a matched house number.
+      const fiscalNames = records.filter(
+        (r) => r.key.startsWith("f/") && byCode.has(r.value.c),
+      );
+      const compact = (t: string) =>
+        norm(t)
+          .replace(/\bst\b/g, "saint")
+          .replace(/\bste\b/g, "sainte")
+          .replaceAll(" ", "");
+      const typed = compact(q.city);
+      const choices = fiscalNames.length
+        ? fiscalNames.map((r) => r.value.c)
+        : [...byCode]
+            .filter(([, t]) => typed.length >= 6 && near(compact(t), typed))
+            .map(([c]) => c);
+      if (choices.length === 1) {
+        const code = choices[0];
+        const town = byCode.get(code)!;
+        const local = rows.filter((r) => r.value[1] === code);
+        const match = await retry(
+          read,
+          local,
+          { ...q, city: norm(town) },
+          true,
+          limit,
+        );
+        const source = fiscalNames[0]?.value;
+        const results = match.results
+          .filter(
+            (r) => r.codes?.commune === code && r.match_level === "address",
+          )
+          .map((r) => ({
+            ...r,
+            codes: codes ? r.codes : undefined,
+            municipality_match: source
+              ? {
+                  dataset: "DGFiP TOPO",
+                  version: source.stamp,
+                  row: source.row_number,
+                  commune: code,
+                }
+              : "spelling",
+          }));
+        if (results.length) return { results, ambiguous: match.ambiguous };
       }
     }
     return { results: hits.slice(0, limit), ambiguous: hits.length > 1 };

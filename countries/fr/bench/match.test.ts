@@ -173,3 +173,52 @@ test("fiscal labels require a matching municipality and preserve both sources", 
   );
   assert.equal(wrong.results.length, 0);
 });
+test("municipality correction requires one code and an actual house point", async () => {
+  const row = (c: string, t: string) => ({
+    key: "p/00000",
+    value: [
+      street.street,
+      c,
+      t,
+      street.dep,
+      street.stamp,
+      "48",
+      "2",
+      null,
+      null,
+    ],
+  });
+  const directory = async () => [row(street.c, street.town)];
+  const fiscal = async () => [
+    {
+      key: "f/00000/ancien",
+      value: { c: street.c, stamp: "2026-12-09", row_number: 4 },
+    },
+  ];
+  const lookup = (n: string, t: string, d = directory) =>
+    forward(read, n + " Rue du Test 00000 " + t, false, 1, d, fiscal);
+  const x = await lookup("12 bis", "Ancien");
+  assert.equal(x.results[0]?.match_level, "address");
+  assert.equal(x.results[0]?.codes, undefined);
+  assert.equal((await lookup("13", "Ancien")).results.length, 0);
+  const none = async () => [];
+  const unique = await forward(
+    read,
+    "12 bis Rue du Test 00000 Exemples",
+    true,
+    1,
+    directory,
+    none,
+  );
+  assert.equal(unique.results[0]?.codes?.commune, street.c);
+  const both = async () => [...(await directory()), row("00002", "Exemplea")];
+  const ambiguous = await forward(
+    read,
+    "12 bis Rue du Test 00000 Exemples",
+    true,
+    1,
+    both,
+    none,
+  );
+  assert.equal(ambiguous.results.length, 0);
+});

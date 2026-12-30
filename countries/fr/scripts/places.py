@@ -127,6 +127,13 @@ if (
 db.execute("""
 create temp table names as select * from read_csv('.cache/research/cog.csv',all_varchar=true) where typecom='COM';
 create temp table postal as select right(k,5) z,v::json->>'c' c from read_csv('.cache/research/municipalities.csv',all_varchar=true);
+create temp table fiscal as
+ select distinct 'f/'||z||'/'||norm(t.libelle) k,
+ to_json(struct_pack(c:=c,town:=n.libelle,stamp:=t.updated,row_number:=t.source_row))::varchar v
+ from read_parquet('.cache/topo/*/*.parquet',hive_partitioning=false) t
+ join postal on t.code_dep||t.code_commune=c
+ join names n on n.com=c and n.date_fin is null
+ where t.code_type_topo='13' and t.annulation is null and norm(t.libelle)<>norm(n.libelle);
 create temp table historical as
  select distinct 'h/'||z||'/'||norm(a.libelle) k, to_json(struct_pack(c:=c,town:=b.libelle))::varchar v
  from names a join names b on a.com=b.com and a.date_fin=b.date_debut join postal on a.com=c
@@ -134,6 +141,6 @@ create temp table historical as
 """)
 print(len(seats), len(seen), db.execute("from historical select count(*)").fetchone())
 db.execute(
-    "copy (select * from read_parquet(?) union all select * from read_csv('.cache/research/municipalities.csv',all_varchar=true) union all from historical union all from read_parquet('.cache/aliases.parquet')) to '.cache/places.parquet' (format parquet)",
+    "copy (select * from read_parquet(?) union all select * from read_csv('.cache/research/municipalities.csv',all_varchar=true) union all from historical union all from fiscal union all from read_parquet('.cache/aliases.parquet')) to '.cache/places.parquet' (format parquet)",
     [files],
 )
