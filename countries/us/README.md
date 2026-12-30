@@ -425,3 +425,23 @@ A city linked to just one ZIP in the catalog can also corroborate an
 otherwise unmatched literal point in that ZIP. This case requires a
 unique point and retains both the point and postal evidence IDs under
 `postal_city_point`. Postal labels can cross municipal boundaries.
+
+#### Optional parcel city hints from Census boundaries
+
+To test the Wisconsin parcel build with city evidence from Census areas,
+run the following after staging the state inputs.
+
+```bash
+ZCTA_CITY_HINTS=1 ROAD_CITY_HINTS=1 PARCEL_LOCALITY=1 SITE_ALIASES=1 \
+  TRUNK_KEYS=1 PARCEL_ROAD_KEYS=1 PARCEL_PAIRS=1 bash scripts/sites.sh WI
+```
+
+For a parcel without a ZIP, the build considers the center's containing
+2026 TIGER/Line ZIP Code Tabulation Area (ZCTA) only after the existing
+town and road evidence. A center must be inside one valid polygon with
+one state-specific city label in 2023 ZIP Code Business Patterns. The
+provider note credits the U.S. Census Bureau and identifies the ZCTA.
+The parcel keeps a null ZIP and its original municipality, source ID and
+coordinate precision. The statistical area can span multiple postal
+localities. Enabling this option may favor a parcel over a closer road
+estimate. The option is disabled by default and adds no runtime index.

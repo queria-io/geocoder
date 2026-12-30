@@ -7,20 +7,48 @@ import duckdb
 from jinja2 import Environment
 
 
-def sql(name):
+def sql(name, zcta=False):
     env = Environment()
+    env.globals["env_var"] = lambda key, default: (
+        "1" if zcta and key == "ZCTA_CITY_HINTS" else default
+    )
     env.globals["ref"] = lambda table: table
     module = env.from_string(
         (Path(__file__).resolve().parents[1] / "macros" / (name + ".sql")).read_text()
     ).module
     return (
         getattr(module, name)()
+        .replace("'.cache/zcta_hints.parquet'", "areas")
         .replace("'.cache/roads.parquet'", "roads")
         .replace("'.cache/site_cities.parquet'", "labels")
     )
 
 
 class RoadCities(unittest.TestCase):
+    def test_area_label_is_last_and_does_not_set_zip(self):
+        with duckdb.connect() as db:
+            db.execute("""
+                create table streets as select 'A' street,'A' name_key;
+                create table labels as select '00001' zip,'ROAD' as name;
+                create table roads as select '55001' geoid,'A' street,'00001' zip;
+                create table areas as select id,'00002' zcta,'AREA' hint from (values
+                    ('LOCAL:wi55001:1'),('LOCAL:wi55002:2'),('LOCAL:wi55002:3')) a(id);
+            """)
+            result = db.execute(
+                """
+                with source_locations as (
+                  select id,'A' street,null::varchar zip,postal,'TOWN' city,'Parcel center' placement,'test' provider
+                  from (values ('LOCAL:wi55001:1',null),('LOCAL:wi55002:2',null),
+                  ('LOCAL:wi55002:3','PRIOR')) p(id,postal))
+            """
+                + sql("road_cities", True)
+                + " select zip,postal,contains(provider,'ZCTA 00002') from locations order by id"
+            ).fetchall()
+            self.assertEqual(
+                result,
+                [(None, "ROAD", False), (None, "AREA", True), (None, "PRIOR", False)],
+            )
+
     def test_road_labels(self):
         with duckdb.connect(config={"memory_limit": "256MB", "threads": 1}) as db:
             db.execute("""
