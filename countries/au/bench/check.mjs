@@ -443,3 +443,28 @@ try {
 } finally {
   delete locality.forms[cityStreet];
 }
+
+import frontage from "../src/road-frontage.json" with {type:"json"};
+const alternateStreet="EXAMPLE ST TEST QLD 4000";
+assert.ok(!Object.hasOwn(frontage,alternateStreet));
+frontage[alternateStreet]={target:"EXAMPLE RD TEST",parcels_sha256:"test-snapshot"};
+try {
+  const q="10 "+alternateStreet;
+  const r={...base,region:"QLD",postcode:"4000",sha:register.manifest,
+    address:"10 EXAMPLE ROAD TEST QLD 4000"};
+  const hit=(await estimate([r],q)).results[0];
+  assert.equal(hit.address,r.address);
+  assert.equal(hit.match_level,"number");
+  assert.equal(hit.evidence.road_frontage_crosswalk.parcels_sha256,"test-snapshot");
+  assert.equal(hit.evidence.road_frontage_crosswalk.boundary_sha256,locality.boundary_sha256);
+  assert.equal(hit.evidence.road_type_crosswalk,undefined);
+  assert.equal((await estimate([r,{...r,address:q,id:"exact"}],q)).results[0].evidence.address_detail_pid,"exact");
+  for (const input of [q.slice(0,-5),q.replace("4000","4001"),q.replace("TEST","WEST TEST"),
+    "7/"+q,q.replace("QLD","NSW"),q.replace("10","11")])
+    assert.deepEqual((await estimate([r],input)).results,[]);
+  for (const group of [[r,r],[{...r,type:"GG"}],[{...r,sha:"stale"}],[{...r,principal:false}]])
+    assert.deepEqual((await estimate(group,q)).results,[]);
+  assert.deepEqual((await estimate([r],q,true)).results,[]);
+} finally {
+  delete frontage[alternateStreet];
+}

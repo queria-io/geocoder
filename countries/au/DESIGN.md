@@ -105,3 +105,11 @@ Build from the complete municipal register and Queensland principal streets, ind
 Require a single operational current road ID, matching national name and type, and no suffix on the relevant Queensland segments. Require at least two distinct principal points, all inside the official locality polygon, with median distance at most 50 m and maximum at most 100 m from the road centreline. The boundary check adds evidence for smaller groups. A pair of points still gives limited evidence of road identity.
 
 Use the existing release, direct point, uniqueness and complete address checks at lookup time. Only stored street correspondences can be applied. The Worker never searches by edit distance, changes the locality or uses the translated street to interpolate.
+
+## Road frontage on large lots
+
+Revisit municipal and national road type disagreements where at least one principal site is over 100 m from the road centreline. Require a single current operational state road ID, agreement with the national type, no suffix, and all principal sites inside the official locality. Use the same complete registers as above. This step reads no evaluation addresses.
+
+Intersect the state centreline with named road parcels in MGA zone 56. Require at least 10 m of line inside a road parcel bearing either registered label. Count a site only if exactly one base lot covers it and shares at least 5 m of boundary with such a road parcel. Require three distinct supporting lots, support for a strict majority of distinct site locations, and support for every site over 100 m from the centreline. Reject a road if a distant point lacks support. These thresholds exclude corner contacts but cannot establish legal access.
+
+Apply the stored type change once after literal misses, using the same release, locality, postcode, number, unit and direct point checks as the existing register. There is no runtime parcel query.

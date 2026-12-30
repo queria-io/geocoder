@@ -1,3 +1,4 @@
+import frontage from "./road-frontage.json" with {type:"json"};
 import locality from "./road-locality.json" with {type:"json"};
 import register from "./road-forms.json" with {type:"json"};
 import names from "./types.json" with {type:"json"};
@@ -361,17 +362,21 @@ export async function forward(read, address, limit=5, codes=false, suggest=false
     const firstSpace=p.key.indexOf(" ");
     const street=p.key.slice(firstSpace+1)+" QLD "+p.postcode;
     const original=register.forms[street];
-    const mapped=original ?? locality.forms[street];
+    const local=locality.forms[street];
+    const parcel=frontage[street];
+    const mapped=original ?? local ?? parcel?.target;
     if (mapped) {
       const key=p.key.slice(0,firstSpace+1)+mapped;
       const candidates=(await read(["P:"+key.slice(0,12)])).filter(r=>r.principal && matches(r,key));
       if (candidates.length===1 && candidates[0].sha===register.manifest && directSite(candidates[0])) {
         const hit=result(candidates[0],codes,p.unit ? "unit" : "number");
         const sources={city_sha256:register.city_sha256,roads_sha256:register.roads_sha256};
-        const evidence=original ? {road_type_crosswalk:sources} : {
-          road_locality_crosswalk:{...sources,boundary_sha256:locality.boundary_sha256,
-            spelling_sha256:locality.spelling_sha256}
-        };
+        const bounded={...sources,boundary_sha256:locality.boundary_sha256};
+        // Parcel evidence supports the street correspondence only.
+        let evidence;
+        if (original) evidence={road_type_crosswalk:sources};
+        else if (local) evidence={road_locality_crosswalk:{...bounded,spelling_sha256:locality.spelling_sha256}};
+        else evidence={road_frontage_crosswalk:{...bounded,parcels_sha256:parcel.parcels_sha256}};
         return {address,ambiguous:false,results:[{...hit,evidence:{...hit.evidence,...evidence}}]};
       }
     }

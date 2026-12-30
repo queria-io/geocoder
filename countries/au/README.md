@@ -95,3 +95,9 @@ Run `node_modules/.bin/sdb build` with the national entries Parquet to regenerat
 A supplementary table links selected municipal street names or types to indexed roads in the same locality and postcode. It requires a complete address and a unique direct principal match. The response uses the indexed address. `evidence.road_locality_crosswalk` identifies the municipal register, state road extracts and locality boundaries used to generate the table. The boundary check applies to the reference street sites. It does not verify the caller's position or infer a different suburb.
 
 In addition to the street sources credited above, the correspondence uses [Locality boundaries — Queensland](https://www.data.qld.gov.au/dataset/locality-boundaries-queensland) © State of Queensland (Department of Natural Resources and Mines, Manufacturing and Regional and Rural Development) 2026, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Boundaries were projected and used to check site containment.
+
+### Cadastral support for road types
+
+Some large lots extend far from the road centreline. For selected Brisbane road types, `evidence.road_frontage_crosswalk` records the sources supporting a street correspondence, including the SHA-256 of the locality's parcel extract. This evidence applies to the street. It does not certify legal access, a driveway or a building location. The result keeps the direct principal address point.
+
+The street table also uses [Cadastral data — Queensland series](https://www.data.qld.gov.au/dataset/cadastral-data-queensland-series), [Base Parcels Only](https://spatial-gis.information.qld.gov.au/arcgis/rest/services/PlanningCadastre/LandParcelPropertyFramework/MapServer/8) © State of Queensland (Department of Resources) 2024, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Parcel boundaries were projected to measure shared edges. No parcel geometry is bundled.
