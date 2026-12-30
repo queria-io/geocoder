@@ -373,3 +373,24 @@ for (const invalid of [pairedSites.slice(0,3),[...pairedSites,house(16,48,{type:
   assert.equal((await estimate(invalid)).results.length,0);
 assert.equal((await estimate(pairedSites,omit(input))).results.length,0);
 assert.equal((await estimate(pairedSites,input,true)).results.length,0);
+
+// A sparse one-sided sequence can become a compact bracket within six.
+for (const sign of [-1,1]) {
+  const support=[house(10+3*sign,40),house(10-5*sign,-38),house(10-6*sign,-46)];
+  const r=await estimate(support,unitQuery);
+  assert.ok(r.ambiguous && r.unmatched_unit==="99");
+  const hit=r.results[0];
+  assert.equal(hit.match_level,"street_vicinity");
+  assert.ok(hit.evidence.opposite_support);
+  assert.equal(hit.evidence.number_verified,false);
+  assert.equal(hit.evidence.unit_verified,false);
+  assert.deepEqual(hit.evidence.anchor_numbers,[3,-5,-6].map(i=>10+sign*i));
+  assert.deepEqual(await estimate(support.toReversed(),unitQuery),r);
+  for(const bad of [support.slice(0,2),[...support,support[1]],
+      [...support.slice(0,2),house(10-6*sign,-99)],
+      [...support.slice(0,2),house(10-7*sign,-45)],
+      [...support.slice(0,2),{...support[2],type:"GG"}]])
+    assert.equal((await estimate(bad)).results.length,0);
+  assert.equal((await estimate(support,omit(unitQuery))).results.length,0);
+  assert.equal((await estimate(support,input,true)).results.length,0);
+}

@@ -139,15 +139,25 @@ async function streetPosition(read,p,codes) {
     if (steps.length<3) return;
   }
   const extended=!bracket && (steps.length===1 || Math.abs(steps[0])>2);
-  let pairedRuns=false;
+  let pairedRuns=false,oppositeSupport=false;
   if (extended) {
     if (steps.some(i=>!points.get(i) || i*steps[0]<0)) return;
     const direction=Math.sign(steps[0]);
     const more=[5,6,7,8].map(i=>direction*i).filter(i=>n+i>0);
     if (!more.length || !await collect(more)) return;
     steps=ordered();
-    if (steps.length<3) return;
-    if (steps.some((v,i)=>i && Math.abs(v-steps[i-1])!==2)) {
+    if (steps.length<3) {
+      // A sparse run can still bracket the number with evidence across the gap.
+      if (steps.some(i=>!points.get(i))) return;
+      const opposite=[5,6].map(i=>-direction*i).filter(i=>n+i>0);
+      if (!opposite.length || !await collect(opposite)) return;
+      // Match the symmetric six-number window used by the bracket rule.
+      steps=ordered().filter(i=>Math.abs(i)<=6);
+      if (steps.length<3) return;
+      const a=points.get(steps[0]), b=points.get(steps.find(i=>i*direction<0));
+      if (!b || distance(a.latitude,a.longitude,b)>100) return;
+      oppositeSupport=true;
+    } else if (steps.some((v,i)=>i && Math.abs(v-steps[i-1])!==2)) {
       // A mixed sequence needs independent support on both numbering parities.
       for (const parity of [0,1]) {
         const run=steps.filter(i=>Math.abs(i%2)===parity);
@@ -160,7 +170,7 @@ async function streetPosition(read,p,codes) {
   // For a group outside the compact limits require both directions and
   // constrain every site relative to the returned centre.
   const pair=steps.length===2;
-  const maxSpan=extended && !pairedRuns ? 60 : mixed ? (pair ? 100 : 120) : (pair ? 60 : 80);
+  const maxSpan=mixed ? (pair ? 100 : 120) : (pair || (extended && !pairedRuns) ? 60 : 80);
   const rows=steps.map(i=>points.get(i));
   if (rows.some(r=>!r) || new Set(rows.map(r=>r.id)).size!==rows.length) return;
   let span=0;
@@ -178,6 +188,7 @@ async function streetPosition(read,p,codes) {
     match_level:"street_vicinity",coordinates_level:"vicinity",method:"centroid",
     evidence:{anchor_pids:rows.map(r=>r.id),anchor_numbers:steps.map(i=>n+i),
       ...(extended ? {extended_group:true} : {}),
+      ...(oppositeSupport ? {opposite_support:true} : {}),
       ...(pairedRuns ? {paired_runs:true} : {}),
       ...(bracket ? {outer_bracket:true} : {}),
       manifest_sha256:rows[0].sha,span_m:Math.round(span*10)/10,number_verified:false,

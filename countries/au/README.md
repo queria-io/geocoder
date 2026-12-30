@@ -81,3 +81,11 @@ A national lookup with a supplied postcode can return an ambiguous estimate for 
 ### Odd and even street numbers
 
 A national `street_vicinity` estimate with `evidence.paired_runs` uses nearby odd and even numbers that all precede or all follow the requested number. The response is ambiguous and any requested unit remains unverified. This estimate uses the centroid of the group and has no premise PID.
+
+### Sparse street numbers
+
+On a national forward miss with a supplied postcode, `evidence.opposite_support` marks a street vicinity supported by additional numbers in the opposite direction. It is an ambiguous centroid estimate. Neither the requested number nor any unit is confirmed.
+
+### Rebuilding the primary index
+
+Run `node_modules/.bin/sdb build` with the national entries Parquet to regenerate the primary data and client together. The primary compressed block limit is now 12 KiB. The alias build keeps its previous limit. Existing data files retain their original block sizes.

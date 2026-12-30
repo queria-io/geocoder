@@ -81,3 +81,11 @@ For a missing residential unit at a unique civic gap geocode without a parent li
 ## Compact groups with both numbering parities
 
 Reuse the extended one-direction lookup with a supplied postcode. Keep the existing step-two sequence rule and its 60 m limit. For a mixed sequence require at least two odd and two even sites. Within each parity allow one missing step between consecutive observations, so the number difference cannot exceed four. Retain all sites and enforce the existing 80 m diameter for compact groups of three or more. Reject indirect, duplicate and coincident observations. No extra index lookup or extrapolation is involved. Parity alone cannot establish the physical side of a road.
+
+## Opposite-direction support
+
+When a one-direction extension contains fewer than three sites, reject conflicting records and look for offsets five and six on the opposite side of the requested number. Reuse the symmetric six-number bracket window. Offsets seven and eight are outside this window and cannot supply a missing third site. Require a direct point in each direction, a nearest bracket of at most 100 m and three distinct sites. Apply the existing 120 m diameter and 65 m centre-radius checks to the complete window. A recorded short range retains priority. This rule costs up to two more prefix lookups for a sparse miss and never extrapolates a number outside the observed group.
+
+## Primary block size
+
+Most forward hits read one block after loading the lookup index. Smaller compressed blocks reduce repeated decompression at the cost of a larger lookup index on the first request. Limit primary reads to 12 KiB with the builder and retain the alias configuration. The limit applies to compressed data blocks, not to metadata or total request traffic.

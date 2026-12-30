@@ -204,3 +204,13 @@ Of 120 comparator-only responses in the Brisbane panels, two unit queries gained
 Of 118 comparator-only answers, 34 had numeric labels within four numbers in just one direction. Requiring support from both parities recovered three unverified vicinities, two in the first panel and one in the third. All three were within 100 m. Across 30,000 development queries, responses rose from 29,881 to 29,884 and hits within 100 m from 29,760 to 29,763. Existing responses were unchanged and errors beyond 1 km remained at eight. The postcode-partitioned Data61 Lucene component answered 29,999 with 29,581 hits within 100 m and 42 errors beyond 1 km. The extra 407 queries gained no answers.
 
 In workerd the three changed queries required the same 53 reads and 2,052,722 bytes in each build. Across three 200-query runs, the median of mean CPU times changed from 19.55 to 17.85 ms and the median p95 latency from 57.95 to 63.77 ms. Run-to-run variability limits conclusions about speed.
+
+### Sparse bracket follow-up
+
+Among 115 comparator-only Brisbane inputs, 31 had nearby numbers in just one direction and five of those had numbers in both directions within eight. Two unit queries in the second development panel gained a street vicinity within 100 m. They shared the same three anchors, so this is evidence from a single group. The first and third panels and the additional 407 inputs gained no answers. Responses across 30,000 queries increased from 29,884 to 29,886, hits within 100 m from 29,763 to 29,765, and errors beyond 1 km remained at eight. The postcode-partitioned Data61 Lucene component had 29,999 answers, 29,581 hits within 100 m and 42 errors beyond 1 km. Both recovered inputs were also within 100 m for the comparator.
+
+### Primary block comparison
+
+With the same search code and national entries, alternate the original and 12 KiB builds in three pairs (old first, new first, old first). Each local workerd process runs `node bench/run.mjs` on the same 200 forward queries including the first load. Median mean CPU fell from 15.05 to 8.60 ms per query (ranges 12.55–15.15 and 6.20–10.15 ms). Median p95 wall time fell from 39.99 to 31.02 ms. Mean reads held at 1.035 and mean bytes fell from 36,381 to 13,320. The first query grew from 316,169 to 767,553 bytes. Maximum observed process RSS grew from 114,576 to 120,056 KiB. These measurements do not establish deployed latency or isolate memory usage.
+
+Primary data grew from 868,303,036 to 872,218,857 bytes. The decompressed ordered rows matched across all blocks. Replaying the two additional queries on the original layout took 42 reads before and 46 after the search change. With smaller blocks the latter 46 reads transferred 1,195,906 bytes including startup.

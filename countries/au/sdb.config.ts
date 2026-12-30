@@ -9,5 +9,5 @@ export default defineConfig({
   source: parquet({entries: aliases ? ".cache/aliases.parquet" : ".cache/entries.parquet"}),
   indexes: {entries: {lookup: exact("k")}},
   host: {...local(aliases ? "./public/sdb/aliases" : "./public/sdb/data"), maxFile: 4294967296, range: true},
-  limits: {buildMemoryBytes: 5000000000, maxReadBytes: 262144},
+  limits: {buildMemoryBytes: 5000000000, maxReadBytes: aliases ? 262144 : 12288},
 });
