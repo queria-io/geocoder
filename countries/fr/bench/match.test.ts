@@ -991,3 +991,65 @@ test("missing postcodes require a single plan and an unambiguous house on retry"
     [],
   );
 });
+
+test("without a postcode, a high number may resolve to one exact locality", async () => {
+  const key = "l/00000/les pommiers";
+  const place = {
+    key,
+    value: {
+      place: "Les Pommiers",
+      z: street.z,
+      town: street.town,
+      c: street.c,
+      a: 48,
+      b: 2,
+      stamp: street.stamp,
+      dep: street.dep,
+      n: 5,
+    },
+  };
+  const directory = async () => [
+    {
+      key: "p/00000",
+      value: [
+        street.street,
+        street.c,
+        street.town,
+        "00",
+        street.stamp,
+        "48",
+        "2",
+      ],
+    },
+  ];
+  const query = (number: string, records = [place], codes = true) =>
+    forward(
+      read,
+      number + " Les Pommiers Exemple",
+      codes,
+      1,
+      directory,
+      async (keys) => records.filter((r) => keys.includes(r.key)),
+    );
+  const hit = (await query("5000")).results[0];
+  assert.equal(hit.match_level, "locality");
+  assert.equal(hit.coordinates_level, "locality");
+  assert.equal(hit.codes?.commune, street.c);
+  assert.equal(hit.source.id, undefined);
+  assert.equal(
+    (await query("5000", [place], false)).results[0].codes,
+    undefined,
+  );
+  assert.deepEqual((await query("4999")).results, []);
+  assert.deepEqual((await query("5000", [place, place])).results, []);
+  assert.deepEqual(
+    (await query("5000", [{ key, value: { ...place.value, c: "00002" } }]))
+      .results,
+    [],
+  );
+  assert.deepEqual(
+    (await query("5000", [{ key, value: { ...place.value, town: "Autre" } }]))
+      .results,
+    [],
+  );
+});

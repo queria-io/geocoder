@@ -178,7 +178,7 @@ if craig:
     flags = set(sys.argv[2:])
     fresh = "--fresh" in flags
     diagnostic = "--diagnostic" in flags
-    if area != "ain" and flags - (area_flags | {"--stage"}):
+    if area not in {"ain", "puy"} and flags - (area_flags | {"--stage"}):
         raise SystemExit("Invalid department options")
     if flags - {
         *area_flags,
@@ -186,12 +186,15 @@ if craig:
         "--stage",
         "--diagnostic",
     } or (diagnostic and flags != {"--ain", "--diagnostic"}):
-        raise SystemExit("Invalid Ain options")
+        raise SystemExit("Invalid survey options")
     if fresh or diagnostic:
         original = plan
-        used = {r["city"] for t in original[:15] for r in t["rows"]}
+        previous = 24 if area == "puy" else 15
+        used = {r["city"] for t in original[:previous] for r in t["rows"]}
         plan = [
-            t for t in original[15:] if all(r["city"] not in used for r in t["rows"])
+            t
+            for t in original[previous:]
+            if all(r["city"] not in used for r in t["rows"])
         ]
     if not 1 <= count <= len(plan):
         raise SystemExit("Invalid number of tiles")

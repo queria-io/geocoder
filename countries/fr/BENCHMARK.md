@@ -695,3 +695,36 @@ The latter moved a street estimate toward a nearby concentration of
 addresses for unresolved numbers of at least 5000. It improved the
 national development count at 100 m but worsened distances on the
 airborne checks. The default reader retains the previous estimate.
+
+### Street labels across BAN snapshots
+
+Use the high-number development and reader files from the street audit,
+in the same order. The historical scan is optional and offline. It uses
+the [7 June 2023 BAN departmental release](https://adresse.data.gouv.fr/data/ban/adresses/2023-06-07/csv/)
+under Licence Ouverte 2.0. Retain the archive manifest and checksums.
+Existing panel, earth and replication files must be from this release.
+
+```sh
+python bench/legacy_sources.py "$OLD" > .cache/legacy-receipts.txt
+python bench/legacy_points.py
+python bench/street_audit.py "$OLD" "$NEW" --history
+```
+
+For a different nearby label in the same municipality, check normalized
+spelling, then the label without a road type and article, then explicit
+aliases and locality names. In unresolved cases, look for the requested
+or selected label in the archive within 100 m of the reference. Report
+pairs within 10 m of a current point separately by shared road ID, same
+number and suffix, or proximity alone. Neither proximity nor a shared
+number establishes a formal rename. No historical point is used to
+answer a request.
+
+### Additional Puy-de-Dôme towns
+
+Exclude every municipality on the original 24 planned tiles. Freeze the
+first 20 remaining tiles in the original order. Use the procedure above
+with `--puy --fresh` for both staging and extraction and read
+`.cache/puy/fresh.json`. Compare identical inputs with and without the
+postcode. Keep each variant separate. When scoring with Addok, remove
+the postcode from a copy before import and search against the same
+departmental index. Do not report an unanswered query as a success.

@@ -11,3 +11,10 @@ The primary lookup uses `s/<postal code>/<normalized way>` and `c/<locality>` fo
 Reverse uses nine 0.005-degree grid cells around the query in the auxiliary SSTable, sorts by the shared approximate distance, then resolves the selected source rows in the primary SSTable. A 250 m cap avoids returning remote points. This is a nearby address service. Street coordinates are arithmetic means of BAN observations, including repeated identifiers. Way prefixes use normalized official and AFNOR labels within a postal code. No floor-level or intersection coordinates.
 
 Both SSTables use the same generated schema and separate reader caches. The batch handler bounds concurrency at four. Limits of 524,288 bytes per SDB search and 2 GB or 6 GB of DuckDB build memory are configured. The local service reads the immutable version in each manifest. Both must be replaced together. No dynamic database service or external geocoder is involved.
+
+After a street miss without a postcode, a number of at least 5000 can
+also yield a named locality. Require one town/postcode interpretation,
+one municipality in the directory, no competing retry result and one
+full-label BAN locality with the same current town name and code.
+Return locality precision without an entrance identifier. Historical
+name diagnostics remain outside the index and request path.

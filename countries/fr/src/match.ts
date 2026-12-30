@@ -345,6 +345,41 @@ export function expand(way: string) {
     .replace(/\bst\b/g, "saint")
     .replace(/\bste\b/g, "sainte");
 }
+function localityResult(
+  s: {
+    place: string;
+    z: string;
+    town: string;
+    a: number;
+    b: number;
+    stamp: string;
+    dep: string;
+    c: string;
+    n: number;
+  },
+  codes: boolean,
+  relaxedLocality = false,
+) {
+  return {
+    ...(relaxedLocality ? { relaxed: true } : {}),
+    formatted_address: [s.place, s.z, s.town].join(" "),
+    latitude: s.a,
+    longitude: s.b,
+    match_level: "locality",
+    coordinates_level: "locality",
+    source: {
+      dataset: "Base Adresse Nationale",
+      version: s.stamp,
+      attribution: "Communes, IGN, Base Adresse Nationale, " + s.stamp,
+      department: s.dep,
+      commune: s.c,
+      id: undefined,
+      locality: s.place,
+      observations: s.n,
+    },
+    ...(codes ? { codes: { commune: s.c, postal_code: s.z } } : {}),
+  };
+}
 export async function forward(
   read: Read,
   input: string,
@@ -474,6 +509,26 @@ export async function forward(
       !hit.unmatched_suffix
     )
       return { results: [hit], ambiguous: false };
+    // A high fiscal number may identify a named hamlet, not an entrance.
+    // Require a single current town and the full locality name.
+    if (
+      places &&
+      Number(q.number.split(" ")[0]) >= 5000 &&
+      !recovered.ambiguous &&
+      !hit &&
+      recovered.towns?.size === 1
+    ) {
+      const key = "l/" + plan.zip + "/" + plan.way;
+      const matches = (await places([key])).filter(
+        ({ key: k, value: s }) =>
+          k === key && recovered.towns?.has(s.c) && norm(s.town) === plan.city,
+      );
+      if (matches.length === 1)
+        return {
+          results: [localityResult(matches[0].value, codes)],
+          ambiguous: false,
+        };
+    }
   }
   // All fallbacks in a request share the same postal directory.
   if (
@@ -786,24 +841,7 @@ export async function forward(
       if (!key.startsWith("l/")) continue;
       if (q.city && ![s.town, s.old].some((t) => t && sameCity(t, q.city)))
         continue;
-      hits.push({
-        ...(relaxedLocality ? { relaxed: true } : {}),
-        formatted_address: [s.place, s.z, s.town].join(" "),
-        latitude: s.a,
-        longitude: s.b,
-        match_level: "locality",
-        coordinates_level: "locality",
-        source: {
-          dataset: "Base Adresse Nationale",
-          version: s.stamp,
-          attribution: "Communes, IGN, Base Adresse Nationale, " + s.stamp,
-          department: s.dep,
-          commune: s.c,
-          locality: s.place,
-          observations: s.n,
-        },
-        ...(codes ? { codes: { commune: s.c, postal_code: s.z } } : {}),
-      });
+      hits.push(localityResult(s, codes, relaxedLocality));
     }
     if (!hits.length && retryResult.towns?.size === 1) {
       const rows = [...retryResult.towns.values()][0];
