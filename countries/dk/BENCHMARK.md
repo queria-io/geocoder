@@ -615,3 +615,95 @@ A final zero-delay workerd repeat at e62b7e6 passed all 40 probes.
 First and second requests took 398.60 and 48.31 ms. Warm p50/p95/p99
 were 22.84/58.91/61.48 ms with 11.67 ms mean process CPU. The ordinary
 25-row batch used 260 ms CPU. Process RSS peaked at 164.44 MiB.
+
+## Floor and door evidence
+
+At 1ead0ce the national h/ entries included 1,459,759 supported unit
+registrations. The index was 150,248,297 bytes (+1,574,740), built in
+114.61 seconds from Parquet. `python bench/collisions.py` counts
+1,744,264 folded street-number keys among 2,609,257 sites. Of the
+sites, 1,103,581 have a key shared across municipal codes. One key
+covers 186 sites. A single deterministic choice per folded key could
+recover at most 2,977,464 of 3,933,406 registration rows at their exact
+site if every row were equally likely and only that key were available.
+This ceiling excludes spelling, units and all location hints. It does
+not measure distance accuracy.
+
+Use `python bench/units.py` with the same two Parquet inputs to draw
+40 entrances per municipality per split. The first MD5 hex digit of
+unit4/ plus the folded street assigns 0–7 to development and 8–f to
+confirmation nationwide. Take the lowest MD5 of unit4/ plus source row
+within a postal street-number group and draw in hash order. Every
+entrance has a supported unit label. This comparison uses DAR on both
+sides, may overlap older controls and gives each municipality equal
+weight. The test split was scored after freezing the change.
+
+```sh
+python bench/units.py
+python bench/unit_compare.py
+for panel in units-dev units-test units-paired; do
+  node_modules/.bin/tsx bench/run.ts "$panel"
+done
+node_modules/.bin/tsx bench/unit_delta.ts
+# Same local servers, imports and versions as above
+python bench/gsearch_query.py units-paired
+GSEARCH=1 node_modules/.bin/tsx bench/external.ts units-paired
+python bench/photon.py units-paired
+node_modules/.bin/tsx bench/external.ts units-paired
+NATIONAL=1 NUMBER_FIRST=1 UNITS=1 "$ADDOK_PY" bench/comparator.py
+ADDOK=1 node_modules/.bin/tsx bench/external.ts units-paired
+```
+
+|Panel|Variant|Answered|Correct municipality|Within 100 m|Over 1 km|Strict top 1/3/5|
+|---|---|---:|---:|---:|---:|---|
+|Dev|Bare|3920|3280|3272|648|3272/3649/3763|
+|Dev|Registered unit|3920|3502|3499|421|3499/3794/3852|
+|Test|Bare|3920|3346|3345|575|3345/3710/3781|
+|Test|Registered unit|3920|3548|3548|372|3548/3806/3855|
+|Test|Synthetic 99. 9999|3920|3346|3345|575|3345/3710/3781|
+
+Before the change the development unit input gave 3,915 answers and
+3,267 hits within 100 m. A four-digit door could be misread as a postal
+code. Registration evidence changes ranking without certifying the unit.
+
+### Matched local comparison
+
+Take the first five confirmation entrances per municipality, 490 per
+variant. These raw inputs have no postcode or town. GSearch used the
+historical house-number SQL function, which does not implement full unit
+search. This isolates the behavior of a house-number endpoint when the
+caller retains unit text. It cannot characterize the separate adresse
+function or the hosted service. Addok uses its number-first adapter.
+
+|Engine|Variant|Answered|House level|Within 100 m|Over 1 km|
+|---|---|---:|---:|---:|---:|
+|DK|Bare|490|490|417|73|
+|DK|Unit|490|490|443|47|
+|Photon|Bare|490|483|314|174|
+|Photon|Unit|421|384|186|231|
+|GSearch SQL|Bare|490|490|334|156|
+|GSearch SQL|Unit|78|78|19|59|
+|Addok|Bare|490|356|230|236|
+|Addok|Unit|343|229|153|173|
+
+GSearch queries took 254.33 s with no logged query errors. Photon
+queries took 97.37 s. Addok took 264.34 s including import.
+
+On the test split, 203 distant hits moved within 100 m with registered
+units and no near hits moved beyond 1 km. The synthetic label changed no
+first result. A more realistic corruption used the next entrance's unit
+cyclically, including possible coincidences. It moved 78 near hits beyond
+1 km and rescued 49 distant hits. The ambiguous count remained 1,755.
+Avoid relying on unverified unit fields.
+
+Set UNIT_TEST=1 alongside the BARE_TEST, CONTEXT_TEST and LIST_TEST
+flags in bench/local.mjs. All 41 local workerd probes passed at each
+delay. Warm forward calls averaged one read and 20,786 bytes (n=30).
+The no-delay 25-row standard batch used 140 ms CPU and the unit batch
+used 100 ms CPU, 25 reads and 512,617 bytes. These are individual
+process observations. Production isolate memory remains unverified.
+
+|Lag per read ms|First ms|Second ms|p50 ms|p95 ms|p99 ms|Mean CPU ms|Process RSS MiB|
+|---|---:|---:|---:|---:|---:|---:|---:|
+|0|163.40|19.93|12.27|26.11|55.42|9.00|163.45|
+|100|433.01|124.48|115.70|143.56|179.67|9.67|165.72|

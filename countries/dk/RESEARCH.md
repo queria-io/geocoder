@@ -185,3 +185,23 @@ The [published 2.0.1 schema](https://ens.dk/media/7285/download)
 includes BBRAddress and BBRNumber. Inspection of its 31 archive entries
 did not establish independent surveyed coordinates. Exclude both sources
 from the benchmark and the index.
+
+## Household equipment
+
+The [Danish Energy Agency's public wind register](https://ens.dk/analyser-og-statistik/data-oversigt-over-energisektoren)
+documents both projected coordinates and a coordinate source. It explicitly
+excludes those fields and parcel identifiers for household turbines.
+The solar map covers installations above 1 MW. Neither is a residential
+position control. Energinet's [dataset metadata](https://api.energidataservice.dk/meta/dataset)
+identifies municipality aggregates without the required building link.
+
+## Testing geographic tie breaks
+
+Run `python bench/prior.py` after preparing the development panels.
+This SQL diagnostic models exact-key collisions with literal spelling,
+registration count, then the tested tie break. It does not replay the
+entire Worker. Preferring the postal street with the most registrations
+raised the SAVE development hit count from 492 to 533 within 100 m,
+but lowered the national dk2 training count from 3,441 to 3,350 and
+the local list development count from 1,697 to 1,672. Municipality
+size alone was even more sensitive to sampling. Neither rule shipped.
