@@ -348,3 +348,21 @@ In the first 3,000 development cases the full service answered all within 100 m 
 ### Additional Manitoba development sample
 
 After fixing the method at 7320daa, rows 13,001–16,000 yielded 2,651 answers, 2,646 matching city labels, 2,597 number-level matches, 1,897 within 100 m and 43 over 1 km. Local Photon 1.3.0 returned 2,406 answers, 2,330 matching city labels, 2,406 number-level matches, 1,756 within 100 m and 231 over 1 km. Median error was 33 m versus 30 m. The previous method answered 2,644 with 1,891 within 100 m and 43 over 1 km. On 2,191 compact parcels, answers still trailed Photon by 41 (1,990 versus 2,031), with 115 more within 100 m (1,808 versus 1,693). These are development municipalities.
+
+### Manitoba locality and spelling checks
+
+2026-12-30, matcher 1adfd97. In the first 10,000-row development slice described in [the commands](bench/README.md), the previous method answered 8,806 with 6,241 within 100 m. The new method answered 8,842 with 6,275 within 100 m. Both had 126 errors beyond 1 km. Enabling road interpolation after inferring a missing direction produced 128 severe errors and was rejected.
+
+|Repeated municipalities|Answers|City|Number level|Requested number|Within 100 m|Over 1 km|Median m|P95 m|
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+|Previous|32,069|30,047|31,214|31,025|22,613|525|39|534|
+|Current|32,279|30,256|31,424|31,235|22,808|525|38|532|
+|Photon 1.3.0|29,798|26,977|29,798|29,460|20,706|2,482|38|5,570|
+
+Of 35,918 repeated inputs, 210 gained an answer and 195 entered the 100 m band. No previous answer or 100 m success was lost. On 28,834 compact parcels, 26,344 answers trailed Photon by 662. Matching city labels led by 43 (24,324 versus 24,281). Number-level matches trailed by 1,474. There were 22,042 results within 100 m versus 20,145 for Photon. Median error was 25 m versus 31 m. The repeat was used in diagnostics and is not a blind sample.
+
+### Winnipeg parcel control
+
+The new city control retained 198,730 of 225,638 selected parcels. Of 156,640 development points, 101,147 coincided with ODA and 81,810 with NAR building points at five decimal places. Even at six decimals, 79,120 coincided with NAR. These counts may overlap. Exclude the entire control from independent scoring.
+
+The first 3,000 development rows yielded 2,980 answers and 2,964 within 100 m, with zero beyond 1 km. Roads alone yielded 2,443 answers and 2,269 within 100 m, with one beyond 1 km. Median distances were 0 m and 35 m. The 42,090 reserved rows were not evaluated. See [attribution and reproduction](bench/README.md).

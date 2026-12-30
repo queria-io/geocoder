@@ -284,3 +284,21 @@ python bench/paired.py locFresh locFresh photon-locFresh
 ```
 
 The first slice has SHA-256 efd20a2857232551cf28ac3d7f66f4ce2ea5f30322ff173098173d9eea6694ee. The second has 6b764327e140ffe096849bacaa1cdb573d68487de30069595c056f6e315363d0. Both are development rows. The older repeated municipalities were used for failure analysis. The exclusive diagnostic counts answers unique to either engine on compact parcels, splitting at 100 m and 1 km. It uses aggregate comparison flags only. No comparator coordinate or name enters the search projection.
+
+### Winnipeg parcel control
+
+Contains information licensed under the [Open Government Licence – Winnipeg](https://data.winnipeg.ca/open-data-licence). Use [Assessment Parcels](https://data.winnipeg.ca/Assessment-Taxation-Corporate/Assessment-Parcels/d4mq-wa44) separately from OpenMB. Winnipeg is excluded from that earlier comparison. Set WPG to a private directory outside the index stage. Do not publish the individual records.
+
+```sh
+python bench/winnipeg.py fetch "$WPG"
+python bench/winnipeg.py prepare "$WPG"
+python bench/halifax_audit.py "$STATCAN_GEO" MB
+node_modules/.bin/tsx bench/local.ts wpgDev 3000 MB wpgFull
+ROADS_ONLY=1 node_modules/.bin/tsx bench/local.ts wpgDev 3000 MB wpgRoad
+```
+
+The API updates daily. The download uses selected fields, sorted page offsets and the source update timestamp, checks counts and verifies that the timestamp remained stable. Resume only the same edition. Stop requests on a STOP file. For the 2026-12-30 run, rowsUpdatedAt was 1798624847 and the concatenated SHA-256 was cb9ff3171d436a940bf406e1f7db11a3b931137feb6ff54b2f48fe5c55f82835. Other revisions need separate reporting.
+
+Require a residential primary class and positive dwelling count. Use a single valid parcel polygon, with an interior point computed locally. Construct the civic input from number, suffix, name, type and direction. Exclude repeated roll identifiers, normalized addresses or rounded interior points. The comparison is at building address granularity. Single and multi refer to reported dwelling counts. The street split hashes wpg1| plus the upper-case street label stripped to ASCII letters and digits, reserving residue zero modulo five. Order by the same SHA-256 seed with roll identifier. Development SHA-256 was 4b4cddca196c961d0662ba783906422f53e9188d7886fa2f334476f6ca4789fc and holdout cf28008ed513cb6972bb2dfa5aedb669f3a066981a4d6cffacdade8ccfd9498f.
+
+The point indexes and assessment control share many coordinates. Use this to study coverage and the effect of withholding points. Do not interpret the scores as independent accuracy.

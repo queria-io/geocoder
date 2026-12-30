@@ -9,7 +9,7 @@ import duckdb
 
 def audit(stage, region="NS"):
     db = duckdb.connect(config={"threads": 2, "memory_limit": "1GB"})
-    name = {"NS": "hrmDev", "QC": "rptDev"}[region]
+    name = {"NS": "hrmDev", "QC": "rptDev", "MB": "wpgDev"}[region]
     db.read_json(f".cache/{name}.jsonl", format="newline_delimited").create_view(
         "sample"
     )
