@@ -26,3 +26,15 @@ the trailing digit run after the road. If the supplied code has no hit,
 accept only an exact folded town match and flag postal_code_relaxed.
 The registry row breaks residual ties deterministically, without evidence
 of higher probability. Consumers should inspect ambiguous before use.
+
+A comma-delimited trailing locality without a code must match the postal
+town or the supplementary locality. Without it, a missing island can
+silently resolve to a mainland address with the same name and number.
+
+One SDB table stores h/ (forward), g/ (reverse) and s/ (street prefix)
+keys. A reverse probe checks the containing cell and eight neighbors.
+Cells are 0.002° high and 0.004° wide, both over 200 m across the DK
+latitude range, so a 200 m search cannot skip a closer cell. Suggestions
+store at most five shortest street labels per prefix, starting at two
+folded characters. They carry no coordinates. A batch unions keys before
+one many() call and preserves request order.

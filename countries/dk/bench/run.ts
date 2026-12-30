@@ -1,31 +1,45 @@
-import {open,readFile} from "node:fs/promises";
-import {readFileSync,writeFileSync} from "node:fs";
-import {chunks} from "../../../worker/bench/csv";
-import {forward,type Bucket} from "../src/index";
-import {score,type Label} from "./score";
-const panel=process.argv[2]??"dev";
-let rows:Label[]=JSON.parse(readFileSync(".cache/"+panel+".json","utf8"));
-if(process.env.PILOT)rows=rows.filter(x=>["0101","0825"].includes(x.local_government_code));
-const files=new Map<string,ReturnType<typeof open>>();
-let reads=0,bytes=0;
-const bucket:Bucket={async get(path,opts){
- const file="public/sdb/"+path;
- const r=opts?.range;
- const b=r?new Uint8Array(r.length):new Uint8Array(await readFile(file));
- if(r){
- if(!files.has(file))files.set(file,open(file));
- const n=await (await files.get(file))?.read(b,0,r.length,r.offset);
- if(n?.bytesRead!==r.length)throw Error("Short range");
- }
- reads++;bytes+=b.length;
- return {async arrayBuffer(){return b.buffer}};
-}};
-const answers=[];
-for(const batch of chunks(rows,25)){
- const results=await forward(bucket,batch.map(x=>x.address),true);
- answers.push(...results.map(x=>x.results));
+import { open, readFile } from "node:fs/promises";
+import { readFileSync, writeFileSync } from "node:fs";
+import { chunks } from "../../../worker/bench/csv";
+import { forward, type Bucket } from "../src/index";
+import { score, type Label } from "./score";
+const panel = process.argv[2] ?? "dev";
+let rows: Label[] = JSON.parse(readFileSync(".cache/" + panel + ".json", "utf8"));
+if (process.env.PILOT)
+  rows = rows.filter((x) => ["0101", "0825"].includes(x.local_government_code));
+if (process.env.ONLY) rows = rows.filter((x) => x.local_government_code === process.env.ONLY);
+const files = new Map<string, ReturnType<typeof open>>();
+let reads = 0,
+  bytes = 0;
+const bucket: Bucket = {
+  async get(path, opts) {
+    const file = "public/sdb/" + path;
+    const r = opts?.range;
+    const b = r ? new Uint8Array(r.length) : new Uint8Array(await readFile(file));
+    if (r) {
+      if (!files.has(file)) files.set(file, open(file));
+      const n = await (await files.get(file))?.read(b, 0, r.length, r.offset);
+      if (n?.bytesRead !== r.length) throw Error("Short range");
+    }
+    reads++;
+    bytes += b.length;
+    return {
+      async arrayBuffer() {
+        return b.buffer;
+      },
+    };
+  },
+};
+const answers = [];
+for (const batch of chunks(rows, 25)) {
+  const results = await forward(
+    bucket,
+    batch.map((x) => x.address),
+    true,
+  );
+  answers.push(...results.map((x) => x.results));
 }
-for(const f of files.values())await (await f).close();
-const stats=score(rows,answers);
-writeFileSync(".cache/"+panel+"-metrics.json",JSON.stringify({reads,bytes,stats}));
-console.log(reads,bytes,stats.all);
+for (const f of files.values()) await (await f).close();
+const stats = score(rows, answers);
+writeFileSync(".cache/" + panel + "-metrics.json", JSON.stringify({ reads, bytes, stats }));
+console.log(reads, bytes, stats.all);

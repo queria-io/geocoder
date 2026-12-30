@@ -1,11 +1,12 @@
 """Deterministic matching panels. No independent labels are generated here."""
+
 import hashlib
 import json
 from pathlib import Path
 
 import duckdb
 
-db = duckdb.connect(config={"memory_limit":"5GB","threads":4})
+db = duckdb.connect(config={"memory_limit": "5GB", "threads": 4})
 rows = db.sql("""
 with pool as (
 select source_row, street, house_number, unit, district, postal_code, postal_town,
@@ -22,22 +23,28 @@ qualify row_number() over(partition by panel,local_government_code
 order by md5('dk1/'||source_row)) <= 30 order by source_row
 """)
 names = [x[0] for x in rows.description]
-panels = {"dev":[], "check":[]}
+panels = {"dev": [], "check": []}
 for record in rows.fetchall():
-    r = dict(zip(names,record))
-    base = r["street"]+" "+r["house_number"]
-    end = r["postal_code"]+" "+r["postal_town"]
-    full = ", ".join(x for x in (base,r["unit"],r["district"],end) if x)
+    r = dict(zip(names, record))
+    base = r["street"] + " " + r["house_number"]
+    end = r["postal_code"] + " " + r["postal_town"]
+    full = ", ".join(x for x in (base, r["unit"], r["district"], end) if x)
     for pattern, address in {
-        "standard":full,
-        "bare":base,
-        "town":base+", "+r["postal_town"],
-        "ascii":full.lower().replace("æ","ae").replace("ø","oe").replace("å","aa").replace("é","e"),
-        "compact":base.replace(" ","")+" DK-"+end,
-        "wrong_postcode":base+", 0000 "+r["postal_town"]
+        "standard": full,
+        "bare": base,
+        "town": base + ", " + r["postal_town"],
+        "ascii": full.lower()
+        .replace("æ", "ae")
+        .replace("ø", "oe")
+        .replace("å", "aa")
+        .replace("é", "e"),
+        "compact": base.replace(" ", "") + " DK-" + end,
+        "wrong_postcode": base + ", 0000 " + r["postal_town"],
     }.items():
-        panels[r["panel"]].append(dict(r,pattern=pattern,address=address,source="dar"))
-for panel,data in panels.items():
-    raw=json.dumps(data,ensure_ascii=False).encode()
-    Path(".cache/"+panel+".json").write_bytes(raw)
-    print(panel,len(data),hashlib.sha256(raw).hexdigest())
+        panels[r["panel"]].append(
+            dict(r, pattern=pattern, address=address, source="dar")
+        )
+for panel, data in panels.items():
+    raw = json.dumps(data, ensure_ascii=False).encode()
+    Path(".cache/" + panel + ".json").write_bytes(raw)
+    print(panel, len(data), hashlib.sha256(raw).hexdigest())

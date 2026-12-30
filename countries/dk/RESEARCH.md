@@ -58,3 +58,18 @@ The Danish [AirGIS study](https://doi.org/10.1016/j.atmosenv.2018.10.036)
 evaluates exposure modelling. That endpoint cannot substitute for surveyed
 entry-point errors. Official [supplementary names](https://danmarksadresser.dk/om-adresser/supplerende-bynavn)
 can identify villages, neighborhoods or islands.
+
+## Offline comparator
+
+[Addok 1.3.2](https://github.com/addok/addok) (MIT) uses Redis for term,
+pair, edge n-gram, geographic and document retrieval. In helpers/text.py,
+flag_housenumber marks an initial numeric token. helpers/search.py removes
+such tokens for retrieval and helpers/results.py compares their joined
+form against prepared house keys before substituting the point. A Danish
+street-first request therefore needs an adapter. Test the default and
+a second run moving a trailing numeric house number before the street.
+The second run does not parse compact strings, normalize apartment fields
+or split lettered house numbers. Street-only output uses the mean of
+house positions per street, postal town and municipal polygon. No range
+interpolation. The service is a useful same-data baseline. Its Redis
+dependency precludes direct deployment on a stateless Worker.

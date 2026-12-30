@@ -4,3 +4,4 @@ public/
 .wrangler/
 __pycache__/
 .sdb/
+src/*.tmp
