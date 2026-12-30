@@ -18,8 +18,11 @@ with (cache/"lombardy.csv").open(newline="") as f:
 project = Transformer.from_crs(4326,32632,always_xy=True)
 polygons = {code:g for code,_,_,region,g in boundaries() if region == 3}
 result = {}
-for view, spec in lombardy.items():
-    code = spec["code"]
+views = {spec["code"]: view for view,spec in lombardy.items()}
+if sum(len(rows) for code,rows in groups.items() if code not in views)!=32071:
+    raise ValueError("Unexpected Valle Sabbia coverage")
+for code in sorted(groups):
+    view = views.get(code, "kakt-jtas/"+code)
     rows = groups[code]
     points = [(float(r["lon"]),float(r["lat"])) for r in rows if r["lon"]]
     x,y = project.transform(*zip(*points))
@@ -28,6 +31,6 @@ for view, spec in lombardy.items():
     result[view] = dict(code=code,rows=len(rows),numbered=n,missing=len(rows)-len(points),
                         distinct_coordinates=len(set(points)),outside=int(sum(distances>0)),
                         outside_100m=int(sum(distances>100)),max_m=round(float(max(distances)),2))
-    if len(rows)!=spec["rows"] or len(rows)>=50000 or not n:
+    if (view in lombardy and len(rows)!=lombardy[view]["rows"]) or len(rows)>=50000 or not n:
         raise ValueError("Check coverage for "+view)
 print(json.dumps(result,indent=2))

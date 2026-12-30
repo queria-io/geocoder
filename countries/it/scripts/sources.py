@@ -6,6 +6,8 @@ cache = Path(".cache")
 cache.mkdir(exist_ok=True)
 lombardy = json.loads(Path("lombardy.json").read_text())
 sources = {
+    **{f"valle{i}": f"https://www.dati.lombardia.it/resource/kakt-jtas.csv?$limit=50000&$offset={i}&$order=:id"
+       for i in (0,50000)},
     **{view+".csv": f"https://www.dati.lombardia.it/resource/{view}.csv?$limit=50000&$order=:id"
        for view in lombardy},
     "ferrara.zip":"https://sit.comune.fe.it/geoserverckan/Ferrara/OPENDATA_CIVICI_preview/wfs?service=WFS&version=1.3.0&request=GetFeature&typename=Ferrara:OPENDATA_CIVICI_preview&outputformat=shape-zip",

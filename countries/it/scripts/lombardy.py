@@ -35,6 +35,39 @@ def project(db):
                                   row.get("subalterno","").strip(),cap,x,y])
             if count != spec["rows"] or count >= 50000:
                 raise ValueError(f"Review export size and pagination for {view}")
+        valley(out)
     db.execute("""copy (select * replace (lon::double as lon,lat::double as lat)
         from read_csv('.cache/lombardy.csv',all_varchar=true))
         to '.cache/lombardy.parquet' (format parquet,compression zstd)""")
+
+def valley(out):
+    """Use the valley release only where no municipal release is selected."""
+    import json
+    import math
+    from pathlib import Path
+    from pyproj import Transformer
+
+    towns = json.loads(Path("valle.json").read_text())
+    covered = {spec["code"] for spec in lombardy.values()}
+    transform = Transformer.from_crs(32632,4326,always_xy=True)
+    count = 0
+    for start in (0,50000):
+        with (cache/f"valle{start}").open(newline="") as f:
+            for row in csv.DictReader(f):
+                count += 1
+                code = towns[row["comune"]]
+                east, north = float(row["point_x"]), float(row["point_y"])
+                lon = lat = None
+                if east or north:
+                    lon, lat = transform.transform(east,north)
+                    y, x = map(float,row["geocoded_column"].strip("()").split(","))
+                    # The published geographic column is rounded to five decimals.
+                    if not (9 < lon < 11 and 45 < lat < 47 and
+                            math.hypot((lon-x)*79000,(lat-y)*111200) < 1):
+                        raise ValueError("Review Valle Sabbia coordinate agreement")
+                if code not in covered:
+                    out.writerow(["lombardy",f"kakt-jtas:{count}",code,
+                                  (row["classe_top"]+" "+row["descrizion"]).strip(),
+                                  row["numero"],row["subalterno"].strip(),None,lon,lat])
+        if count != (50000 if start == 0 else 54056):
+            raise ValueError("Review Valle Sabbia pagination")

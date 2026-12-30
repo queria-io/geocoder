@@ -93,3 +93,19 @@ Survey methods and positional accuracy remain unverified. Use the records
 for retrieval and same-source controls only. In particular the six Brescia
 province releases have 2018 update dates. Some omit a qualifier field.
 A missing qualifier can leave multiple entrances at one street number.
+
+### Valle Sabbia
+
+[Comunità Montana di Valle Sabbia, Accessi e numeri civici](https://www.dati.lombardia.it/api/views/kakt-jtas)
+uses CC0 1.0. Data last updated 2018-03-29. Download the two ordered pages
+together and verify both digests. The geography covers 25 municipalities,
+including six with separate municipal releases. Preserve those six municipal
+views and use the valley source only in the 19 remaining municipalities.
+A valley qualifier can disagree with a municipal qualifier, even at the same
+position, so no fields are filled across releases.
+
+Of 54,056 raw records, 54,051 have nonzero projected coordinates. Interpreting
+the pair as UTM 32N (EPSG:32632) agrees with the published geographic column
+within one metre throughout. This is an inferred CRS and a consistency
+check, not a measurement of survey accuracy. Compute output positions
+from POINT_X and POINT_Y. Do not use the geographic column as ground truth.

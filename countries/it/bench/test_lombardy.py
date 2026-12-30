@@ -25,6 +25,9 @@ class ProjectionTest(unittest.TestCase):
         config = {"fake":dict(code="000001",rows=1)}
         data = patch.multiple(lombardy, cache=root, lombardy=config)
         data.start()
+        valley = patch("lombardy.valley")
+        valley.start()
+        self.addCleanup(valley.stop)
         self.addCleanup(data.stop)
 
     def project(self, text):
@@ -50,3 +53,13 @@ class ProjectionTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"bounds"):
             self.project("classe_toponimo,nome_toponimo,numero,cap,longitude,latitude\n"
                          "VIA,TEST,1,00001,45,10\n")
+
+
+class ValleyTest(unittest.TestCase):
+    def test_incomplete_page(self):
+        import csv
+        import io
+        with TemporaryDirectory() as tmp, patch.object(lombardy, "cache", Path(tmp)):
+            Path(tmp, "valle0").write_text("comune,numero\n")
+            with self.assertRaisesRegex(ValueError, "pagination"):
+                lombardy.valley(csv.writer(io.StringIO()))

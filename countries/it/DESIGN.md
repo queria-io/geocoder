@@ -54,3 +54,12 @@ by Socrata ID. It is snapshot-specific. Preserve zero numbers and missing
 coordinate pairs in the dataset. Require a point for geographic coverage
 and a nonzero number for civic indexing. No coordinate is inferred from
 an adjacent building or another source.
+
+### Valle Sabbia precedence
+
+Resolve the publisher's municipality names with the reviewed ISTAT code
+crosswalk in valle.json. Filter out each municipality already provided by
+a dedicated release before writing the shared table. Count records before
+filtering, across both ordered CSV pages, to retain original source IDs.
+The coverage audit compares projected positions with the generalized
+municipal boundaries without moving near-border points.

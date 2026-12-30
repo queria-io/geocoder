@@ -1,9 +1,12 @@
 """Distinguish civic resolution from recovery of an individual source door."""
 from collections import Counter, defaultdict
+import argparse
 import json
 from pathlib import Path
 
-rows = json.loads(Path(".cache/it-lombardy.json").read_bytes())
+parser = argparse.ArgumentParser()
+parser.add_argument("panel", choices=["lombardy","valley"], default="lombardy", nargs="?")
+rows = json.loads(Path(f".cache/it-{parser.parse_args().panel}.json").read_bytes())
 summary = defaultdict(Counter)
 for row in rows:
     answers = row["answers"]

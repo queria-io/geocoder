@@ -187,3 +187,21 @@ and numeric qualifiers followed by a spaced letter resolved the remaining
 52 controls. All 62,066 now reach a civic number. Exact source ID recovery
 is 60,312 at rank one, 61,730 by rank three and 61,922 by rank five.
 All 52 improved in distance, with no regressions on this panel.
+
+## Valle Sabbia, 2026-12-30
+
+The next build adds 23,300 numbered rows from 19 additional municipalities.
+Total coverage is 4,198,140 point observations and 3,608,716 indexed civic
+rows in 870 municipalities. The cached national build took 161.393 s and
+produced 142,849,863 bytes. On the new same-source panel both the 5358e49
+baseline and the new build returned the expected municipality on all rows.
+Civic responses rose from zero to 23,298 and the median fell from 646.53 m
+to 0.00 m. Within 100 m rose from 5.4893% to 99.9742%. Over 1 km fell
+from 33.3348% to zero. The first candidate recovered 23,283 source IDs.
+Two unresolved qualifiers involved whitespace inside a slash sequence
+and punctuation indicating uncertainty.
+
+For the six excluded overlapping towns, bench/valley_overlap.py found
+12 qualifier conflicts in 7,371 uniquely paired numbered records with
+a qualifier column on both sides. Do not silently transfer qualifiers
+from the older valley release to a municipal view missing that column.

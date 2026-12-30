@@ -63,3 +63,14 @@ python bench/lombardy_identity.py
 For the baseline, use the previous build and its Worker at 414f849 with
 the identical input JSON. Save the result as .cache/before-lombardy.json
 and compare with python bench/delta.py .cache/{before,it}-lombardy.json.
+
+The same panel generator writes .cache/valley.json for the 19 additional
+Valle Sabbia municipalities. Use node_modules/.bin/tsx bench/run.ts valley,
+python bench/score.py .cache/it-valley.json and
+python bench/lombardy_identity.py valley. Compare with the 5358e49 index.
+The original eight municipalities remain in the separate lombardy panel.
+
+Run python bench/valley_overlap.py to compare the six overlapping municipal
+sources with the intermunicipal release. Require identical municipality,
+street type, name and civic number and a unique valley position within
+one centimetre. This diagnoses correspondence between exports only.
