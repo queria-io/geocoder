@@ -55,6 +55,59 @@ def output(rows, name):
     )
 
 
+def stirling(existing):
+    """Use only the council's spreadsheet fields, never inferred gazetteer IDs."""
+    file = "stirling.json"
+    page = json.loads(acquire(file).read_bytes())
+    if page.get("exceededTransferLimit") or len(page["features"]) != 579:
+        raise ValueError("Incomplete Stirling snapshot")
+    by_label = collections.defaultdict(set)
+    by_id = collections.defaultdict(set)
+    candidates = {}
+    for f in page["features"]:
+        a = f["attributes"]
+        uid = str(a["UPRN_Spreadsheet"])
+        pc = clean(a["Postcode"])
+        town = clean(a["Address_Town"])
+        postal = clean(a["Postal_Town"])
+        lines = [clean(a["Address_Line_" + n]) for n in "123"]
+        if not re.fullmatch("[1-9][0-9]{0,11}", uid) or not (town and postal and pc):
+            continue
+        full = " ".join(filter(None, [*lines, town, postal, pc]))
+        if full != clean(a["Full_Address_Spreadsheet"]):
+            continue
+        label = " ".join(filter(None, [*lines, town, postal if postal != town else ""]))
+        pc = pc.replace(" ", "")
+        by_label[label].add((uid, pc))
+        by_id[uid].add((label, pc))
+        if (a["Application_Status"] == "Granted - with additional conditions"
+                and re.fullmatch("[0-9]+[A-Z]? [A-Z -]+", lines[0])
+                and re.fullmatch("[0-9]+[A-Z]? [A-Z -]{5,223}", label)
+                and not re.search(r"\b(FLAT|UNIT|ROOM|PLOT|LAND|UNKNOWN|SITE|PO BOX)\b", label)):
+            candidates.setdefault(label, (uid, pc, a["OBJECTID"]))
+    pts = {
+        str(u): (p.replace(" ", ""), x, y)
+        for u, p, x, y in duckdb.execute(
+            """select UPRN, PCDS, GRIDGB1E, GRIDGB1N from '.cache/designations/grid-SC.parquet'
+               where LAD26CD='S12000030' and PCDS is not null and UPRN in (select unnest(?))""",
+            [[int(u) for u in by_id]],
+        ).fetchall()
+    }
+    used = {r["k"] for r in existing}
+    rows = []
+    for label, (uid, pc, oid) in candidates.items():
+        if label in used or len(by_id[uid]) != 1 or len(by_label[label]) != 1 or uid not in pts:
+            continue
+        p, x, y = pts[uid]
+        if p != pc or not (x and y):
+            continue
+        lon, lat = tr.transform(x, y, errcheck=True)
+        rows.append(dict(k=label, pc=pc, uprn=uid, file=file, origin=oid,
+                         latitude=lat, longitude=lon, located=True))
+    print("Stirling", len(rows), flush=True)
+    return rows
+
+
 def homes():
     towns = {"INVERNESS", "FORT WILLIAM"}
     for name in FILES:
@@ -136,6 +189,7 @@ def homes():
         sum(bool(re.match(r"^\d+[A-Z]? ", r["k"])) for r in rows),
         flush=True,
     )
+    rows.extend(stirling(rows))
     output(rows, "homes")
     return {r["k"].split()[-1] for r in rows if r["located"]}
 
@@ -271,16 +325,38 @@ def compact_keys():
     # competing identifiers or numbered buildings) when checking conflicts.
     db.execute("create temp table conflicts(name varchar, town varchar)")
     names = set()
+    frequency = collections.Counter()
+    dwellings = []
     for page in range(len(COPELAND_DIGESTS)):
         for f in json.loads(acquire(f"llpg{page * 2000}.json").read_bytes())["features"]:
             a = f["attributes"]
+            if a["PAO_NAME"]:
+                token = re.sub("[^A-Z0-9]", "", a["PAO_NAME"].upper())
+                frequency[token] += 1
+                if (a["BLPU_CLASS"] in ("RD", "RD02", "RD03", "RD04")
+                        and not any(str(a[field] or "").strip() for field in ("PAO_FROM", "PAO_TO", "SAON", "SAO_FROM", "SAO_TO"))
+                        and re.fullmatch("[A-Z]{4,}", clean(a["PAO_NAME"]))
+                        and token not in {"FLAT", "UNIT", "APARTMENT", "ROOM", "BLOCK", "SUITE",
+                                          "FLOOR", "BFPO", "FREEPOST", "LAND", "PLOT", "GARAGE"}):
+                    dwellings.append((token, "LLPG/" + str(a["UPRN"])))
             if a["PAO_NAME"] and a["STREET_TOWN"]:
                 names.add(tuple(re.sub("[^A-Z0-9]", "", a[k].upper())
                                 for k in ("PAO_NAME", "STREET_TOWN")))
     db.executemany("insert into conflicts values (?, ?)", sorted(names))
+    db.execute("create temp table single_names(token varchar, ref varchar)")
+    db.executemany("insert into single_names values (?, ?)",
+                   [r for r in dwellings if frequency[r[0]] == 1])
+    db.execute("""create temp table single_points as
+      select 'W:'||s.token||'|'||p.locality as k, p.* exclude(k)
+      from single_names s join '.cache/premises.parquet' p on s.ref=p.reference
+      where not exists (select 1 from '.cache/streets.parquet' r
+                        where r.k='S:'||s.token||'|'||p.locality)
+        and not exists (select 1 from '.cache/premises.parquet' other
+                        where other.locality=s.token)""")
     db.execute("""create temp table named as
       select * from '.cache/premises-index.parquet'
-      where starts_with(k,'N:') and starts_with(reference,'LLPG/')""")
+      where starts_with(k,'N:') and starts_with(reference,'LLPG/')
+      union all from single_points""")
     db.execute("""create temp table neighbours as
       select a.k, b.locality as town
       from named a join '.cache/premises.parquet' b
@@ -302,7 +378,9 @@ def compact_keys():
       select 'U:' || replace(compact,'|',' ') as k,* exclude(k,compact) from keyed
       qualify count(*) over(partition by replace(compact,'|',' '))=1
       union all
-      select 'T:' || substr(a.k,3) || '|' || n.town as k, a.* exclude(k)
+      from single_points
+      union all
+      select (case when starts_with(a.k,'W:') then 'Y:' else 'T:' end) || substr(a.k,3) || '|' || n.town as k, a.* exclude(k)
       from named a join neighbours n using(k)
       where not exists (select 1 from conflicts c
         where c.name=regexp_replace(substr(split_part(a.k,'|',1),3),'[^A-Z0-9]','','g')

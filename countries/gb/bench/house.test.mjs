@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { namedContext, estateKey, house, designation, compound, twoPlaces, streetInput, unitVariant, homeLabels } from "../src/house.mjs";
+import { singleHouseName, namedContext, estateKey, house, designation, compound, twoPlaces, streetInput, unitVariant, homeLabels } from "../src/house.mjs";
 import { parseUnit } from "../src/postal.mjs";
 
 test("preserve number suffix, saint and directions", () => {
@@ -133,4 +133,14 @@ test("keep both places in order for named council properties", () => {
     assert.equal(namedContext(s + ", Sampleton, North Example", towns), undefined);
   assert.equal(namedContext("Sample House, Sampleton, Sampleton", towns), undefined);
   assert.equal(namedContext("Sample House, Elsewhere, Sampleton", towns), undefined);
+});
+
+test("one-word house names need an exact town and preserve any second place", () => {
+  const towns = new Set(["SAMPLETON", "OTHER TOWN"]);
+  assert.equal(singleHouseName("Examplecroft, Sampleton", towns), "W:EXAMPLECROFT|SAMPLETON");
+  assert.equal(singleHouseName("Examplecroft, Sampleton, Other Town", towns), "Y:EXAMPLECROFT|SAMPLETON|OTHER TOWN");
+  for (const s of ["Flat 1, Examplecroft, Sampleton", "Examplecroft, Sampleton,",
+    "Examplecroft, Sampleton, Sampleton", "Examplecroft", "Examplecroft, Elsewhere",
+    "1234, Sampleton", "Examplecroft, Sampleton, XX1 1AA", "Example House, Sampleton"])
+    assert.equal(singleHouseName(s, towns), undefined);
 });

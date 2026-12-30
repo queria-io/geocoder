@@ -5,7 +5,7 @@ import { components, homes, ranges } from "./housing-places.generated";
 import { homeLabels } from "./house.mjs";
 
 export function homeKeys(label: string, pc?: string) {
-  if (!label || (pc && !/^(IV|PH|KW|PA)/.test(pc))) return [];
+  if (!label || (pc && !/^(IV|PH|KW|PA|FK|G[0-9])/.test(pc))) return [];
   const keys = homeLabels(label);
   return pc || homes.has(keys[0].split(" ").at(-1)!) ? keys : [];
 }
@@ -16,6 +16,7 @@ export function rangeKey(query: { k: string; place: string } | null) {
 }
 
 export function completedHome(row: Rows["homes"], codes: boolean) {
+  const letting = row.file === "stirling.json";
   const postcode = row.pc.slice(0, -3) + " " + row.pc.slice(-3);
   return {
     matched_address: row.k,
@@ -23,13 +24,15 @@ export function completedHome(row: Rows["homes"], codes: boolean) {
     longitude: row.longitude,
     match_level: /^\d+[A-Z]? /.test(row.k) ? "house_number" : "premise",
     coordinates_level: "property",
-    evidence: "housing_completion_uprn",
+    evidence: letting ? "short_let_register_uprn" : "housing_completion_uprn",
     ambiguity: "Published property point. Units can share coordinates. Entrance unknown.",
     source: {
-      dataset: "Highland Council house completions",
+      dataset: letting ? "Stirling Council short-term lets register" : "Highland Council house completions",
       record: Number(row.origin),
       archive_sha256: manifest[row.file as keyof typeof manifest][1],
-      attribution: "Contains Highland Council information licensed under the Open Government Licence 3.0.",
+      attribution: letting
+        ? "Stirling Council. Contains public sector information licensed under the Open Government Licence v3.0. Contains Ordnance Survey data © Crown copyright and database right 2026."
+        : "Contains Highland Council information licensed under the Open Government Licence 3.0.",
     },
     coordinate_source: {
       dataset: "ONS UPRN Directory, September 2026",
@@ -37,7 +40,7 @@ export function completedHome(row: Rows["homes"], codes: boolean) {
       archive_sha256: registers["directory.zip"][1],
       attribution: "Contains OS data © Crown copyright and database right 2026. Contains Royal Mail data © Royal Mail copyright and Database right 2026. Contains GeoPlace data © Local Government Information House Limited copyright and database right 2026. Source: Office for National Statistics licensed under the Open Government Licence v.3.0",
     },
-    ...(codes ? { codes: { uprn: row.uprn, postcode, admin_district_code: "S12000017" } } : {}),
+    ...(codes ? { codes: { uprn: row.uprn, postcode, admin_district_code: letting ? "S12000030" : "S12000017" } } : {}),
   };
 }
 

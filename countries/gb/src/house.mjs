@@ -176,3 +176,14 @@ export function namedContext(address, towns) {
   const short = compound(name + ", " + place, null);
   if (short?.k.startsWith("N:")) return "T:" + short.k.slice(2) + "|" + outer;
 }
+
+// This is only a read gate. The W/Y index enforces register-wide uniqueness,
+// residential classification and conflicts with streets and place names.
+export function singleHouseName(address, towns) {
+  const parts = clean(address).split(/\s*,\s*/);
+  if (parts.length !== 2 && parts.length !== 3) return;
+  const [name, place, outer] = parts;
+  if (!/^[A-Z]{4,}$/.test(name) || !towns.has(place)) return;
+  if (parts.length === 3 && (!towns.has(outer) || place === outer)) return;
+  return (parts.length === 2 ? "W:" : "Y:") + parts.join("|");
+}

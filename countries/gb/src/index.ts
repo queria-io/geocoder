@@ -12,7 +12,7 @@ import { building } from "./designations";
 import { completedHome, componentKey, estimated, homeKeys, rangeKey } from "./housing";
 import { estate, completionKey } from "./estates";
 import { components as towns } from "./housing-places.generated";
-import { namedContext, estateKey, unitVariant, house, compound, twoPlaces, streetInput } from "./house.mjs";
+import { singleHouseName, namedContext, estateKey, unitVariant, house, compound, twoPlaces, streetInput } from "./house.mjs";
 import { parseUnit, agrees } from "./postal.mjs";
 
 type Env = ApiBindings & { INDEX: R2Bucket };
@@ -100,9 +100,10 @@ function forward(env: Env, codes: boolean) {
     const planning = planningKey(label);
     const asset = estateKey(label, parsed?.code) ?? completionKey(label, parsed?.code);
     const homes = homeKeys(label, parsed?.code);
+    const single = !parsed && singleHouseName(address, towns);
     const compact = !parsed && componentKey(label);
     const variant = !parsed && unitVariant(label);
-    if (!parsed && !query && !road && !key && !planning && !homes.length && !variant && !compact && !asset) return { address, results: [] };
+    if (!parsed && !query && !road && !key && !planning && !homes.length && !variant && !compact && !single && !asset) return { address, results: [] };
     const store = (read ??= reader(env.INDEX));
     let lookup: Promise<Unit[]> | undefined;
     if (parsed) {
@@ -216,6 +217,18 @@ function forward(env: Env, codes: boolean) {
             ambiguity: "Name and first locality match the council register. The last place is nearby, not a verified postal town.",
           }] };
         }
+      }
+    }
+    if (single) {
+      const matches = await store.components(single);
+      if (matches.length === 1) {
+        const row = matches[0];
+        const match = building({ ...row, k: "N:" + single.slice(2) }, codes, undefined, false);
+        return { address, results: [{
+          ...match,
+          evidence: single.startsWith("Y:") ? "single_name_with_nearby_locality" : "single_name_locality",
+          ambiguity: "Unique house name in the selected register only. Any second place is nearby, not a verified postal town.",
+        }] };
       }
     }
     const range = !parsed && rangeKey(query);

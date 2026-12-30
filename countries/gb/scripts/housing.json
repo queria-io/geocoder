@@ -78,5 +78,9 @@
   "roads-6000.json": [
     "https://services.arcgis.com/qHLhLQrcvEnxjtPr/arcgis/rest/services/OSOpenRoads/FeatureServer/0/query?where=name1+IS+NOT+NULL&geometry=294000%2C478000%2C324000%2C524500&geometryType=esriGeometryEnvelope&inSR=27700&spatialRel=esriSpatialRelIntersects&outFields=OBJECTID%2Cname1%2Cfictitious&outSR=27700&returnGeometry=true&resultOffset=6000&resultRecordCount=2000&orderByFields=OBJECTID&f=json",
     "587ed25fc2ed72cbbb774e4f295286f8d26ae82bfc66975c8bff36063708bfb6"
+  ],
+  "stirling.json": [
+    "https://services-eu1.arcgis.com/cECIr59LclpO818r/arcgis/rest/services/short_term_lets_open_data/FeatureServer/0/query?f=json&returnGeometry=false&where=UPRN_Spreadsheet+IS+NOT+NULL&outFields=OBJECTID%2CUPRN_Spreadsheet%2CFull_Address_Spreadsheet%2CAddress_Line_1%2CAddress_Line_2%2CAddress_Line_3%2CAddress_Town%2CPostal_Town%2CPostcode%2CApplication_Status%2CPremises_Type&orderByFields=OBJECTID",
+    "71ffc3001b0a92c794f34b6c268d8b568cdb5978e9916c29dc0daf4f90aa0d2a"
   ]
 }
