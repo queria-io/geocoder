@@ -132,3 +132,10 @@ test("equal street estimates remain ambiguous across municipalities", () => {
   assert.equal(hit.results[0].match_level, "street");
   assert.equal(rank(q, [first, second], true, 1, { ambiguity: "reject" }, true).results.length, 0);
 });
+
+test("a year at the end of a street can precede a bare house number", () => {
+  assert.equal(parse("Prøvevej af 1900 17A")?.keys[0], "h/proevevejaf1900/17a");
+  assert.equal(parse("Prøvevej af 1900 17A, 1234 Testby")?.zip, "1234");
+  assert.equal(parse("Prøvevej 17A 1234 2")?.zip, "1234");
+  assert.equal(parse("Prøvevej DK-1234 2"), null);
+});

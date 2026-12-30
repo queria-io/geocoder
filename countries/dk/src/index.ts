@@ -40,7 +40,16 @@ const fold = (s: string) =>
     .replace(/[^a-z0-9]/g, "");
 export function parse(address: string) {
   const s = address.trim().replace(/[,\s]+(?:danmark|denmark)$/i, "");
-  const zip = [...s.matchAll(/(?:^|[\s,])(?:dk[- ]?)?(\d{4})(?=\s|,|$)/gi)].at(-1);
+  let zip = [...s.matchAll(/(?:^|[\s,])(?:dk[- ]?)?(\d{4})(?=\s|,|$)/gi)].at(-1);
+  // A street may end in a year. Keep explicit DK codes and already numbered addresses intact.
+  if (
+    zip &&
+    /^\s\d{4}$/.test(zip[0]) &&
+    /\p{L}$/u.test(s.slice(0, zip.index)) &&
+    !/\d\s*\p{L}?$/u.test(s.slice(0, zip.index)) &&
+    /^\s+\d{1,3}\s*[a-zæøå]?$/i.test(s.slice(zip.index + zip[0].length))
+  )
+    zip = undefined;
   const head = s
     .slice(0, zip?.index)
     .split(/[,\n]/)[0]
