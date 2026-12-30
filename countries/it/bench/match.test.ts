@@ -429,3 +429,49 @@ test("skip absent street types without suppressing locality fallbacks", async ()
   assert.ok(seen.includes("l:000000:esempio 4"));
   assert.ok(!seen.some((k) => /^[as]:/.test(k)));
 });
+
+test("a five-digit civic before the town separator can coexist with a CAP", async () => {
+  const seen: string[] = [];
+  const read: typeof lookup = async (keys) => {
+    seen.push(...keys);
+    const rows = await lookup(keys);
+    if (keys.includes("a:000000:via esempio 12345"))
+      rows.push([
+        "address",
+        "000000",
+        "Città Fittizia",
+        "ZZ",
+        9,
+        "iternet",
+        "demo",
+        11,
+        43,
+        "Via Esempio",
+        "12345",
+        "00000",
+      ]);
+    return rows;
+  };
+  for (const cap of ["", "00000 "]) {
+    seen.length = 0;
+    const r = await forward(
+      read,
+      "Via Esempio 12345, " + cap + "Città Fittizia ZZ",
+      true,
+      1,
+    );
+    assert.equal(r.results[0].match_level, "address");
+    assert.equal(seen.includes("z:00000"), Boolean(cap));
+    assert.ok(!seen.includes("z:12345"));
+  }
+  for (const q of [
+    "Via Esempio 4, 12345 Città Fittizia ZZ",
+    "Via Esempio 4 12345, Città Fittizia ZZ",
+    "Via Esempio 12345 Città Fittizia ZZ",
+  ]) {
+    seen.length = 0;
+    await forward(read, q, true, 1);
+    assert.ok(seen.includes("z:12345"));
+    assert.ok(!seen.includes("a:000000:via esempio 12345"));
+  }
+});

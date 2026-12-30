@@ -177,14 +177,24 @@ export async function forward(
 ) {
   const empty = pack([], codes, limit);
   if (/\bcasella\s+postale\b/i.test(q)) return empty;
-  const cap = q.match(/\b\d{5}\b/)?.[0];
+  let cap: string | undefined;
   let compound = "";
   const filtered = q
     .replace(
       /(\d(?:[/\-]?[a-z0-9]+|\/\.)?)\s*,?\s+(?:(?:interno|int|scala|piano)\b\.?\s+[a-z0-9]+\b\s*)+/gi,
       "$1 ",
     )
-    .replace(/\b\d{5}\b/g, " ")
+    .replace(/\b\d{5}\b/g, (digits, offset, input) => {
+      // A lone number ending the street component can be a large civic.
+      if (
+        digits[0] !== "0" &&
+        /^[^,\d]*\p{L}\s+$/u.test(input.slice(0, offset)) &&
+        /^\s*,/.test(input.slice(offset + digits.length))
+      )
+        return digits;
+      cap ??= digits;
+      return " ";
+    })
     .replace(
       /\b(p\.zza|v\.le|c\.so)\b/gi,
       (x) =>

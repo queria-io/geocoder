@@ -148,3 +148,11 @@ normalized street and civic for the distinct count and uses ISTAT 2021
 dwellings and buildings as denominators. Apply the Sardinia crosswalk
 before joining on municipality codes. Keep unmatched census or boundary
 rows visible. Missing denominators stay null. Ratios are proxies.
+
+### Five-digit civics
+
+Keep a non-zero-leading five-digit token as a civic when it is the only
+number in the initial component, follows a word and immediately precedes
+a comma. A separate five-digit CAP can still scope the municipality.
+Without the separator, prefer the postal reading. Inputs with a missing
+civic and a postal code placed before the comma remain ambiguous.
