@@ -1,7 +1,10 @@
 from source import db, fetch, prepare
 
-fetch("paavo.csv","https://geo.stat.fi/geoserver/postialue/wfs?service=WFS&version=2.0.0&request=GetFeature&typeNames=postialue:pno_tilasto_2026&outputFormat=csv&propertyName=postinumeroalue,kunta,he_vakiy,ra_asunn,ra_raky",
-      "adab693c1135052b4f1fc452812e68516d09d99c93db499b4261c95624430798")
+fetch(
+    "paavo.csv",
+    "https://geo.stat.fi/geoserver/postialue/wfs?service=WFS&version=2.0.0&request=GetFeature&typeNames=postialue:pno_tilasto_2026&outputFormat=csv&propertyName=postinumeroalue,kunta,he_vakiy,ra_asunn,ra_raky",
+    "adab693c1135052b4f1fc452812e68516d09d99c93db499b4261c95624430798",
+)
 prepare()
 db.execute("""copy (
 with counts as (select postal_code, count(*) n, count(distinct building_key) buildings,

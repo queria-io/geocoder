@@ -42,6 +42,7 @@ export async function forward(
   address: string,
   codes: boolean,
   limit: number,
+  fallback = false,
 ) {
   const q = parse(address);
   const rows = q
@@ -51,6 +52,10 @@ export async function forward(
           (!q.city || [r[4], r[5]].some((s) => s && norm(s) === q.city)),
       )
     : [];
+  if (!rows.length && fallback && q?.pc) {
+    const estimate = await bracket(read, q, codes);
+    if (estimate) return { address, ambiguous: false, results: [estimate] };
+  }
   rows.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
   // A repeated house identifier can cover a group of buildings.
   // Return the actual point nearest the group mean, never a synthetic point.
@@ -71,5 +76,42 @@ export async function forward(
     address,
     ambiguous: rows.length > 1,
     results: rows.slice(0, limit).map((r) => result(r, codes)),
+  };
+}
+
+// Only two unambiguous, consecutive same-side neighbours qualify.
+// No road geometry is available, so never label this a measured point.
+async function bracket(
+  read: Read,
+  q: NonNullable<ReturnType<typeof parse>>,
+  codes: boolean,
+) {
+  const [_, street, house] = q.key.split(":");
+  if (!/^[1-9]\d{0,4}$/.test(house) || Number(house) <= 2) return;
+  const neighbors = [Number(house) - 2, Number(house) + 2];
+  const points = (
+    await read(neighbors.map((n) => "a:" + street + ":" + n))
+  ).filter(
+    (r) =>
+      r[3] === q.pc &&
+      (!q.city || [r[4], r[5]].some((s) => s && norm(s) === q.city)),
+  );
+  if (
+    points.length !== 2 ||
+    !points[0][6] ||
+    points[0][6] !== points[1][6] ||
+    !neighbors.every((n) => points.some((p) => p[2] === String(n)))
+  )
+    return;
+  const [a, b] = points.map((r) => result(r, codes));
+  return {
+    source_ids: [a.source_id, b.source_id],
+    matched_address: [points[0][1], q.pc].join(" "),
+    latitude: (a.latitude + b.latitude) / 2,
+    longitude: (a.longitude + b.longitude) / 2,
+    match_level: "street",
+    coordinates_level: "interpolated",
+    evidence: { method: "same_parity_building_midpoint" },
+    ...(codes ? { codes: a.codes } : {}),
   };
 }

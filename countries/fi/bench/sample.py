@@ -1,9 +1,11 @@
 """Internal matching only. Separate municipalities by deterministic hash."""
+
 import duckdb, hashlib
 from pathlib import Path
-db=duckdb.connect(config={"threads":4,"memory_limit":"6GB"})
-for name,op in [('dev','<>'),('check','=')]:
-    path=Path(f'.cache/{name}.jsonl')
+
+db = duckdb.connect(config={"threads": 4, "memory_limit": "6GB"})
+for name, op in [("dev", "<>"), ("check", "=")]:
+    path = Path(f".cache/{name}.jsonl")
     db.execute(f"""copy (
       with p as (select address_key id, municipality_number region, postal_code postal,
         coalesce(address_name_fin,address_name_swe) street, address_name_swe sv,
@@ -18,4 +20,8 @@ for name,op in [('dev','<>'),('check','=')]:
       select * from p where street is not null
       qualify row_number() over(partition by region order by sha256('fi-42:'||id))<=20
       order by region,id) to '{path}' (format json)""")
-    print(name, len(path.read_bytes().splitlines()),hashlib.sha256(path.read_bytes()).hexdigest())
+    print(
+        name,
+        len(path.read_bytes().splitlines()),
+        hashlib.sha256(path.read_bytes()).hexdigest(),
+    )

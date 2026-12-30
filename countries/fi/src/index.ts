@@ -32,6 +32,11 @@ function options(p: Record<string, unknown>) {
     reject("invalid_request", "Use limit 1 to 20 and include=codes");
   return { codes: p.include === "codes", limit };
 }
+function allowEstimate(p: Record<string, unknown>) {
+  if (p.fallback !== undefined && p.fallback !== "street")
+    reject("invalid_request", "Use fallback=street");
+  return p.fallback === "street";
+}
 function validate(s: unknown) {
   if (typeof s !== "string" || !s.trim() || s.length > 250)
     return reject("invalid_request", "Expected 1 to 250 characters");
@@ -39,11 +44,17 @@ function validate(s: unknown) {
 }
 app.get("/v1/forward", async (c) => {
   const query = new URL(c.req.url).searchParams;
-  rejectUnknown(query, ["address", "limit", "include"]);
+  rejectUnknown(query, ["address", "limit", "include", "fallback"]);
   const { codes, limit } = options(c.req.query());
   const address = validate(query.get("address"));
   return c.json({
-    ...(await forward(store(c.env.INDEX), address, codes, limit)),
+    ...(await forward(
+      store(c.env.INDEX),
+      address,
+      codes,
+      limit,
+      allowEstimate(c.req.query()),
+    )),
     source,
   });
 });
@@ -53,18 +64,19 @@ import { norm, result } from "./forward";
 app.on(["GET", "POST"], batch, async (c) => {
   const post = c.req.method === "POST";
   const query = new URL(c.req.url).searchParams;
-  rejectUnknown(query, post ? [] : ["address", "limit", "include"]);
+  rejectUnknown(query, post ? [] : ["address", "limit", "include", "fallback"]);
   const data = post ? await c.req.json().catch(() => null) : c.req.query();
   if (!data || typeof data !== "object" || Array.isArray(data))
     return reject("invalid_request", "Expected a JSON object");
-  if (post) rejectUnknown(data, ["addresses", "limit", "include"]);
+  if (post) rejectUnknown(data, ["addresses", "limit", "include", "fallback"]);
   const list = post ? data.addresses : query.getAll("address");
   if (!Array.isArray(list) || !rows(list, 25))
     return reject("invalid_request", "Pass 1 to 25 addresses");
   const { limit, codes } = options(data);
+  const estimate = allowEstimate(data);
   const read = store(c.env.INDEX);
   const results = await mapLimit(list.map(validate), 4, (address) =>
-    forward(read, address, codes, limit),
+    forward(read, address, codes, limit, estimate),
   );
   return c.json({ results, source });
 });
@@ -123,14 +135,12 @@ app.get("/v1/autocomplete", async (c) => {
   return c.json({
     address,
     ambiguous: places.length > 1,
-    results: places
-      .slice(0, limit)
-      .map(([street, pc, mun]) => ({
-        matched_address: [street, pc].filter(Boolean).join(" "),
-        match_level: "street",
-        coordinates_level: null,
-        ...(codes ? { codes: { postal_code: pc, municipality: mun } } : {}),
-      })),
+    results: places.slice(0, limit).map(([street, pc, mun]) => ({
+      matched_address: [street, pc].filter(Boolean).join(" "),
+      match_level: "street",
+      coordinates_level: null,
+      ...(codes ? { codes: { postal_code: pc, municipality: mun } } : {}),
+    })),
     source,
   });
 });
