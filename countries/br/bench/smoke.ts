@@ -87,3 +87,41 @@ assert.equal((await points(fake(1000000, -23500000), q, undefined, false)).lengt
 assert.equal((await points(fake(1000000, -23001000), q, "99999999", false)).length, 0);
 assert.equal(parsePoint("ROD EXEMPLO KM 22 EXEMPLO SP"), undefined);
 assert.equal(parsePoint("ROD EXEMPLO KM 22 51 EXEMPLO SP")?.number, 51);
+
+import { numbered } from "../src/search";
+import { recover } from "../src/points";
+const summary = numbered(
+  "fixture",
+  [
+    { latitude: 0, longitude: 0 },
+    { latitude: 0, longitude: 1 },
+  ],
+  1,
+);
+assert.equal(summary.results.length, 1);
+assert.equal(summary.ambiguous, true);
+assert.ok(summary.max_distance_from_first_m! > 100000);
+const testQ = { ...q, street: "RUA FANTASIA", number: 502 };
+const directory = async () =>
+  ({
+    entries: {
+      lookup: {
+        many: async (keys: string[]) => {
+          assert.deepEqual(keys, ["SP|EXEMPLO|FNTS"]);
+          return [{ v: JSON.stringify(["RUA PHANTASIA"]) }];
+        },
+      },
+    },
+  }) as unknown as Database;
+const recovered = await recover(fake(1000000, -23001000), directory, testQ, undefined, true);
+assert.equal(recovered[0].street_variant, true);
+assert.equal(recovered[0].coordinates_level, "address_point");
+assert.equal(
+  (await recover(fake(1000000, -23001000), directory, { ...testQ, number: 501 }, undefined, true))
+    .length,
+  0,
+);
+assert.equal(
+  (await recover(fake(1000000, -23001000), directory, testQ, "99999999", false)).length,
+  0,
+);

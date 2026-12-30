@@ -1,6 +1,7 @@
+import { distanceM } from "../../../worker/src/nearby";
 import { parseRoad, interpolate } from "./road";
 import { createClient } from "static-db-builder/client";
-import { parsePoint, points } from "./points";
+import { parsePoint, points, recover } from "./points";
 import { search, type Database } from "./sdb.generated";
 export type Bucket = {
   get(
@@ -74,14 +75,15 @@ export async function forward(
   );
   const point = parsePoint(compact === raw ? name : norm(compact));
   if (point && usePoints) {
-    const matches = await points(
-      await db(point.uf),
-      point,
-      cep ? cep[1] + cep[2] : undefined,
-      codes,
-    );
-    if (matches.length || point.city !== "PORTO ALEGRE" || point.uf !== "RS")
-      return { address, ambiguous: matches.length > 1, results: matches.slice(0, limit) };
+    const state = await db(point.uf);
+    const postalCode = cep ? cep[1] + cep[2] : undefined;
+    const direct = await points(state, point, postalCode, codes);
+    const hasRoads = point.city === "PORTO ALEGRE" && point.uf === "RS";
+    const matches =
+      direct.length || hasRoads
+        ? direct
+        : await recover(state, () => db("streets"), point, postalCode, codes);
+    if (matches.length || !hasRoads) return numbered(address, matches, limit);
   }
   const road = parseRoad(name);
   if (road && (!cep || /^9[01]/.test(cep[1]))) {
@@ -107,5 +109,26 @@ export async function forward(
     results: hits
       .slice(0, limit)
       .map(({ v }) => ({ ...postal(v, codes), match_level: cep ? "postal_code" : "place" })),
+  };
+}
+
+// Summarize every candidate before applying the response limit.
+export function numbered<T extends { latitude: number; longitude: number }>(
+  address: string,
+  matches: T[],
+  limit: number,
+) {
+  const first = matches[0];
+  let farthest = 0;
+  for (const p of matches.slice(1))
+    farthest = Math.max(
+      farthest,
+      distanceM(first.latitude, first.longitude, p.latitude, p.longitude),
+    );
+  return {
+    address,
+    ambiguous: matches.length > 1,
+    ...(matches.length > 1 ? { max_distance_from_first_m: farthest } : {}),
+    results: matches.slice(0, limit),
   };
 }

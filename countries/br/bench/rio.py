@@ -1,6 +1,7 @@
 """Build a research-only reference panel from reviewed municipal source files."""
 
 import json
+import sys
 import re
 import unicodedata
 from collections import Counter, defaultdict
@@ -39,7 +40,7 @@ def center(rings):
     return point.x, point.y
 
 
-def main():
+def main(extra=False):
     streets_by_code = defaultdict(set)
     seen = set()
     for page in streets():
@@ -56,7 +57,7 @@ def main():
     keys = Counter()
     candidates = []
     ids = set()
-    for page in buildings():
+    for page in buildings(extra):
         for feature in page["features"]:
             stats["input"] += 1
             a = feature["attributes"]
@@ -130,11 +131,58 @@ def main():
         )
         == stats["input"]
     )
+    if extra:
+        # Use identifiers only for the overlap audit. Never send old
+        # coordinates or labels to the scorer for the new panel.
+        fields = (
+            "record",
+            "building",
+            "site",
+            "parcel",
+            "canonical_address",
+            "address",
+        )
+        blocked = {k: set() for k in fields}
+        for name, sha in [
+            ("dev", "6c17d7bea31b7a994166c89b1402a75c0f6c3719ecf0bd2d2c6a244ab47867c5"),
+            (
+                "check",
+                "0bbd9be22c236e52681510df6bff8777aaebd6aa091cad7e53e45c8b63383457",
+            ),
+        ]:
+            prior = (CACHE / (name + ".jsonl")).read_bytes()
+            if digest(prior) != sha:
+                raise ValueError("Old reference changed")
+            for line in prior.splitlines():
+                old = json.loads(line)
+                blocked["record"].add(old["record"])
+                blocked["address"].add(old["address"])
+                blocked["canonical_address"].add(
+                    label(old["address"].rsplit(", ", 1)[0])
+                )
+        missing_ids = blocked["record"].copy()
+        for page in buildings():
+            for feature in page["features"]:
+                a = feature["attributes"]
+                if str(a["FID"]) in blocked["record"]:
+                    missing_ids.remove(str(a["FID"]))
+                    blocked["building"].add(str(a["cod_projec"]))
+                    blocked["site"].add("rio-" + str(a["cod_unico"]))
+                    blocked["parcel"].add(str(int(a["COD_LOTE"])))
+        if missing_ids:
+            raise ValueError("Incomplete overlap audit")
+        rows = [r for r in rows if all(r[k] not in blocked[k] for k in fields)]
+        stats["prior_overlap"] = stats["selected"] - len(rows)
+        stats["selected"] = len(rows)
+        if not rows:
+            raise ValueError("Empty refresh")
     body = "".join(json.dumps(r, sort_keys=True) + "\n" for r in rows).encode()
     receipts = {
-        p.stem: json.loads(p.read_text()) for p in sorted(CACHE.glob("*.receipt"))
+        p.stem: json.loads(p.read_text())
+        for p in sorted(CACHE.glob("*.receipt"))
+        if p.stem.startswith(("streets-", "extra-" if extra else "footprints-"))
     }
-    pin = Path(__file__).with_name("rio.lock.json")
+    pin = Path(__file__).with_name("extra.lock.json" if extra else "rio.lock.json")
     hashes = {k: v["sha256"] for k, v in receipts.items()}
     report = {
         "stats": stats,
@@ -142,12 +190,15 @@ def main():
         "sha256": digest(body),
         "kinds": Counter(r["kind"] for r in rows),
     }
-    (CACHE / "inventory.json").write_text(
+    (CACHE / ("extra-inventory.json" if extra else "inventory.json")).write_text(
         json.dumps(report, indent=2, sort_keys=True) + "\n"
     )
     print(stats, report["kinds"], digest(body))
     if not pin.exists() or json.loads(pin.read_text()) != report:
         raise SystemExit("Review municipal snapshot before splitting")
+    if extra:
+        (CACHE / "extra.jsonl").write_bytes(body)
+        return
     review = {
         "sha256": report["sha256"],
         "source": "PCRJ-IPP-2013",
@@ -178,4 +229,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    main("--extra" in sys.argv)

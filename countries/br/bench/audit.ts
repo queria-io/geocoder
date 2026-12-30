@@ -5,12 +5,15 @@ import { distanceM } from "../../../worker/src/nearby";
 import { bucket } from "./local";
 const db = open(bucket);
 import { createHash } from "node:crypto";
-const check = process.env.RIO_SPLIT === "check";
-const split = check ? "check" : "dev";
+const extra = process.env.RIO_SPLIT === "extra";
+const check = process.env.RIO_SPLIT === "check" || extra;
+const split = extra ? "extra" : check ? "check" : "dev";
 const data = readFileSync(".cache/rio/" + split + ".jsonl", "utf8");
-const expected = check
-  ? "0bbd9be22c236e52681510df6bff8777aaebd6aa091cad7e53e45c8b63383457"
-  : "6c17d7bea31b7a994166c89b1402a75c0f6c3719ecf0bd2d2c6a244ab47867c5";
+const expected = extra
+  ? JSON.parse(readFileSync("bench/extra.lock.json", "utf8")).sha256
+  : check
+    ? "0bbd9be22c236e52681510df6bff8777aaebd6aa091cad7e53e45c8b63383457"
+    : "6c17d7bea31b7a994166c89b1402a75c0f6c3719ecf0bd2d2c6a244ab47867c5";
 if (createHash("sha256").update(data).digest("hex") !== expected) throw Error("Split changed");
 const input = data
   .trim()
@@ -51,10 +54,15 @@ function adapt(p: Prediction) {
 }
 const rows = [];
 const errors = [];
+const reviewed = [];
 for (const ref of input) {
-  const results = control
-    ? adapt(control[ref.idx])
-    : (await forward(db, ref.address, true, 5)).results;
+  const response = control ? null : await forward(db, ref.address, true, 5);
+  const results = response ? response.results : adapt(control![ref.idx]);
+  const remote =
+    response &&
+    "max_distance_from_first_m" in response &&
+    Number(response.max_distance_from_first_m) > 1000;
+  reviewed.push({ ref, results: remote ? [] : results });
   const p = results[0];
   rows.push({ ref, results });
   errors.push(
@@ -71,11 +79,16 @@ if (!check)
 const stats = score(rows);
 for (const key of ["postal1", "postal3", "postal5"]) stats[key] = null;
 if (control) stats.top3 = stats.top5 = null;
+const automatic = score(reviewed);
+for (const key of ["postal1", "postal3", "postal5"]) automatic[key] = null;
 const multiple = rows.filter((row) => row.results.length > 1);
 console.log(
   JSON.stringify(
     {
       ...stats,
+      ...(control || process.argv[2] === "baseline"
+        ? {}
+        : { without_distant_alternatives: automatic }),
       multiple: multiple.length,
       over1000_multiple: multiple.length ? score(multiple).over1000 : null,
     },

@@ -41,7 +41,9 @@ def bounded(**kw):
 
 module.create_geocodebr_db = bounded
 module.download_cnefe = lambda *args, **kw: folder.parent.resolve()
-split = "check" if os.getenv("RIO_SPLIT") == "check" else "dev"
+split = os.getenv("RIO_SPLIT", "dev")
+if split not in ("dev", "check", "extra"):
+    raise ValueError("Unknown split")
 rows = []
 for i, line in enumerate(Path(f".cache/rio/{split}.jsonl").read_text().splitlines()):
     street, num, region = json.loads(line)["address"].rsplit(", ", 2)

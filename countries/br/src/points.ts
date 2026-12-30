@@ -1,3 +1,4 @@
+import replacementsForKey from "./spelling.json";
 import { distanceM } from "../../../worker/src/nearby";
 import type { Database } from "./sdb.generated";
 
@@ -191,4 +192,68 @@ function estimate(q: Query, rows: Row[], codes: boolean) {
     }
   }
   return candidates.sort((a, b) => a.range[1] - a.range[0] - (b.range[1] - b.range[0]));
+}
+
+// Query only after first-pass abstention. A consonant key proposes spellings,
+// but cannot by itself justify returning a location.
+function stem(street: string) {
+  return street
+    .replace(/^[A-Z]+ /, "")
+    .replace(/(^| )(DA|DE|DO|DAS|DOS|E) /g, " ")
+    .trim();
+}
+function spelling(name: string) {
+  for (const [a, b] of Object.entries(replacementsForKey)) name = name.replaceAll(a, b);
+  return name;
+}
+function oneEdit(a: string, b: string): boolean {
+  if (a.length > b.length) return oneEdit(b, a);
+  if (b.length - a.length > 1) return false;
+  let i = 0;
+  while (i < a.length && a[i] === b[i]) i++;
+  return a.slice(i + Number(a.length === b.length)) === b.slice(i + 1);
+}
+
+export async function recover(
+  db: Database,
+  directory: () => Promise<Database>,
+  q: Query,
+  cep: string | undefined,
+  codes: boolean,
+) {
+  const name = stem(q.street);
+  if (name.length < 4 || /\b(?:SEM NOME|SEM DENOMINACAO)\b/.test(q.street)) return [];
+  const key = q.uf + "|" + q.city + "|" + spelling(name).replace(/[ AEIOUH]/g, "");
+  const hits = await (await directory()).entries.lookup.many([key]);
+  const streets: string[] = hits.flatMap(({ v }) => JSON.parse(v));
+  if (streets.includes(q.street)) return [];
+  const type = q.street.split(" ")[0];
+  const alternatives = streets.filter((street) => {
+    const other = stem(street);
+    if (street.split(" ")[0] !== type) return name === other && name.includes(" ");
+    if (name === other) return true;
+    if (/\d/.test(name + other)) return false;
+    return name.length >= 7 && oneEdit(spelling(name), spelling(other));
+  });
+  if (!alternatives.length || alternatives.length > 4) return [];
+  const values = await db.entries.lookup.many(
+    alternatives.map((street) => pointKey({ ...q, street })),
+  );
+  const matches = values.flatMap(({ k, v }) => {
+    const street = k.split("|")[1];
+    const selected: Row[] = JSON.parse(v).filter(
+      (r: Row) => r[0] === q.number && (!cep || r[1] === Number(cep)),
+    );
+    return selected.map((row) => ({
+      ...result({ ...q, street }, row, codes),
+      street_variant: true,
+    }));
+  });
+  return matches.sort(
+    (a, b) =>
+      Number(b.formatted_address.startsWith(type + " ")) -
+        Number(a.formatted_address.startsWith(type + " ")) ||
+      a.dispersion - b.dispersion ||
+      b.observations - a.observations,
+  );
 }

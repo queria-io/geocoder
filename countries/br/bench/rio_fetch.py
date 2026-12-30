@@ -84,11 +84,14 @@ def window(i):
     return 1 + int((slot + 0.5) * N / (5 * BLOCKS)) - SIZE // 2
 
 
-def buildings():
+def buildings(extra=False):
     # A fixed systematic sample of 200 windows. Preserve the original 40
     # center-window receipts when adding four more windows per stratum.
-    for i in range(5 * BLOCKS):
-        start = window(i)
+    for i in range(50 if extra else 5 * BLOCKS):
+        # Sample previously unused gaps between original windows.
+        start = 1 + (4 * i + 2) * N // 200 - SIZE // 2 if extra else window(i)
+        if extra and any(abs(window(j) - start) < SIZE for j in range(200)):
+            raise ValueError("Overlapping FID window")
         params = {
             "where": f"FID BETWEEN {start} AND {start + SIZE - 1}",
             "outFields": "FID,cod_unico,cod_projec,COD_LOTE,CLNP,Tipo",
@@ -97,7 +100,8 @@ def buildings():
             "resultRecordCount": SIZE,
             "f": "json",
         }
-        p = fetch(f"footprints-{i:03d}", B + "/query?" + urlencode(params))
+        prefix = "extra" if extra else "footprints"
+        p = fetch(f"{prefix}-{i:03d}", B + "/query?" + urlencode(params))
         if p.get("exceededTransferLimit") or p["spatialReference"]["wkid"] != 31983:
             raise ValueError("Truncated block or unexpected projection")
         if len(p["features"]) != SIZE or any(
