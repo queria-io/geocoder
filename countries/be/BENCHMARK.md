@@ -495,3 +495,40 @@ Discard the cold request and five singles from each run. Across 60 batches
 per version, local p95 was 385 ms before and 356 ms after. The first
 20-batch test showed the opposite direction (256 and 397 ms). Treat timing
 differences as inconclusive. Mean reads stayed at two per single request.
+
+### Empty postal sections
+
+Rebuild from the three regional files with both optional municipal
+supplements. Run `python bench/unlocated.py`, `python bench/no_points.py`,
+`node bench/control.mjs 0798b8a` and `node bench/unlocated.mjs --paired`.
+The control uses the same index and ignores the additional pair keys.
+Compare normal matching with `node bench/run.mjs .cache/dev.json --paired`.
+
+The municipal CSV counts distinct current civic sites excluding box
+numbers. A group is region, municipality, street ID and postcode. Empty
+means it has no point block. Remaining counts exclude municipal road
+estimates and precede the pair fallback. In this build 804 groups across
+176 municipalities contain 4,547 such sites. Eight have municipal road
+evidence. Of the other 4,539 sites, 203 have points elsewhere on the
+same official street. None of these counts measures positional accuracy.
+
+For a separate exploratory estimate, hide the target postal section and
+compare a known integer point with the midpoint of a unique pair of
+adjacent same-parity numbers on another section of that street. Use
+local equirectangular distances. Before the span check, 144 of 152
+eligible estimates were within 100 m, one beyond 1 km. With a nonzero
+span at most 200 m, 140 of 141 were within 100 m, none beyond 1 km,
+median 7.48 m. This is a conditional diagnostic on 107 postal sections,
+not an independent test. It does not replay parsing or address ambiguity.
+The actual four unlocated targets have no verified coordinates.
+
+For the cross-postcode workload, set PROFILE to the generated
+`.cache/cross-postal.json` (203 inputs), SINGLES=100 and BATCHES=8 with
+`node bench/local.mjs be 0`. Use BATCHES=1 for the delayed 100 ms test.
+
+At 3f6d4a1, among 96,372 sites without registry coordinates, unanswered
+inputs fell from 4,550 to 4,535. Parsing recovered 11 street responses
+and the registered pairs provided four interpolations. No previously
+answered input lost its answer or changed coordinates, level or group.
+Distances did not change on the separate 6,871 development inputs.
+The national index grew by 264 bytes to 127,638,048 bytes.
