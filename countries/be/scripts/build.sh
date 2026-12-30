@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 [[ $BE_DATA = /* && $BE_DATASET = /* ]]
 mkdir -p .cache "$BE_DATA"
 npm ci
-(cd "$BE_DATASET" && python fetch.py && dbt build --profiles-dir . && python verify.py)
+(cd "$BE_DATASET" && python fetch.py && python postal.py && dbt build --profiles-dir . && python verify.py)
 if [[ -n ${VERVIERS_DATA:-} ]]; then
   : "${VERVIERS_DATASET:?Set VERVIERS_DATASET to the municipal project}"
   [[ $VERVIERS_DATA = /* ]]

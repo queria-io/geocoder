@@ -259,3 +259,18 @@ workerd process CPU p50/p95 changed from 140/270 ms to 150/260 ms and
 mean CPU from 180 to 159 ms. Response p50/p95 changed from 179/339 ms to
 163/276 ms. Both returned HTTP 200 on every batch. This single ordered
 comparison does not control for changes in host load.
+
+### Alternate locality diagnostic
+
+Run python bench/localities.py with BE_DATA containing the six street extracts
+and BeSt regional address files. Use node bench/run.mjs .cache/localities-dev.json.
+Choose one alternate postal label or city part per street and one located
+integer civic number, preferring the base record. Pair queries with and
+without a postcode. Sample 1500 streets per region and split from Flanders
+and Wallonia by MD5 of be-labels-v1/ + region + / + street ID (0–3 first
+nibble reserved). Brussels has no comparable labels in these fields.
+This measures query handling against the registry, not independent accuracy.
+Some city parts already match a post name in the address file.
+
+* Development 6000 SHA-256 7026a750d7f64d9d2f12ac2048348027236276835a3ff33f868e815d669a8caf
+* Confirmation 6000 SHA-256 532710738e6084affb921a75fbcc70ef2e8e23d7080d97066bf0d97c6127716b

@@ -47,3 +47,13 @@ publishes lines, speed regimes and direction flags without civic ranges.
 Both catalogs specify [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 The geometry and ranges may predate current street naming. Neither catalog
 establishes independent surveyed residential coordinates.
+
+## Postal street assignments
+
+The [federal French catalog](https://opendata.bosa.be/index.fr.html) separates
+current streets with at least one address from empty streets including bridges
+and rural roads. The second export assigns the numerically lowest postcode in
+merged municipalities. Keep it out of address matching. The addressed export
+contains slash-delimited postal names in Flanders and city parts in Wallonia.
+A postal alternative describes a zone and need not locate the street within a
+specific village.
