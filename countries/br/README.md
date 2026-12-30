@@ -30,7 +30,7 @@ schema, counts and digests, then update the pins and API source metadata
 together. Never reuse an old manifest for new files.
 
 The Worker entry is src/index.ts. Bind INDEX to an isolated R2 root
-containing data/ and the UF/data/ directories as laid out under public/. Bind KEYS for authentication
+containing data/, streets/data/ and the UF/data/ directories as laid out under public/. Bind KEYS for authentication
 before exposing the service. Local tests omit KEYS. No deployment is part
 of the build.
 
@@ -68,3 +68,13 @@ Pereira, Rafael H. M. and Herszenhut, Daniel (2025), geocodebr,
 Geolocalização de Endereços Brasileiros. Include [the MIT notice](IPEA-LICENSE.md)
 with copies of these data or substantial extracts. The national source is
 municipio_logradouro_numero_cep.parquet. Source rows are one-based.
+
+### Ambiguous numbered addresses
+
+For national number results with multiple candidates,
+`max_distance_from_first_m` reports the distance from the first candidate
+to its farthest alternative, including alternatives hidden by `limit`.
+For bulk work where wrong neighbourhoods are costly, request a CEP or a
+manual check when this exceeds 1,000 m. A single candidate can still be
+wrong. See [the second Rio evaluation](BENCHMARK.md#second-rio-evaluation).
+`street_variant` indicates a spelling or street-name substitution.

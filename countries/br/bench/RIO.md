@@ -144,3 +144,23 @@ The Brazil Worker at 19ebd7f returned no candidates for any of the 31,400
 development inputs. Its only numbered street layer covered Porto Alegre.
 Distance percentiles are undefined. Do not turn the Rio reference into a
 search index to close this gap.
+
+## Second panel
+
+After building the first two splits run `python bench/rio.py --extra`.
+The original benchmark and the new one use the same sources and rights.
+The additional fetch uses 50 disjoint 2,000-feature windows centered at
+(4i + 2) / 200 of the FID span, i from 0 to 49. The collector validates
+each interval and verifies disjointness from the 200 original windows.
+It hashes the previous splits, reconstructs their site, parcel and building
+identifiers from the original features, and excludes overlap on any of
+these identifiers, record, folded street and number, or formatted address.
+
+Of 100,000 features, 32,589 failed the base-building test, 38,834 had
+invalid numbers, 1,022 had missing or conflicting street names, 682 lacked
+lot IDs, 751 failed geometry checks, 14,398 had repeated address keys and
+230 overlapped the first panels. The remaining 11,494 buildings comprise
+10,965 A101 and 529 A102. All were reserved for evaluation. extra.lock.json
+pins inputs and the resulting local panel. As with the first sample,
+location correlations and old imagery limit generalization. The new sample
+tests new addresses within the same city and mapping program.

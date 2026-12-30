@@ -176,3 +176,48 @@ point-batch calls averaged 54 ms process CPU. Process high water reached
 138,424 KiB for batch. This includes runtime overhead. Isolate memory and
 production R2 latency remain unverified. The jp 0 30 fixture measured
 12.41/25.25 ms with only 418 bytes per request. The workloads differ.
+
+## Second Rio evaluation
+
+On 2026-12-30, freeze 41bf161 used 31,400 existing development addresses
+and a [new panel](bench/RIO.md#second-panel) of 11,494 buildings without
+CEP. The earlier 7,893 held-out records provided only exclusion keys.
+The control and prior Worker used the same new inputs as the revised
+Worker. All rates below include unanswered inputs. Distance percentiles
+use answered inputs. The last row simulates setting aside all cases with
+an alternative more than 1 km from the first candidate for manual review.
+
+|Method|Answered|Number|Within 100 m|Over 1 km|Median / p95 (m)|
+|---|---:|---:|---:|---:|---:|
+|Prior 0bbbca1|84.64%|83.74%|8,592 (74.75%)|675 (5.87%)|18 / 8,780|
+|Revised 41bf161|86.16%|85.25%|8,742 (76.06%)|697 (6.06%)|18 / 8,804|
+|geocodebr 8122074|100%|86.14%|8,404 (73.12%)|2,449 (21.31%)|22 / 31,175|
+|Revised with review|80.14%|79.23%|8,580 (74.65%)|182 (1.58%)|18 / 164|
+
+The new lookup added 174 answers, including 150 within 100 m and 22
+over 1 km. The review rule flagged 692 addresses. It set aside 515 large
+errors and 162 correct results within 100 m. It did not correct their
+coordinates. Among the 9,211 retained answers, 93.15% were within 100 m.
+A gap of 102 number matches remains against the structured-input control.
+These are descriptive comparisons on this panel only.
+
+Use the pinned control environment above, the current local build, and a
+checkout with 0bbbca1 in its history. The prior script extracts the four
+old search modules into the ignored cache. The comparator takes separated
+fields. The Worker receives one string.
+
+~~~sh
+python bench/rio.py --extra
+export RIO_SPLIT=extra
+bash bench/prior.sh
+../../worker/node_modules/.bin/tsx bench/audit.ts
+python bench/ipea.py
+../../worker/node_modules/.bin/tsx bench/audit.ts ipea
+~~~
+
+National retrieval results were unchanged on the 5,570-row diagnostic.
+Local workerd on development inputs gave p50/p95 8.64/21.73 ms for 100
+requests and 114.93/349.03 ms for 30 requests with 100 ms per read.
+The former averaged 1.31 reads, 41,582 bytes and 5.9 ms process CPU.
+Ten batches of 25 averaged 52 ms process CPU, high water 138,872 KiB
+for the entire process. Production isolate memory remains unverified.

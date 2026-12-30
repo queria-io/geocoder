@@ -88,3 +88,29 @@ rows share a CEP, the nearest two are within 100 m of each other and the
 number gap to the nearest is at most 25 (a conservative local window).
 Report this as street / nearby_number. Both methods identify both anchors.
 These are approximations. The constraints do not bound real-world error.
+
+## Street directory
+
+The second pass runs only after the existing national search returns no
+candidate. Preserve municipal road precedence in Porto Alegre. The directory
+is one additional SDB compiled from the same Ipea file by
+scripts/streets/build.py. There are 1,749,807 keys, at most 721 bytes per
+encoded list, and 23,894,321 manifest bytes. A build took 40.8 seconds.
+The directory contains names, never reference features or coordinates.
+
+Separate UF and municipality. Remove the initial type and common connectors,
+apply the shared spelling substitutions, then drop vowels and H to generate
+a candidate key. Ignore groups larger than 64. Skip short stems and unnamed
+streets. An existing spelling blocks redirection to another street.
+Require the same stem for changes in type and at least two words in this
+case. For inexact stems, keep type fixed and require seven characters,
+no numerals and at most one edit after folding. These constraints reduce
+collisions on short or numbered streets. Reject more than four alternatives
+to bound reads. Retrieve the original number band, requiring an actual
+number and respecting an explicit CEP. Never interpolate this second pass.
+Prefer matching type, lower source dispersion and more observations.
+Only the final point rows supply coordinates and source IDs.
+
+Computing the farthest alternative takes linear time in the candidate count
+and no additional reads. The distance is a warning about disagreement,
+not an error estimate. It does not affect ranking.
