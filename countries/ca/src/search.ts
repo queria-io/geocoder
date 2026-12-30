@@ -296,7 +296,7 @@ export async function forward(
   limit = 5,
   codes = false,
   allowOrdinal = true,
-  recovery = 11,
+  recovery = 13,
 ) {
   const q = parse(address);
   if (!q?.number) return { address, results: [], ambiguous: false };
@@ -493,6 +493,33 @@ export async function forward(
         ambiguous: blocks.length > 1,
         results: blocks.slice(0, limit),
       };
+    // Ontario road records often use the legal municipality name.
+    if (
+      recovery >= 12 &&
+      q.region === "ON" &&
+      q.pairs.length === 1 &&
+      String(n) === q.number
+    ) {
+      const [street, town] = q.pairs[0];
+      const prefixes = ["city", "township", "town", "municipality", "village"];
+      if (!prefixes.some((p) => town.startsWith(p + " of "))) {
+        const roadKeys = prefixes.map(
+          (p) => "r|" + p + " of " + town + "|" + street,
+        );
+        // With inferred geography, do not interpolate over a kilometre of road.
+        const legal = (await read("ON", roadKeys))
+          .filter(usable)
+          .filter(({ data }) => {
+            if (recovery === 12) return true;
+            const [, , , , , , a, m, b] = data as Side;
+            return distanceM(...a, ...m) + distanceM(...m, ...b) <= 1000;
+          });
+        if (legal.length) {
+          for (const h of legal) reasons.set(h.key, "municipal_prefix");
+          hits = legal;
+        }
+      }
+    }
     if (
       recovery >= 4 &&
       !hits.some(
@@ -549,13 +576,25 @@ export async function forward(
         ];
       }
       if (String(n) !== q.number) return [];
-      const road = interpolate(data, n, q.region, codes);
+      const municipal = reasons.get(key) === "municipal_prefix";
+      const side: Side = municipal ? ([...data] as Side) : data;
+      if (municipal)
+        side[3] = side[3].replace(
+          /^(?:City|Township|Town|Municipality|Village) of /i,
+          "",
+        );
+      const road = interpolate(side, n, q.region, codes);
       return road
         ? [
             {
               reason: reasons.get(key),
               priority: 1 + Math.abs(data[4] - data[5]),
-              result: road,
+              result: municipal
+                ? {
+                    ...road,
+                    evidence: { ...road.evidence, municipality_label: data[3] },
+                  }
+                : road,
             },
           ]
         : [];
@@ -571,7 +610,10 @@ export async function forward(
   });
   return {
     address,
-    ambiguous: unique.length > 1 && unique[0].priority === unique[1].priority,
+    ambiguous:
+      unique.length > 1 &&
+      (unique[0].priority === unique[1].priority ||
+        unique[0].reason === "municipal_prefix"),
     results: unique
       .slice(0, limit)
       .map((r) =>

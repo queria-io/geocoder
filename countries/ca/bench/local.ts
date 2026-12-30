@@ -61,7 +61,7 @@ if (process.argv[1].endsWith("/local.ts")) {
       5,
       false,
       process.env.ORDINAL !== "0",
-      Number(process.env.RECOVERY ?? 11),
+      Number(process.env.RECOVERY ?? 13),
     );
     results.push(row(t, hits));
   }

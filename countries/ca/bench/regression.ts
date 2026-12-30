@@ -240,3 +240,73 @@ assert.equal(
   (await forward(wordsOnly, "100 2nd Ave, Example, ON")).results.length,
   0,
 );
+
+const legalRead = async (_: string, keys: string[]) =>
+  keys
+    .filter((k) => k === "r|city of example|example st")
+    .map((key) => ({
+      key,
+      data: [...road.slice(0, 3), "City of Example", ...road.slice(4)],
+    }));
+const legalResult = await forward(
+  legalRead,
+  "110 Example St, Example, ON",
+  5,
+  false,
+  true,
+  12,
+);
+assert.equal(legalResult.results[0].city, "Example");
+assert.equal(legalResult.results[0].coordinates_level, "interpolated");
+assert.equal(
+  legalResult.results[0].evidence.municipality_label,
+  "City of Example",
+);
+assert.equal(
+  (await forward(legalRead, "111 Example St, Example, ON", 5, false, true, 12))
+    .results.length,
+  0,
+);
+assert.equal(
+  (await forward(legalRead, "110 Example St, Example, MB", 5, false, true, 12))
+    .results.length,
+  0,
+);
+assert.equal(
+  (
+    await forward(
+      legalRead,
+      "110 Example St, City of Example, ON",
+      5,
+      false,
+      true,
+      12,
+    )
+  ).results[0].city,
+  "City of Example",
+);
+const shortRead = async (_: string, keys: string[]) =>
+  keys
+    .filter((k) => k === "r|city of example|example st")
+    .map((key) => ({
+      key,
+      data: [
+        ...road.slice(0, 3),
+        "City of Example",
+        120,
+        100,
+        [50, -100],
+        [50.001, -100],
+        [50.002, -100],
+      ],
+    }));
+assert.equal(
+  (await forward(shortRead, "110 Example St, Example, ON", 5, false, true, 13))
+    .results[0].city,
+  "Example",
+);
+assert.equal(
+  (await forward(legalRead, "110 Example St, Example, ON", 5, false, true, 13))
+    .results.length,
+  0,
+);
