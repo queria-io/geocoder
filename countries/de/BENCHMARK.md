@@ -412,3 +412,36 @@ Run `VARIANT=marker node bench/local.mjs full 100 20` and repeat with zero delay
 Repeat the four marker panels with `MARKER_ONLY=1` and tag parallel, then compare their ignored .ids files with the final marker files. Repeat marker-names separately to check literal precedence. The timing harness also accepts VARIANT=joined. Three of its 20 sample inputs returned no candidate and are counted as failures in both delay settings.
 
 All 8,200 marker queries and 1,228 indexed literal-name controls retained the same top IDs after parallelization, including empty results.
+
+## Postal locality recovery on unmodified registry labels (30 December 2026 UTC)
+
+Reuse the 8 December 2026 Bundesnetzagentur.de charging register cited above, CC BY 4.0, filtered and reformatted. Exclude the eight earlier city labels. Strip surrounding whitespace and retain nonempty streets and towns with a five-digit postal code and a positive number of up to four digits with an optional letter. Exclude 14,087 rows by format and deduplicate the five fields including state. No operator or coordinates enter the experiment.
+
+Of 54,338 distinct records, set aside 14,155 in BY, HB, SH, SL and ST where statewide address coverage is absent. Hash the remaining postal codes with SHA-256 and the prefix postal3: modulo three, then order by a second digest with prefix public3: on the serialized tuple. A postal code cannot cross the three splits. Hamburg is excluded by its earlier city label. The confirmation draws cover ten states with a nonrepresentative distribution of charging sites. Postal-code splits do not guarantee separate municipalities.
+
+|Sample|Queries|Strict house responses|Locality enabled|Added|Wrong state among additions|
+|---|---:|---:|---:|---:|---:|
+|Development|1,500|1,231|1,271|40|0|
+|Check|3,000|2,495|2,533|38|0|
+|Audit|3,000|2,462|2,523|61|0|
+|Five states without statewide coverage|1,000|3|3|0|0|
+
+The first pass at b027e40 returned 1,267 on development. Supporting abbreviated prepositions at 0837608 raised that to 1,271. Freeze before comparing the two confirmation sets. Combined house response coverage rose from 82.62% to 84.27%. Resampling the 2,133 postal clusters 5,000 times with seed 913 gives a 95% interval of 1.19 to 2.19 percentage points for the paired increase of 1.65 points. All previously returned first IDs were retained. Added results comprised 65 geographic qualifiers, 22 district forms, nine spelling corrections and three preposition abbreviations. Of the 99, only four had a postcode on the underlying address point. The other 95 use state support. All 99 agreed between batch and single lookup. Distances from the postal reference had a median of 1,144 m, p95 of 4,927 m and maximum of 8,226 m. This is a consistency check using the same source that suggested a name. It cannot establish correctness of the house, district or coordinates. No ranking against another service follows.
+
+Run from the country directory with the current full index. Use tag base for strict mode and final for locality recovery. For historical comparisons the baseline was cbaf769. The result counts per state are inputs, house responses, mismatched states, ambiguous responses, responses with a point postcode, and locality variants.
+
+```sh
+python bench/registry.py /path/to/register.csv
+for tag in base final; do
+  for panel in dev check audit outside; do
+    node_modules/.bin/tsx bench/registry.ts "$panel" "$tag"
+  done
+done
+python bench/registry_pairs.py
+node_modules/.bin/tsx bench/registry_audit.ts
+VARIANT=registry LOCALITY=1 node bench/local.mjs full 100 40
+VARIANT=registry LOCALITY=1 RECOVERED=1 node bench/local.mjs full 100 20
+VARIANT=registry LOCALITY=1 BATCH=1 node bench/local.mjs full 0 10
+```
+
+In local workerd with 100 ms added per storage read, the 40-call development sample had median latency of 235.85 ms with serial locality processing (798f78c) and 123.92 ms with parallel postal lookup (51e478a). Mean reads increased from 1.85 to 2.05. Both had five unanswered queries. For 20 calls selected from the newly answered development rows, median latency changed from 340.53 to 238.00 ms with 3.2 reads in both. The first input is repeated in each single-request run. At zero delay the parallel 40-call run had median 10.75 ms, p95 75.69 ms and 13.75 ms CPU per query. Ten batches of 25 averaged 240 ms CPU per batch. Small local samples cannot establish production latency.

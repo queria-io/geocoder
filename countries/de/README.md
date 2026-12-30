@@ -75,3 +75,9 @@ The extra address_point level indicates an official point without a confirmed po
 ### Input spelling
 
 A five-digit postcode can carry a D- or DE- prefix. Preserve leading zeros. An attached number after a recognized street ending requires a following comma or postcode, as in `Musterweg12b, DE-01234 Beispiel`. A literal street ending in Nr. or Hausnummer takes precedence. If the literal number key is absent, the service can retry without that marker. This can cost another index lookup. A missing spelling in the source can make an alternative interpretation ambiguous. Supply the official spelling and a space before the number when possible.
+
+### Postal locality recovery
+
+Use `fallback=locality` on forward or batch queries with a postal code to try a town variant when the literal address has no candidate. The default behavior stays strict. The option uses the existing postal index and still requires the street and full house number. It can handle an omitted geographic qualifier, an abbreviated preposition, an appended district or a single edit in a long place name. This option does not enable area or street estimates.
+
+Recovered results include `locality_variant`, `locality_matched=false` and `postal_evidence` with the postal locality, attribution and source row. A removed district has `district_verified=false`. A null point-level postal code remains null. The lookup checks state agreement, which cannot establish that a building lies inside the requested postal area. A missing literal name or a plausible but wrong spelling may lead to another locality. Review these results before relying on them.
