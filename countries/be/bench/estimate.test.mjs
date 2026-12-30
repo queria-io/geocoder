@@ -285,3 +285,70 @@ assert.equal(
   (await test(extended, letters.slice(2))).results[0].source.address_id,
   "adjacent",
 );
+
+// A unit word inside the street must survive until a civic token is present.
+const named = { ...street, sf: "Rue du Bus Imaginaire" };
+const busLookup = async ([key]) =>
+  key === "nruedubusimaginaire" ? [named] : key.startsWith("p") ? points : [];
+assert.equal(
+  (await forward(busLookup, "Rue du Bus Imaginaire 2, 9999 Testville"))
+    .results[0].source.address_id,
+  "left",
+);
+for (const civic of ["2D/Boîte 3", "2boîte 1", "2ét."]) {
+  const query = "Rue Fictive " + civic + ", 9999 Testville";
+  const read =
+    (rows) =>
+    async ([key]) =>
+      key === "nruefictive" ? [street] : key.startsWith("p") ? rows : [];
+  const missing = (await forward(read(points), query)).results[0];
+  assert.equal(missing.match_level, "street");
+  const hit = (
+    await forward(
+      read([...points, { ...points[1], h: civic, a: "registered" }]),
+      query,
+    )
+  ).results[0];
+  assert.equal(hit.source.address_id, "registered");
+}
+
+// Neighboring postal sections can supply a registered pair, never a site.
+const adjoining = { ...street, id: "BE-WAL:99999:1:9998", z: "9998" };
+function crossing(
+  anchors,
+  target = "4",
+  input = query,
+  rows = [street, adjoining],
+) {
+  return forward(async ([k]) => {
+    if (k[0] === "n") return rows;
+    if (k === "x" + street.id)
+      return [{ h: target, anchor_zone: "9998", anchors }];
+    return [];
+  }, input);
+}
+const cross = (await crossing(points)).results[0];
+assert.equal(cross.codes.postcode, "9999");
+assert.equal(cross.match_level, "street");
+assert.equal(cross.coordinates_level, "interpolation");
+assert.equal(cross.source.anchor_postcode, "9998");
+assert.deepEqual(cross.source.anchor_address_ids, ["left", "right"]);
+assert.equal((await crossing([points[0]])).results.length, 0);
+assert.equal(
+  (await crossing([points[0], { ...points[1], x: 401000 }])).results.length,
+  0,
+);
+assert.equal((await crossing(points, "6")).results.length, 0);
+assert.equal(
+  (await crossing(points, "4", "Rue Fictive 4, Testville")).results.length,
+  0,
+);
+assert.equal(
+  (
+    await crossing(points, "4", query, [
+      street,
+      { ...adjoining, id: "BE-WAL:99999:2:9998" },
+    ])
+  ).results.length,
+  0,
+);

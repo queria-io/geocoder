@@ -23,6 +23,30 @@ municipality_name_fr,municipality_name_nl,municipality_name_de,postname_fr,postn
 from raw where status='current' and street_id is not null and postcode is not null
 and municipality_id is not null and not coalesce(latitude between 49 and 52 and longitude between 2 and 7,false);
 -- Keep alternatives local to their official street and postal assignment.
+-- An empty postal section may be bracketed by two sites on the same
+-- official street. Restrict this to registered targets, never arbitrary gaps.
+create temp table vacant as
+select distinct region_code||':'||municipality_id||':'||street_id||':'||postcode id,
+       house_number h
+from raw where region_code='BE-WAL' and status='current'
+and regexp_full_match(house_number,'[1-9][0-9]{0,5}')
+and not coalesce(latitude between 49 and 52 and longitude between 2 and 7,false);
+create temp table missing as
+select v.*,left(v.id,length(v.id)-5) street from vacant v
+anti join (select distinct id from points where r='BE-WAL') p using(id)
+anti join estimates e using(id,h)
+where v.id is not null;
+create temp table adjacent as
+select p.*,left(p.id,length(p.id)-5) street from points p
+where r='BE-WAL' and left(p.id,length(p.id)-5) in (select street from missing);
+create temp table postal_pairs as
+select m.id,m.h,l.z anchor_zone,
+       [struct_pack(h:=l.h,a:=l.a,y:=l.y,x:=l.x),struct_pack(h:=u.h,a:=u.a,y:=u.y,x:=u.x)] anchors
+from missing m
+join adjacent l on m.street=l.street and l.h=(m.h::int-2)::varchar
+join adjacent u on l.id=u.id and u.h=(m.h::int+2)::varchar
+where not exists (from adjacent a where a.street=m.street and a.h=m.h)
+qualify count(*) over(partition by m.id,m.h)=1;
 create temp table locality as
 with labels as (
  select region_code||':'||city_no||':'||street_no||':'||postal_id id, source_row,
@@ -42,6 +66,8 @@ select distinct unnest([fold(sf),fold(sn),fold(sd)]) as s, *,
 copy (
 select 'n'||s as k, to_json(list(struct_pack(id,r,m,z,sf,sn,sd,cf,cn,cd,pf,pn,road,aliases,sr) order by id,sf,sn,sd,cf,cn,cd,pf,pn))::varchar as v
 from names where s!='' group by s
+union all
+select 'x'||id,to_json(list(struct_pack(h,anchor_zone,anchors) order by h))::varchar from postal_pairs group by id
 union all
 select 'r'||id, to_json(list(struct_pack(h,a,y,x,source_row,source_sha256,side,fallback) order by h,a))::varchar
 from estimates group by id

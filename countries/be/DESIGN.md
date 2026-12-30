@@ -34,7 +34,7 @@ trailing words may identify the locality, so retain the locality interpretation.
 Preserve official names for unlocated groups in the SDB street catalog.
 Their point lookup remains empty. When several localized candidates fold to
 the same key, prefer literal spellings within each municipality and postcode.
-Do not borrow a nearby postal zone's coordinates. Autocomplete may suggest
+Never substitute an address point from a different postal zone. Autocomplete may suggest
 a registered street with no forward position.
 
 Allow dots in civic tokens. If a street ending in a number has no candidate
@@ -120,3 +120,27 @@ to claim a house match or to interpolate an extension. A neighboring letter
 may refer to a different building. This adds at most one scan before the
 ordinary numeric fallback and no SDB reads. Literal extensions, boxes and
 ambiguous streets retain their existing handling.
+
+## Empty postal sections
+
+A registered street ID can span postal sections. In Wallonia only, build
+an optional SDB key `x` plus the original group ID for an empty section
+when a current integer target lacks road evidence. Require a unique pair
+of n−2 and n+2 in a single other section of the same municipality and
+official street. Reject the target if its number has a position on any
+section of that street. Keep both anchor IDs and their common postcode.
+The pair does not enter the point, reverse or autocomplete indexes.
+
+Consult that key only for a single localized candidate with explicit
+postcode, no local points and evidence of a second section in the name
+lookup. Apply the same nonzero and 200 m span guard as local interpolation.
+A hit adds at most one sequential lookup. Report a street match, interpolated
+coordinates, the target postcode in codes and the anchor postcode in source.
+The estimate does not establish that the midpoint is inside the postal
+boundary. The same rule rejects one-sided and arbitrarily invented numbers.
+An older index has no such key and retains abstention.
+
+Unit markers following a civic token can introduce a box. Preserve those
+words in street names. Keep accented letters attached to civic numbers,
+including a slash followed by a unit label. Do not silently reduce such
+a registered compound to the first integer.

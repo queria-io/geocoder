@@ -99,3 +99,10 @@ Forward results can include `spelling`. Check `street_abbreviation` and
 `municipality_transposition` to see which corrections contributed to a
 match. These flags describe the input transformation. They do not measure
 confidence in the returned coordinates.
+
+With a rebuilt index, a street-level interpolation can carry
+`source.anchor_postcode` when both points come from another postal section
+of the same official Walloon street. The requested postcode stays in
+`codes.postcode`. See DESIGN.md for eligibility and limitations.
+Run `python bench/no_points.py` after building to audit the anchors and
+write private municipal counts to `.cache/no-points.csv`.

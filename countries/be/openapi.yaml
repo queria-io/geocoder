@@ -141,6 +141,7 @@ components:
                         address_id: {type: string}
                         source_row: {type: integer, minimum: 1}
                         source_sha256: {type: string, pattern: '^[a-f0-9]{64}$'}
+                  anchor_postcode: {type: string, description: Postal section of both anchors when it differs from the requested section.}
                   anchor_address_ids: {type: array, minItems: 2, maxItems: 2, items: {type: string}}
                   street_id: {type: string}
               codes:

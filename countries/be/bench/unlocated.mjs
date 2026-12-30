@@ -1,6 +1,16 @@
 // Count coverage, not accuracy. Never save individual queries or guesses.
 import { forward, lookup } from "./local-index.mjs";
 import { readFileSync } from "node:fs";
+const control = process.argv.includes("--paired")
+  ? (await import("../.cache/base.mjs")).forward
+  : undefined;
+const changes = {
+  gained: 0,
+  lost: 0,
+  moved: 0,
+  changedLevel: 0,
+  changedGroup: 0,
+};
 const counts = {};
 const details = {};
 
@@ -18,6 +28,22 @@ for (const row of JSON.parse(readFileSync(".cache/unlocated.json"))) {
     ? await forward(read, row.address)
     : { results: [] };
   const first = results[0];
+  if (control && row.address) {
+    const old = (await control(read, row.address)).results[0];
+    if (!old && first) changes.gained++;
+    if (old && !first) changes.lost++;
+    if (old && first) {
+      if (old.latitude !== first.latitude || old.longitude !== first.longitude)
+        changes.moved++;
+      if (
+        old.coordinates_level !== first.coordinates_level ||
+        old.match_level !== first.match_level
+      )
+        changes.changedLevel++;
+      if (JSON.stringify(old.codes) !== JSON.stringify(first.codes))
+        changes.changedGroup++;
+    }
+  }
   const group = (counts[row.region_code] ??= { n: 0 });
   group.n++;
   const key = !first
@@ -29,6 +55,16 @@ for (const row of JSON.parse(readFileSync(".cache/unlocated.json"))) {
           )
         ? "different_group"
         : first.coordinates_level;
+  if (first?.source.anchor_postcode) {
+    if (
+      key !== "interpolation" ||
+      first.source.anchor_postcode === row.postcode ||
+      first.source.anchor_address_ids?.length !== 2 ||
+      first.match_level !== "street"
+    )
+      throw Error("Inconsistent cross-postcode estimate");
+    details.postal_pairs = (details.postal_pairs ?? 0) + 1;
+  }
   if (first?.source.road_section) {
     const label = "road/" + first.source.road_section.method;
     details[label] = (details[label] || 0) + 1;
@@ -86,4 +122,10 @@ for (const row of JSON.parse(readFileSync(".cache/unlocated.json"))) {
   }
   group[key] = (group[key] || 0) + 1;
 }
-console.log(JSON.stringify({ ...counts, details }, null, 2));
+console.log(
+  JSON.stringify(
+    { ...counts, details, ...(control ? { changes } : {}) },
+    null,
+    2,
+  ),
+);

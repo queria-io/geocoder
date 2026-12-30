@@ -1,5 +1,6 @@
 import { createClient } from "static-db-builder/client";
 import { search } from "./sdb.generated";
+type PostalPair = { h: string; anchor_zone: string; anchors: Point[] };
 type RoadEstimate = Point & {
   source_row: number;
   source_sha256: string;
@@ -146,11 +147,12 @@ export async function forward(
     return { results: [] };
   // A box can itself have four digits. Use the last standalone postcode token.
   const postal = [...text.matchAll(/\s(?:B-)?([1-9]\d{3})(?=\s|$)/gi)].at(-1);
+  // Unit words can also belong to a street name. Require a preceding civic token.
   const body = (postal ? text.slice(0, postal.index) : text).replace(
-    /\s+(?:bus|bo[iî]te|bte|box)\s+.+$/iu,
-    "",
+    /(\s\d[\p{L}+_0-9./-]*(?: [a-z])?)\s+(?:bus|bo[iî]te|bte|box)\s+.+$/iu,
+    "$1",
   );
-  const match = body.match(/^(.+)\s+(\d+[a-z+_0-9./-]*)(?:\s+(.+))?$/i);
+  const match = body.match(/^(.+)\s+(\d+[\p{L}+_0-9./-]*)(?:\s+(.+))?$/iu);
   let street = match?.[1] ?? body;
   let city = fold(
     postal ? text.slice(postal.index + postal[0].length) : (match?.[3] ?? ""),
@@ -160,6 +162,7 @@ export async function forward(
   let house = (
     postal && match?.[3] ? match[2] + " " + match[3] : match?.[2]
   )?.toLowerCase();
+  let nameRows: Street[] = [];
   const findStreets = async (name: string, noPostal = false) => {
     const original = fold(name);
     const expansions =
@@ -168,7 +171,8 @@ export async function forward(
     const direct: Street[] = [],
       alternatives: Street[] = [],
       corrections: Street[] = [];
-    for (const s of await lookup<Street>(keys)) {
+    nameRows = await lookup<Street>(keys);
+    for (const s of nameRows) {
       if (!noPostal && postal && s.z !== postal[1]) continue;
       const shorter =
         expansions.length > 0 &&
@@ -201,7 +205,7 @@ export async function forward(
   let streets = await findStreets(street);
   // Prefer a registered numeric street. Otherwise try a compound number.
   if (!streets.length && postal && house) {
-    const compound = street.match(/^(.+) (\d+[a-z+_0-9./-]*(?: [a-z]+)?)$/i);
+    const compound = street.match(/^(.+) (\d+[\p{L}+_0-9./-]*(?: [a-z]+)?)$/iu);
     if (compound) {
       street = compound[1];
       house = compound[2].toLowerCase() + " " + house;
@@ -257,15 +261,36 @@ export async function forward(
         const exact = points.find((p) => p.h.toLowerCase() === house);
         if (!exact && (requireSite || s.swapped || s.shortened)) return null;
         if (!exact && house && groups.length === 1 && (postal || city)) {
-          const estimate = bracket(points, house);
+          // A separate SDB key contains only registered missing targets.
+          // Never expose a neighboring zone as a candidate or an exact site.
+          let pair: PostalPair | undefined;
+          if (
+            !points.length &&
+            postal &&
+            s.r === "BE-WAL" &&
+            /^[1-9]\d{0,5}$/.test(house) &&
+            nameRows.some(
+              (row) =>
+                row.z !== s.z && row.id.slice(0, -4) === s.id.slice(0, -4),
+            )
+          ) {
+            pair = (await lookup<PostalPair>(["x" + s.id])).find(
+              (row) => row.h === house,
+            );
+          }
+          const evidence = pair?.anchors ?? points;
+          const estimate = bracket(evidence, house);
           if (estimate) {
             const { anchor_address_ids, latitude, longitude } = estimate;
             return {
-              ...result(s, points[0], codes, false),
+              ...result(s, evidence[0], codes, false),
               latitude,
               longitude,
               coordinates_level: "interpolation",
-              source: provenance(s.r, anchor_address_ids, true),
+              source: {
+                ...provenance(s.r, anchor_address_ids, true),
+                ...(pair ? { anchor_postcode: pair.anchor_zone } : {}),
+              },
             };
           }
           if (s.road && /^[1-9]\d*$/.test(house)) {
