@@ -55,17 +55,21 @@ export function house(address, parsed) {
 // Register-only addresses have comma-separated components. Keep all components
 // so a unit or named property cannot be silently reduced to its parent.
 export function compound(address, parsed) {
-  const parts = clean(parsed ? parsed.before : address).replace(/[, ]+$/, "").split(/\s*,\s*/);
+  const parts = clean(parsed ? parsed.before : address)
+    .replace(/[, ]+$/, "")
+    .split(/\s*,\s*/);
   const place = parts.pop();
-  if (parts.length === 1 && /^\d+-\d+ [\p{L} -]+$/u.test(parts[0]) &&
-      /^[\p{L} -]+$/u.test(place)) return { k: "Q:" + parts[0], place };
-  if (parts.length === 1 && /^[A-Z][A-Z -]* [A-Z][A-Z -]*$/.test(parts[0]) &&
-      /^[A-Z][A-Z -]*$/.test(place) && !/^(FLAT|UNIT|APT|APARTMENT|ROOM|PO BOX)\b/.test(parts[0]))
+  if (parts.length === 1 && /^\d+-\d+ [\p{L} -]+$/u.test(parts[0]) && /^[\p{L} -]+$/u.test(place))
+    return { k: "Q:" + parts[0], place };
+  if (
+    parts.length === 1 &&
+    /^[A-Z][A-Z -]* [A-Z][A-Z -]*$/.test(parts[0]) &&
+    /^[A-Z][A-Z -]*$/.test(place) &&
+    !/^(FLAT|UNIT|APT|APARTMENT|ROOM|PO BOX)\b/.test(parts[0])
+  )
     return { k: "N:" + parts[0] + "|" + place, place };
-  if (!place || !/^[\p{L} -]+$/u.test(place) || parts.length < 2 || parts.length > 3)
-    return null;
-  if (parts.some((s) => !/^[\p{L}\d &/-]+$/u.test(s) || !/[\p{L}\d]/u.test(s)))
-    return null;
+  if (!place || !/^[\p{L} -]+$/u.test(place) || parts.length < 2 || parts.length > 3) return null;
+  if (parts.some((s) => !/^[\p{L}\d &/-]+$/u.test(s) || !/[\p{L}\d]/u.test(s))) return null;
   return { k: "Q:" + parts.join(", "), place };
 }
 
@@ -75,8 +79,51 @@ export function twoPlaces(address) {
   const parts = clean(address).split(/\s*,\s*/);
   if (parts.length !== 3 || parts[1] === parts[2]) return null;
   const places = parts.slice(1);
-  if (places.some((p) => !/^\p{L}[\p{L} -]*$/u.test(p) ||
-    /\b(FLAT|UNIT|APT|APARTMENT|ROOM|PO BOX|FLOOR|SUITE|BLOCK)\b/.test(p))) return null;
+  if (
+    places.some(
+      (p) =>
+        !/^\p{L}[\p{L} -]*$/u.test(p) ||
+        /\b(FLAT|UNIT|APT|APARTMENT|ROOM|PO BOX|FLOOR|SUITE|BLOCK)\b/.test(p),
+    )
+  )
+    return null;
   const input = house(parts[0] + ", " + parts[1], null);
   return input && { k: input.k, places };
+}
+
+// Only peel alphabetic locality components. Do not turn a flat or range into
+// a numbered premise. Keep literal and expanded suffixes as separate queries.
+export function streetInput(address) {
+  const parts = clean(address)
+    .replace(/^(\d+[A-Z]?),\s*/, "$1 ")
+    .split(/\s*,\s*/);
+  const line = parts.shift();
+  if (
+    !parts.length ||
+    parts.length > 4 ||
+    parts.some(
+      (s) =>
+        !/^\p{L}[\p{L} -]*$/u.test(s) ||
+        /\b(FLAT|UNIT|APT|APARTMENT|ROOM|FLOOR|SUITE|BLOCK|PO BOX|BFPO|FREEPOST)\b/.test(s),
+    )
+  )
+    return null;
+  const m = /^(?:(\d+[A-Z]?) )?(\p{L}[\p{L} -]*)$/u.exec(line);
+  if (!m || /\b(FLAT|UNIT|APT|APARTMENT|PO BOX|POST OFFICE BOX|BFPO|FREEPOST)\b/.test(m[2]))
+    return null;
+  const streets = new Set([m[2], key("", m[2]).trim()]);
+  const keys = [];
+  // A nested locality before a town can distinguish two streets of one name.
+  for (let i = 1; i < parts.length; i++) {
+    if (parts[i - 1] === parts[i]) continue;
+    for (const street of streets) keys.push("D:" + street + "|" + parts[i - 1] + "|" + parts[i]);
+  }
+  for (const place of new Set(parts)) {
+    for (const street of streets) {
+      const label = street + "|" + place;
+      if (m[1]) keys.push("H:" + m[1] + " " + label);
+      keys.push("S:" + label);
+    }
+  }
+  return { keys, number: m[1] ?? null };
 }

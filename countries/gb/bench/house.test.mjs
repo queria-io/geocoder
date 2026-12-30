@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { house, designation, compound, twoPlaces } from "../src/house.mjs";
+import { house, designation, compound, twoPlaces, streetInput } from "../src/house.mjs";
 import { parseUnit } from "../src/postal.mjs";
 
 test("preserve number suffix, saint and directions", () => {
@@ -55,19 +55,52 @@ test("range labels do not expand to single numbers", () => {
 
 test("accept two locality components only for a single numbered street", () => {
   assert.deepEqual(twoPlaces("12b Sample St, East End, Sampleton"), {
-    k: "12B SAMPLE STREET", places: ["EAST END", "SAMPLETON"],
+    k: "12B SAMPLE STREET",
+    places: ["EAST END", "SAMPLETON"],
   });
-  for (const input of ["Flat 2, 12 Sample St, Sampleton", "12 Sample St, Unit A, Town",
-    "12 Sample St, Town, Town", "12 Sample St, Town, XX1 1AA",
-    "12 Sample St, Town, West, District", "12-14 Sample St, District, Town"])
+  for (const input of [
+    "Flat 2, 12 Sample St, Sampleton",
+    "12 Sample St, Unit A, Town",
+    "12 Sample St, Town, Town",
+    "12 Sample St, Town, XX1 1AA",
+    "12 Sample St, Town, West, District",
+    "12-14 Sample St, District, Town",
+  ])
     assert.equal(twoPlaces(input), null);
 });
 
 test("accept the listing authority's comma after a number, preserving suffix and town", () => {
   assert.deepEqual(house("12B, Sample Rd, Sampleton", null), {
-    k: "12B SAMPLE ROAD", place: "SAMPLETON",
+    k: "12B SAMPLE ROAD",
+    place: "SAMPLETON",
   });
   assert.equal(house("12B, Sample Rd", null), null);
   assert.equal(house("12B, 14 Sample Rd, Sampleton", null), null);
   assert.equal(house("12B, Flat 2, Sample Rd, Sampleton", null), null);
+});
+
+test("scope a road to a place, retain house suffix and reject unit and range reductions", () => {
+  assert.deepEqual(streetInput("12A, Sample Rd, North End, Teston").keys, [
+    "D:SAMPLE RD|NORTH END|TESTON",
+    "D:SAMPLE ROAD|NORTH END|TESTON",
+    "H:12A SAMPLE RD|NORTH END",
+    "S:SAMPLE RD|NORTH END",
+    "H:12A SAMPLE ROAD|NORTH END",
+    "S:SAMPLE ROAD|NORTH END",
+    "H:12A SAMPLE RD|TESTON",
+    "S:SAMPLE RD|TESTON",
+    "H:12A SAMPLE ROAD|TESTON",
+    "S:SAMPLE ROAD|TESTON",
+  ]);
+  assert.deepEqual(streetInput("Sample Street, Teston").keys, ["S:SAMPLE STREET|TESTON"]);
+  for (const s of [
+    "Flat 4, 12 Sample Road, Teston",
+    "Unit A, Sample Street, Teston",
+    "12-14 Sample Road, Teston",
+    "12 Sample Road",
+    "12 Sample Road, BT1 1AA",
+    "PO Box 5, Teston",
+    "7 Sample Road, Room A, Teston",
+  ])
+    assert.equal(streetInput(s), null);
 });

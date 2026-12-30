@@ -3,4 +3,5 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 python scripts/build.py "${1:?Pass a reviewed partition directory}"
 bash scripts/designations.sh
+python scripts/streets.py
 node_modules/.bin/sdb build

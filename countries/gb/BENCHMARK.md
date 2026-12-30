@@ -152,3 +152,15 @@ Use the same previously released confirmation partitions and compare against 5dc
 Three new first results were within 100 m of the reference site centroid. All other queries without postcodes abstained. With postcodes the 5,643 output projections were byte-identical to the previous results. The independent panels cannot establish identifier accuracy. On the same-council Copeland development panel the counts remained 690 correct, 26 different identifiers and 1,553 unanswered identifiers.
 
 The outline audit checks all 295 identifier joins against the SDB and verifies 261 forward queries that have an unambiguous built-up area. The other 34 require postcode evidence. Round trips check implementation consistency only.
+
+## Street fallback, 2026-12-30 UTC
+
+The independent source panel reuses 5,643 confirmation sites in Bradford, Nottingham and Bristol. It measures distance to residential application sites. It cannot establish occupant, unit, entrance or UPRN accuracy. No confirmation rows were indexed. The panel has been measured before. This is a regression comparison, not a new blind sample.
+
+| Mode | Answers | Number matches | Within 100 m | Over 1 km | Answered median / p95 (m) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| No postcode, c07c704 | 3 | 3 | 3 | 0 | 5 / 11 |
+| No postcode, street fallback | 4772 | 3 | 3377 | 32 | 60 / 323 |
+| Full postcode, both | 5643 | 4 | 5177 | 0 | 41 / 120 |
+
+On the same 3,656 Bradford queries without postcodes, the fallback answered 3,155 with 2,324 within 100 m, 21 over 1 km and 57 m median. Local Nominatim 5.3.3 answered 3,126 with 2,238 within 100 m, 115 over 1 km and 54 m median. Nominatim matched 222 numbers against zero here. This comparison uses the West Yorkshire extract only. OSM records remain isolated. See [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).

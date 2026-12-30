@@ -5,8 +5,9 @@ import { distanceM } from "../../../worker/src/nearby";
 import { createClient } from "static-db-builder/client";
 import { search } from "./sdb.generated";
 import snapshot from "./snapshot.generated";
+import { selectStreet } from "./streets";
 import { building } from "./designations";
-import { house, compound, twoPlaces } from "./house.mjs";
+import { house, compound, twoPlaces, streetInput } from "./house.mjs";
 import { parseUnit, agrees } from "./postal.mjs";
 
 type Env = ApiBindings & { INDEX: R2Bucket };
@@ -34,6 +35,7 @@ function reader(bucket: R2Bucket) {
   });
   return {
     units: async (keys: string[]): Promise<Unit[]> => (await db).entries.lookup.many(keys),
+    streets: async (keys: string[]) => (await db).streets.lookup.many(keys),
     buildings: async (key: string) => (await db).premises.lookup(key),
   };
 }
@@ -81,7 +83,8 @@ function forward(env: Env, codes: boolean) {
   return async (address: string) => {
     const parsed = parseUnit(address);
     const query = house(address, parsed) ?? compound(address, parsed);
-    if (!parsed && !query) return { address, results: [] };
+    const road = parsed ? null : streetInput(address);
+    if (!parsed && !query && !road) return { address, results: [] };
     const store = (read ??= reader(env.INDEX));
     let lookup: Promise<Unit[]> | undefined;
     if (parsed) {
@@ -141,6 +144,10 @@ function forward(env: Env, codes: boolean) {
           };
         }
       }
+    }
+    if (road) {
+      const candidate = selectStreet(await store.streets(road.keys), road.keys, codes);
+      if (candidate) return { address, results: [candidate] };
     }
     return { address, results: postal ? [postal] : [] };
   };
