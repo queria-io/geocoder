@@ -10,7 +10,7 @@ with city as (
  select municipality_id, street_id, postcode z, house_number h,
  lower(trim(nfc_normalize(streetname_fr||' '||house_number))) label,
  arg_min(address_id,(box_number is not null,address_id)) ref,
- countif(latitude between 49 and 52 and longitude between 2 and 7) located
+ count(*) filter(latitude between 49 and 52 and longitude between 2 and 7) located
  from raw where status='current' and region_code='BE-WAL' and municipality_name_fr='Verviers'
  and street_id is not null and house_number is not null
  group by all

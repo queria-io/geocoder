@@ -17,6 +17,7 @@ python scripts/entries.py
 if [[ -n ${VERVIERS_DATA:-} ]]; then python bench/municipal.py; fi
 node_modules/.bin/sdb build
 node_modules/.bin/tsc
+python bench/municipal_test.py
 node bench/test.mjs
 node bench/estimate.test.mjs
 SMOKE=1 node bench/local.mjs be 0
