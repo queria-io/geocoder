@@ -61,3 +61,7 @@ Crown copyright (c) - Land Information New Zealand. [NZ Addresses: Roads](https:
 When available, pass a suburb or locality as its own comma-separated field before the full territorial authority. If both a town and a suburb match, the suburb can identify a more specific candidate. Check `ambiguous` and request multiple candidates with `limit` before accepting a result. A full number and street can still identify multiple places within one authority. With an omitted road type, the Worker requires a unique point and road association to return a road ID.
 
 If the numbered street line already ends in the town name, append the locality and full territorial authority as separate comma-delimited fields. A forward result with `area_variant: "town_before_locality"` matched all three names on one registered point. This form also works in forward batches.
+
+### Rebuilding place hints
+
+Rebuild and stage the places tree and Worker together. The internal additional-name keys now include the candidate suburb. Do not pair the revised Worker with a previous places tree. The NZ_DATASET workflow retrieves the matching LINZ boundaries for duplicate suburb names. For a cached build set NZ_LOCALITY_SHAPES to the corresponding absolute manifest path alongside the three Parquets. Without that manifest repeated canonical names within an authority cannot support an additional-name response. Boundary processing uses Shapely 2.2. Run `python scripts/test_boundaries.py` for geometry tests.

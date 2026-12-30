@@ -365,3 +365,40 @@ The full sample includes 270 interpolations. Counts use all inputs and distance 
 |After, batch, 0|246 / 87|87.3 / 260.3 / 260.3|101|25 / 266,368|136,524|
 
 With simulated delay, observed read waves fell from 3.04 to 1.04 per single request. Without delay the first request and p95 were slower. Batch process RSS remained above 128 MiB. Production isolate memory is unverified.
+
+## Shared locality names, 2026-12-30 UTC
+
+[Reproduction and limitations](bench/SHARED.md). Compare 08ab568 with 357d551. These synthetic tests measure first-choice address ID recall using LINZ on both sides. The new split separates authorities for these probes. It does not establish independence from earlier experiments on the national register.
+
+|Additional-name input|Sites|Previous correct|With candidate suburb|With boundary checks|
+|---|---:|---:|---:|---:|
+|Development, 53 authorities|3,869|1,978|3,642|3,658|
+|Check, 12 authorities|783|419|Unmeasured|783|
+
+On development, 1,681 sites gained a response and one lost a response. The original text join could attach a label from another polygon. Among 227 development sites with duplicate canonical names, 16 labels were verified by containment and the new build returned their exact locality IDs. All 211 unverified combinations, including the lost response, remain in the denominator. Nine check sites had duplicate names, all nine returned verified IDs. With canonical input both versions recovered every ID. Appending an invalid word to each additional label yielded zero responses. Substituting another actual locality from the same authority produced identical responses in both versions, 15 on development and one on check. A conflicting label can itself describe another real address.
+
+### External regression and regional comparison
+
+On the 12,212 development rating plots with locality fields, all ordered predictions were unchanged. The following is a separate balanced subset of the same plots, 125 per district. Use the J extract of Photon 1.3.0 with 72,993 documents, no query bias. Distances are to rating plot centroids.
+
+|System|Answered / 500|Number|Correct authority|Median / p95 m among answers|Within 100 m|Over 1 km|Top 3 / 5 within 100 m|
+|---|---:|---:|---:|---:|---:|---:|---:|
+|NZ|476|476|476|13 / 134|445|0|445 / 445|
+|Regional Photon|500|499|500|11 / 144|464|2|465 / 465|
+
+Both systems were within 100 m for 444 inputs. Photon was within 100 m on 19 NZ abstentions, including 15 in Timaru. On multi-residence residential plots the respective counts were 20 and 28 of 28. No improvement in real-world recall was demonstrated by the synthetic gains.
+
+### Place index and workerd
+
+The places tree grew from 1,301,320 to 1,376,562 bytes. The revised build used 2.18 s for hint preparation and 1.60 s for SDB on cached inputs. Rebuilding reproduced the SSTable payload. These figures exclude the point tree. Workerd used 50 development additional-name singles per mode and ten batches of 25. No HTTP errors or differences from Node were observed. Measurements cover the local process.
+
+|Mode|First / second ms|p50 / p95 / p99 ms|Mean CPU ms|Reads / bytes|Peak KiB|
+|---|---:|---:|---:|---:|---:|
+|Previous|127 / 16|19.4 / 47.4 / 126.7|14.4|3.86 / 42,720|125,780|
+|Revised|143 / 27|16.9 / 51.4 / 142.8|14.2|3.16 / 35,144|127,256|
+|Previous, 100 ms per read|919 / 265|241 / 384 / 919|18.2|3.86 / 42,720|123,940|
+|Revised, 100 ms per read|886 / 241|225 / 303 / 886|20.2|3.16 / 35,144|126,648|
+|Previous batch|222 / 137|137 / 222 / 222|139|69.1 / 724,371|183,048|
+|Revised batch|639 / 223|194 / 639 / 639|219|53.8 / 571,582|178,224|
+
+With simulated delay the mean observed serial waves fell from 2.50 to 2.12. Batch CPU and latency increased in this small run. Peak batch RSS exceeded 128 MiB. Production isolate memory remains unverified.
