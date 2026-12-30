@@ -214,3 +214,9 @@ Among 115 comparator-only Brisbane inputs, 31 had nearby numbers in just one dir
 With the same search code and national entries, alternate the original and 12 KiB builds in three pairs (old first, new first, old first). Each local workerd process runs `node bench/run.mjs` on the same 200 forward queries including the first load. Median mean CPU fell from 15.05 to 8.60 ms per query (ranges 12.55–15.15 and 6.20–10.15 ms). Median p95 wall time fell from 39.99 to 31.02 ms. Mean reads held at 1.035 and mean bytes fell from 36,381 to 13,320. The first query grew from 316,169 to 767,553 bytes. Maximum observed process RSS grew from 114,576 to 120,056 KiB. These measurements do not establish deployed latency or isolate memory usage.
 
 Primary data grew from 868,303,036 to 872,218,857 bytes. The decompressed ordered rows matched across all blocks. Replaying the two additional queries on the original layout took 42 reads before and 46 after the search change. With smaller blocks the latter 46 reads transferred 1,195,906 bytes including startup.
+
+### Synonyms of parent sites
+
+Of seven unanswered Brisbane unit queries with the same civic number in the source, five matched three linked alternate addresses. All five new parent estimates were within 25 m. One was over 1 km away in the postcode-partitioned Data61 Lucene comparison. A gap geocode and a street locality lacked sufficient evidence. Across 30,000 development inputs, responses rose from 29,886 to 29,891 and hits within 100 m from 29,765 to 29,770. Eight errors exceeded 1 km in each run. Existing answers were identical. Treat these as development results from three sites.
+
+The national build preserved all 823,888 alias rows, with 13,110 linked rows referencing 10,571 principal parents. The alias index grew from 32,127,613 to 32,350,140 bytes. Replaying the five changes in one local workerd batch took 105 reads and 1,908,098 bytes including startup and prior unsuccessful searches.

@@ -370,6 +370,20 @@ export async function forward(read, address, limit=5, codes=false, suggest=false
       }
     }
   }
+  // Only after all existing matches fail, try a unique synonym of a parent.
+  // Keep the alias point and its PID together. The requested unit is unknown.
+  if (!hits.length && !suggest && aliases && !existingSite && p.unit && p.state && p.postcode &&
+      (!p.kind || ["UNIT","FLAT","APARTMENT"].includes(p.kind))) {
+    const site=p.key.slice(p.unit.length+1);
+    const sites=(await aliases(["P:"+site.slice(0,12)])).filter(r=>
+      !r.principal && r.region===p.state && r.postcode===p.postcode && parse(r.address)?.key===site);
+    const row=sites[0];
+    if (sites.length===1 && row.synonymParent && ["PC","PCM","BC","BCM"].includes(row.type)) {
+      const parent=result(row,codes,"parent_site");
+      return {address,ambiguous:true,unmatched_unit:p.unit,results:[{...parent,
+        evidence:{...parent.evidence,unit_verified:false,...row.synonymParent}}]};
+    }
+  }
   hits.sort((a,b) => Number(b.principal)-Number(a.principal) || a.id.localeCompare(b.id));
   return {address, ...(skipped && hits.length ? {unmatched_prefix:skipped} : {}), ambiguous:hits.length>1, results:hits.slice(0,limit).map(row =>
     result(row,codes,suggest ? "prefix" : p.unit ? "unit" : "number"))};
@@ -383,11 +397,13 @@ const descriptions = new Map(Object.entries({
   "EMERGENCY ACCESS SECONDARY":"EAS", "LOCALITY":"LOC", "GAP GEOCODE":"GG"
 }));
 
-export function unpack(value,sha,alias=false,links="") {
+export function unpack(value,sha,alias=false,links="",synonyms="") {
   const data = JSON.parse(value);
   if (!Array.isArray(data)) return data;
-  const [id,region,postcode,latitude,longitude,description,address,unitType,isParent] = data;
+  const [id,region,postcode,latitude,longitude,description,address,unitType,isParent,parent] = data;
   return {id,region,postcode,latitude,longitude,address,sha,description,unitType,
+    synonymParent:alias && links && synonyms && typeof parent==="string" && parent && parent!==id ?
+      {principal_parent_pid:parent,parent_links_sha256:links,alias_links_sha256:synonyms} : undefined,
     parentDigest:!alias && isParent===true ? links : undefined,
     type:descriptions.get(description),principal:!alias};
 }

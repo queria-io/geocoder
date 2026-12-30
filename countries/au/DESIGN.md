@@ -89,3 +89,11 @@ When a one-direction extension contains fewer than three sites, reject conflicti
 ## Primary block size
 
 Most forward hits read one block after loading the lookup index. Smaller compressed blocks reduce repeated decompression at the cost of a larger lookup index on the first request. Limit primary reads to 12 KiB with the builder and retain the alias configuration. The limit applies to compressed data blocks, not to metadata or total request traffic.
+
+## Parent sites reached through synonyms
+
+On a national residential unit miss with state and postcode, try one extra alias prefix read after existing fallbacks. A principal site at the supplied address blocks this step. Require exactly one matching bare alias before inspecting its evidence. Only property and building centroids qualify.
+
+During the alias build, verify all four source receipts. Attach the principal PID only for a unique SYNONYM link to a bare principal with a distinct child, matching state and postcode, and a property or building centroid within 30 m. The radius limits disagreement between points on a site. It cannot establish a unit location. Preserve the alias coordinates and distinguish its PID from the principal PID in the response. Older aliases without the optional field cannot activate this fallback.
+
+Run `python bench/test_synonyms.py` for synthetic join checks and `npm test` for matching and response checks.

@@ -34,7 +34,7 @@ function reader(bucket: Bucket, alias=false) {
     const db = await (client ??= open());
     return (await db.entries.lookup.many(keys)).map(row => {
       if (national !== row.v.startsWith("[")) throw Error("Index distribution mismatch");
-      return unpack(row.v,alias ? release.aliases : release.sha256,alias,release.parents);
+      return unpack(row.v,alias ? release.aliases : release.sha256,alias,release.parents,release.synonyms);
     });
   };
 }

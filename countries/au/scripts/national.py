@@ -44,7 +44,14 @@ expr="""array_to_string(list_transform(string_split(cleaned,' '),
 sql=sql.replace("/* normalized */ cleaned",expr)
 if aliases:
     sql = "select * from (" + sql + ") where starts_with(k,'P:')"
-    sql = sql.replace("/* parent */ false", "false")
+    params["synonyms"] = verified(root.parent/"address_alias_lookup", 9, "synonyms")
+    params["links"] = verified(root.parent/"address_secondary_lookup", 50, "parents")
+    params["principals"] = verified(root.parent, 34, "sha256")
+    # Only bare synonyms can support a parent. Preserve every original alias.
+    sql = sql.replace("/* parent */ false", "false, linked_parent")
+    sql = sql.replace("/* linked */", "linked_parent,")
+    sql = sql.replace("from read_parquet($paths)", "from linked_aliases")
+    sql = Path("models/synonyms.sql").read_text() + sql
 else:
     params["links"] = verified(root/"address_secondary_lookup", 50, "parents")
     sql = sql.replace("/* parent */ false", """gnaf_pid in (

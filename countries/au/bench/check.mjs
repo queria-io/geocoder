@@ -394,3 +394,28 @@ for (const sign of [-1,1]) {
   assert.equal((await estimate(support,omit(unitQuery))).results.length,0);
   assert.equal((await estimate(support,input,true)).results.length,0);
 }
+
+const synonymRow=(pid="parent",type="PROPERTY CENTROID")=>unpack(JSON.stringify([
+  "syn","NT","0800",-30,140,type,base.address,null,false,pid
+]),"aliases",true,"children","synonyms");
+const viaSynonym=(rows,q=unitQuery,primary=parentRead)=>
+  forward(primary,q,1,true,false,async()=>rows);
+const syn=synonymRow();
+const viaParent=await viaSynonym([syn]);
+assert.ok(viaParent.ambiguous && viaParent.unmatched_unit==="99");
+const linkedHit=viaParent.results[0];
+assert.equal(linkedHit.match_level,"parent_site");
+assert.equal(linkedHit.evidence.principal_parent_pid,"parent");
+assert.equal(linkedHit.evidence.address_detail_pid,"syn");
+assert.equal(linkedHit.evidence.alias_links_sha256,"synonyms");
+assert.equal(linkedHit.evidence.parent_links_sha256,"children");
+assert.equal(linkedHit.evidence.unit_verified,false);
+assert.equal(linkedHit.evidence.alias,true);
+assert.equal(score([{truth,results:viaParent.results}]).numbered.all,0);
+for (const group of [[syn,synonymRow(null)],[synonymRow(null)],[synonymRow("syn")],
+  [synonymRow("parent","GAP GEOCODE")],[{...syn,region:"VIC"}],[{...syn,postcode:"0900"}]])
+  assert.deepEqual((await viaSynonym(group)).results,[]);
+for (const q of [unitQuery.replace(" 0800",""),unitQuery.replace("Unit","Shop"),unitQuery.replace(" NT","")])
+  assert.deepEqual((await viaSynonym([syn],q)).results,[]);
+assert.deepEqual(await viaSynonym([syn],unitQuery,byKey),parent);
+assert.deepEqual((await viaSynonym([syn],unitQuery,async()=>[base,base])).results,[]);

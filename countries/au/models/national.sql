@@ -2,7 +2,7 @@
 -- distribution has no ADDRESS_DEFAULT_GEOCODE_PID.
 with eligible as (
   select nullif(regexp_extract(flat_number,'^([A-Z ]+) [A-Z0-9]+$',1),'') as unit_type,
-    gnaf_pid, state, postcode, latitude, longitude, geocode_type,
+    /* linked */ gnaf_pid, state, postcode, latitude, longitude, geocode_type,
     concat_ws(' ',concat_ws('/',regexp_extract(flat_number,'([A-Z0-9]+)$',1),
        concat_ws('-',number_first,number_last)),street_name,street_type,
        street_suffix,locality_name) as label
