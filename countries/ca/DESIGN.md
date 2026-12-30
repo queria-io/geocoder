@@ -53,3 +53,9 @@ For a numbered miss in Manitoba, try written English ordinals through twentieth 
 ### Ontario road locality labels
 
 Ontario NRN side records often use legal names such as City of Kingston. After point, numbered road and blockface misses, try City, Town, Township, Municipality and Village followed by “of” and the supplied town. Use a single SDB multi-key call on the existing regional road layer. Only consider a single street/locality split and a numeric civic token matching the range and parity. The sum of distances from start to midpoint and midpoint to end must be at most 1 km. This limits the extent of interpolation when inferring a locality. It cannot limit error caused by selecting a different street. Preserve the original label in evidence.municipality_label, expose municipal_prefix as the alias, and flag competing results. Retain original labels on ordinary exact queries.
+
+### Manitoba street references
+
+On a miss with a single locality split, check the existing street prefix entries for equivalent village suffixes (Vill, Villge, Village) after removing spaces in the stem. Preserve the suffix class and all digits. This reuses the bounded candidate lookup.
+
+When stronger evidence fails, a point on the exact street and in the same hundred band can locate the street. Use an unsigned civic number from 1 to 9999, excluding long rural grid numbers. Allow a difference of at most four, equivalent to two usual same-side increments. Skip alternate street labels and any road hit. Require tied nearest points to agree on provider and census subdivision and lie within 100 m of the first point. Return their mean, both levels set to street, with source IDs and the numeric gap. Neither the house number nor the postal code of the neighbour appears in the result. A small numeric gap does not guarantee short physical distance. No new index or range request is needed for this step.

@@ -56,12 +56,18 @@ if (process.argv[1].endsWith("/local.ts")) {
     if (results.length % 250 === 0)
       read = store(bucket, process.env.REGISTER !== "0");
     const { results: hits } = await forward(
-      read,
+      process.env.ROADS_ONLY === "1"
+        ? (region, keys) =>
+            read(
+              region,
+              keys.filter((k) => k.startsWith("r|") || k.startsWith("s|")),
+            )
+        : read,
       t.address,
       5,
       false,
       process.env.ORDINAL !== "0",
-      Number(process.env.RECOVERY ?? 13),
+      Number(process.env.RECOVERY ?? 15),
     );
     results.push(row(t, hits));
   }

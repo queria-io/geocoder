@@ -296,7 +296,7 @@ export async function forward(
   limit = 5,
   codes = false,
   allowOrdinal = true,
-  recovery = 13,
+  recovery = 15,
 ) {
   const q = parse(address);
   if (!q?.number) return { address, results: [], ambiguous: false };
@@ -383,6 +383,17 @@ export async function forward(
             ? civicVariation(street, data[0])
             : undefined);
         if (why && !choices.has(data[0])) choices.set(data[0], why);
+        if (recovery >= 15 && q.region === "MB" && !why && data[0] !== street) {
+          const village = (s: string) =>
+            s
+              .replace(/ (vill|villge|village)$/, " village")
+              .replaceAll(" ", "");
+          if (
+            [street, data[0]].every((s) => / (vill|villge|village)$/.test(s)) &&
+            village(street) === village(data[0])
+          )
+            choices.set(data[0], "street_type");
+        }
       }
     }
     // Skip broad candidate sets rather than selecting an arbitrary sublist.
@@ -552,6 +563,61 @@ export async function forward(
           ambiguous: streets.length > 1,
           results: streets.slice(0, limit),
         };
+    }
+    // A neighbouring civic point locates the street only. Never borrow its postal code.
+    if (
+      recovery >= 14 &&
+      q.region === "MB" &&
+      !alias &&
+      q.pairs.length === 1 &&
+      String(n) === q.number &&
+      n > 0 &&
+      n < 10000 &&
+      !hits.some((h) => h.key.startsWith("r|"))
+    ) {
+      const points: Point[] = hits
+        .filter((h) => h.key.startsWith("p|") && /^\d+$/.test(h.data[3]))
+        .map((h) => h.data);
+      const gap = (p: Point) => Math.abs(Number(p[3]) - n);
+      const delta = Math.min(...points.map(gap));
+      const closest = points.filter((p) => gap(p) === delta);
+      const a = closest[0];
+      if (
+        a &&
+        delta <= 4 &&
+        closest.every(
+          (p) =>
+            p[7] === a[7] &&
+            p[8] === a[8] &&
+            distanceM(a[4], a[5], p[4], p[5]) <= 100,
+        )
+      ) {
+        const mean = (i: 4 | 5) =>
+          closest.reduce((sum, p) => sum + p[i], 0) / closest.length;
+        return {
+          address,
+          ambiguous: false,
+          results: [
+            {
+              matched_address: [a[1], a[2], "MB"].join(", "),
+              city: a[2],
+              region: "MB",
+              latitude: mean(4),
+              longitude: mean(5),
+              match_level: "street",
+              coordinates_level: "street",
+              evidence: {
+                dataset: site(a, "MB", false).evidence.dataset,
+                provider: a[8],
+                ids: closest.map((p) => p[0]),
+                reference: "nearby_civic",
+                number_gap: delta,
+              },
+              ...(codes ? { codes: { province: "MB" } } : {}),
+            },
+          ],
+        };
+      }
     }
   }
   const candidates = hits

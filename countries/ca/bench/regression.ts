@@ -310,3 +310,52 @@ assert.equal(
     .results.length,
   0,
 );
+
+const civicNeighbours =
+  (...points: (typeof site)[]) =>
+  async (_region: string, keys: string[]) =>
+    keys
+      .filter((key) => key === "p|example|example st|1")
+      .flatMap((key) => points.map((data) => ({ key, data })));
+const neighbour = await forward(
+  civicNeighbours(site),
+  "104 Example St, Example, MB",
+  5,
+  true,
+);
+assert.equal(neighbour.results[0].match_level, "street");
+assert.equal(neighbour.results[0].coordinates_level, "street");
+assert.equal(
+  neighbour.results[0].matched_address,
+  "Example Street, Example, MB",
+);
+assert.deepEqual(neighbour.results[0].codes, { province: "MB" });
+for (const input of [
+  "105 Example St, Example, MB",
+  "104A Example St, Example, MB",
+  "104 Example St, Example, ON",
+])
+  assert.equal((await forward(civicNeighbours(site), input)).results.length, 0);
+const distant = [...site];
+distant[4] = 51;
+assert.equal(
+  (await forward(civicNeighbours(site, distant), "101 Example St, Example, MB"))
+    .results.length,
+  0,
+);
+const villages = async (_region: string, keys: string[]) =>
+  keys.flatMap((key) => {
+    if (key === "a|example|pin") return [{ key, data: ["pine wood villge"] }];
+    if (key === "p|example|pine wood villge|1")
+      return [{ key, data: [1, "Pine Wood Villge", ...site.slice(2)] }];
+    return [];
+  });
+assert.equal(
+  (await forward(villages, "100 Pinewood Vill, Example, MB")).results[0]
+    .match_level,
+  "address",
+);
+assert.equal(
+  (await forward(villages, "100 Pinewood Rd, Example, MB")).results.length,
+  0,
+);
