@@ -1,0 +1,20 @@
+# Address evidence in Spain (ES)
+
+[CartoCiudad product specification 15.1, 3 August 2026](https://www.idee.es/resources/documentos/Cartociudad/CartoCiudad_Especificaciones.pdf), especially the portalpk_publi dictionary, and the [download guide](https://www.cartociudad.es/web/portal/directorio-de-servicios/descarga) define the target. Cover all 50 provinces plus Ceuta and Melilla, including the Canaries, Balearics and the foral territories. Do not extend Spanish postal conventions to Andorra or Gibraltar. Keep the five-character INE municipality code separate from the five-digit postal routing code (first two digits identify province). A settlement within a municipality need not bear its name. A block (manzana) is not a building.
+
+Typical input runs from street type and name to portal number and letter, staircase, floor and door, postcode and town. Numbering often alternates parity. A motorway identifier may contain digits and a PK is a distance marker, never a portal. A rural lugar or diseminado may have no named street. Preserve digits, articles, ordinal names, directions and ñ. Compare abbreviated types (C/, C., Avda., Pza.), Catalan carrer, Galician rúa and Basque kalea with care. A slash in a bilingual municipality may separate alternatives. Latin script needs no transliteration. Historical names and municipal changes require dated concordances. Do not infer a dwelling from a PO box, intersection, building name, unit or s/n alone.
+
+## Prior work and boundaries
+
+The [Spanish bibliography](https://www.cartociudad.es/web/portal/documentacion/articulos) identifies Mapping 2020 on collecting official addresses and Mapping 213 (2023) on unified search. Integration across authorities makes another publication of a contributing register unsuitable as independent truth. No comparative accuracy estimate follows from this literature.
+
+Code inspected at these revisions. Licences describe code, not imported databases.
+
+* [CartoCiudad](https://github.com/IDEESpain/Cartociudad/tree/73f47e7), EUPL 1.2. Java Queries and GeocodingServiceElasticCore use Elasticsearch, with separate candidates, find and mass lookup outcomes including closest portal and different road type. National sources include population entities, gazetteer and cadastral references. Preserve evidence of a fallback. No equivalent local search cluster or populated index is included.
+* [Nominatim](https://github.com/osm-search/Nominatim/tree/d871eb6), GPL family. In nominatim_api/search/db_searches/address_search.py SQL ranking penalties and number interpolation subqueries are different operations. A street hit alone cannot establish number evidence. Requires imported OSM/PostGIS.
+* [Photon](https://github.com/komoot/photon/tree/1b102de), Apache 2.0. SearchQueryBuilder uses OpenSearch boosts and disables automatic fuzziness below four characters in one path. Short tokens include number suffixes here. Avoid fuzzy expansion of these. Its Nominatim-derived names are outside this build.
+* [Pelias interpolation](https://github.com/pelias/interpolation/tree/ded41cc), MIT. lib/interpolate.js measures along a street, reverses descending pairs and avoids extrapolation. Requires conflated vertices. Do not draw a straight line across unverified bends or disconnected places.
+* [libpostal](https://github.com/openvenues/libpostal/tree/25099c5), MIT. Dictionary expansion in src/expand.c is useful offline. Full multilingual models and alternate parses would expand the Worker footprint. It supplies no reference coordinates.
+* [OpenAddresses Spain](https://github.com/openaddresses/openaddresses/blob/master/sources/es/countrywide.json) documents a single-source export of the provincial GeoPackages. Preserve original fields rather than treating extension as apartment. [IGN terms](https://www.ign.es/resources/licencia/Condiciones_licenciaUso_IGN.pdf) and the product specification control reuse. No OSM layers, blended roads or external lookups.
+
+Resource requirements and Spain-wide comparative performance of these systems have not been measured here.
