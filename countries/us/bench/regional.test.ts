@@ -230,3 +230,18 @@ test("a postal locality can validate one side but cannot create a place", async 
   assert.equal((await lookup(1, "NJ")).results.length, 0);
   assert.equal((await forward(reader([], catalog), "Brooklyn, NY", true, 1)).results.length, 0);
 });
+test("a road envelope can answer a locality check without a boundary read", async () => {
+  let reads = 0;
+  const lookup = (road: Row) =>
+    forward(reader([road]), "10 … ST, Unincorporated County, NY", true, 1, async () => {
+      reads++;
+      return { state: "NY" };
+    });
+  const expected = await lookup(side("a"));
+  assert.equal(expected.results.length, 1);
+  assert.equal(reads, 1);
+  assert.deepEqual(await lookup({ ...side("a"), locality: { state: "NY" } }), expected);
+  const city = await lookup({ ...side("a"), locality: { state: "NY", place: "City" } });
+  assert.equal(city.results.length, 0);
+  assert.equal(reads, 1);
+});

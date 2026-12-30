@@ -27,6 +27,7 @@ export type Row = {
   strategy?: string;
   prefix?: string;
   banded?: boolean;
+  locality?: { state: string; place?: string; codes?: { place_geoid?: string } };
   postalEvidence?: string;
   urb?: string;
   a: number;
@@ -307,7 +308,7 @@ export async function forward(
         scored.push({ r, score });
         continue;
       }
-      const area = await areaAt(r.lat, r.lng);
+      const area = r.locality ?? (await areaAt(r.lat, r.lng));
       if (
         unincorporated &&
         area.state === q.st &&
@@ -402,7 +403,7 @@ export async function forward(
   if (areaAt && q.city && best.length > 1 && best.length <= 20) {
     const local = new Set<Row>();
     for (const r of best) {
-      const place = (await areaAt(r.lat, r.lng)).place;
+      const place = (r.locality ?? (await areaAt(r.lat, r.lng))).place;
       if (place && clean(place) === q.city) local.add(r);
     }
     best.sort((a, b) => Number(local.has(b)) - Number(local.has(a)));

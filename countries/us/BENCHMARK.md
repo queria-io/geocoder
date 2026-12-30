@@ -463,3 +463,31 @@ POSTAL_EXCLUSIONS=1 bash scripts/postal.sh
 CATALOG=public/withheld/postal node_modules/.bin/tsx bench/direct.ts fullPostal18 dev n16usnz
 CATALOG=public/withheld/postal ROADS_ONLY=1 ROAD_LEXICON=1 node_modules/.bin/tsx bench/direct.ts roadPostal18 dev n16usnz
 ```
+
+### Request reuse and optional road locality, December 30, 2026 JST
+
+Using static-db-builder 0.19.0 and local workerd, compare c8c8bb1 plus the
+regular BFL companion with the same inputs, request-local US catalog reuse
+and BFL rebuilt using `BAND_AREAS=1 bash scripts/bands.sh FL`. Use the
+same REGIONS (including BFL) and PROFILE with `SINGLES=1 ONCE=1 node
+bench/local.mjs us 100`. Each process runs the first single twice then
+a batch of 25 ZIP-free development inputs. Three alternating runs per
+variant. Medians for the batch with 100 ms of simulated latency per read:
+
+| Panel | Version | Reads | Bytes | Elapsed ms | Process CPU ms |
+|---|---|---:|---:|---:|---:|
+| Florida | Original | 124 | 5,085,917 | 2,736 | 1,360 |
+| Florida | Reuse and hints | 63 | 1,308,474 | 1,969 | 1,460 |
+| Mixed states | Original | 165 | 4,152,043 | 2,336 | 1,380 |
+| Mixed states | Reuse and FL hints | 159 | 3,825,199 | 2,247 | 1,360 |
+
+Response digests matched within each panel. CPU varied substantially and
+increased on the Florida median. These are local process observations
+during background input transfers. They do not establish production CPU,
+latency, peak memory or a nationwide speedup.
+
+The FL companion grew from 100,231,784 to 106,339,389 bytes. Of 1,790,176
+eligible sides, 1,537,828 had a locality hint. With `BAND_REGION=FL
+node_modules/.bin/tsx bench/direct.ts area19 dev n16flnz n16fl`, both
+sets of 1,500 inputs had byte-identical candidate output compared with
+the original companion. The paired inputs represent 1,500 homes.

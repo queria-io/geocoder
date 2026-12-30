@@ -49,7 +49,18 @@ export function store(bucket: Bucket, regions?: string) {
       region,
     }));
   };
+  // Catalog rows are read-only. Share identical lookups within this request
+  // only. Road rows cannot be shared because interpolation changes them.
+  const catalog = new Map<string, ReturnType<typeof lookup>>();
   return async (region: string, keys: string[], house?: string) => {
+    if (region === "US") {
+      const key = JSON.stringify(keys);
+      const found = catalog.get(key);
+      if (found) return found;
+      const pending = lookup(region, keys);
+      catalog.set(key, pending);
+      return pending;
+    }
     if (house && active?.has("B" + region)) {
       const prefix = "B:" + Math.floor(Number(house) / 500) + ":";
       const [points, sides] = await Promise.all([

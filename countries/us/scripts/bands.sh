@@ -21,6 +21,9 @@ if expected != {p.stem for p in Path(".cache/roads").glob(prefix + "???.parquet"
     raise SystemExit("Road inputs differ from indexed counties")
 PYTHON
 python scripts/region.py "$REGION"
+if [[ ${BAND_AREAS:-} == 1 ]]; then
+  python scripts/road_areas.py
+fi
 dbt run --profiles-dir . --no-partial-parse --select streets addresses bands
 node_modules/.bin/sdb build
 if [[ ${SAVE_BANDS:-} == 1 ]]; then python scripts/save_index.py "$OUTPUT_REGION"; fi

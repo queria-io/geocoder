@@ -169,6 +169,15 @@ street. Never mix a companion with a withheld, partial or enriched road set.
 Rebuild the companion whenever the statewide road inputs or normalization
 change. The default national build does not activate this experiment.
 
+With the same Census boundary snapshot used for the geo index, run
+`BAND_AREAS=1 bash scripts/bands.sh FL` to include locality hints. Rebuild
+both indexes together after changes to boundaries or interpolation offsets.
+A hint applies only when the padded road envelope lies strictly inside one
+county and either lies inside exactly one place or misses every place.
+Other sides still use spatial lookup. Requested output codes always use the
+final coordinates. Run `python -m unittest bench/road_areas_test.py` to test
+the envelope classification.
+
 ### Postal-locality experiment
 
 `bash scripts/postal.sh` builds a separate US catalog in
