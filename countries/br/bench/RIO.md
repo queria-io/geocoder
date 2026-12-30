@@ -1,0 +1,146 @@
+# Rio de Janeiro building reference
+
+This local evaluation uses the municipal mapping program of Instituto Pereira
+Passos, Prefeitura da Cidade do Rio de Janeiro. It is independent of the
+Brazil index built from GeoNames postal records and Porto Alegre road ranges.
+**Reserve both Rio sources for evaluation.** Reassess overlap before using
+this panel with any other index. Do not publish residential rows.
+
+## Evidence and attribution
+
+* [Edificações (2013)](https://www.arcgis.com/home/item.html?id=124f1607b57d4292af5c0dfc2ff8572c)
+  describes footprints reconstructed from 2013 imagery at 1:2,000 scale.
+  CLNP combines the municipal street code CL and door number NP. The
+  underlying [map service](https://www.arcgis.com/home/item.html?id=f933454165ac41c3be41d54ecd41d7a7)
+  also identifies CC BY 4.0. Use original polygon vertices only.
+* [Logradouros](https://www.arcgis.com/home/item.html?id=899168c8feab4230a9f795ed07cdde7b)
+  defines CL and the full street name. Fetch distinct pairs only, without
+  street geometry. This later directory can include renamed streets.
+* Both municipal items state [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+  Attribute IPP/PCRJ. Changes include sampling, joining by street code,
+  filtering, computing centroids and converting coordinates. The service
+  hosts public municipal features. No online geocoder supplies the labels.
+
+## Method
+
+The provider count was 2,295,829 features. Select 2,000 consecutive FIDs
+around the midpoint of each of 200 equal-width FID intervals. This is a
+systematic sample of the file. It is neither population weighted nor spatially
+random. Adjacent IDs may be spatially correlated. The first 40 windows were
+used to estimate eligible volume before expanding the sample and splitting.
+
+Keep base buildings (cod_unico equals cod_projec) in A101 and A102. These
+mean building and building in a favela in the source nomenclature. Neither
+establishes dwelling type, occupancy or tenure. Require exactly 11 digits
+and interpret the first six as CL, the published CL field width, and the
+remaining five as NP. Reject zero codes and numbers. Require one distinct
+nonempty street name, a positive lot ID and no duplicate folded street and
+number among the sampled named base buildings. This cannot rule out
+duplicates elsewhere in the city. CEP is absent.
+
+Compute the area centroid locally in SIRGAS 2000 / UTM 23S (EPSG:31983).
+Reject multipart polygons, holes, invalid shapes and centroids outside the
+polygon. Require every vertex within 50 m of the centroid so that a point
+within the building cannot miss that threshold due to building extent alone.
+Transform to WGS84, retaining seven decimals for deterministic serialization.
+The label denotes a building center, not a surveyed entrance. Coordinate
+precision, name changes and changes since 2013 limit interpretation.
+
+Generate one input per retained feature using full street, number, city and
+UF. Group linked sites, buildings, lots and canonical addresses with
+reference.py before applying its br1 seed. Keep the check partition sealed.
+The source FID in record links each example to its original feature.
+
+## Reproduction
+
+From countries/br with Python 3.12, install the extra dependencies in an
+isolated environment. Run sequentially. Keep .cache/rio outside Git.
+
+~~~sh
+python -m pip install -r bench/requirements-rio.txt
+python bench/rio_test.py
+python bench/reference_test.py
+python bench/rio_fetch.py
+python bench/rio.py
+~~~
+
+A receipt records the URL, fetch time, count and SHA256 of each page. A
+rerun reuses verified pages. HTTP 403/429 stops the run and leaves a stop
+marker. The reviewed hashes and selection counts in rio.lock.json must
+match before the split is written. If a live layer changes, use the saved
+snapshot or review the new data as a separate release. Avoid comparing
+cohorts across versions. The public repository contains neither addresses
+nor polygons. To score development inputs with the local index run
+../../worker/node_modules/.bin/tsx bench/evaluate.ts rio/dev.
+
+## Local parser controls
+
+These comparisons use only the dev partition and score street and house
+number extraction, separately from geographic distance. The expected fields
+are derived from the municipal labels before parsing. Case, punctuation and
+diacritics are folded for exact comparison. Parsing errors count as misses.
+
+~~~sh
+git clone https://github.com/pelias/parser .cache/parser
+git -C .cache/parser checkout 1cd1a23e631b6692fe45f8058362ff98ec670e44
+npm --prefix .cache/parser install --omit=dev --ignore-scripts --no-save lodash@4.17.23
+node bench/pelias.cjs .cache/parser
+python -m pip install enderecobr==0.8.0
+gh release download modelo-crf-v0.3.0 -R ipea/enderecobr_rs -p tagger.crf -D .cache
+python bench/crf.py .cache/tagger.crf
+~~~
+
+Pelias uses its top solution. The enderecobr control verifies the model digest
+and calls como_endereco without post-normalization. Model training overlap
+with public address text cannot be ruled out. No external predictions or
+model resources are included in the reference or the Worker.
+
+## Snapshot and splits
+
+Collected 2026-12-30. The reviewed source pages contain 400,000 footprint
+features and 44,353 distinct street-code/name pairs. Selection counts are
+sequential. Ambiguity checks include other named base buildings with a
+valid number even if they fail a later geometric or lot check.
+
+|Disposition|Features|
+|---|---:|
+|Outside selected base classes or projection rule|134,764|
+|Missing, zero or malformed street/number key|163,036|
+|Missing or conflicting directory entry|3,030|
+|Unavailable street name|31|
+|Missing or unusable lot identifier|3,399|
+|Geometry rejected|2,709|
+|Nonunique normalized street and number in sample|53,738|
+|Retained|39,293|
+
+Of the retained buildings, 37,426 are A101 and 1,867 A102. These source
+categories do not distinguish residential from commercial use. Requiring
+an unambiguous address will underrepresent multi-building lots. Dropping
+malformed keys can also bias coverage against informal settlements.
+
+|Partition|Rows|SHA256 of JSONL|
+|---|---:|---|
+|Development|31,400|6c17d7bea31b7a994166c89b1402a75c0f6c3719ecf0bd2d2c6a244ab47867c5|
+|Check|7,893|0bbd9be22c236e52681510df6bff8777aaebd6aa091cad7e53e45c8b63383457|
+
+The split checks for overlap of site, building, lot, canonical address and
+formatted address identifiers. The holdout has not been scored.
+
+## Development results, 2026-12-30
+
+Counts of exact field matches across 31,400 inputs. A missing parse counts
+as a miss. No parser exceptions were recorded.
+
+|Parser|Street|House number|Both|
+|---|---:|---:|---:|
+|enderecobr 0.8.0, CRF v0.3.0|30,619|31,242|30,609|
+|Pelias parser 1cd1a23|23,686|23,694|23,591|
+
+These inputs all have the same city and UF suffix, and do not contain
+postal codes or apartment details. The comparison measures segmentation
+on a single address template. It does not compare geocoding accuracy.
+
+The Brazil Worker at 19ebd7f returned no candidates for any of the 31,400
+development inputs. Its only numbered street layer covers Porto Alegre.
+Distance percentiles are undefined. Do not turn the Rio reference into a
+search index to close this gap.

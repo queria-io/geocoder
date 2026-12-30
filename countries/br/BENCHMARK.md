@@ -1,6 +1,8 @@
 # Brazil evaluation • 2026-12-30
 
-Resolver frozen at 661847a. **Zero independent addresses** met the rights,
+The later [Rio building reference](bench/RIO.md) is separate from the postal and road diagnostics below.
+
+The initial run at 661847a had no independent addresses meeting the rights,
 coordinate-origin and independence requirements. No nationwide result for
 houses, rural properties, apartments or commercial premises is available.
 The two diagnostics below test retrieval from the same source. They cannot

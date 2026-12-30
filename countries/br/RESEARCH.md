@@ -50,3 +50,18 @@ dated crosswalks.
   covers major codes only. Estimated WGS84 points can use neighboring codes.
   Attribute GeoNames under CC BY 4.0 and describe transformations. Do not
   infer a polygon, parcel or entrance from these points.
+
+## Brazilian comparators reviewed on December 30, 2026
+
+|Code snapshot|What to compare|
+|---|---|
+|[geocodebr Python](https://github.com/ipea/geocodebr/tree/8122074618aa94d4aaf94463df8a7cebb9657c30/python-package/geocodebr) · MIT|In string_dist.py Jaro similarity is rounded to three decimal places, filtered by threshold, then ties are resolved by street name. In matching.py the weighted location uses inverse fourth powers of house-number differences. The nearest-number ordering chooses descriptive fields.|
+|[geocodebr-go](https://github.com/bsoares/geocodebr-go/tree/af064e25a1ba6fe73fb751260fe36ddf1e102fee/internal/geocoder) · no explicit license found|Read-only implementation reference. match_interp.go uses inverse distance to the first power. DA01 to DA04 progressively drop CEP or locality constraints while retaining municipality and street. match_fuzzy.go uses Jaro. Separate this variant from the IPEA score.|
+|[enderecobr R](https://github.com/ipea/enderecobr/blob/85d05c3095775551f2737ced5c14f9bbc4cccb3f/R/padronizar_numeros.R) · MIT|Numeric zero becomes missing. A character result can render missing as S/N. Repeated strings are standardized once and expanded back to input order.|
+|[enderecobr Rust and Python](https://github.com/ipea/enderecobr_rs/tree/9a16efe5113b41ca6d932d777cc3e6024d6b6fd6) · MIT code|The sequence model uses token types, neighborhood and vocabulary features. Its training notes mention CNEFE-assisted annotations. Keep weights and predictions outside the index and the reference labels.|
+|[Rio research scripts](https://github.com/reprotc/geocoding/blob/b5f312705409193d7b2dd3357a329b5a1945c447/script4_fuzzyjoing_basecepDNE.R) · no explicit license found|Levenshtein joins with maximum distance two follow earlier dictionary steps. Study evidence only. Do not use linked data, vendor coordinates or implementation code.|
+|[Pelias parser](https://github.com/pelias/parser/blob/1cd1a23e631b6692fe45f8058362ff98ec670e44/parser/Parser.js) · MIT|Classify tokens and spans before solving, then order solutions by score. Evaluate the first solution only. This does not include Pelias search or geographic ranking.|
+
+The [municipal Rio evaluation](bench/RIO.md) reserves both the city building and
+street sources for reference construction. The street directory supplies labels
+only. No Rio address or geometry from this benchmark enters the SDB build.
