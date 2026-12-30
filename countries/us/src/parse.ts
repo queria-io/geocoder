@@ -165,9 +165,9 @@ export function routePointNames(road: string, state: string) {
         return [street(prefix + "STATE HIGHWAY " + tail)];
     }
   }
-  const county = road.match(/^([NSEW]) COUNTY (?:RD|HWY) ([A-Z]+)$/);
+  const county = road.match(/^([NSEW] )?(?:CR|COUNTY RD|COUNTY HWY|CTH) ([A-Z]+)$/);
   if (county)
-    return ["CR", "COUNTY HWY", "CTH"].map((type) => county[1] + " " + type + " " + county[2])
+    return ["CR", "COUNTY HWY", "CTH"].map((type) => (county[1] ?? "") + type + " " + county[2])
       .filter((name) => name !== road);
   return [];
 }

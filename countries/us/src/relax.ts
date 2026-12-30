@@ -146,7 +146,9 @@ export function expand(name: string, names: string[], state?: string, modifierOn
 // Check both positions so a prefix cannot silently compete with a suffix.
 export function directionNames(road: string) {
   const parts = split(road);
-  if (parts.route || parts.dir || !parts.type || !/^[A-Z]+$/.test(parts.body)) return [];
+  if (parts.route || parts.dir || !parts.type) return [];
+  // Only consider a complete street number, never a grid or a fraction.
+  if (!/^[A-Z]+$/.test(parts.body) && !/^\d+(?:ST|ND|RD|TH)? (?:ST|AVE)$/.test(road)) return [];
   return ["N", "E", "S", "W", "NE", "NW", "SE", "SW"].flatMap((d) => [
     d + " " + road, road + " " + d,
   ]);

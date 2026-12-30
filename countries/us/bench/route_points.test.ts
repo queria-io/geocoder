@@ -1,3 +1,4 @@
+import { directionNames } from "../src/relax";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { fractionalStreet, routePointNames, street } from "../src/parse";
@@ -100,4 +101,30 @@ test("an omitted compass must identify only one point across both ends", async (
   assert.deepEqual(await run([road, "SE PENNSYLVANIA AVE"]), []);
   assert.deepEqual(await run([road], "Other"), []);
   assert.equal((await run([road, "PENNSYLVANIA AVE"]))[0].evidence.id, "PENNSYLVANIA AVE");
+});
+
+test("numbered streets keep their number and type in both compass positions", () => {
+  const names = directionNames("5TH ST");
+  assert.equal(names.length, 16);
+  assert.ok(names.includes("5TH ST S"));
+  assert.ok(names.includes("N 5TH ST"));
+  assert.ok(directionNames("5 AVE").includes("5 AVE SW"));
+  for (const road of ["5TH ST E", "S 5TH ST", "US 5", "5 1/2 ST", "5 2 AVE"])
+    assert.deepEqual(directionNames(road), []);
+});
+
+test("lettered county highway aliases retain the whole designation", () => {
+  assert.deepEqual(routePointNames(street("County Road AB"), "WI"), ["COUNTY HWY AB", "CTH AB"]);
+  assert.deepEqual(routePointNames(street("County Highway N"), "WI"), ["CR N", "CTH N"]);
+  assert.deepEqual(routePointNames("CTH W", "WI"), ["CR W", "COUNTY HWY W"]);
+  assert.deepEqual(routePointNames("CIRCLE N", "WI"), []);
+});
+
+test("an omitted direction cannot choose between opposite numbered streets", async () => {
+  const read: Read = async (region, keys) => region !== "NY" ? [] :
+    ["N", "S"].map((d) => ({
+      key: "P:476 5TH AVE " + d, id: d, kind: "address", city: "New York", lat: 0, lng: 0,
+    })).filter((r) => keys.includes(r.key));
+  const answer = await forward(read, "476 5th Ave, New York, NY", true, 1, async () => ({}));
+  assert.deepEqual(answer.results, []);
 });

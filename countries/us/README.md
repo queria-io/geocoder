@@ -470,3 +470,10 @@ compass prefixes and suffixes on a named street with a known type.
 A single point across both positions must agree with the city and house
 number. The evidence strategy is `unique_city_direction`. This lookup
 uses existing point keys and cannot generate a new road interpolation.
+
+The city-only compass fallback also checks whole numbered streets and
+avenues, retaining the supplied ordinal and street type. For a lettered
+county road, point lookup can exchange CR, County Highway and CTH while
+preserving the entire letter code and any leading cardinal direction.
+Circle does not qualify as a county road. Both fallbacks still require a
+unique matching point and never interpolate a road under an alias.
