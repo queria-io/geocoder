@@ -344,3 +344,7 @@ For 28,834 compact parcels, the answer deficit fell from 917 to 862. Current ans
 The municipality traces buildings using georeferenced aerial imagery and scanned construction plans. The address join to the housing roll retained 21,682 polygons, with 17,293 for development and 4,389 reserved. Of the development points, 4,960 overlapped ODA and 138 overlapped NAR building points to five decimal places. The same publisher contributes addresses to ODA. Do not count this as independent evidence.
 
 In the first 3,000 development cases the full service answered all within 100 m (median 1 m). Road keys alone answered all, with 2,913 within 100 m, a median of 27 m and no errors over 1 km. See [attribution, controls and commands](bench/README.md).
+
+### Additional Manitoba development sample
+
+After fixing the method at 7320daa, rows 13,001–16,000 yielded 2,651 answers, 2,646 matching city labels, 2,597 number-level matches, 1,897 within 100 m and 43 over 1 km. Local Photon 1.3.0 returned 2,406 answers, 2,330 matching city labels, 2,406 number-level matches, 1,756 within 100 m and 231 over 1 km. Median error was 33 m versus 30 m. The previous method answered 2,644 with 1,891 within 100 m and 43 over 1 km. On 2,191 compact parcels, answers still trailed Photon by 41 (1,990 versus 2,031), with 115 more within 100 m (1,808 versus 1,693). These are development municipalities.
