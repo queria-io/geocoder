@@ -60,3 +60,5 @@ With the 2026 crosswalk and the same 2021 census targets, 377 seat queries and 8
 ## Verona release
 
 Build 9c1d15a adds 53,008 observations including 53,005 numbered accesses to the Sardinia follow-up. The resulting national build has 4,039,778 source points and 3,464,814 indexed observations in 841 municipalities. Veneto remains sparsely covered. The SDB manifest reports 130,885,799 bytes at revision eac9bb0d8f9426260c701bcdddba9eeed58dd275ee58b584e1cd9b7dd7074690. A verified warm-source build took 201.61 s locally. The original performance table predates this build.
+
+Verona retrieval control (python bench/verona.py --verify after the offline run). All 53,005 numbered observations, including 16,141 with a qualifier, returned one address with the original ID_OGGETTO. With the same inputs the previous build returned municipality proxies, median 3,014.31 m from the published points. This test uses official spellings with the province and no CAP. It cannot verify surveyed accuracy or user-entered spelling variants.
