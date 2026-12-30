@@ -6,7 +6,7 @@ import app from "../src/index.ts";
 
 const data = JSON.parse(execFileSync("python", ["-c", `
 import json,duckdb
-q=duckdb.sql("select k,uprn,pc,latitude,longitude,located,file from '.cache/homes.parquet' order by k")
+q=duckdb.sql("select k,uprn,pc,latitude,longitude,located,file from '.cache/homes.parquet' where file!='scot-lets.csv' order by k")
 print(json.dumps([dict(zip(q.columns,r)) for r in q.fetchall()]))
 `], { maxBuffer: 10000000 }));
 const INDEX = {

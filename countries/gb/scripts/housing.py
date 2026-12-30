@@ -1,6 +1,7 @@
 """Link new home completions and bounded parity interpolation, offline."""
 
 import collections
+from scotlets import scotlets
 import json
 import math
 import re
@@ -190,6 +191,9 @@ def homes():
         flush=True,
     )
     rows.extend(stirling(rows))
+    for row in rows:
+        row["district"] = "S12000030" if row["file"] == "stirling.json" else "S12000017"
+    rows.extend(scotlets(acquire("scot-lets.csv"), clean, tr, rows))
     output(rows, "homes")
     return {r["k"].split()[-1] for r in rows if r["located"]}
 

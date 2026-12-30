@@ -82,5 +82,9 @@
   "stirling.json": [
     "https://services-eu1.arcgis.com/cECIr59LclpO818r/arcgis/rest/services/short_term_lets_open_data/FeatureServer/0/query?f=json&returnGeometry=false&where=UPRN_Spreadsheet+IS+NOT+NULL&outFields=OBJECTID%2CUPRN_Spreadsheet%2CFull_Address_Spreadsheet%2CAddress_Line_1%2CAddress_Line_2%2CAddress_Line_3%2CAddress_Town%2CPostal_Town%2CPostcode%2CApplication_Status%2CPremises_Type&orderByFields=OBJECTID",
     "71ffc3001b0a92c794f34b6c268d8b568cdb5978e9916c29dc0daf4f90aa0d2a"
+  ],
+  "scot-lets.csv": [
+    "https://www.gov.scot/binaries/content/documents/govscot/publications/foi-eir-release/2026/11/foi-202600536843/documents/foi-202600536843---information-released---dataset/foi-202600536843---information-released---dataset/govscot%3Adocument/FOI%2B202600536843%2B-%2BInformation%2Breleased%2B-%2BDataset.csv",
+    "24704db687077fb0aea0790589dd31088bfc78271299fd36fe8d8b5537b198af"
   ]
 }
