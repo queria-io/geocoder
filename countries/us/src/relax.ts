@@ -104,7 +104,7 @@ function cost(a: Parts, b: Parts) {
   if (a.route && a.type !== b.type && a.type !== "HWY" && b.type !== "HWY") return Infinity;
   return diff * 3 + modifier(a.dir, b.dir) + modifier(a.type, b.type);
 }
-export function expand(name: string, names: string[], state?: string) {
+export function expand(name: string, names: string[], state?: string, modifierOnly = false) {
   const queries = [name];
   const compact = name.replace(/^([USCF]) ([SRM]) (?=\d)/, "$1$2 ");
   if (compact !== name && /^(US|SR|CR|FM) /.test(compact)) queries.push(compact);
@@ -131,7 +131,12 @@ export function expand(name: string, names: string[], state?: string) {
     const key = street(raw);
     if (key === name) continue;
     const b = split(key);
-    const score = Math.min(...parsed.map((a, i) => cost(a, b) + (i ? 2 : 0)));
+    // With an inferred ZIP allow only a missing modifier on the literal name.
+    if (modifierOnly && parsed[0].body !== b.body) continue;
+    const score = modifierOnly
+      ? cost(parsed[0], b)
+      : Math.min(...parsed.map((a, i) => cost(a, b) + (i ? 2 : 0)));
+    if (modifierOnly && score > 1) continue;
     if (Number.isFinite(score)) candidates.set(key, score);
   }
   // Bound extra SDB keys for common short names.

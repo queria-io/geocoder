@@ -396,3 +396,17 @@ road estimate than from each other. The chosen road ID remains in
 `evidence.id`. Both parcel IDs appear in `evidence.support.ids` and
 `coordinates_level` remains `interpolated`. Large parcels and disconnected
 street segments can make this estimate worse. The option is off by default.
+
+#### Missing ZIP and a street modifier
+
+If a state and city point to just one ZIP in the postal catalog, a failed
+literal lookup can reuse the existing ZIP street vocabulary. The resolver
+requires the same normalized street name, allows one missing direction
+or street type, and rejects tied first choices. It checks the original
+house number against points and parcels in that ZIP. This fallback cannot
+create a range interpolation, shorten a number or correct a spelling.
+
+Inspect `evidence.strategy` for `postal_city_street_variant` and
+`evidence.postal_id` for the supporting catalog row. Uniqueness in the
+catalog does not establish a delivery ZIP. The candidate keeps its own
+ZIP, coordinate precision and source ID. No extra SDB files are needed.

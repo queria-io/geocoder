@@ -282,3 +282,17 @@ test("a single postal ZIP can corroborate a missing modifier only", async () => 
   assert.equal((await query("PENNSYLVANIA ST")).length, 0);
   assert.equal((await query("PENNSYLVANIAH AVE")).length, 0);
 });
+
+test("an inferred ZIP never opens a variant road range", async () => {
+  const read: Read = async (region, keys) => {
+    if (region === "US")
+      return [{ kind: "postal_city", st: "DC", key: "C:WASHINGTON", zip: "20500", id: "test" }];
+    if (region === "LX") return [{ names: ["PENNSYLVANIA AVE NW"] }];
+    assert.ok(!keys.includes("R:PENNSYLVANIA AVE NW"));
+    return [];
+  };
+  const response = await forward(
+    read, "1600 Pennsylvania Ave, Washington, DC", true, 1, async () => ({}),
+  );
+  assert.equal(response.results.length, 0);
+});

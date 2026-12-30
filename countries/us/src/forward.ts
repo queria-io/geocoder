@@ -404,19 +404,16 @@ export async function forward(
   if (!scored.length && q.st && vocabularyZip && q.house && q.ways.length) {
     const vocabulary = await Promise.all([
       read("LX", ["L:" + vocabularyZip]),
-      grid ? read("GX", ["L:" + vocabularyZip]) : [],
+      grid && q.zip ? read("GX", ["L:" + vocabularyZip]) : [],
     ]);
     const lex = { names: vocabulary.flat().flatMap((r) => r.names ?? []) };
     if (lex.names.length) {
-      const penalties = new Map(expand(q.ways[0].road, lex.names, q.st));
-      if (postalHint) {
-        // One missing modifier is allowed. No spelling edits or opposing directions.
-        for (const [key, cost] of penalties) if (cost > 1) penalties.delete(key);
-      }
-      const more = [...penalties.keys()].flatMap((road) => [
-        "P:" + q.house + " " + road,
-        "R:" + road,
-      ]);
+      const penalties = new Map(expand(q.ways[0].road, lex.names, q.st, !!postalHint));
+      // An inferred ZIP must never authorize a new range interpolation.
+      const more = [...penalties.keys()].flatMap((road) => {
+        const key = "P:" + q.house + " " + road;
+        return postalHint ? [key] : [key, "R:" + road];
+      });
       if (more.length) rank(await fetchRegion(q.st, more), penalties);
       // A letter or fractional suffix can designate a unit under a primary
       // number. Never shorten a hyphenated numeric grid address.
