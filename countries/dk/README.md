@@ -153,9 +153,12 @@ decimals. No GeoFA data is required at request time.
 
 For 2–25 addresses known to share a postcode, use batch
 `scope=single_postal_code` without `local_government_code`. The postcode
-itself can be unknown. Only one shared code among the complete exact
-candidate sets permits filtering. Otherwise `postal_code_inferred=false`
-and each row retains ordinary ranking. A postal district may span
+itself can be unknown. Filtering requires one shared code among all
+nonempty exact candidate sets. If a row lacks an exact match, filtering
+is possible only on lists without town or postcode and requires two
+different streets that each uniquely identify that code. Rows without
+exact matches keep ordinary ranking. Check `postal_code_inferred` on
+each row. A postal district may span
 municipalities. A mixed list may produce a confident wrong answer.
 Leave scope unset unless you know the list meets this condition.
 

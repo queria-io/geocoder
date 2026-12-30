@@ -277,3 +277,15 @@ covers social housing. The publisher describes its reliance on BBR and
 the [public guide](https://lbf.dk/media/1bnf2v0u/brugervejledning-almengis-offentlig-17122025.pdf)
 identifies GeoDanmark building geometry. Independent street labels and
 redistribution rights remain unverified. No records were imported.
+
+### Additional household sources
+
+Section 3.1 of the [Danish Business Authority's published network model manual](https://erhvervsstyrelsen.dk/sites/default/files/2021-01/R%20model%20manual%20FINAL.pdf)
+describes a household address database with UTM 32N coordinates and
+AAID building aggregation. Satellite imagery was used to check a
+sample. This does not establish independent measurement of each point
+or redistribution rights to the input. No household data were imported.
+
+Aalborg University's [Parcelhusatlas 2023](https://vbn.aau.dk/en/publications/parcelhusatlas-2023/)
+describes detached housing at parish level. It cannot validate individual
+street numbers.

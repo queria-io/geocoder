@@ -283,6 +283,30 @@ try {
       },
       check,
     );
+    if (process.env.GAP_TEST) {
+      const absent = "Ikkeeksisterendeprøvestræde 987";
+      const verifyMixed = (body) =>
+        body.results.length === addresses.length + 1 &&
+        check({ results: body.results.slice(0, -1) }) &&
+        body.results.at(-1).postal_code_inferred === false &&
+        !body.results.at(-1).results.length;
+      params.append("address", absent);
+      await probe("forward/batch?" + params, undefined, verifyMixed);
+      await probe(
+        "forward/batch",
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            addresses: [...addresses, absent],
+            scope: "single_postal_code",
+            include: "codes",
+            limit: 1,
+          }),
+        },
+        verifyMixed,
+      );
+    }
   }
   if (!jp && process.env.UNIT_TEST) {
     const units = JSON.parse(readFileSync(".cache/units-dev.json"))

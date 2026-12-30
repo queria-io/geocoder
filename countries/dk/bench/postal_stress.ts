@@ -8,7 +8,8 @@ import { score, type Label } from "./score";
 const bucket = localBucket("public/sdb");
 const labels: Label[] = JSON.parse(readFileSync(".cache/geofa-test-paired.json", "utf8"));
 const bare = labels.filter((r) => r.pattern === "bare");
-for (const size of [2, 5, 25]) {
+const gap = process.env.GAP_TEST === "1";
+for (const size of gap ? [2, 5, 24] : [2, 5, 25]) {
   const rows: Label[] = [],
     baseline: Parameters<typeof score>[1] = [],
     scoped: Parameters<typeof score>[1] = [];
@@ -20,7 +21,18 @@ for (const size of [2, 5, 25]) {
     if (new Set(batch.map((r) => r.postal_code)).size < 2) continue;
     const queries = batch.map((r) => r.address);
     const a = await forward(bucket, queries, true);
+    if (gap) queries.push("Ikkeeksisterendeprøvestræde 987");
     const b = await forward(bucket, queries, true, 5, { scope: "single_postal_code" });
+    if (gap) {
+      const last = b.pop();
+      if (
+        !last ||
+        !("postal_code_inferred" in last) ||
+        last.postal_code_inferred ||
+        last.results.length
+      )
+        throw Error("Unexpected evidence on missing row");
+    }
     batch.forEach((r, i) => {
       const hit = b[i];
       if (!("postal_code_inferred" in hit && hit.postal_code_inferred)) return;
@@ -38,6 +50,7 @@ for (const size of [2, 5, 25]) {
   console.log(
     JSON.stringify({
       size,
+      gap,
       inferred,
       wrongPostal,
       nearLost,
