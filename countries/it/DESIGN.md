@@ -124,3 +124,12 @@ The hints only suppress impossible lookups. They do not add candidates or
 change scoring. The reader falls back to regional probes on older rows and
 old readers ignore the appended field. Run the key audit after changing
 street generation, normalization or municipality codes.
+
+### Block sizing
+
+The Italy configuration uses an 8 KiB maxReadBytes setting. SDB 0.22.0
+recursively splits oversized compressed blocks. Adjacent blocks can share
+a range and initial metadata can exceed this setting. The smaller blocks
+reduce warm transfer and typical decoding CPU at the expense of a larger
+cold directory and more range requests on some workloads. Recheck these
+tradeoffs after upgrading SDB or adding a large source.

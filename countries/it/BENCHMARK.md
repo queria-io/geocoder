@@ -282,3 +282,29 @@ source ID and municipality. These are same-source retrieval controls.
 Replacing the literal spelling lost eight civic matches on the existing
 10,000-input panel. Looking up both forms preserved all previous first
 result distances on that panel and on 15,672 Piemonte development inputs.
+
+## SDB read measurements, 2026-12-30
+
+Local workerd, 50 warm single requests per panel, separate cold call and
+one batch of 25. Versions use the same source snapshots. Compare 9b6f561
+with municipality coverage and an 8 KiB compressed block target in SDB
+0.22.0. See bench/README.md for the profile commands.
+
+|Panel|Mean reads before → after|Mean bytes before → after|Mean CPU ms before → after|New p50 / p95 / p99 ms|New batch CPU ms|
+|---|---:|---:|---:|---:|---:|
+|Matching|3.34 → 3.60|86,869 → 21,578|22 → 11|25 / 55 / 98|160|
+|Abbreviated localities|5.70 → 5.36|148,267 → 32,337|29.4 → 20.6|28 / 83 / 115|100|
+|Piemonte development|1.94 → 2.34|66,623 → 11,627|21.2 → 7.4|21 / 46 / 59|80|
+
+With 100 ms per simulated range read the new warm p50 / p95 / p99 values
+were 223 / 242 / 261 ms for matching, 223 / 265 / 287 ms for abbreviations
+and 118 / 219 / 225 ms for Piemonte. Cold requests took 648, 654 and
+468 ms respectively. The compressed directory grew from 93,835 to 182,917
+bytes when reducing the block target on the updated index. The total fell
+from 149,262,529 to 145,390,384 bytes. More reads can increase batch costs.
+Abbreviation p95 without added delay rose from 61 to 83 ms.
+
+All profile requests returned HTTP 200. CPU and memory are process
+measurements. Peak process high-water mark was 152,520 KiB across the
+new runs, with a maximum sampled JS heap of 14,485,396 bytes. These
+observations cannot demonstrate production isolate memory compliance.
