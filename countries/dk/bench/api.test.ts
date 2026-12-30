@@ -220,3 +220,49 @@ test("partial postal evidence requires independent streets and no conflicting ex
   assert.equal(partialPostcode([[first], [third]]), undefined);
   assert.equal(partialPostcode([[], []]), undefined);
 });
+test("known housing type only changes bare entrance ranking", () => {
+  const a: Site = [...first],
+    b: Site = [...second];
+  b[10] = ["1 tv"];
+  const q = parse("Prøvevej 12A")!;
+  const single = { housing: "single_family" as const };
+  const result = rank(q, [a, b], true, 2, single);
+  assert.equal(result.ambiguous, true);
+  assert.equal(result.candidate_count, 2);
+  assert.deepEqual(
+    result.results.map((x) => x.codes?.postal_code),
+    ["1111", "2222"],
+  );
+  assert.deepEqual(
+    result.results.map((x) => "housing_preferred" in x && x.housing_preferred),
+    [true, false],
+  );
+  assert.equal(
+    rank(q, [a, b], true, 1, { housing: "multi_family" }).results[0].codes?.postal_code,
+    "2222",
+  );
+  assert.equal(rank(q, [a, b], true, 1, { ...single, ambiguity: "reject" }).results.length, 0);
+  for (const input of ["Prøvevej 12A, 2222", "Prøvevej 12A, Andenby", "Prøvevej 12A, 1. tv"]) {
+    const fixed = parse(input)!;
+    assert.deepEqual(rank(fixed, [a, b], true, 2, single), rank(fixed, [a, b], true, 2, {}));
+  }
+  assert.deepEqual(rank(q, [a, b], true, 2, single, true), rank(q, [a, b], true, 2, {}, true));
+});
+test("invalid housing hints fail before reading the index", async () => {
+  for (const route of [
+    "/v1/forward?address=x&housing=flat",
+    "/v1/forward/batch?address=x&housing=invalid",
+  ]) {
+    assert.equal((await app.request(route, {}, {})).status, 400);
+  }
+  const response = await app.request(
+    "/v1/forward/batch",
+    {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ addresses: ["test"], housing: 1 }),
+    },
+    {},
+  );
+  assert.equal(response.status, 400);
+});

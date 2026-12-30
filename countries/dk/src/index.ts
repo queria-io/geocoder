@@ -11,7 +11,7 @@ export type Bucket = {
   ): Promise<{ arrayBuffer(): Promise<ArrayBuffer> } | null>;
 };
 const memories = new WeakMap<Bucket, Map<string, unknown>>();
-async function open(bucket: Bucket) {
+export async function open(bucket: Bucket) {
   const memory = memories.get(bucket) ?? new Map();
   memories.set(bucket, memory);
   const read = async (path: string, range?: { offset: number; length: number }) => {
@@ -138,6 +138,7 @@ function result(
   };
 }
 type Context = {
+  housing?: "single_family" | "multi_family";
   scope?: "single_municipality" | "single_postal_code";
   local_government_code?: string;
   ambiguity?: "reject" | "rank";
@@ -294,6 +295,8 @@ export function rank(
     ? sites.filter((x) => Math.abs(parseInt(x[1], 10) - number) <= 2)
     : sites;
   const { postal, eligible } = localCandidates(q, nearby);
+  // Unit labels are a ranking hint, never proof of a building's use.
+  const housing = !streetOnly && !q.zip && !q.locality && !q.unit ? options.housing : undefined;
   const hits = eligible
     .map((x) => ({
       x,
@@ -301,6 +304,7 @@ export function rank(
         Number(literal(x[0]) === literal(q.street)) * 4 +
         Number(q.context.includes(fold(x[3]))) * 2 +
         Number(!!x[4] && q.context.includes(fold(x[4]))),
+      preferred: !!housing && !!x[10]?.length === (housing === "multi_family"),
       unit: !streetOnly && !!q.unit && !!x[10]?.includes(q.unit),
       gap: streetOnly ? Math.abs(parseInt(x[1], 10) - number) : 0,
     }))
@@ -309,6 +313,7 @@ export function rank(
         b.score - a.score ||
         a.gap - b.gap ||
         Number(b.unit) - Number(a.unit) ||
+        Number(b.preferred) - Number(a.preferred) ||
         b.x[9] - a.x[9] ||
         a.x[8] - b.x[8],
     );
@@ -322,8 +327,9 @@ export function rank(
     withheld,
     results: withheld
       ? []
-      : hits.slice(0, limit).map(({ x, unit }) => {
+      : hits.slice(0, limit).map(({ x, unit, preferred }) => {
           const r = result(x, codes);
+          if (housing) return { ...r, housing_preferred: preferred };
           if (!streetOnly) return q.unit ? { ...r, unit_matched: unit } : r;
           // A nearby registered number anchors the street estimate. Never assert a house match.
           return {
@@ -473,7 +479,9 @@ function validate(value: unknown) {
   return value.trim();
 }
 function context(p: Record<string, unknown>): Context {
-  const { local_government_code, ambiguity } = p;
+  const { local_government_code, ambiguity, housing } = p;
+  if (housing !== undefined && housing !== "single_family" && housing !== "multi_family")
+    return reject("invalid_request", "Use housing=single_family or multi_family");
   if (
     local_government_code !== undefined &&
     (typeof local_government_code !== "string" || !/^\d{4}$/.test(local_government_code))
@@ -481,11 +489,18 @@ function context(p: Record<string, unknown>): Context {
     return reject("invalid_request", "Use a four-digit municipality code");
   if (ambiguity !== undefined && ambiguity !== "reject" && ambiguity !== "rank")
     return reject("invalid_request", "Use ambiguity=rank or reject");
-  return { local_government_code, ambiguity };
+  return { local_government_code, ambiguity, housing };
 }
 app.get("/v1/forward", async (c) => {
   const p = new URL(c.req.url).searchParams;
-  rejectUnknown(p, ["address", "include", "limit", "local_government_code", "ambiguity"]);
+  rejectUnknown(p, [
+    "address",
+    "include",
+    "limit",
+    "local_government_code",
+    "housing",
+    "ambiguity",
+  ]);
   const { codes, limit } = options(c.req.query());
   return c.json({
     ...(
@@ -499,7 +514,9 @@ app.on(["GET", "POST"], batch, async (c) => {
   const post = c.req.method === "POST";
   rejectUnknown(
     p,
-    post ? [] : ["address", "include", "limit", "local_government_code", "ambiguity", "scope"],
+    post
+      ? []
+      : ["address", "include", "limit", "local_government_code", "housing", "ambiguity", "scope"],
   );
   if (post && !c.req.header("content-type")?.startsWith("application/json"))
     return reject("invalid_request", "Send JSON");
@@ -512,6 +529,7 @@ app.on(["GET", "POST"], batch, async (c) => {
       "include",
       "limit",
       "local_government_code",
+      "housing",
       "ambiguity",
       "scope",
     ]);

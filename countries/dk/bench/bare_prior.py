@@ -21,20 +21,22 @@ create table points as select *,
 abs(lat-avg(lat) over(partition by id)) + 0.56*abs(lon-avg(lon) over(partition by id)) as centre
 from candidates
 """)
-for order in [
-    "n desc",
-    "n desc, plain desc",
-    "plain desc,n desc",
-    "n desc,centre",
-    "n desc,units",
-    "units=0 desc,n desc",
-    "n desc,src desc",
-    "n asc",
-]:
-    print(
-        order,
-        db.sql(f"""select panel,count(*),sum(d<=100),sum(d>1000),round(sum(least(1000,d))) from
- (select * from points qualify row_number() over(partition by id order by literal desc,{order},src)=1)
- group by panel order by panel""").fetchall(),
-        flush=True,
-    )
+
+if __name__ == "__main__":
+    for order in [
+        "n desc",
+        "n desc, plain desc",
+        "plain desc,n desc",
+        "n desc,centre",
+        "n desc,units",
+        "units=0 desc,n desc",
+        "n desc,src desc",
+        "n asc",
+    ]:
+        print(
+            order,
+            db.sql(f"""select panel,count(*),sum(d<=100),sum(d>1000),round(sum(least(1000,d))) from
+     (select * from points qualify row_number() over(partition by id order by literal desc,{order},src)=1)
+     group by panel order by panel""").fetchall(),
+            flush=True,
+        )

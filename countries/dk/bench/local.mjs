@@ -394,6 +394,35 @@ try {
       );
     }
   }
+  if (!jp && process.env.HOUSING_TEST) {
+    const data = JSON.parse(readFileSync(".cache/housing-geofa-dev.json"))
+      .filter((r) => r.pattern === "detached")
+      .slice(0, 25);
+    const addresses = data.map((r) => r.street + " " + r.house_number);
+    const params = new URLSearchParams({ housing: "single_family", limit: "1" });
+    const check = (row) =>
+      row.ambiguous &&
+      row.results[0]?.housing_preferred === true &&
+      row.results[0]?.match_level === "house_number";
+    await probe(
+      "forward?" +
+        new URLSearchParams({ address: addresses[0], housing: "single_family", limit: "1" }),
+      undefined,
+      check,
+    );
+    for (const address of addresses) params.append("address", address);
+    const checkBatch = (b) => b.results.length === 25 && b.results.every(check);
+    await probe("forward/batch?" + params, undefined, checkBatch);
+    await probe(
+      "forward/batch",
+      {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ addresses, housing: "multi_family", limit: 1 }),
+      },
+      checkBatch,
+    );
+  }
   console.log(JSON.stringify(output));
 } finally {
   profiling?.close();

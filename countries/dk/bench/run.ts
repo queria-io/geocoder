@@ -36,8 +36,17 @@ const bucket: Bucket = {
 const answers = [];
 let inferred = 0;
 if (mode === "mixed") rows.sort((a, b) => (a.street < b.street ? -1 : a.street > b.street ? 1 : 0));
-const groups =
-  mode === "municipality"
+const residential = mode === "housing-full" || mode === "housing-base";
+if (residential) {
+  if (!rows.every((r) => ["detached", "terraced", "farmhouse", "multifamily"].includes(r.pattern)))
+    throw Error("Missing housing type");
+  rows = rows
+    .map((r) => ({ ...r, address: r.street + " " + r.house_number }))
+    .sort((a, b) => a.pattern.localeCompare(b.pattern));
+}
+const groups = residential
+  ? [...new Set(rows.map((r) => r.pattern))].map((kind) => rows.filter((r) => r.pattern === kind))
+  : mode === "municipality"
     ? [...new Set(rows.map((r) => r.local_government_code))].map((code) =>
         rows.filter((r) => r.local_government_code === code),
       )
@@ -49,13 +58,15 @@ for (const group of groups)
       batch.map((x) => x.address),
       true,
       5,
-      mode === "municipality"
-        ? { local_government_code: batch[0].local_government_code }
-        : mode === "joint" || mode === "mixed"
-          ? { scope: "single_municipality" }
-          : mode === "reject"
-            ? { ambiguity: "reject" }
-            : {},
+      mode === "housing-full"
+        ? { housing: batch[0].pattern === "multifamily" ? "multi_family" : "single_family" }
+        : mode === "municipality"
+          ? { local_government_code: batch[0].local_government_code }
+          : mode === "joint" || mode === "mixed"
+            ? { scope: "single_municipality" }
+            : mode === "reject"
+              ? { ambiguity: "reject" }
+              : {},
     );
     inferred += results.filter(
       (x) => "municipality_inferred" in x && x.municipality_inferred,
