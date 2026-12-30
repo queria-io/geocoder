@@ -96,3 +96,19 @@ Select the three tiles with most eligible plots, then prioritize the most detach
 ### Fiscal aliases and subdivision labels
 
 On the fixed development sample of 2,425 addresses, exact fiscal aliases increased the 100 m share from 88.87% to 89.32%. A high-priority partial label match increased it to 89.57% but displaced a house match in the separate Corsican test. With low priority, the result is 89.44% (17 m median, 3.13% over 1 km) with all queries answered and 87.09% returning an address point. A base number with a missing suffix is counted as a point and flagged in the response. Audit this separately with `python bench/audit.py .cache/reference.json .cache/reader.json` using paired, equally sized files. Use `python bench/paired_report.py .cache/reference.json .cache/reader.json 25` for matched changes and a percentile interval based on 2,000 resamples of municipalities. These intervals describe sample variability, without correction for tuning.
+
+### Frozen survey results
+
+With the first 55 tiles, run `python bench/frozen.py` **once** after fixing the reader to evaluate the reserve. All subsequent work leaves that panel sealed. The December 29, 2026 UTC run of d70996e yielded 869 development cases in 27 municipalities and 217 reserve cases in six. On the reserve both answered every query in the right municipality. The reader reached 214/217 within 100 m versus 215/217 for regional Addok. Median errors were 10 m and neither exceeded 1 km. Only 28 cases had isolated components. Both placed those 28 within 100 m. The reader and reference each placed 78/80 houses within 100 m. For apartments the counts were 136/137 and 137/137.
+
+The development panel exposed a temporal mismatch. All 34 omissions involved a merger after the 2023 snapshot. Applying [INSEE COG 2026 municipality events](https://www.insee.fr/fr/statistiques/fichier/8740222/v_mvt_commune_2026.csv) to both indexes updates administrative labels and codes without changing coordinates. This is a separate experiment. On development the reader improved from 819 to 853 within 100 m, versus 849 for Addok with either source. Both achieved median 11 m. The municipality-resampled 95% interval for the reader's gain included zero.
+
+For a fresh test, exclude all municipalities even considered in the first 55 tiles, keep only the original reserve stratum, select 30 tiles with the most remaining eligible plots and the next 30 prioritizing houses. The build uses the same archive and the same projected names for both engines. Run the test after freezing the projection.
+
+```sh
+python bench/early.py --bridge
+python bench/lidar.py 60 --additional
+python bench/frozen.py --bridge
+```
+
+The two panels measure different samples. Do not subtract their hit rates to estimate the effect of updating administrative labels.

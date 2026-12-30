@@ -4,13 +4,15 @@ import hashlib
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 from urllib.request import urlretrieve
 
 import duckdb
 
 root = Path.cwd()
-folder = root / ".cache/early"
+bridge = "--bridge" in sys.argv
+folder = root / (".cache/bridged" if bridge else ".cache/early")
 (folder / ".cache/points").mkdir(parents=True, exist_ok=True)
 (folder / "src").mkdir(exist_ok=True)
 raw = root / ".cache/roof/archive.gz"
@@ -29,9 +31,37 @@ for name in ["node_modules", "macros"]:
 for name in ["sdb.config.ts", "package.json"]:
     shutil.copyfile(root / name, folder / name)
 db = duckdb.connect(config={"memory_limit": "1GB", "threads": 1})
-db.execute(f"""copy (select *,lon::double longitude,lat::double latitude,'69' as department,
+db.execute(f"""create temp table archive as select *,lon::double longitude,lat::double latitude,'69' as department,
  date '2023-06-07' updated,row_number() over () source_row,'{digest}' source_sha256
- from read_csv('{raw}',delim=';',quote='"',escape='"',header=true,all_varchar=true,parallel=false))
+ from read_csv('{raw}',delim=';',quote='"',escape='"',header=true,all_varchar=true,parallel=false)""")
+if bridge:
+    # Only identity changes are used. Position, postcode and street remain frozen.
+    events = root / ".cache/research/events.csv"
+    events.parent.mkdir(exist_ok=True)
+    if not events.exists():
+        urlretrieve(
+            "https://www.insee.fr/fr/statistiques/fichier/8740222/v_mvt_commune_2026.csv",
+            events,
+        )
+    if (
+        hashlib.sha256(events.read_bytes()).hexdigest()
+        != "8b339fad8232e97233af3fd9468715af845e2cf8b14cb67b24d9a301ef8645f1"
+    ):
+        raise ValueError("Review COG release")
+    db.execute(f"""create temp table history as select distinct date_eff,com_av,com_ap,libelle_ap
+    from read_csv('{events}',all_varchar=true) where typecom_av='COM' and typecom_ap='COM'
+    and date_eff>'2023-06-07' and mod in ('10','31','32')
+    qualify min(com_ap) over(partition by com_av,date_eff)=max(com_ap) over(partition by com_av,date_eff)""")
+    for (day,) in db.execute(
+        "select distinct date_eff from history order by 1"
+    ).fetchall():
+        db.execute(
+            """update archive set nom_ancienne_commune=coalesce(nom_ancienne_commune,nom_commune),
+        nom_commune=libelle_ap,code_insee=com_ap from history
+        where date_eff=? and archive.code_insee=history.com_av""",
+            [day],
+        )
+db.execute(f"""copy (from archive order by source_row)
  to '{folder}/.cache/points/69.parquet' (format parquet)""")
 print(
     db.execute(f"select count(*) from '{folder}/.cache/points/69.parquet'").fetchone()

@@ -122,6 +122,28 @@ def estimate(tile, cells, rows):
 plan = plan[:3] + sorted(
     plan[3:], key=lambda d: -sum(r["kind"] == "Maison" for r in d["rows"])
 )
+# Fresh towns and tiles, excluding every municipality in the first 55 tiles
+# before geometric filtering. Use only the original holdout stratum.
+additional = "--additional" in sys.argv
+if additional:
+    seen = {row["city"] for item in plan[:55] for row in item["rows"]}
+
+    def eligible(row):
+        return (
+            row["city"] not in seen
+            and hashlib.sha256(("fr1/" + row["city"]).encode()).hexdigest()[0] < "3"
+        )
+
+    plan = [
+        dict(tile=item["tile"], rows=list(filter(eligible, item["rows"])))
+        for item in plan[55:]
+    ]
+    plan = sorted(
+        [item for item in plan if item["rows"]], key=lambda item: -len(item["rows"])
+    )
+    plan = plan[:30] + sorted(
+        plan[30:], key=lambda item: -sum(r["kind"] == "Maison" for r in item["rows"])
+    )
 sets = {"dev": [], "check": []}
 for index, item in enumerate(plan[: int(sys.argv[1])]):
     tile = item["tile"]
@@ -147,6 +169,9 @@ for index, item in enumerate(plan[: int(sys.argv[1])]):
         flush=True,
     )
 for key, rows in sets.items():
-    out = root / (("pilot-" if "--pilot" in sys.argv else "") + key + ".json")
+    if additional and key == "dev":
+        continue
+    prefix = "additional-" if additional else "pilot-" if "--pilot" in sys.argv else ""
+    out = root / (prefix + key + ".json")
     out.write_text(json.dumps(rows))
     print(key, len(rows), hashlib.sha256(out.read_bytes()).hexdigest())
