@@ -33,3 +33,9 @@ java -Xmx3g -jar "$P/photon-1.3.0.jar" serve -data-dir "$P/mb" -listen-ip 127.0.
 node_modules/.bin/tsx bench/compare.ts dev 500
 node_modules/.bin/tsx bench/local.ts dev 500 MB local
 ```
+
+## Local workerd measurements
+
+Run `node_modules/.bin/tsx bench/workerd.ts 50 100 MB` with the variants file prepared. Replace 100 with 0 to remove the simulated delay per read. Replace MB with ON to exercise the largest index. The first input repeats once, then distinct list positions follow. The last request is a batch of 25. JP runs a storage control against the Japanese two-row town fixture. It does not execute a national Japanese address lookup.
+
+Use Linux with 100 clock ticks per second. The process counters include runtime and inspector overhead. V8 heap and backing sizes are samples after responses. The stage counter counts transitions from zero to active reads, so only the delayed single requests approximate sequential depth. Neither memory statistic proves compliance with production limits.

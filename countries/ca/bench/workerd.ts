@@ -28,6 +28,7 @@ let active = 0,
   stages = 0;
 const mf = new Miniflare(
   convertV4MiniflareOptions({
+    inspectorPort: 0,
     workers: [
       {
         name: "ca",
@@ -99,6 +100,34 @@ function usage() {
 const times = [];
 try {
   await mf.ready;
+  const inspector = await mf.getInspectorURL();
+  inspector.protocol = "http:";
+  const targets = await (await fetch(new URL("/json/list", inspector))).json();
+  const target =
+    targets.find((t: { title: string }) => t.title.endsWith(":ca")) ??
+    targets.at(-1);
+  const ws = new WebSocket(target.webSocketDebuggerUrl);
+  await new Promise((resolve, reject) => {
+    ws.onopen = resolve;
+    ws.onerror = reject;
+  });
+  const heap = (id: number) =>
+    new Promise<{ heap: number; backing: number }>((resolve, reject) => {
+      const timeout = setTimeout(
+        () => reject(Error("Inspector timeout")),
+        5000,
+      );
+      ws.onmessage = (event) => {
+        const msg = JSON.parse(String(event.data));
+        if (msg.id !== id) return;
+        clearTimeout(timeout);
+        resolve({
+          heap: msg.result.usedSize,
+          backing: msg.result.backingStorageSize ?? 0,
+        });
+      };
+      ws.send(JSON.stringify({ id, method: "Runtime.getHeapUsage" }));
+    });
   for (let i = 0; i <= +count; i++) {
     const batch = i === +count;
     if (jp && batch) break;
@@ -119,6 +148,7 @@ try {
     const elapsed = performance.now() - start,
       after = usage();
     times.push({
+      ...(await heap(i + 1)),
       batch,
       elapsed,
       cpu: after.ms - before.ms,
@@ -129,6 +159,7 @@ try {
       results: body.results?.length,
     });
   }
+  ws.close();
   writeFileSync(
     ".cache/perf-" + region + "-" + latency + ".json",
     JSON.stringify(times, null, 2),

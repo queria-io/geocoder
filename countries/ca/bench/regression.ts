@@ -37,8 +37,9 @@ const mid = await forward(hits, "110 Example St, Example, MB");
 assert.equal(mid.results[0].latitude, 51);
 assert.equal(mid.results[0].coordinates_level, "interpolated");
 assert.equal(
-  (await forward(hits, "111 Example St, Example, MB")).results.length,
-  0,
+  (await forward(hits, "111 Example St, Example, MB")).results[0]
+    ?.coordinates_level,
+  "road_segment",
 );
 assert.equal(
   (await forward(hits, "130 Example St, Example, MB")).results.length,

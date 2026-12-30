@@ -23,15 +23,53 @@ export const norm = (s: string) =>
   )
     .map((t) => (Object.hasOwn(vocab, t) ? vocab[t] : t))
     .join(" ");
-export function store(from: Bucket) {
+// Only completed bytes cross requests. Each revision has a different block path.
+// Limit the retained ranges across all provinces, including batch requests.
+function pool(bucket: Bucket) {
+  const directories = new Map<string, Map<string, unknown>>();
+  const ranges = new Map<string, ArrayBuffer>();
+  const budget = 4 * 1024 * 1024;
+  let size = 0;
+  const from: Bucket = {
+    async get(path, options) {
+      if (!options) return bucket.get(path);
+      const { offset, length } = options.range;
+      const key = [path, offset, length].join(":");
+      const hit = ranges.get(key);
+      if (hit) return { arrayBuffer: async () => hit.slice(0) };
+      const response = await bucket.get(path, options);
+      if (!response) return null;
+      const bytes = await response.arrayBuffer();
+      if (bytes.byteLength !== length) throw Error("Short index read");
+      if (length <= budget && !ranges.has(key)) {
+        ranges.set(key, bytes.slice(0));
+        size += length;
+        for (const [old, buffer] of ranges) {
+          if (size <= budget) break;
+          ranges.delete(old);
+          size -= buffer.byteLength;
+        }
+      }
+      return { arrayBuffer: async () => bytes };
+    },
+  };
+  return { from, directories };
+}
+const pools = new WeakMap<Bucket, ReturnType<typeof pool>>();
+export function store(bucket: Bucket) {
+  const resources = pools.get(bucket) ?? pool(bucket);
+  pools.set(bucket, resources);
+  const { from, directories } = resources;
   const clients = new Map<string, Promise<Database>>();
   return async (region: string, keys: string[]) => {
     if (!regions.includes(region) || !keys.length) return [];
     let pending = clients.get(region);
     if (!pending) {
+      const memory = directories.get(region) ?? new Map<string, unknown>();
+      directories.set(region, memory);
       pending = createClient(
         { ...search, destination: { ...search.destination, path: region } },
-        { from },
+        { from, memory },
       );
       clients.set(region, pending);
     }
@@ -127,25 +165,24 @@ function site(p: Point, region: string, codes: boolean) {
 }
 function interpolate(s: Side, n: number, region: string, codes: boolean) {
   const [fid, side, street, city, a, b, start, mid, end] = s;
-  if (
-    n < Math.min(a, b) ||
-    n > Math.max(a, b) ||
-    (a % 2 === b % 2 && n % 2 !== a % 2)
-  )
-    return;
-  const f = a === b ? 0.5 : (n - a) / (b - a);
+  if (n < Math.min(a, b) || n > Math.max(a, b)) return;
+  // A range on the other side can identify the segment, never the house.
+  const opposite = a % 2 === b % 2 && n % 2 !== a % 2;
+  const f = opposite || a === b ? 0.5 : (n - a) / (b - a);
   const mix = (i: number) =>
     f <= 0.5
       ? start[i] + (mid[i] - start[i]) * 2 * f
       : mid[i] + (end[i] - mid[i]) * (2 * f - 1);
   return {
-    matched_address: [n + " " + street, city, region].join(", "),
+    matched_address: [opposite ? street : n + " " + street, city, region].join(
+      ", ",
+    ),
     city,
     region,
     latitude: mix(0),
     longitude: mix(1),
-    match_level: "address",
-    coordinates_level: "interpolated",
+    match_level: opposite ? "street" : "address",
+    coordinates_level: opposite ? "road_segment" : "interpolated",
     evidence: { dataset: "nrn.roadseg", fid, side, first: a, last: b },
     ...(codes ? { codes: { province: region } } : {}),
   };
@@ -216,8 +253,9 @@ export async function forward(
         : [];
     })
     .sort((a, b) => a.priority - b.priority);
+  const exact = candidates.filter((c) => c.result.match_level === "address");
   const seen = new Set<string>();
-  const unique = candidates.filter(({ result: r }) => {
+  const unique = (exact.length ? exact : candidates).filter(({ result: r }) => {
     const key = [r.latitude, r.longitude, r.matched_address].join("|");
     if (seen.has(key)) return false;
     seen.add(key);

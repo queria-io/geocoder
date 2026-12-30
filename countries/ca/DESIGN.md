@@ -15,3 +15,9 @@ Use the first comma to delimit a street. Later commas can belong to the official
 GeoYukon fills a missing ODA partition. Active NGUIDs qualify when the number, street and an incorporated or unincorporated locality are available. The locality is an address authority label, with no inferred CSD code. Retain tentative records only in the upstream extract. Building polygons lack a reliable civic link and do not alter coordinates.
 
 The sort order prefers a matching postal code among point rows, then other exact sites, then the shortest eligible interval by house-number span. Equal top priorities mark ambiguity after deduplication by displayed address and coordinates. A road location uses the start, halfway and end coordinates in digitized order with the corresponding first and last numbers. The three samples can cut corners. Reverse lookup searches the surrounding 3 by 3 cells of 0.0025 degrees. It does not guarantee a global nearest result.
+
+## Segment-only results and read limits
+
+A number between the bounds of the opposite parity is insufficient to identify the house. Only when there is no numbered result, return the segment midpoint with street match depth and road_segment coordinate depth. Outside the range do not extrapolate. Do not choose a different town merely to return a result.
+
+One request shares a client per region, including during batch processing. Across requests SDB can reuse its regional manifest and directory. At most 4 MiB of completed range bytes per bucket are retained in insertion order. Never cache pending reads across requests. Each range includes the immutable SDB revision in its path. Publish new files before updating a manifest and retain previous revisions through the manifest lifetime. A missing or partial block is a storage error.
