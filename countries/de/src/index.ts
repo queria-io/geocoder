@@ -394,12 +394,27 @@ function engine(env: Env, p: Record<string, unknown>) {
       const q = parse(address, p.fallback === "spelling");
       if (!q) return result([]);
       if (q.street && q.city) {
-        // Warm the shared postal lookup in parallel only for locality recovery.
-        const [literal, names, alternate] = await Promise.all([
+        // Prefetch a qualified municipality alongside the complete literal
+        // key. Postal names for the complete string only matter on a hit.
+        const parts = q.place.match(
+          /^(.+?)\s+(?:OT|Ortsteil|Gemarkung)\s+(.+)$/iu,
+        );
+        const town = parts && norm(parts[1]);
+        const [literal, postalNames, alternate, qualified] = await Promise.all([
           read(["h:" + q.city + ":" + q.street + ":" + q.number]),
-          q.zip ? Promise.resolve([]) : byPlace("c:" + q.city),
+          q.zip || parts ? Promise.resolve([]) : byPlace("c:" + q.city),
           q.markerStreet
             ? read(["h:" + q.city + ":" + q.markerStreet + ":" + q.number])
+            : Promise.resolve([]),
+          town
+            ? read([
+                "h:" +
+                  town +
+                  ":" +
+                  (q.markerStreet ?? q.street) +
+                  ":" +
+                  q.number,
+              ])
             : Promise.resolve([]),
           q.zip && p.fallback === "locality"
             ? byPlace("p:" + q.zip)
@@ -412,16 +427,15 @@ function engine(env: Env, p: Record<string, unknown>) {
         let matches = literal.length ? literal : alternate;
         // Explicit municipality + district is conjunctive. Never drop an
         // unverified district or apply locality/area fallbacks on failure.
-        const pair =
-          !matches.length &&
-          q.place.match(/^(.+?)\s+(?:OT|Ortsteil|Gemarkung)\s+(.+)$/iu);
+        const pair = !matches.length && parts;
+        const names =
+          parts && matches.length && !q.zip
+            ? await byPlace("c:" + q.city)
+            : postalNames;
         if (pair) {
-          const town = norm(pair[1]),
-            district = norm(pair[2]);
+          const district = norm(pair[2]);
           if (!town || !district) return result([]);
-          matches = (
-            await read(["h:" + town + ":" + street + ":" + q.number])
-          ).filter(
+          matches = qualified.filter(
             (x) =>
               x[0] === "MV" &&
               !!x[10] &&
