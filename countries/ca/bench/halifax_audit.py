@@ -21,7 +21,7 @@ def audit(stage):
                 select count(*) from sample s semi join points p
                 on round(s.lat, {digits})=round(p.{lat}, {digits})
                 and round(s.lng, {digits})=round(p.{lng}, {digits})
-            """).fetchone()[0]
+            """).fetchall()[0][0]
             for digits in [5, 6]
         }
     print(json.dumps(output, indent=2))

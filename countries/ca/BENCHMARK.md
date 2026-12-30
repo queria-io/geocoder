@@ -303,3 +303,26 @@ Contains information licensed under the [Open Data Licence – City of Kingston]
 |Roads only|0 / 355|0 / 384|52|
 
 Counts require the supplied city and number in the first answer. In full mode many inputs have multiple source records at equal priority. This does not imply multiple physical buildings. No distance, legal boundary, unit-level or independent accuracy claim follows.
+
+### Manitoba parcel rerun and additional development slice
+
+2026-12-30, matcher 2db5804. Local Photon 1.3.0 with the same Manitoba import and query order as the earlier comparison. Counts include unanswered inputs in the denominator. Median distance uses answers only. City counts use matching labels. A street reference never qualifies as a house match.
+
+|Input and engine|N|Answers|City|Number level|Requested number|Median m|Within 100 m|Over 1 km|
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+|Additional development, previous|3000|2611|2609|2595|2571|30|1919|30|
+|Additional development, current|3000|2635|2631|2599|2575|30|1937|30|
+|Additional development, Photon|3000|2434|2350|2434|2361|29|1788|211|
+|Repeated regions, previous|35918|31696|29694|31214|31025|38|22326|523|
+|Repeated regions, current|35918|32014|30000|31214|31025|39|22558|532|
+|Repeated regions, Photon|35918|29798|26977|29798|29460|38|20706|2482|
+
+On the repeated regions 318 new answers include 232 within 100 m and nine over 1 km. The number count is unchanged. On 28,834 parcels with all vertices within 100 m of the reference, the answer gap to Photon fell from 1,221 to 917. The current service returned 26,089 answers with 21,798 within 100 m versus 27,006 and 20,145 for Photon. Median distances were 25 and 31 m. The smaller development subset of 2,214 such parcels also had fewer answers (2,001 versus 2,047) and more within 100 m (1,835 versus 1,717). Parcel size does not identify urban or rural land use. These results exclude Winnipeg and Brandon. See [reproduction notes](bench/README.md).
+
+### Halifax residential control
+
+Contains information licenced under the [Open Government Licence—Halifax](https://data-hrm.hub.arcgis.com/pages/open-data-licence). The two layers yielded 79,012 building records after filtering. Community groups assigned 56,639 records to development and 22,373 to confirmation. Only the development set was scored. Against all Nova Scotia ODA and NAR building points respectively, 15,135 and 11,478 development coordinates coincide at five decimal places. Shared lineage is plausible. Exclude this control from independent accuracy claims.
+
+On the first 3,000 development records, the full index answered 3,000, returned the requested number for 2,997, and placed 2,975 within 100 m with nine over 1 km. Median error was 2 m. Road keys alone answered 2,964, returned the requested number for 2,953 and placed 2,562 within 100 m with 32 over 1 km. Median error was 35 m. Shared upstream street naming is still possible in this ablation.
+
+Of 3,000 full results, 2,990 returned Halifax census subdivision 1209034, seven lacked a subdivision code and three returned a different code. The input community matched the city field on 873 and the locality evidence on the other 2,127. A community string and a municipality code measure different things.

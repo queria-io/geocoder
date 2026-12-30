@@ -222,3 +222,5 @@ $run bench/neighbours.ts test evidenceRepeat compactRepeat
 ```
 
 Use the local Manitoba Photon import for compare.ts. The fresh slice is a development sample. Its SHA-256 is 4d1d1a2e85aeb57d70ef8cb53b4765cc83ef47a2f1c8b8d26f53f6818880f33b. The repeat uses previously scored municipalities. Neighbour strata list added answers, matching city labels, distances up to 100 m and distances over 1 km, in that order.
+
+For the Halifax label audit run `node_modules/.bin/tsx bench/halifax_labels.ts`. Use the 2026-12-30 snapshot. The concatenated SHA-256 values in ascending object ID page order were 53264ea9834d86e9dc7328e37d703791752891d58cc0a742c5e42d024bacb647 for BuildingDetails and d9cb1cb00652a0e44a00eb2bb534ad3c391a97ef7c5d289879b732c71cefa2d2 for Buildings. The dev and confirmation file hashes were edadf2a9ac9f0b5e536b468ac44d386b499cd2f27b7722712b76410a9b887514 and 955755dcc35c7f015b71e8e7d065fb32016d2e8ead2a8dfcf2257ac2d39e6782.
