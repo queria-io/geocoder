@@ -26,5 +26,8 @@ and lat between 59 and 71 and lng between 19 and 32;
 copy (
   select k,v from '.cache/directories/entries.parquet'
   union all select k,v from names
+  union all
+  select 'p:' || postinumeroalue, to_json([fid,nimi,namn])::varchar
+  from '.cache/paavo.parquet'
   order by k,v
 ) to '.cache/directories/supplement.parquet' (format parquet, compression zstd);

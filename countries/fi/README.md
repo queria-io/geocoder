@@ -114,3 +114,11 @@ Run `bash scripts/build-named.sh` for the full December national and supplementa
 With this supplement, `fallback=extended` can make one last attempt after earlier matches fail. It requires a postcode and locality. A unique unnumbered Ryhti name returns `match_level=address_name` and `coordinates_level=building`. This is the location of a registered building associated with the name. It does not establish a park centroid, public entrance, house number or occupancy. For numbered addresses with a recognized building, door, staircase or floor suffix, `ignored_qualifier=premises` indicates that the qualifier was not resolved. A duplicated postal locality is reported as `ignored_qualifier=repeated_locality`. Check ambiguity before using a result for navigation.
 
 The named records use the same Syke Ryhti attribution as the national index. The city entries retain their individual sources. No new source download is needed for names.
+
+### Postal area and range evidence
+
+With the combined index and `fallback=extended`, a comma-separated district can be verified against the Finnish or Swedish label of the specified statistical postal area. A match includes `postal_area` with the source feature ID and attribution. A separately marked Finnish or Swedish visiting address can supply the numbered address when the whole line fails. Check `used_visiting_address` for this case. Neither route accepts a conflicting postcode.
+
+When an exact numeric range fails and the previous result was a street estimate, the same mode can return the two stated endpoints as alternatives. Inspect `evidence.method=listed_range_endpoint` and `requested_range`. The response remains ambiguous even with limit 1. A building point for an endpoint does not establish a match for the complete range.
+
+Run `python scripts/paavo.py` to stage the [Statistics Finland Paavo 2026](https://avoindata.suomi.fi/data/fi/dataset/paavo-postinumeroaluetilastot) extract independently. [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Retrieved 2026-12-30. Selected columns, preserved both names, added the download checksum and mapped count values of −1 to null. The same Parquet supplies regional coverage totals and the optional SDB. Preserve source attribution and change notices.

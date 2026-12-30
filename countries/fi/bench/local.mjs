@@ -338,6 +338,12 @@ if (process.env.SERVE) {
             workerdCpuMs: child ? after.cpu - before.cpu : null,
             processHwmKiB: after.processHwmKiB,
             answered: results.filter((r) => r.results.length).length,
+            district: results.filter((r) => r.results[0]?.postal_area).length,
+            visiting: results.filter((r) => r.results[0]?.used_visiting_address)
+              .length,
+            endpoints: results.filter(
+              (r) => r.results[0]?.evidence?.method === "listed_range_endpoint",
+            ).length,
             city: results.filter((r) => r.results[0]?.source).length,
             ...(await heap()),
           });

@@ -2,12 +2,15 @@
 // not a test of geographic accuracy. Do not log individual addresses.
 import { createInterface } from "node:readline";
 import { local } from "./store";
+import { postalDetail } from "../src/postal";
 import { premises } from "../src/premises";
 const directory = local("public/directories"),
   names = local("public/supplement");
 const codes = new Set<string>(),
   sites = new Set<string>();
-let cityKeys = 0,
+let spellings = 0,
+  areaKeys = 0,
+  cityKeys = 0,
   total = 0,
   noTown = 0,
   failed = 0;
@@ -26,6 +29,48 @@ async function verify(batch: [string, string][]) {
     actual.some((r) => !expected.delete(JSON.stringify(r)))
   )
     throw Error("Named index mismatch");
+  if (batch[0][0].startsWith("p:")) {
+    // A synthetic street lets the parser exercise every published label
+    // without selecting or logging residential addresses.
+    for (const [key, value] of batch) {
+      const [fid, ...labels] = JSON.parse(value);
+      const pc = key.slice(2);
+      for (const label of labels) {
+        const answer = await postalDetail(
+          async (keys) =>
+            keys[0] === "a:åäöväg:10"
+              ? [
+                  [
+                    "id",
+                    "ÅÄÖväg",
+                    "10",
+                    pc,
+                    "Testby",
+                    "Testby",
+                    "001",
+                    "60",
+                    "24",
+                  ],
+                ]
+              : [],
+          async (keys) => (keys[0] === key ? [[fid, ...labels]] : []),
+          "ÅÄÖväg 10, " + label + " " + pc + " Testby",
+          true,
+          1,
+        );
+        const hit = answer?.results[0];
+        if (
+          !hit ||
+          !("postal_area" in hit) ||
+          hit.postal_area.source_id !== fid
+        )
+          throw Error("Area label mismatch " + fid);
+        spellings++;
+      }
+    }
+    areaKeys += batch.length;
+    return;
+  }
   for (const [key, value] of batch) {
     const r = JSON.parse(value);
     const city = r[4] || r[5];
@@ -68,6 +113,8 @@ for await (const line of createInterface({ input: process.stdin })) {
 if (chunk.length) await verify(chunk);
 console.log(
   JSON.stringify({
+    areaKeys,
+    spellings,
     cityKeys,
     total,
     municipalities: codes.size,
@@ -76,4 +123,5 @@ console.log(
     failed,
   }),
 );
-if (!cityKeys || !total || failed || noTown) process.exitCode = 1;
+if (areaKeys !== 3018 || !cityKeys || !total || failed || noTown)
+  process.exitCode = 1;

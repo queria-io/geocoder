@@ -133,3 +133,9 @@ Run `bash scripts/test-named.sh` after building the combined supplement. It read
 For the local facility profile use `ROOT=public/small-blocks FI_NAMED=1 FI_DIRECTORIES=1 PROFILE_DIRECTORIES=extended RYHTI_DIRECT=1 SINGLES=1 node bench/local.mjs fi 100` with the December small-block build and local panels. No residential accuracy claim follows from this test.
 
 The 160,245 municipal keys also returned identical rows in the same order from the directory and combined SDB clients. With the combined index and 100 ms simulated read latency, the 78 local batches of 25 had median 1,083.5 ms, p95 1,288 ms and mean process CPU delta 92.6 ms. Mean storage use was 38.31 reads and 364,024 bytes per batch. This measurement does not establish production memory compliance.
+
+### Postal labels and endpoint trials
+
+On 2026-12-30 the combined index occupied 4,423,507 bytes. The named-site integrity command also compares 3,018 postal keys with the Paavo projection and checks 6,036 Finnish and Swedish labels against synthetic numbered fixtures. The original coverage table retained identical rows with the shared projection. Across two municipal housing diagnostics (32,274 input lines) the 120 numeric ranges already had full national matches. These data do not demonstrate a gain from endpoint recovery.
+
+The same 78 facility batches with 100 ms simulated latency had median 1,143 ms, p95 1,364 ms and mean CPU 89.1 ms. Mean reads and bytes per batch were 38.79 and 372,088. Local workerd process peak was 189,456 KiB. These timings preceded a whitespace and punctuation adjustment verified by replaying the panel.

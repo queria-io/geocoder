@@ -1,6 +1,9 @@
 """Add named Finnish buildings to the optional directory SDB projection."""
 from pathlib import Path
 import duckdb
+from paavo import prepare_paavo
+
+prepare_paavo()
 
 db = duckdb.connect(config={"threads": 2, "memory_limit": "3GB"})
 db.execute("""

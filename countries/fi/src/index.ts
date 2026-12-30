@@ -6,6 +6,7 @@ import {
 } from "../../../worker/src/api/app";
 import { rejectUnknown } from "../../../worker/src/api/parameters";
 import { store, type Bucket } from "./store";
+import { endpoints, postalDetail } from "./postal";
 import { premises } from "./premises";
 import { recover } from "./extended";
 import { directory } from "./directory";
@@ -106,13 +107,18 @@ function lookup(
         : primary;
     if (unit.results.length || mode !== "extended") return unit;
     const recovered = await recover(national, address, codes, limit);
-    if (recovered) return recovered;
+    if (recovered) {
+      if (recovered.results[0]?.match_level !== "street") return recovered;
+      return (await endpoints(national, address, codes, limit)) ?? recovered;
+    }
     const supplement = await openDirectory();
     if (!(await supplement.hasNamedSites())) return primary;
     if ((await read.version()) !== "2026-12-30")
       throw Error("Mismatched Ryhti delivery");
     return (
-      (await premises(national, supplement, address, codes, limit)) ?? primary
+      (await premises(national, supplement, address, codes, limit)) ??
+      (await postalDetail(national, supplement, address, codes, limit)) ??
+      primary
     );
   };
 }

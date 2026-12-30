@@ -352,3 +352,98 @@ for (const suffix of [
     undefined,
   );
 }
+
+import { endpoints, postalDetail } from "../src/postal";
+const endpointRows = [
+  ["first", "ÅÄÖväg", "10", "00001", "Testby", "Testby", "001", "60", "24"],
+  [
+    "second",
+    "ÅÄÖväg",
+    "12",
+    "00001",
+    "Testby",
+    "Testby",
+    "001",
+    "60.0004",
+    "24",
+  ],
+];
+const interval = "ÅÄÖväg 10–12 00001 Testby";
+const pairHit = await endpoints(
+  async (keys) => {
+    assert.deepEqual(keys, ["a:åäöväg:10", "a:åäöväg:12"]);
+    return [...endpointRows].reverse();
+  },
+  interval,
+  false,
+  1,
+);
+assert.equal(pairHit?.candidate_count, 2);
+assert.equal(pairHit?.ambiguous, true);
+assert.equal(pairHit?.results.length, 1);
+assert.equal(pairHit?.results[0].source_id, "first");
+assert.equal(pairHit?.results[0].match_level, "street");
+assert.equal(pairHit?.results[0].codes, undefined);
+for (const [i, value] of [
+  [3, "00002"],
+  [6, "002"],
+  [7, "61"],
+] as const) {
+  const conflict = structuredClone(endpointRows);
+  conflict[1][i] = value;
+  assert.equal(
+    await endpoints(async () => conflict, interval, true, 5),
+    undefined,
+  );
+}
+assert.equal(
+  await endpoints(
+    async () => [...endpointRows, endpointRows[1]],
+    interval,
+    true,
+    5,
+  ),
+  undefined,
+);
+assert.equal(
+  await endpoints(
+    async () => endpointRows,
+    interval.replace("10–12", "12–10"),
+    true,
+    5,
+  ),
+  undefined,
+);
+const postalRead = async (keys: string[]) =>
+  keys[0] === "p:00001" ? [["F", "Testi - Koe-alue", "Testby - Provby"]] : [];
+for (const label of ["Koe-alue", "Provby"]) {
+  const query = "ÅÄÖväg 10b, " + label + " 00001 Testby";
+  const detail = await postalDetail(buildings, postalRead, query, true, 1);
+  assert.equal(detail?.address, query);
+  assert.equal(detail?.results[0].source_id, "id");
+  assert.equal(detail?.results[0].codes?.postal_code, "00001");
+}
+for (const suffix of ["alue", "Test", "Other", "Provby 2"]) {
+  assert.equal(
+    await postalDetail(
+      buildings,
+      postalRead,
+      "ÅÄÖväg 10b, " + suffix + " 00001 Testby",
+      false,
+      1,
+    ),
+    undefined,
+  );
+}
+assert.equal(
+  (
+    await postalDetail(
+      buildings,
+      noRows,
+      "PL 4, besöksadress: ÅÄÖväg 10b 00001 Testby",
+      true,
+      1,
+    )
+  )?.results[0].source_id,
+  "id",
+);
