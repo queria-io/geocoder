@@ -367,3 +367,48 @@ On the Hamburg audit set, optional estimates add seven clusters and two interpol
 Municipality requires both literal name and state code. For Hannover this definition gives zero on both sides for different reasons. The German index includes the administrative suffix “, Landeshauptstadt” and the clipped comparator omits the state code. The secondary cityOnly measure drops that suffix and tests the city alone. The knownState field reports state-code availability. To repeat the school-symbol scoring from the same local candidates, set REPLAY=1 with COMPARE=nominatim on schools-ni after the initial import and run. The roof subset always reuses those candidates.
 
 Across all three query formats, the city alone matched 38/39 German results and 39/39 comparator results on the symbol panel, and 23/23 for each on the roof subset. The state code was present for every German answer and no comparator answer in this city. No other metric changed on replay. Neither the roof sample size nor its selection supports a conclusion about residential performance.
+
+## Input boundary experiment (30 December 2026 UTC)
+
+Compare f1a0ca3 with 1a55045 using the same full index. Preserve the baseline files when switching code. Start with the pinned tree inventory above. Reserve excludes every normalized street from the three earlier Hamburg samples. Within each original street partition, order remaining sites by SHA-256 of the string reserve2: followed by the inventory ID. Draw 1,000 development sites on 525 streets, 3,000 checks on 935 streets and 3,000 audit sites on 915 streets. Keep optional street estimates enabled on these three panels. All reference limitations from the tree experiment apply here too.
+
+For each sample run plain, joined (remove the space before the number) and marker (insert Nr.). These are constructed variants. Combining them as independent observations or treating the gain as a change in performance on ordinary requests would overstate the evidence. Results from the earlier Nominatim experiment are for other queries and streets. No external search service received these variants.
+
+```sh
+python bench/frontage.py Strassenbaumkataster_HH_2020-07-13.zip --reserve
+python bench/markers.py
+mkdir -p /tmp/variants
+# Run with tag=base on f1a0ca3, then tag=final on 1a55045.
+# Use the marker fixture generated above for both runs.
+for split in dev controls check audit; do
+  node_modules/.bin/tsx bench/variants.ts "$split" "$tag" > "/tmp/variants/variant-$split-$tag.json"
+done
+node_modules/.bin/tsx bench/score.ts marker-names
+if [ "$tag" = base ]; then cp .cache/marker-names-plain.ids .cache/prev-markers.ids; fi
+# After both runs, use the latest benchmark helpers.
+python bench/verify_variants.py /tmp/variants
+python bench/neighbors.py
+```
+
+The point-only development experiment tried expanding coverage on 93 unanswered inputs. Dropping a letter suffix when a unique plain number existed found seven candidates, four within 100 m, with a worst error of 599 m. Using same-parity neighbors within four numbers on each side, sharing a postal code and separated by at most 120 m, added only two candidates. Extending the limit to six yielded six candidates, four within 100 m and a maximum miss of 644 m. Ignoring parity with a four-number limit gave six within 100 m from ten additions, with a maximum miss of 718 m. These local planar approximations use the literal street label. None of these expansions is enabled.
+
+|Hamburg input|Sites|Answers|Number|Within 100 m|Over 1 km|Median m|
+|---|---:|---:|---:|---:|---:|---:|
+|Development plain or marker|1,000|907|889|896|1|15|
+|Development joined|1,000|760|746|750|1|15|
+|Check plain or marker|3,000|2,684|2,638|2,623|1|15|
+|Check joined|3,000|2,141|2,108|2,095|0|15|
+|Audit plain or marker|3,000|2,692|2,640|2,658|2|14|
+|Audit joined|3,000|2,227|2,188|2,203|2|14|
+
+The baseline returned zero for both constructed forms in every Hamburg draw. Plain top IDs including misses remained identical. Every nonempty joined result had the same top ID as its plain counterpart. The joined grammar still missed 1,008 previously answered sites across the two confirmation panels. It requires an explicit address boundary and a recognized road ending.
+
+For indexed controls, take the first 100 rows per region from the three initial samples and nine regional fixtures, including the Haar pilot. Disable estimates. Plain and marker forms returned 1,199 answers with 1,195 correct top IDs out of 1,200. Joined forms returned 1,045 answers with 1,042 correct IDs. The DE- prefix returned 400 answers with 399 correct IDs on the subset carrying a postal code. All three constructed forms had zero answers before the change. This is a retrieval check on indexed points. The separate marker-name scan found 1,239 source rows ending in a number label across six states. All 1,228 eligible rows retained their original top ID. For the eight unmodified charging panels the house count stayed at 2,745/3,518. The directory includes 289 zero-number entries in Hannover alone. Do not infer an actual missing building from that value.
+
+### Marker lookup cost
+
+Run `VARIANT=marker node bench/local.mjs full 100 20` and repeat with zero delay. At 1a55045 the literal lookup preceded the marker-free lookup. At 4959d72 both run concurrently and a literal candidate always wins. Local workerd median / p95 in milliseconds over 20 calls, including initialization and a repeat of the first input, were 28.27 / 73.67 sequential and 24.41 / 39.14 concurrent. Adding 100 ms per storage request gave 248.22 / 280.73 and 124.91 / 184.95. Both marker runs averaged 3.1 reads per query. The plain reference averaged 2.1. Concurrency can add a read for a literal marker street even if its primary key resolves. The local measurements do not predict production latency.
+
+Repeat the four marker panels with `MARKER_ONLY=1` and tag parallel, then compare their ignored .ids files with the final marker files. Repeat marker-names separately to check literal precedence. The timing harness also accepts VARIANT=joined. Three of its 20 sample inputs returned no candidate and are counted as failures in both delay settings.
+
+All 8,200 marker queries and 1,228 indexed literal-name controls retained the same top IDs after parallelization, including empty results.

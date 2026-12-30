@@ -71,3 +71,7 @@ The extra address_point level indicates an official point without a confirmed po
 
 - Stadt Haar, [Hausnummernverzeichnis](https://open.bydata.de/api/hub/search/datasets/hausnummernverzeichnis-haar), Beispiel 01.03.2024, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), Daten geändert.
 - Freie und Hansestadt Hamburg, Landesbetrieb Geoinformation und Vermessung (LGV), [Stadtteile 2017](https://www.daten-hamburg.de/geographie_geologie_geobasisdaten/ALKIS_Verwaltungsgrenzen/ALKISVerwaltungsgrenzen_HH_2017-01-24.zip), [dl-de/by-2-0](https://www.govdata.de/dl-de/by-2-0), Daten geändert.
+
+### Input spelling
+
+A five-digit postcode can carry a D- or DE- prefix. Preserve leading zeros. An attached number after a recognized street ending requires a following comma or postcode, as in `Musterweg12b, DE-01234 Beispiel`. A literal street ending in Nr. or Hausnummer takes precedence. If the literal number key is absent, the service can retry without that marker. This can cost another index lookup. A missing spelling in the source can make an alternative interpretation ambiguous. Supply the official spelling and a space before the number when possible.
