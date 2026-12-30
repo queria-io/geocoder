@@ -20,6 +20,11 @@ db.read_parquet(files).create_view("address_points")
 db.execute("create table enabled(state varchar)")
 for state in states:
     db.execute("insert into enabled values (?)", [state])
+db.execute(Path("models/estimates.sql").read_text())
+print(
+    "HH estimates",
+    db.sql("select kind,count(*) from estimated group by kind").fetchall(),
+)
 db.execute(Path("models/entries.sql").read_text())
 print(
     db.sql(

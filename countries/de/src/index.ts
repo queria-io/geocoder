@@ -61,6 +61,7 @@ function format(
   [state, id, city, plz, latitude, longitude, street, number, quality]: Row,
   codes: boolean,
 ) {
+  const estimate = quality === "I" || quality === "F";
   const origin = street ? state : "DE";
   if (!Object.hasOwn(sources, origin)) throw Error("Unknown source");
   const meta = sources[origin as keyof typeof sources];
@@ -79,15 +80,29 @@ function format(
     ...(quality === "D" ? { cadastral_district: city } : {}),
     latitude,
     longitude,
-    match_level: street ? "house_number" : "postal_locality",
-    coordinates_level: street
-      ? quality === "A" || quality === "G"
-        ? "building"
-        : quality === "P" || quality === "D"
-          ? "address_point"
-          : "parcel"
-      : "postal_locality",
-    source_id: origin + ":" + id,
+    match_level: estimate
+      ? "street"
+      : street
+        ? "house_number"
+        : "postal_locality",
+    coordinates_level: estimate
+      ? quality === "I"
+        ? "interpolated"
+        : "address_cluster"
+      : street
+        ? quality === "A" || quality === "G"
+          ? "building"
+          : quality === "P" || quality === "D"
+            ? "address_point"
+            : "parcel"
+        : "postal_locality",
+    source_id: origin + ":" + (estimate ? quality + ":" : "") + id,
+    ...(estimate
+      ? {
+          estimated: true,
+          support_ids: id.split(",").map((oid) => origin + ":" + oid),
+        }
+      : {}),
     source: {
       dataset: origin,
       version: meta.sha256,
@@ -160,7 +175,9 @@ function engine(env: Env, p: Record<string, unknown>) {
     limit < 1 ||
     limit > 20 ||
     (p.include !== undefined && p.include !== "codes") ||
-    (p.fallback !== undefined && p.fallback !== "area")
+    (p.fallback !== undefined &&
+      p.fallback !== "area" &&
+      p.fallback !== "street")
   )
     return reject("invalid_request", "Invalid options");
   const read = reader(env.INDEX);
@@ -195,6 +212,16 @@ function engine(env: Env, p: Record<string, unknown>) {
           points = points.filter(
             (x) => x[3] === q.zip || areas.some((a) => a[0] === x[0]),
           );
+        }
+        if (
+          !matches.length &&
+          p.fallback === "street" &&
+          /^\d{1,4}$/.test(q.number ?? "") &&
+          q.city.startsWith("hamburg")
+        ) {
+          points = (
+            await read(["i:" + q.city + ":" + q.street + ":" + q.number])
+          ).filter((x) => !q.zip || x[3] === q.zip);
         }
         if (points.length) {
           const answer = result(

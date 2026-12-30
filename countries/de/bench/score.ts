@@ -47,7 +47,11 @@ async function local(group: any[]) {
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
         addresses: group.map(query),
-        ...(process.env.AREA ? { fallback: "area" } : {}),
+        ...(process.env.STREET
+          ? { fallback: "street" }
+          : process.env.AREA
+            ? { fallback: "area" }
+            : {}),
         include: "codes",
         limit: 5,
       }),
@@ -130,7 +134,7 @@ console.log(
     levels,
     house: rate(site),
     building: system === "nominatim" ? null : rate(point),
-    interpolation: system === "nominatim" ? null : 0,
+    interpolation: system === "nominatim" ? null : (levels.interpolated ?? 0),
     municipalityLabel: rate(municipality),
     wrongState: rate(wrong),
     stateAmbiguous: rate(stateAmbiguous),

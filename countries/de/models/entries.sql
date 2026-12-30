@@ -16,6 +16,10 @@ select norm(case when state='NI' then regexp_replace(municipality,
 from address_points
 where quality in ('A','B','G','P') and state in (select state from enabled);
 copy (
+ select unnest(['i:hamburg:'||suffix_key,'i:'||norm(district)||':'||suffix_key]) k,
+ json_array('HH',ids,'Hamburg',plz,round(lat,6),round(lon,6),street,n::varchar,kind)::varchar v
+ from (select *, regexp_replace(norm(street),'str$','strasse')||':'||n suffix_key from estimated)
+ union all
  select unnest(['c:'||city,'p:'||plz,grid]) k,v from places
  union all
  select 'a:'||left(city,i::int),v from places,range(2,least(length(city),8)+1) t(i)
