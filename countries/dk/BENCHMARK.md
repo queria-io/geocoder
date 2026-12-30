@@ -1,6 +1,6 @@
 # Denmark evaluation • 2026-12-30 UTC
 
-See [the latest bare-input comparison](#bare-input-regression-at-bdad7e1) for the rebuilt national index. Earlier measurements describe their named revisions.
+See [the latest bare-input comparison](#street-evidence-across-postal-boundaries) for the rebuilt national index. Earlier measurements describe their named revisions.
 
 Initial Worker method frozen at 0deda16. No independent national accuracy estimate.
 A correct lookup in the source register cannot establish the physical
@@ -511,3 +511,107 @@ Maxima were 26.86 MiB used V8 heap, 42.62 MiB total heap, 0.37 MiB
 embedder heap used and 6.60 MiB backing storage. Sampling misses
 in-request peaks. Process RSS exceeded 128 MiB. Compliance with the
 production isolate limit remains unverified.
+
+## Street evidence across postal boundaries
+
+The 2026-12-30 UTC regression at 0e52772 used the same DAR snapshot,
+panels and external runs as bdad7e1. These are reused controls.
+No independent national residential estimate follows. On the national
+2,450-row register control, separate DK still returned all addresses
+and 1,687 hits within 100 m. Local groups of 25 still gave 2,387 hits.
+The new keys only affect missing number evidence.
+
+|Aarhus, no town or postal code|Answered|House level|Correct municipality|Within 100 m|Over 1 km|Strict top 1/3/5|
+|---|---:|---:|---:|---:|---:|---|
+|Previous separate|785|783|457|457|328|437/573/618|
+|Current separate|789|783|461|461|328|437/573/618|
+|Previous joint|786|776|759|757|27|714/726/727|
+|Current joint|789|774|789|786|0|736/736/736|
+|Current supplied municipality|789|774|789|786|0|736/736/736|
+|Photon separate|789|772|493|489|297|469/604/644|
+|Addok separate|789|721|480|460|317|436/549/601|
+|Historical GSearch SQL separate|779|779|432|432|347|412/578/627|
+
+The four new separate answers all fell within 100 m. Three were ambiguous.
+Each was a street estimate. Ordinary results still trail Photon by 28 hits
+and have 11 more errors beyond 1 km than Addok. The extra 29 joint hits
+come from 26 distant errors and three missing rows. The other distant
+error moved into the 100 m to 1 km band. With grouping, 428 of 430
+detached houses and all 185 multifamily rows fell within 100 m. The
+corresponding separate counts were 185 and 175.
+
+On the exploratory 3,808 unlinked rows the 17 additional separate
+answers included 12 within 100 m, one in the middle and four beyond
+1 km. Sixteen were ambiguous. No previously answered first candidate
+changed. Joint search improved from 3,679 to 3,757 hits within 100 m
+and reduced distant errors from 104 to 35, including three newly
+answered distant errors. An input missing all locality information
+can match many different places.
+
+The SAVE panel gave 615 hits in pairs, 761 in groups of five and 786 in
+groups of 25. A local pair still moved one good answer beyond 1 km.
+Deliberately mixed register pairs still produced 120 wrong inferred codes.
+Use the grouping flag only for lists known to be local.
+
+### Reproduction and costs
+
+At 0dbc585 build the previous SDB from the same Parquet and copy
+public/sdb to .cache/sdb-postal. Copy src/sdb.generated.ts to .cache/
+and src/index.ts to .cache/postal.ts. Return to this revision and run
+
+```sh
+bash scripts/index.sh
+node_modules/.bin/tsx bench/parse_delta.ts
+node_modules/.bin/tsx bench/number_delta.ts save-dev-bare save-bare save-unlinked-bare
+for panel in save-dev-bare save-bare save-unlinked-bare lists-test; do
+  for mode in default joint municipality reject; do
+    MODE=$mode node_modules/.bin/tsx bench/run.ts "$panel"
+  done
+done
+```
+
+The national SDB grew by 7,145,566 bytes to 148,673,557 bytes. Building
+from Parquet took 156.96 s. SAVE separate used 389 reads and 9,012,929
+bytes, joint 407 reads and 9,546,929 bytes. The national separate and
+joint controls both used 2,190 reads and 47,416,328 bytes.
+Repeat the workerd commands above without PROFILE at 0e52772. All 40
+checks passed per run. The two 30-call warm samples used one read per
+request averaging 21,066 bytes. CPU is process time from kernel ticks.
+
+|Delay per read in ms|First ms|Second ms|p50 ms|p95 ms|p99 ms|Mean CPU ms|Peak process RSS MiB|
+|---|---:|---:|---:|---:|---:|---:|---:|
+|0|542.38|29.31|29.32|58.17|60.44|13.00|164.17|
+|100|560.74|133.13|116.01|170.34|173.27|10.67|165.28|
+
+Without delay the ordinary 25-row batch took 350 ms CPU. At 100 ms
+delay per read the synthetic suffix batch needed two rounds (8 and 14
+reads, 557,408 bytes, 452 ms). The previous run took 393 ms and three
+rounds. Fewer rounds came with more data. These single observations
+cannot isolate the effect of the change. Production memory remains
+unverified.
+
+### Withholding ties
+
+With `ambiguity=reject` on separate inputs the outcomes were
+
+|Panel|Inputs|Answered|Within 100 m|Over 1 km|
+|---|---:|---:|---:|---:|
+|Register|2450|1353|1353|0|
+|SAVE|789|363|355|8|
+|SAVE unlinked|3808|2037|2008|24|
+
+Withholding trades coverage for fewer distant errors. Even a unique
+register match can be in a different town from the intended building.
+
+At e62b7e6 a street ending in a year can be parsed before a bare house
+number. Comparing parsed fields with 0dbc585 across nine panel files
+changed only one SAVE development row. The 814-row separate run moved
+from 813 to 814 answers and from 494 to 495 hits within 100 m compared
+with 0e52772. Joint hits improved from 804 to 812 and distant errors
+fell from seven to zero as the repaired row allowed a group decision.
+These development changes do not constitute fresh confirmation.
+
+A final zero-delay workerd repeat at e62b7e6 passed all 40 probes.
+First and second requests took 398.60 and 48.31 ms. Warm p50/p95/p99
+were 22.84/58.91/61.48 ms with 11.67 ms mean process CPU. The ordinary
+25-row batch used 260 ms CPU. Process RSS peaked at 164.44 MiB.

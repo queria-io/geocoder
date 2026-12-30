@@ -170,3 +170,18 @@ then number and display text. A separate frequent-prefix path can bypass
 full ranking. The API serves numbered registry objects, without range
 interpolation. The standalone local SQL experiment does not establish
 operational service behavior or the performance of Adressevælger.
+
+## Residential evidence screening
+
+The Royal Danish Library's [aerial photography service](https://www.kb.dk/find-materiale/tjenester/danmark-set-fra-luften)
+describes roughly three million images from 1890 through 2010.
+Volunteers place images and can edit the street address using an external
+reverse lookup. A verified image position cannot establish independent
+address provenance. No images or address records were collected.
+
+The Danish Energy Agency's [EMOData guidance](https://ens.dk/analyser-og-statistik/energimaerkningsdata)
+requires an access request. Some certificates cover several buildings.
+The [published 2.0.1 schema](https://ens.dk/media/7285/download)
+includes BBRAddress and BBRNumber. Inspection of its 31 archive entries
+did not establish independent surveyed coordinates. Exclude both sources
+from the benchmark and the index.

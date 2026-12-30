@@ -74,12 +74,11 @@ from that street, a street estimate may be returned. Expect
 `match_level=street`, `coordinates_level=street_reference`, an empty
 house_number and a reference_house_number identifying the nearby
 registered number. Only numeric differences up to two qualify. Require house_number matches for entrance-level work.
-Without a
-town or postal code, a missing number can receive a street estimate
-only when one postal district remains for the street in the applicable
-area. The estimate cannot identify a particular entrance.
-Rebuild the index when upgrading the Worker. The new p/ membership
-records must be present for this fallback.
+Without a town or postal code, an absent number can return references
+from several postal districts. Check `ambiguous` and alternative candidates.
+Use `ambiguity=reject` to withhold ties. Numeric proximity does not
+guarantee geographic proximity. A unique nearby number can also be wrong.
+Build a fresh index with the n/ keys and switch it together with the Worker.
 
 Optional private staging requires boto3 plus R2_ENDPOINT, R2_ACCESS_KEY_ID
 and R2_SECRET_ACCESS_KEY. Run `python scripts/stage.py` after a validated

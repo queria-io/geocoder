@@ -34,7 +34,7 @@ A comma-delimited trailing locality without a code must match the postal
 town or the supplementary locality. Without it, a missing island can
 silently resolve to a mainland address with the same name and number.
 
-One SDB table stores h/ (forward), g/ (reverse), r/ (street and postcode), p/ (postal memberships) and s/ (street prefix)
+One SDB table stores h/ (forward), g/ (reverse), r/ (street and postcode), n/ (lettered number stems) and s/ (street prefix)
 keys. A reverse probe checks the containing cell and eight neighbors.
 Cells are 0.002° high and 0.004° wide, both over 200 m across the DK
 latitude range, so a 200 m search cannot skip a closer cell. Suggestions
@@ -76,11 +76,20 @@ within two numbers for every row. A failed proposal must never restrict
 the individual fallback to that hypothetical municipality. A bad list
 assumption can still produce a false positive.
 
-The p/ key stores all distinct (postal code, municipality) pairs for a
-folded street. Unlike the five prefix suggestions this is a complete
-membership list. Use it only when testing an exception or a missing bare
-number. If just one postal district remains, fetch r/ for that street
-and postal district. Filter the reference itself by the applicable
-municipality. At most one postal street is fetched per bare miss. This
-adds two serial lookup rounds in a bare batch with misses. The initial
-exact lookup is sufficient on complete lists with a unique intersection.
+On bare misses look up the five numeric stems within two of the request.
+Reuse h/ for plain numbers and n/ for all lettered variants grouped by
+street and stem. Skip a plain key already read. The address range is
+1 through 999, so a miss adds at most ten keys regardless of how many
+postal districts share the street. Issue these keys together with any
+postal street references in a single second round. A surviving list
+hypothesis filters the reference candidates by municipality. A rejected
+one leaves the entire candidate set available to ordinary ranking.
+This replaces the postal membership lookup. The number of returned sites
+per key can still be large for common streets. Test the fan-out on a
+national index before deployment.
+
+A four-digit token can be the last word of a street name. Treat it
+as part of the name if the preceding words end in a letter without
+a house number and only a house number follows. Preserve explicit DK
+postal markers. This lets numbered streets use the same keys with and
+without postal information.
