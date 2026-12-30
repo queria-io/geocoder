@@ -272,6 +272,8 @@ export async function forward(
   const alternatives: Row[] = [];
   const scored: { r: Row; score: number }[] = [];
   const verify: { r: Row; city: string; score: number }[] = [];
+  // Only use a unique postal link after exhausting literal matches.
+  let postalHint: Row | undefined;
   const rank = (rows: Row[], penalty?: Map<string, number>, house = q.house) => {
     for (const r of rows) {
       const point = r.kind === "address";
@@ -282,7 +284,8 @@ export async function forward(
       if (!way) continue;
       const variant = !penalty && !literal.has(key);
       if (variant) r.strategy = "civic_variant";
-      const byZip = q.zip && q.zip === r.zip;
+      const zip = q.zip || postalHint?.zip;
+      const byZip = zip && zip === r.zip;
       if (way.alternate && !byZip) continue;
       const byCity = way.city && [r.city, r.postal].some((x) => x && clean(x) === way.city);
       if (point && (q.zip || way.city) && !byZip && !byCity) continue;
@@ -388,6 +391,7 @@ export async function forward(
     const links = areas.filter((x) => x.kind === "postal_city" && x.st === q.st && x.key === "C:" + q.city);
     if (links.length) {
       const eligible = verify.filter(({ city, r }) => city === q.city && links.some((x) => x.zip === r.zip));
+      if (!verify.length && new Set(links.map((x) => x.zip)).size === 1) postalHint = links[0];
       if (eligible.length && new Set(eligible.map(({ r }) => r.id)).size === 1) {
         const r = eligible[0].r;
         r.strategy = "postal_city_range";
@@ -396,14 +400,19 @@ export async function forward(
       }
     }
   }
-  if (!scored.length && q.st && q.zip && q.house && q.ways.length) {
+  const vocabularyZip = q.zip || postalHint?.zip;
+  if (!scored.length && q.st && vocabularyZip && q.house && q.ways.length) {
     const vocabulary = await Promise.all([
-      read("LX", ["L:" + q.zip]),
-      grid ? read("GX", ["L:" + q.zip]) : [],
+      read("LX", ["L:" + vocabularyZip]),
+      grid ? read("GX", ["L:" + vocabularyZip]) : [],
     ]);
     const lex = { names: vocabulary.flat().flatMap((r) => r.names ?? []) };
     if (lex.names.length) {
       const penalties = new Map(expand(q.ways[0].road, lex.names, q.st));
+      if (postalHint) {
+        // One missing modifier is allowed. No spelling edits or opposing directions.
+        for (const [key, cost] of penalties) if (cost > 1) penalties.delete(key);
+      }
       const more = [...penalties.keys()].flatMap((road) => [
         "P:" + q.house + " " + road,
         "R:" + road,
@@ -412,7 +421,7 @@ export async function forward(
       // A letter or fractional suffix can designate a unit under a primary
       // number. Never shorten a hyphenated numeric grid address.
       const primary = q.house.match(/^(\d+)(?:-?[A-Z]| \d+\/\d+)$/)?.[1];
-      if (!scored.length && primary) {
+      if (!scored.length && q.zip && primary) {
         penalties.set(q.ways[0].road, 0);
         const keys = [...penalties.keys()].flatMap((road) => [
           "P:" + primary + " " + road,
@@ -424,6 +433,12 @@ export async function forward(
   }
   scored.sort((a, b) => b.score - a.score || a.r.id.localeCompare(b.r.id));
   const best = scored.filter((x) => x.score === scored[0].score).map((x) => x.r);
+  if (postalHint) {
+    if (best.length === 1) {
+      best[0].strategy = "postal_city_street_variant";
+      best[0].postalEvidence = postalHint.id;
+    } else best.length = 0;
+  }
   if (best.length > 1 && best.every((r) => r.kind === "range")) {
     // A neighboring road side can start just beyond a band boundary.
     const neighbors = best.some((r) => r.banded)

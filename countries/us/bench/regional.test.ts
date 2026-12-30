@@ -258,3 +258,27 @@ test("a lettered county road alias requires a matching ZIP and loses to a litera
   assert.equal((await lookup("00001")).results.length, 0);
   assert.equal((await lookup("00000", true)).results[0].evidence.id, "exact");
 });
+
+test("a single postal ZIP can corroborate a missing modifier only", async () => {
+  const postal = { kind: "postal_city", st: "DC", key: "C:WASHINGTON", zip: "20500", id: "ZBP23:DC:20500" };
+  const query = async (name: string, zips = ["20500"], ids = ["a"], zip = "20500") => {
+    const read: Read = async (region, keys) => {
+      if (region === "US") return zips.map((zip) => ({ ...postal, zip }));
+      if (region === "LX") return [{ names: [name] }];
+      if (region !== "DC" || !keys.includes("P:1600 " + name)) return [];
+      return ids.map((id) => ({
+        kind: "address", key: "P:1600 " + name, lat: 0, lng: 0, zip, id,
+      }));
+    };
+    return (await forward(read, "1600 Pennsylvania Ave, Washington, DC", true, 1, async () => ({}))).results;
+  };
+  const street = "PENNSYLVANIA AVE NW";
+  const [hit] = await query(street);
+  assert.equal(hit.evidence.postal_id, postal.id);
+  assert.equal(hit.evidence.strategy, "postal_city_street_variant");
+  assert.equal((await query(street, ["20500", "20001"])).length, 0);
+  assert.equal((await query(street, undefined, ["a", "b"])).length, 0);
+  assert.equal((await query(street, undefined, undefined, "20001")).length, 0);
+  assert.equal((await query("PENNSYLVANIA ST")).length, 0);
+  assert.equal((await query("PENNSYLVANIAH AVE")).length, 0);
+});
