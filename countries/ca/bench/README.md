@@ -43,3 +43,21 @@ Use Linux with 100 clock ticks per second. The process counters include runtime 
 ## Additional input controls
 
 Run `python bench/practical.py` after preparing variants, then `node_modules/.bin/tsx bench/local.ts practical 18957`. These tests reuse the base rows. The script removes commas, adds unit suffixes, applies the abbreviation dictionary, folds accents, introduces a conflicting postal code, mistypes the town, prepends a building label or omits the region. The last three are negative controls. Abbreviation and accent variants include only changed streets. This produces 18,957 records with SHA-256 52fe528148edf0a95b69eb714c1309abae80ff02a22e79a85b22ece11b0fb3ab for this snapshot.
+
+## Register diagnostic
+
+Use the December 2026 stage. Select up to 300 eligible building-reference records per region by deterministic hash of the representative address ID after grouping units. Generate a civic locality version without a postal code and a mailing locality version with it. Both retain the official street. In particular this does not test a separate mailing street or rural delivery instructions. These records are not independent truth. The old layers may share sources with the register. Including the register turns this into a matching test.
+
+```sh
+python bench/register.py "$STATCAN_GEO"
+all=AB,BC,MB,NB,NL,NS,NT,NU,ON,PE,QC,SK,YT
+REGISTER=0 node_modules/.bin/tsx bench/local.ts register 7800 "$all" oldRegister
+node_modules/.bin/tsx bench/local.ts register 7800
+python bench/weighted.py population.csv oldRegister register
+```
+
+Supply a CSV with columns region (two-letter code) and population (2021 Census count), exactly one row per province or territory. Columns in the report give equal-region and population-weighted rates. Each uses the eligible records within each region. Treat the rates only as diagnostic. The postal and non-postal variants differ in municipality too.
+
+For the augmented regional comparison, append `--register` to the Photon preparation command. Use a fresh directory for this import. The adapter uses one CSD name per location and no postal code for the Manitoba assessment control. The evaluation queries for this comparison have no postal codes.
+
+To verify the two layers, run `bash scripts/register.sh` again and compare the inventory from `python scripts/verify.py`. Never combine a stale manifest with a new data file. For the first release without the register use f61145a and dataset-statcan 4f89a89. Only that pair reproduces the initial release inventory.

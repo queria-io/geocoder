@@ -26,13 +26,20 @@ def check_stage(root, statcan):
         sha, name = line.split()
         base = "oda/" + name[4:6] if name.startswith("ODA") else "nrn/" + name[:2].upper()
         extracts[base] = (name, sha, statcan / "pipelines/geo.py")
+    nar_pin = statcan / "pipelines/nar.sha256"
+    sha, name = nar_pin.read_text().split()
+    for region in "AB BC MB NB NL NS NT NU ON PE QC SK YT".split():
+        extracts["nar/" + region] = (name, sha, nar_pin.with_suffix(".py"))
     for layer, (name, sha) in LAYERS.items():
         extracts["yukon/" + layer] = (name, sha, Path("scripts/yukon.py"))
-    if len(extracts) != 25:
+    if len(extracts) != 38:
         raise ValueError("Check the expected distribution set")
     results = {}
+    verified = set()
     for base, (name, sha, script) in sorted(extracts.items()):
-        check_file(root / name, sha)
+        if (name, sha) not in verified:
+            check_file(root / name, sha)
+            verified.add((name, sha))
         raw, transform, parquet = (root / (base + ".ok")).read_text().split()
         if (raw, transform) != (sha, digest(script)):
             raise ValueError(f"Stale receipt for {name}")
@@ -46,7 +53,8 @@ def check_stage(root, statcan):
 
 def check_indexes(folder):
     inventory = {}
-    for region in "AB BC MB NB NL NS NT NU ON PE QC SK YT".split():
+    regions = "AB BC MB NB NL NS NT NU ON PE QC SK YT".split()
+    for region in regions + ["NAR-" + r for r in regions]:
         root = folder / region
         manifest = root / "manifest.json"
         doc = json.loads(manifest.read_bytes())

@@ -31,6 +31,13 @@ select 'ODA' src,'p'||id pid,street_no num,street,csdname city,latitude y,longit
 from points where regexp_full_match(street_no,'[0-9]+[a-zA-Z]?') and street is not null and csdname is not null
 union all
 select 'NRN','r'||fid||side||n,n::varchar,street,city,st_y(pos),st_x(pos) from located""")
+if "--register" in sys.argv[3:]:
+    c.read_parquet(str(root / "nar/MB.parquet")).create_view("civic")
+    c.execute("create view locations as " + Path("models/nar.sql").read_text())
+    c.execute("""insert into candidates
+        select 'NAR', 'n'||id, street_no, street, csdname, latitude, longitude
+        from locations where regexp_full_match(street_no, '[0-9]+[a-zA-Z]?')
+        and street is not null and csdname is not null""")
 print(c.sql("select src,count(*) from candidates group by all").fetchall())
 with out.open("w") as f:
     print(json.dumps(dict(type="NominatimDumpFile",content=dict(version="0.1.0",generator="canada-reference",features=dict(has_addresslines=False)))),file=f)

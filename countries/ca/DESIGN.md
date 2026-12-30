@@ -21,3 +21,11 @@ The sort order prefers a matching postal code among point rows, then other exact
 A number between the bounds of the opposite parity is insufficient to identify the house. Only when there is no numbered result, return the segment midpoint with street match depth and road_segment coordinate depth. Outside the range do not extrapolate. Do not choose a different town merely to return a result.
 
 One request shares a client per region, including during batch processing. Across requests SDB can reuse its regional manifest and directory. At most 4 MiB of completed range bytes per bucket are retained in insertion order. Never cache pending reads across requests. Each range includes the immutable SDB revision in its path. Publish new files before updating a manifest and retain previous revisions through the manifest lifetime. A missing or partial block is a storage error.
+
+## December register layer
+
+A second SDB directory per region allows the release to retain the original references while varying the presence of the register. It shares the point, prefix and grid keys. Read both SDBs concurrently, sending road keys only to the base layer. A regional lookup may need two manifests and two sets of directory and data ranges. The byte cache is shared across the layers. Across the country 26 directory caches may be live. An unqualified reverse query may therefore be substantially more expensive than a regional one.
+
+The register projection keeps the building coordinates only. A building reference can be the driveway. Group unit records by location, civic address, postal code, municipality and coordinates. Retain the minimum address GUID to trace the result. This does not choose a specific unit. Use street type before name in QC and after name elsewhere. Use the census subdivision as a primary locality and accept the postal municipality as another key. The source table preserves the French CSD label even when only the English label is selected for search.
+
+Prefer matching postal codes and retain base order on ties. Two distinct top-priority coordinates are ambiguous. The address code includes the year of the CSD classification. The Worker does not interpolate from blockface centroids, identify residents or associate units with businesses. The original index can be scored separately using REGISTER=0 in the local evaluation harness.

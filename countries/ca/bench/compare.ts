@@ -27,7 +27,7 @@ for (const t of inputs) {
         coordinates_level:
           p.osm_type === "NRN"
             ? "interpolated"
-            : p.osm_type === "ODA"
+            : p.osm_type === "ODA" || p.osm_type === "NAR"
               ? "address"
               : "unknown",
       })),
@@ -36,7 +36,7 @@ for (const t of inputs) {
 }
 const summary = report(rows);
 writeFileSync(
-  ".cache/photon-" + dataset + ".json",
+  ".cache/photon-" + (process.argv[4] ?? dataset) + ".json",
   JSON.stringify(summary, null, 2),
 );
 console.log(summary.all);

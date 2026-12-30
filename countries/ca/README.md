@@ -4,7 +4,7 @@ Experimental Worker for Canadian civic addresses. Run separately from the other 
 
 ## Rebuild
 
-Use Node 24, pnpm, an activated Python 3.12 environment with DuckDB 2.0.1 and Shapely 2.2.0, and a sibling checkout of [dataset-statcan](https://github.com/queria-io/dataset-statcan/pull/11) at 4f89a89. From this folder run
+Use Node 24, pnpm, an activated Python 3.12 environment with DuckDB 2.0.1 and Shapely 2.2.0, and a sibling checkout of [dataset-statcan](https://github.com/queria-io/dataset-statcan/pull/12) at 3a5f657. From this folder run
 
 ```sh
 pnpm --dir ../../worker install --frozen-lockfile
@@ -47,3 +47,11 @@ for suite in test regression api; do node_modules/.bin/tsx "bench/$suite.ts"; do
 Archive the inventory with the matching build. It checks input digests and receipts, verifies the active SDB file counts and lengths, and records SHA-256 for each object. Compare it with a trusted inventory after transfer. The first inventory alone cannot detect same-length corruption. Keep previous revisions available during cache turnover. Prepare a separate, access-controlled bucket binding with only the listed relative paths. Verify versioned objects before switching manifests and retain old manifests for rollback. A work bucket prefix is not a serving root.
 
 Before release, check all provider notices, including the records with missing statements, and retain source editions with the data. Confirm the API key service and metering against a private test instance, verify memory and latency under load, and obtain approval for any public URL or deployment. Without KEYS the shared app skips key checks. Do not expose this configuration.
+
+## Register supplement
+
+Use the linked dataset-statcan revision containing `pipelines/nar.py` for the supplemented build. The full command also produces public/NAR-REGION for all 13 regions. For a complete existing base run `bash scripts/register.sh` to add the register separately. The default Worker requires both layers. In an omission experiment use the local evaluator with REGISTER=0. Never serve an omission build.
+
+The register adds 2026 CSD identifiers and postal localities. Records with building coordinates can represent access points. A returned identifier is an example source address at the location and does not validate a unit. Do not link data to identify persons, businesses or organizations. Preserve the [Statistics Canada Open Licence](https://www.statcan.gc.ca/en/terms-conditions/open-licence) terms.
+
+Adapted from Statistics Canada, National Address Register, December 2026. This does not constitute an endorsement by Statistics Canada of this product.

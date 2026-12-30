@@ -63,3 +63,33 @@ assert.equal(
   0,
 );
 assert.equal((await autocomplete(hits, "Ex, Example, MB", 1)).length, 0);
+
+const registerPoint = [
+  "record",
+  "Example Street",
+  "Example",
+  "100",
+  51,
+  -100,
+  "A1A1A1",
+  "1000000",
+  "StatCan NAR 202612",
+  "Example",
+];
+const mixed = async (region: string, keys: string[]) => [
+  ...(await hits(region, keys)),
+  { key: "p|example|example st|1", data: registerPoint },
+];
+const preferred = await forward(
+  mixed,
+  "100 Example St, Example, NL A1A 1A1",
+  5,
+  true,
+);
+assert.equal(preferred.results[0].evidence.dataset, "nar.address");
+assert.equal(preferred.results[0].codes?.csd_year, 2026);
+assert.equal(preferred.results[0].latitude, 51);
+const uncertain = await forward(mixed, "100 Example St, Example, NL", 5, true);
+assert.equal(uncertain.ambiguous, true);
+assert.equal(uncertain.results[0].evidence.dataset, "oda.addresses");
+assert.equal(uncertain.results[0].codes?.csd_year, 2016);

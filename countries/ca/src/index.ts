@@ -22,10 +22,10 @@ const app = apiApp<{ Bindings: Env }>("geocoder", undefined, {
   },
 });
 const source = {
-  dataset: "Statistics Canada ODA and NRN, GeoYukon",
-  version: "ODA v1, NRN regional editions (2026-12 snapshot)",
+  dataset: "Statistics Canada ODA, NAR and NRN, GeoYukon",
+  version: "ODA v1, NAR 202612, NRN regional editions (2026-12 snapshot)",
   attribution:
-    "Contains information licensed under the Open Government Licence – Canada. Contains information licensed under the Open Government Licence – Yukon. See ODA Data_Sources.csv for provider statements.",
+    "Contains information licensed under the Open Government Licence – Canada. Contains information licensed under the Open Government Licence – Yukon. See ODA Data_Sources.csv for provider statements. Adapted from Statistics Canada, National Address Register, December 2026. This does not constitute an endorsement by Statistics Canada of this product.",
 };
 function text(value: unknown) {
   if (typeof value !== "string" || !value.trim() || value.length > 250)

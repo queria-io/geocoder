@@ -51,9 +51,10 @@ if (process.argv[1].endsWith("/local.ts")) {
   const results = [];
   const start = performance.now(),
     cpu = process.cpuUsage();
-  let read = store(bucket);
+  let read = store(bucket, process.env.REGISTER !== "0");
   for (const t of inputs) {
-    if (results.length % 250 === 0) read = store(bucket);
+    if (results.length % 250 === 0)
+      read = store(bucket, process.env.REGISTER !== "0");
     const { results: hits } = await forward(
       read,
       t.address,

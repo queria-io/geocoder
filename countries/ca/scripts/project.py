@@ -26,7 +26,11 @@ def norm(name):
 roads = root / "nrn" / (region+".parquet")
 db.execute(f"create view roads as select * from read_parquet('{roads}')")
 points = root / "oda" / (region+".parquet")
-if region=="YT" and os.getenv("OMIT")!="YT":
+if os.getenv("REGISTER")=="1":
+    db.read_parquet(str(roads)).limit(0).create_view("roads", replace=True)
+    db.read_parquet(str(root/"nar"/(region+".parquet"))).create_view("civic")
+    db.execute("create view points as "+Path("models/nar.sql").read_text())
+elif region=="YT" and os.getenv("OMIT")!="YT":
     db.read_parquet(str(root/"yukon/Civic_Address_Point.parquet")).create_view("civic")
     db.execute("create view points as "+Path("models/yukon.sql").read_text())
 elif points.exists() and os.getenv("OMIT") != region:

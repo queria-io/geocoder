@@ -56,13 +56,12 @@ function pool(bucket: Bucket) {
   return { from, directories };
 }
 const pools = new WeakMap<Bucket, ReturnType<typeof pool>>();
-export function store(bucket: Bucket) {
+export function store(bucket: Bucket, register = true) {
   const resources = pools.get(bucket) ?? pool(bucket);
   pools.set(bucket, resources);
   const { from, directories } = resources;
   const clients = new Map<string, Promise<Database>>();
-  return async (region: string, keys: string[]) => {
-    if (!regions.includes(region) || !keys.length) return [];
+  async function lookup(region: string, keys: string[]) {
     let pending = clients.get(region);
     if (!pending) {
       const memory = directories.get(region) ?? new Map<string, unknown>();
@@ -76,6 +75,16 @@ export function store(bucket: Bucket) {
     return (await (await pending).entries.lookup.many([...new Set(keys)])).map(
       ({ k, v }) => ({ key: k, data: JSON.parse(v) }),
     );
+  }
+  return async (region: string, keys: string[]) => {
+    if (!regions.includes(region) || !keys.length) return [];
+    const extra = register ? keys.filter((key) => !key.startsWith("r|")) : [];
+    if (!extra.length) return lookup(region, keys);
+    const [base, added] = await Promise.all([
+      lookup(region, keys),
+      lookup("NAR-" + region, extra),
+    ]);
+    return base.concat(added);
   };
 }
 export type Lookup = ReturnType<typeof store>;
@@ -139,6 +148,7 @@ function site(p: Point, region: string, codes: boolean) {
     provider,
     locality,
   ] = p;
+  const register = provider === "StatCan NAR 202612";
   return {
     matched_address: [no + " " + street, city, region].join(", "),
     city,
@@ -148,19 +158,33 @@ function site(p: Point, region: string, codes: boolean) {
     match_level: "address",
     coordinates_level: "address",
     evidence: {
-      dataset:
-        region === "YT" ? "GeoYukon.Civic_Address_Point" : "oda.addresses",
+      dataset: register
+        ? "nar.address"
+        : region === "YT"
+          ? "GeoYukon.Civic_Address_Point"
+          : "oda.addresses",
       id,
       provider,
       locality,
-      ...(region === "YT"
-        ? {}
-        : {
-            notices:
-              notices[provider.trim().toLowerCase() as keyof typeof notices],
-          }),
+      ...(register
+        ? { reference: "building_or_access", edition: "202612" }
+        : region === "YT"
+          ? {}
+          : {
+              notices:
+                notices[provider.trim().toLowerCase() as keyof typeof notices],
+            }),
     },
-    ...(codes ? { codes: { province: region, csduid, postal_code } } : {}),
+    ...(codes
+      ? {
+          codes: {
+            province: region,
+            csduid,
+            postal_code,
+            ...(csduid ? { csd_year: register ? 2026 : 2016 } : {}),
+          },
+        }
+      : {}),
   };
 }
 function interpolate(s: Side, n: number, region: string, codes: boolean) {
@@ -279,6 +303,7 @@ export async function autocomplete(
   const keys = q.pairs
     .filter(([s]) => s.length >= 3)
     .map(([s, t]) => "a|" + t + "|" + s.slice(0, 3));
+  const seen = new Set<string>();
   return (await read(q.region, keys))
     .filter(({ key, data }) =>
       q.pairs.some(
@@ -286,6 +311,11 @@ export async function autocomplete(
           key === "a|" + t + "|" + s.slice(0, 3) && data[0].startsWith(s),
       ),
     )
+    .filter(({ data }) => {
+      if (seen.has(data[0])) return false;
+      seen.add(data[0]);
+      return true;
+    })
     .slice(0, limit)
     .map(({ data }) => ({
       matched_address: [data[1], data[2], q.region].join(", "),
