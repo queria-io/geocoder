@@ -86,3 +86,30 @@ done
 To try 16384, substitute medium-blocks for small-blocks and keep the reference unchanged. The trial uses SDB 0.19.0 with the same source, key order and exact index. Only the build setting maxReadBytes changes. Keep the original Worker and its generated client for these measurements. The build script checks that the generated search definition differs only by the budget. The sorted key list is temporary test input and is never used by the Worker.
 
 The full comparison walks all distinct source keys through SDB in groups of 4,096. For each group it checks ordered key and value equality across both readers and verifies counts against the input Parquet. The separate development replay compares forward responses and ordered rows for reverse and prefix lookups. Those are regression checks. They do not measure independent accuracy.
+
+### Local results, 2026-12-30 UTC
+
+At c466b57 both smaller layouts returned identical responses for 5,709 development queries plus 200 each for street and locality fallback. For 200 reverse cell groups and 200 suggestion keys, retrieved rows also matched in order. Both exhaustive comparisons (8 and 16 KiB) matched all 2,402,643 keys and 8,258,425 rows against the reference. These checks used the same December source version in each manifest.
+
+|Build setting|Index bytes|First request bytes|Warm mean bytes|Batch of 25 bytes|
+|---|---:|---:|---:|---:|
+|256 KiB reference|324,936,678|117,045|30,878|767,238|
+|16 KiB|302,812,615|176,385|14,363|355,200|
+|8 KiB|302,760,730|303,536|7,343|184,880|
+
+The directory is read whole at startup. A range can cover adjacent blocks, so maxReadBytes is not an upper bound on response traffic. The warm forward read count averaged one in all runs. Reverse reads increased from 542 to 560 for the 8 KiB trial across the 200 groups.
+
+|Setting|Simulated delay ms|p50 / p95 / p99 ms|Mean CPU ms|Batch CPU ms|Process peak KiB|
+|---|---:|---:|---:|---:|---:|
+|Reference|0|22 / 50 / 91|18.5|260|124500|
+|8 KiB|0|8 / 16 / 62|4.7|50|135544|
+|8 KiB|0|14 / 37 / 92|8.8|140|135448|
+|Reference|0|15 / 40 / 85|9.6|130|124904|
+|Reference|100|143 / 249 / 327|30.8|450|124132|
+|8 KiB|100|111 / 197 / 214|10.4|80|134752|
+|8 KiB|100|124 / 216 / 267|13.7|210|132032|
+|Reference|100|147 / 292 / 335|36.9|310|123816|
+|16 KiB|0|18 / 168 / 291|21.8|120|130780|
+|16 KiB|100|129 / 264 / 326|22.3|90|125424|
+
+The 16 KiB tests ran separately, once per delay. Each run used 100 warm singles. No HTTP errors occurred. The 8 KiB layout saved about 76% of warm forward bytes, with a larger directory and higher process memory. The observed process peak exceeded 128 MiB in those runs. The process includes the inspector and runtime, and sampled V8 heap stayed below 11 MB. Production isolate memory is unverified. The reference remains the default.
