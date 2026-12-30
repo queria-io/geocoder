@@ -35,3 +35,5 @@ CPU, storage and accuracy remain unmeasured. [Public Nominatim policy](https://o
 * [Regione Toscana ITER.NET 4.48](https://www502.regione.toscana.it/geoscopio/download/grafo_stradale/) includes a civic layer and street graph. Acquisition method varies between regional maps, local systems and orthophotos. The release has a colour field distinct from the numeric qualifier. Keep it during ingestion.
 * [Sicilian CTN](https://dati.regione.sicilia.it/dataset/carta-tecnica-numerica-scala-1-2-000-numeri-civici) includes urban civic points by map sheet, some without street names or assigned numbers. Use the explicit residential category for a separate retrieval control only.
 * [Regione Friuli Venezia Giulia](https://www.dati.friuliveneziagiulia.it/d/fcre-uegn) reports checks against participating municipal registers. Membership and road spelling do not guarantee positional accuracy.
+
+ISTAT publishes [old and new municipality codes for Sardinia](https://www.istat.it/classificazione/codici-dei-comuni-delle-province-e-delle-regioni/). The 2026 province reform breaks the direct join to 2021 localities across the entire region. The statistical code is a versioned key.

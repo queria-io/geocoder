@@ -27,3 +27,7 @@ A postal lookup (z:) can supply a municipality scope only when observed CAP reco
 The standalone Worker imports the shared Hono API, batch concurrency limit and distance function. Each request uses a fresh SDB reader with the version cache keyed by bucket. One batch shares the reader with four lanes and a maximum of 25 inputs. Bind INDEX to an immutable release with data/manifest.json and its matching revision directory. No live database or outbound address service is involved.
 
 Reverse asks SDB for the query cell and eight neighbours at both scales. Within Italy even the shortest east-west cell span exceeds 70 m at the finer scale. Discard more distant civic candidates and apply 7 km at the coarser scale. Return the nearest candidate and peers of that level. This is proximity, not polygon containment. Results near a border can come from the other side. Autocomplete supports municipality prefixes from three characters or a six-character street prefix followed by a comma and the municipality.
+
+### Sardinia
+
+Use the [ISTAT concordance effective 1 January 2026](https://www.istat.it/classificazione/codici-dei-comuni-delle-province-e-delle-regioni/) within region 20 before joining census localities. Require a bijection between all 377 distinct census codes and all 377 current codes. Keep the original LOC_ID in results. The public census table still uses the original geography. Mergers elsewhere require separate evidence.

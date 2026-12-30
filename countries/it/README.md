@@ -42,7 +42,7 @@ Retain source attribution, the applicable terms, date and notice of transformati
 
 |Credit|Version and record|Terms|
 |---|---|---|
-|[ISTAT](https://www.istat.it/note-legali/)|2026 statistical boundaries, PRO_COM_T, derived representative point. 2021 Località, LOC_ID.|[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)|
+|[ISTAT](https://www.istat.it/note-legali/)|2026 statistical boundaries, PRO_COM_T, derived representative point. 2021 Località, LOC_ID. 2026 Sardinia municipality code concordance.|[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)|
 |[Comune di Bologna SIT](https://opendata.comune.bologna.it/explore/dataset/rifter_civici_pt/)|2026-12-30, id_civ|[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)|
 |[Regione Friuli Venezia Giulia, IRDAT](https://www.dati.friuliveneziagiulia.it/d/fcre-uegn)|Numeri Civici ASCOT 2024, ID|[IODL 2.0](https://www.dati.gov.it/iodl/2.0/)|
 |[Regione Toscana](https://www502.regione.toscana.it/geoscopio/download/grafo_stradale/)|ITER.NET 4.48, cod_civ|[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)|

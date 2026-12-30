@@ -56,7 +56,7 @@ const sources: Record<string, string[]> = {
   localita: [
     "ISTAT Località",
     "2021",
-    "ISTAT, CC BY 4.0, transformed locality point",
+    "ISTAT, CC BY 4.0, transformed locality point with 2026 municipality codes",
   ],
   iternet: [
     "ITER.NET",
