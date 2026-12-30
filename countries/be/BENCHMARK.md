@@ -252,3 +252,10 @@ strings and retain the first 500. Run
 `PROFILE=.cache/batch-sample.json SINGLES=5 BATCHES=20 node bench/local.mjs be 0`.
 The final 20 rows represent disjoint consecutive groups of 25 inputs.
 Compute nearest-rank p50 and p95 on those rows. Never publish the input array.
+
+On 2026-12-30 the paired workload (500 inputs per build) used 560647a
+followed by 36a8fe0 with the 0f90a38 harness. For 25 inputs per request,
+workerd process CPU p50/p95 changed from 140/270 ms to 150/260 ms and
+mean CPU from 180 to 159 ms. Response p50/p95 changed from 179/339 ms to
+163/276 ms. Both returned HTTP 200 on every batch. This single ordered
+comparison does not control for changes in host load.
