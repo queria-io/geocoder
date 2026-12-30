@@ -23,10 +23,16 @@ copy (select region,source,count(*) as indexed,count(distinct code) as municipal
 count(distinct (code,road,civic)) as distinct_civics from usable group by all order by region,source)
 to '.cache/indexed.csv' (header);
 create table streets as
-with centers as (select code,road,avg(lon) as cx,avg(lat) as cy from usable group by all)
+-- Sum in fixed point before division. Parallel floating sums can move the
+-- selected street access when two observations are nearly equidistant.
+with centers as (
+    select code, road, sum(lon::decimal(18,15))/count(*) as cx,
+           sum(lat::decimal(18,15))/count(*) as cy
+    from usable group by all
+)
 select 's:'||code||':'||road as k,
 arg_min(rowdata('street',source,id,lon,lat,street,'',null),
-struct_pack(distance:=((lon-cx)*0.72)^2+(lat-cy)^2,ref:=id)) as v
+struct_pack(distance:=((lon-cx)*0.72)^2+(lat-cy)^2,provider:=source,ref:=id)) as v
 from usable join centers using(code,road) group by code,road;
 create table civic as
 select 'a:'||code||':'||road||' '||replace(norm(civic),' ','') k,

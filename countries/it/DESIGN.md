@@ -37,3 +37,9 @@ Use the [ISTAT concordance effective 1 January 2026](https://www.istat.it/classi
 Keep the published municipality in the ASCOT projection. For an absent municipality code, consider a current municipality in the same region only when its official name starts with the former name as a full component and its generalized polygon contains the access. Require exactly one such candidate. This conservatively recovers Fiumicello inside Fiumicello Villa Vicentina. A general boundary can exclude true addresses near the edge. Queries still require the current municipality. The API retains the original access ID.
 
 Ferrara and Bologna share a region. Keep coverage by source distinct and deduplicate the region switch used by the Worker. The Ferrara transformation uses the CRS and datum transformation embedded in the published shapefile. No new query stage is required.
+
+### Repeatability
+
+Use decimal sums (15 fractional digits) before dividing by the number of accesses to find each street center. A parallel sum in binary floating point can change the selected nearest access across builds. Break distance ties by publisher and source ID. Compare logical key/value multisets, since neither Parquet physical row order nor compressed bytes are part of the lookup contract.
+
+For slash or hyphen qualifiers containing a letter followed by bis, ter or quater, remove the internal space before looking up the compact civic key. Restrict this to a complete qualifier token.
