@@ -105,3 +105,15 @@ test("rating road annotations need unique place-qualified evidence", async () =>
   }
   assert.deepEqual(await forward(read, "2/8A Mokau Example Road East (West), Testville", 1, false), []);
 });
+test("state highway shorthand selects a route before the SDB lookup", async () => {
+  const highway: Site = [10, "8", "State Highway 2A", "Example", "Testville", "Example District", -40, 175];
+  const lookup: Read = async (keys) => keys.includes("n8:stat") ? [highway] : [];
+  for (const alias of ["SH2A", "SH 2A", "S.H. 2A"]) {
+    const [r] = await forward(lookup, "8 " + alias + ", Testville", 1, true);
+    assert.equal(r.source_id, 10);
+    assert.equal(r.road_variant, "state_highway");
+  }
+  assert.equal((await forward(lookup, "8 SH2A, Test", 1, false, true))[0].source_id, 10);
+  for (const unrelated of ["SH2", "SH12A", "Shore Road", "SH 2A West"])
+    assert.deepEqual(await forward(lookup, "8 " + unrelated + ", Testville", 1, false), []);
+});

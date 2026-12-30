@@ -68,8 +68,11 @@ export async function forward(
     .replace(/\b(?:r\.?d\.?)\s*\d+[a-z]?\b/g, " ");
   const parsed = clean.match(/^((?:[a-z0-9]+\/)?\d+[a-z]?(?:-\d+[a-z]?)?)\s+(.+)$/);
   if (!parsed) return [];
-  const [, number, body] = parsed,
-    input = fold(body);
+  const [, number, rawRoad] = parsed;
+  // Resolve a route abbreviation before computing the four-character SDB key.
+  // Only a numeric route at the start of the road field can take this path.
+  const body = rawRoad.replace(/^s\.?\s*h\.?\s*(?=\d{1,3}[a-z]?(?:[,\s]|$))/, "state highway ");
+  const input = fold(body);
   if (!input) return [];
   const key = (n: string) => "n" + n + ":" + input.slice(0, 4);
   const rank = (sites: Site[], query = input) =>
@@ -196,7 +199,10 @@ export async function forward(
       }
     }
   }
-  return ties.slice(0, limit).map((x) => result(x.s, codes, ties.length > 1));
+  return ties.slice(0, limit).map((x) => {
+    const hit = result(x.s, codes, ties.length > 1);
+    return body === rawRoad ? hit : { ...hit, road_variant: "state_highway" };
+  });
 }
 export async function reverse(read: Read, lat: number, lon: number, limit: number, codes: boolean) {
   const keys: string[] = [];
