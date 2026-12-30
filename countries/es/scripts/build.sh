@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+python scripts/prepare.py
+python scripts/entries.py
+node_modules/.bin/sdb build
