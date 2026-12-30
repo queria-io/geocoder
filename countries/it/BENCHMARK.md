@@ -308,3 +308,11 @@ All profile requests returned HTTP 200. CPU and memory are process
 measurements. Peak process high-water mark was 152,520 KiB across the
 new runs, with a maximum sampled JS heap of 14,485,396 bytes. These
 observations cannot demonstrate production isolate memory compliance.
+
+Ordered regression checks found zero changed result lists in 117,723
+requests. These comprised 15,672 Piemonte development inputs, 10,000
+matching inputs, 4,873 abbreviated controls and 87,178 original Romagna
+controls. The first three snapshots came from 9b6f561 and the original
+Romagna snapshot from 83307b0. The abbreviated controls reuse a subset
+of the original accesses. This total measures requests, not independent
+locations. The comparison checked all fields in up to five ordered results.
