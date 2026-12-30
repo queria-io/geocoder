@@ -1,5 +1,6 @@
-"""Class-6 return occupancy in CC46. Only derivatives and download receipts persist."""
+"""Class-6 return occupancy in CC46 or Lambert-93. Only derivatives and download receipts persist."""
 
+import base64
 import hashlib
 import json
 import re
@@ -11,7 +12,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from pathlib import Path
 from urllib.error import HTTPError
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 
 import laspy
 import numpy as np
@@ -19,9 +20,10 @@ import scipy.ndimage as ndi
 import shapely
 from pyproj import Transformer
 
-root = Path(".cache/lidar")
+ain = "--ain" in sys.argv
+root = Path(".cache/ain" if ain else ".cache/lidar")
 plan = json.loads((root / "plan.json").read_text())
-world = Transformer.from_crs(3946, 4326, always_xy=True)
+world = Transformer.from_crs(2154 if ain else 3946, 4326, always_xy=True)
 
 
 gate = threading.Lock()
@@ -34,6 +36,12 @@ def fetch(url):
         if stop.exists() or shutil.disk_usage(root).free < 7_000_000_000:
             raise SystemExit("Stopped")
     try:
+        if ain:
+            # Public WebDAV share published in the CRAIG catalogue.
+            share = base64.b64encode(b"opendata:").decode()
+            request = Request(url)
+            request.add_unredirected_header("Authorization", "Basic " + share)
+            return urlopen(request, timeout=180)
         return urlopen(url, timeout=180)
     except HTTPError as exc:
         if exc.code in (403, 429):
@@ -44,7 +52,13 @@ def fetch(url):
 def load(tile):
     name = tile["nom"]
     url = tile["url"].strip()
-    if (
+    if ain:
+        prefix = "https://drive.opendata.craig.fr/public.php/webdav/altimetrie/2021_lidar/02_Semis_classe/"
+        if not re.fullmatch(r"[0-9]+-[0-9]+", name) or not re.fullmatch(
+            re.escape(prefix) + r"[A-Za-z0-9_-]+/" + name + r"\.laz", url
+        ):
+            raise ValueError("Review CRAIG tile URL")
+    elif (
         not re.fullmatch(r"[0-9]+_[0-9]+", name)
         or url
         != "https://data.grandlyon.com/files/grandlyon/imagerie/mnt2023/lidar/laz/"
@@ -58,7 +72,7 @@ def load(tile):
         if shutil.disk_usage(root).free < 6_000_000_000:
             raise SystemExit("Disk reserve")
         temp = dest.with_suffix(".laz")
-        if not temp.exists() or not reserve:
+        if not temp.exists() or not (reserve or ain):
             with (
                 fetch(url) as response,
                 temp.with_suffix(".part").open("wb") as f,
@@ -72,6 +86,13 @@ def load(tile):
         cells = np.zeros((1000, 1000), dtype=np.int32)
         n = 0
         with laspy.open(temp, laz_backend=laspy.LazBackend.Lazrs) as file:
+            if ain:
+                for axis, key in enumerate(["x_min", "y_min"]):
+                    if (
+                        file.header.mins[axis] < tile[key] - 0.1
+                        or file.header.maxs[axis] > tile[key] + 500.1
+                    ):
+                        raise ValueError("Tile outside declared grid")
             for points in file.chunk_iterator(250000):
                 n += len(points)
                 p = points[points.classification == 6]
@@ -83,14 +104,14 @@ def load(tile):
                 raise ValueError("Truncated LAZ")
         meta.write_text(
             json.dumps(
-                dict(
-                    url=url,
-                    date=datetime.now(UTC).isoformat(),
-                    campaign=tile["campagne_releve"],
-                    points=n,
-                    sha256=digest,
-                    buildings=int(cells.sum()),
-                )
+                {
+                    "url": url,
+                    "date": datetime.now(UTC).isoformat(),
+                    "campaign": tile["campagne_releve"],
+                    "points": n,
+                    "sha256": digest,
+                    "buildings": int(cells.sum()),
+                }
             )
         )
         with dest.with_suffix(".part").open("wb") as f:
@@ -103,7 +124,7 @@ def load(tile):
 def estimate(tile, cells, rows):
     # Keep one contiguous building and reject shared or truncated footprints.
     mask = ndi.binary_closing(cells >= 2, structure=np.ones((3, 3)))
-    labels, n = ndi.label(mask)
+    labels, _n = ndi.label(mask)
     sizes = np.bincount(labels.ravel())
     labels[sizes[labels] < 80] = 0
     for row in rows:
@@ -132,15 +153,34 @@ def estimate(tile, cells, rows):
         ):
             continue
         lon, lat = world.transform(px, py)
-        yield dict(
-            isolated=isolated,
-            city=row["city"],
-            dep="69",
-            address=row["address"],
-            kind=row["kind"],
-            lat=lat,
-            lon=lon,
+        yield {
+            "isolated": isolated,
+            "city": row["city"],
+            "dep": row["dep"],
+            "address": row["address"],
+            "kind": row["kind"],
+            "lat": lat,
+            "lon": lon,
+        }
+
+
+if ain:
+    if set(sys.argv[2:]) != {"--ain"} or not 1 <= int(sys.argv[1]) <= len(plan):
+        raise SystemExit("Use a positive tile count and --ain alone")
+    reserve = False
+    rows = []
+    for index, item in enumerate(plan[: int(sys.argv[1])]):
+        tile = item["tile"]
+        rows.extend(
+            row for row in estimate(tile, load(tile), item["rows"]) if row["isolated"]
         )
+        print(index, tile["nom"], len(item["rows"]), len(rows), flush=True)
+    if not rows or len({(r["city"], r["address"]) for r in rows}) != len(rows):
+        raise ValueError("Empty or repeated inputs")
+    out = root / "check.json"
+    out.write_text(json.dumps(rows))
+    print("check", len(rows), hashlib.sha256(out.read_bytes()).hexdigest())
+    raise SystemExit(0)
 
 
 # Include dense pilot tiles, then prioritize detached-house density without reference to answers.
@@ -162,7 +202,7 @@ if additional or reserve:
         )
 
     plan = [
-        dict(tile=item["tile"], rows=list(filter(eligible, item["rows"])))
+        {"tile": item["tile"], "rows": list(filter(eligible, item["rows"]))}
         for item in plan[55:]
     ]
     plan = sorted(
@@ -175,14 +215,14 @@ if reserve:
     # Exclude entire tiles from both earlier rounds, not just matched addresses.
     used = {t["tile"]["nom"] for t in initial[:55] + plan[:60]}
     plan = [
-        dict(
-            tile=t["tile"],
-            rows=[
+        {
+            "tile": t["tile"],
+            "rows": [
                 x
                 for x in t["rows"]
                 if hashlib.sha256(("fr1/" + x["city"]).encode()).hexdigest()[0] < "3"
             ],
-        )
+        }
         for t in initial
         if t["tile"]["nom"] not in used
     ]

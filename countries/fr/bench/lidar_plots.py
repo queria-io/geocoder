@@ -1,9 +1,12 @@
 """Select closed evaluation plots without address search, returned coordinates or building IDs."""
 
 import collections
+import csv
 import gzip
 import hashlib
 import json
+import sqlite3
+import sys
 from pathlib import Path
 
 import duckdb
@@ -11,7 +14,9 @@ import shapely
 from pyproj import Transformer
 
 root = Path(".cache/roof")
-work = Path(".cache/lidar")
+ain = "--ain" in sys.argv
+dep = "01" if ain else "69"
+work = Path(".cache/ain" if ain else ".cache/lidar")
 work.mkdir(exist_ok=True)
 db = duckdb.connect(config={"threads": 1, "memory_limit": "2GB"})
 for year, name in [
@@ -30,13 +35,13 @@ for year, name in [
         db.execute(f"""copy (select code_commune city,id_parcelle parcel,type_local as kind,
     concat_ws(' ',adresse_numero,adresse_suffixe,adresse_nom_voie,code_postal,nom_commune) as address
     from read_csv('{path}',all_varchar=true,delim=',',quote='"',escape='"')
-    where code_departement='69' and type_local in ('Maison','Appartement')
+    where code_departement='{dep}' and type_local in ('Maison','Appartement')
     and adresse_numero is not null and adresse_nom_voie is not null and code_postal is not null and id_parcelle is not null)
     to '{out}.part' (format parquet)""")
         Path(str(out) + ".part").replace(out)
     db.execute(f"create view y{year} as from '{out}'")
 homes = {
-    p: dict(city=c, kind=k, address=a, dep="69")
+    p: {"city": c, "kind": k, "address": a, "dep": dep}
     for c, p, k, a in db.execute("""
 with sales as (from y2022 union all from y2023 union all from y2024),
 excluded as (from y2025 union all from y2026),
@@ -47,15 +52,39 @@ and min(parcel) over(partition by city,address)=max(parcel) over(partition by ci
 from clean anti join excluded using(parcel) anti join excluded e using(city,address)""").fetchall()
 }
 print("Unique", len(homes), flush=True)
-grid = Transformer.from_crs(4326, 3946, always_xy=True)
-tiles = {
-    (p["x_min"], p["y_min"]): p
-    for p in [
-        x["properties"] for x in json.load((root / "tiles.json").open())["features"]
-    ]
-}
+grid = Transformer.from_crs(4326, 2154 if ain else 3946, always_xy=True)
+if ain:
+    with Path(".cache/research/flight.csv").open() as f:
+        small = {
+            r["code_insee"]
+            for r in csv.DictReader(f)
+            if r["population"] and 0 < int(r["population"]) < 2500
+        }
+    homes = {p: r for p, r in homes.items() if r["city"] in small}
+    tiles = {}
+    with sqlite3.connect("file:.cache/ain/tiles.gpkg?mode=ro", uri=True) as db_tiles:
+        for name, folder in db_tiles.execute("select dalle,dossier from Semis_classe"):
+            x, y = (int(v) * 100 for v in name.split("-"))
+            tiles[x, y - 500] = {
+                "nom": name,
+                "x_min": x,
+                "y_min": y - 500,
+                "campagne_releve": "CRAIG LiDARAURA 2021",
+                "url": "https://drive.opendata.craig.fr/public.php/webdav/altimetrie/2021_lidar/"
+                + folder
+                + "/"
+                + name
+                + ".laz",
+            }
+else:
+    tiles = {
+        (p["x_min"], p["y_min"]): p
+        for p in [
+            x["properties"] for x in json.load((root / "tiles.json").open())["features"]
+        ]
+    }
 groups = collections.defaultdict(list)
-with gzip.open(root / "cad.json.gz") as f:
+with gzip.open(work / "cad.gz" if ain else root / "cad.json.gz") as f:
     for line in f:
         if not line.startswith(b'{"type":"Feature",'):
             continue
@@ -81,5 +110,5 @@ print(
     [sum(len(groups[k]) for k in ordered[:n]) for n in (10, 50, 100, 200)],
 )
 (work / "plan.json").write_text(
-    json.dumps([dict(tile=tiles[k], rows=groups[k]) for k in ordered])
+    json.dumps([{"tile": tiles[k], "rows": groups[k]} for k in ordered])
 )

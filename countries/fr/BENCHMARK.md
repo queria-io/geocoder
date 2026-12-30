@@ -474,3 +474,42 @@ once, then repeat without `--stage`. Run
 same archived index as the extension. Report this sample separately.
 The airborne measurements locate roofs, while cadastral plots associate
 them with sales. Multiple tiles may belong to the same municipality.
+
+### Small municipalities in Ain
+
+Use [CRAIG LiDARAURA 2021](https://www.data.gouv.fr/api/1/datasets/6932214b98d2031ba60f7ed3/)
+under Licence Ouverte 2.0. The acquisition predates the sales and some
+buildings may have changed. Place the published tile GeoPackage
+`TA_LiDAR_2021_LiDAR_L93.gpkg` in `.cache/ain/tiles.gpkg` and the June 2026
+Etalab department 01 parcel GeoJSON gzip in `.cache/ain/cad.gz`. Use the
+same DVF inputs as Lyon and the municipal population file from the
+settlement benchmark (see `bench/regional_sources.py`). Keep all samples outside the index.
+
+Run `python bench/lidar_plots.py --ain` followed by
+`python bench/lidar.py 15 --ain`. Tiles use Lambert-93 northwest corners.
+Choose the 15 most populated eligible tiles by distinct input count
+before reading returns. Restrict to municipalities with positive recorded
+population below 2,500 and retain only roofs with at least 95% of the
+connected component in one parcel. Compare both readers on current BAN
+rather than pooling this test with the historical Lyon benchmark.
+
+```sh
+OUTPUT=.cache/ain/reference.json PANEL_SIZE=99999 python bench/compare.py 01 .cache/ain/check.json
+node_modules/.bin/tsx bench/score.ts .cache/ain/reference.json external 99999
+OUT=.cache/ain/current.json node_modules/.bin/tsx bench/score.ts .cache/ain/check.json run 99999
+python bench/paired_report.py .cache/ain/reference.json .cache/ain/current.json 99999
+```
+
+For an offline availability audit only, save the development run with
+`OUT=.cache/u/dev-locked.json node_modules/.bin/tsx bench/score.ts .cache/u/dev.json run 99999`
+and run `python bench/number_coverage.py`. Among first-choice misses it
+counts BAN points with the same base number and municipality near the
+parcel target. A nearby number can belong to a different road. Never feed
+these target-dependent counts or coordinates into the reader.
+
+The municipality name directory covers the entire country. When a
+municipality is already identified under a 971–974 postal prefix, restrict
+alternate codes to that prefix before applying the existing search cap.
+Unrelated namesakes can otherwise exhaust the cap. This change follows
+inspection of the first overseas aggregate results. Report later runs
+on those same inputs as regression checks only.

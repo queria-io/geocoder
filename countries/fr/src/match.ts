@@ -420,8 +420,13 @@ export async function forward(
         key === cityKey && postcodes.status === "fulfilled"
           ? postcodes.value
           : await read([key]);
+      // The town-name index also contains namesakes on the mainland.
+      // Filter them before applying the alternate-code limits.
+      const prefix = /^97[1-4]/.test(q.zip) ? q.zip.slice(0, 3) : "";
       otherZips = alts
-        .filter((a) => a.value !== q.zip)
+        .filter(
+          (a) => a.value !== q.zip && (!prefix || a.value.startsWith(prefix)),
+        )
         .slice(0, 8)
         .map((a) => a.value);
       const keys = otherZips.flatMap((zip) =>

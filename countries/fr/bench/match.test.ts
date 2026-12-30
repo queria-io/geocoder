@@ -714,3 +714,49 @@ test("a prefetched locality cannot hide a unique fiscal alias", async () => {
   assert.ok("alias_source" in hit.results[0]);
   assert.equal(calls, 1);
 });
+
+test("mainland namesakes do not exhaust overseas postcode alternatives", async () => {
+  const other = {
+    ...street,
+    z: "97402",
+    c: "97401",
+    street: "Rue Jean Exemple",
+  };
+  const ways = async (keys: string[]) =>
+    keys.flatMap((key): { key: string; value: any }[] =>
+      key === "c/exemple"
+        ? ["00001", "00002", "00003", "97401", "97402"].map((value) => ({
+            key,
+            value,
+          }))
+        : key === "s/97402/rue jean exemple"
+          ? [{ key, value: other }]
+          : [],
+    );
+  const lookup = async (keys: string[]) =>
+    keys.map((key) => {
+      assert.ok(key.startsWith("p/974"));
+      return {
+        key,
+        value: [
+          key === "p/97402" ? other.street : "Route du Test",
+          other.c,
+          other.town,
+          "974",
+          street.stamp,
+          "-21",
+          "55",
+        ],
+      };
+    });
+  const hit = await forward(
+    ways,
+    "12bis rue Jean 97401 Exemple",
+    true,
+    1,
+    lookup,
+    async () => [],
+  );
+  assert.equal(hit.results[0]?.codes?.postal_code, "97402");
+  assert.equal(hit.results[0]?.match_level, "address");
+});
