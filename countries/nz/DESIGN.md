@@ -16,3 +16,9 @@ Plan for roughly five million entries with both keys, below 1 GB at 200 bytes pe
 * For an absent plain number, accept a midpoint only if the two same-parity neighbours at ±2 are unique, on the same named road, in the same locality and authority, with explicit locality evidence. Require a separation of at most 200 m so the midpoint is at most about 100 m from either endpoint. This bounds the geometry only. No road curvature, unit placement or actual allocation is established. Report street evidence and both source IDs.
 * Numbered autocomplete applies the four-character retrieval key before matching a prefix. Very short prefixes have incomplete recall. Reverse returns nearby records and the rounded distance, even when several units share a point.
 * After the original freeze, a failed literal lookup can join a separated single-letter suffix or interpret a spaced dash as a unit separator. A compact dash keeps its range meaning. A successful retry must have register evidence and exposes the interpretation. No general rule converts a range to either endpoint.
+
+## Range evidence and read size
+
+After the literal and unit retries fail, read both numeric endpoints together. A spaced dash with only the second number supported by explicit place evidence can identify the parent. Always mark this ambiguous. Do not report a unit ID. A compact dash never takes this path. Two unique ascending same-parity endpoints on the same road, suburb, town and authority within 200 m can support a midpoint. It carries street-level evidence and both IDs. This does not establish an allocated range.
+
+Set the main SDB compressed block budget to 16 KiB. This splits many 128 KiB input blocks, reducing decompression work at the cost of a larger first directory read. The budget does not cap directory size or total bytes per request. Keep the small place index unchanged.

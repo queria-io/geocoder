@@ -60,3 +60,52 @@ In a separate instrumented run, the largest of ten post-batch V8 used-heap plus 
 |After adapting number spacing|28,625|28,511|11 / 31 / 64|27,776|8|
 
 The second row is **development** performance. Existing answers were preserved. Of 5,969 additional answers, 5,840 were within 100 m and three were beyond 1 km. The southern development sample gained six answers, all within 100 m. The three national control runs produced byte-identical prediction files. The original southern held-out scores and timing table above apply to the earlier method. A fresh external sample is needed to assess the change.
+
+## Follow-up on building location and retrieval cost
+
+The original southern check fold remains closed to tuning. These additional measurements use **development data**. On the existing register and after number-spacing support, keeping only [single-roof plots](bench/README.md) leaves 2,073 southern and 10,216 northern sites. The two sets share no building IDs. Predictions were held fixed as the reference location changed.
+
+|Region and reference|Answered|Median / p95 m|Within 10 m|Within 100 m|
+|---|---:|---:|---:|---:|
+|South, plot|2,035|11 / 35|929|2,013|
+|South, roof|2,035|9 / 30|1,264|2,017|
+|North, plot|9,963|9 / 27|5,810|9,883|
+|North, roof|9,963|8 / 25|6,663|9,906|
+
+The choice of reference changes the 10 m count by 1,188 across both samples and the 100 m count by only 27. Multi-building farms and complexes are systematically excluded. Roof outlines are separate from the point index. A roof centre is neither evidence of occupancy nor an entrance survey. These results cannot establish independent residential accuracy.
+
+### Block size experiment
+
+With matching fixed at 734e68d, only the main SDB read setting changed. Two fresh local workerd runs per setting used the same 100 inputs. A separate run used ten batches of 25. All three output files matched byte for byte between settings.
+
+|Budget|Main index bytes|Mean CPU ms, runs 1 / 2|Mean bytes per single|Batch CPU ms|
+|---|---:|---:|---:|---:|
+|256 KiB|119,672,903|17.5 / 18.2|36,075|422|
+|16 KiB|125,730,577|9.2 / 8.0|10,993|138|
+
+The first request read 94,875 bytes with the smaller blocks, up from 67,977. A new directory is more expensive on cold starts. The smaller blocks cut warm reads enough to justify the increase. A separate 21,860-byte place index remains unchanged.
+
+With the new range handling and 16 KiB budget, the same workerd harness measured the following. These results include cold starts.
+
+|Condition|First / second ms|p50 / p95 / p99 ms|Mean CPU ms|Reads / bytes|Peak KiB|
+|---|---|---|---:|---|---:|
+|Single|311 / 33|16 / 32 / 81|6.7|1.02 / 10,993|118,964|
+|100 ms per read|490 / 132|116 / 159 / 290|10.0|1.02 / 10,993|118,596|
+|25 inputs|304 / 118|192 / 304 / 304|162|25.2 / 261,979|136,696|
+
+No HTTP errors. In a separate run the largest of ten post-response heap and backing-store samples was 17,618,187 bytes. Whole-process peak RSS and these samples cannot certify isolate memory use during execution.
+
+### Number fallback results
+
+The updated method returned 9,190 of 9,411 southern development inputs and 29,492 of 31,775 northern inputs. Of 872 additional answers, 867 were within 100 m of the plot centre. No existing answer changed. Range midpoints account for 165 additions. The other 707 are ambiguous parent points, counted as numbered replies but never as confirmed units. Counts over 1 km remained four and eight respectively. Among the single-roof cohorts, the new results placed 2,017 southern and 9,917 northern inputs within 100 m of the roof centre. All three national control outputs remained byte-identical.
+
+The same regional Photon configuration was evaluated on two deterministic 200-site roof panels within its window. The filter excluded 465 northern sites before sampling. These are development comparisons on predominantly single-structure plots. Neither engine saw reference geometry.
+
+|Panel|Engine|Answered|Numbered|Median / p95 m|Within 100 m|Over 1 km|
+|---|---|---:|---:|---:|---:|---:|
+|South|NZ|193|192|8 / 28|193|0|
+|South|Photon|196|191|8 / 52|193|1|
+|North|NZ|197|197|8 / 25|195|0|
+|North|Photon|200|198|7 / 44|195|2|
+
+The systems tied on the all-input 100 m count. The Worker missed six more inputs across the panels. No panel prediction changed after enabling the ambiguous parent fallback.

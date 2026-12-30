@@ -63,3 +63,33 @@ test("spaced unit separators and letter suffixes require register evidence", asy
   assert.equal(r.source_id, 1);
   assert.deepEqual(await forward(read, "2-8A Mokau Example Road East Testville", 1, false), []);
 });
+test("range fallback needs both local endpoints and must not claim a point", async () => {
+  const a: Site = [2, "6", ...site.slice(2)] as Site;
+  const b: Site = [3, "10", ...site.slice(2)] as Site;
+  const lookup: Read = async (keys) =>
+    keys.includes("n6:moka") && keys.includes("n10:moka") ? [a, b] : [];
+  const run = (n: string) =>
+    forward(lookup, n + " Mokau Example Road East Testville", 1, true);
+  const [r] = await run("6 - 10");
+  assert.equal(r.coordinates_level, "interpolated");
+  assert.equal(r.match_level, "street");
+  assert.equal(r.number_variant, "range_midpoint");
+  assert.equal(r.source_id, undefined);
+  assert.deepEqual(await run("10-6"), []);
+  assert.deepEqual(await forward(lookup, "6-10 Mokau Example Road East", 1, false), []);
+  b[3] = "Different";
+  assert.deepEqual(await run("6-10"), []);
+});
+test("parent fallback needs a spaced dash and explicit place evidence", async () => {
+  const parent: Site = [4, "10", ...site.slice(2)] as Site;
+  const lookup: Read = async (keys) => (keys.includes("n10:moka") ? [parent] : []);
+  const run = (n: string, place = " Testville") =>
+    forward(lookup, n + " Mokau Example Road East" + place, 1, true);
+  const [r] = await run("1 - 10");
+  assert.equal(r.source_id, 4);
+  assert.equal(r.number_variant, "parent_number");
+  assert.equal(r.ambiguous, true);
+  assert.deepEqual(await run("1-10"), []);
+  assert.deepEqual(await run("1 - 10", ""), []);
+  assert.deepEqual(await run("10 - 12"), []);
+});

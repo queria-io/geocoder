@@ -100,10 +100,10 @@ export async function forward(
       .filter((x) => x.score)
       .sort((a, b) => b.score - a.score || a.s[0] - b.s[0]);
   const scored = rank(await read([key(number)]));
+  const spacedUnit = /^\s*\d+\s+[-–]\s+\d/.test(text);
   if (!scored.length && !complete) {
     // Only retry separated unit and suffix tokens after literal evidence failed.
     // Keep a compact dash as a range. A spaced dash can also separate a unit.
-    const spacedUnit = /^\s*\d+\s+[-–]\s+\d/.test(text);
     const suffix = body.match(/^([a-z])\s+(.+)$/);
     const alternative = spacedUnit ? number.replace("-", "/") : number;
     if (alternative !== number || (suffix && /\d$/.test(number))) {
@@ -122,11 +122,24 @@ export async function forward(
       return forward(read, number + " " + expansion + body.slice(first.length), limit, codes);
     }
   }
-  if (!scored.length && !complete && /^\d+$/.test(number)) {
-    // Require matching same-parity neighbours from one locality on both sides.
-    const lower = String(Number(number) - 2),
-      upper = String(Number(number) + 2);
+  // Use the two literal endpoints for a range, or same-parity neighbours
+  // for a missing civic number. A spaced dash can also separate a unit.
+  const range = number.match(/^(\d+)-(\d+)$/);
+  if (!scored.length && !complete && (/^\d+$/.test(number) || range)) {
+    const lower = range ? range[1] : String(Number(number) - 2),
+      upper = range ? range[2] : String(Number(number) + 2);
     const nearby = rank(await read([key(lower), key(upper)])).filter((x) => x.score === 4);
+    if (
+      range &&
+      spacedUnit &&
+      nearby.length === 1 &&
+      nearby[0].s[1] === upper
+    ) {
+      // Only the parent is supported. Keep the ambiguity visible.
+      return [{ ...result(nearby[0].s, codes, true), number_variant: "parent_number" }];
+    }
+    if (range && !(Number(lower) > 0 && Number(upper) > Number(lower) &&
+        (Number(upper) - Number(lower)) % 2 === 0)) return [];
     if (nearby.length === 2) {
       const [a, b] = nearby.map((x) => x.s).sort((a, b) => Number(a[1]) - Number(b[1]));
       if (
@@ -134,6 +147,7 @@ export async function forward(
         b[1] === upper &&
         a[2] === b[2] &&
         a[3] === b[3] &&
+        (!range || (a[3] && a[5] && a[4] === b[4])) &&
         a[5] === b[5] &&
         distanceM(a[6], a[7], b[6], b[7]) <= 200
       ) {
@@ -154,6 +168,7 @@ export async function forward(
             coordinates_level: "interpolated",
             source_id: undefined,
             source_ids: [a[0], b[0]],
+            ...(range ? { number_variant: "range_midpoint" } : {}),
           },
         ];
       }

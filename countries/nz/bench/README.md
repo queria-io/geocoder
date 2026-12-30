@@ -28,3 +28,23 @@ The road control removes all address evidence nationwide. A unique folded road n
 For an independent measurement of allocation, run `HEAP=1 BATCH=25 node bench/run.mjs "$PRIVATE/batches.json" "$PRIVATE/heap.json" workerd 0` after perf.sh. This samples V8 heap and backing store after the response via the local inspector. It can miss transient allocations. Keep its latency measurements separate.
 
 The optional second parcel audit uses `plots.py --north`. Contains data sourced from Taranaki councils and partners and licensed for reuse under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Use [TRC Property Rating](https://www.arcgis.com/home/item.html?id=73214348e9a242349384bf18d116618b) layer 0, EPSG:2193 envelope 1664000,5664000,1780000,5719000, OBJECTID and Property_Address only. Exclude polygons extending south of 5664000 m, beyond the maximum northing of the entire southern reference. All eligible sites are reserved for geographic testing. Municipality correctness is unknown and the published polygon method does not establish complete independence.
+
+## Single-roof sensitivity analysis
+
+Use the three Taranaki authority extracts of [LINZ NZ Building Outlines](https://www.arcgis.com/home/item.html?id=ef40ae8beaff4b6eb43f3c6971b34d1b), edit revision 1797383754207. Crown copyright (c) - Land Information New Zealand, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Retain the original rings in NZTM as rings_nztm (list of rings of XY pairs), building_id, capture_method and territorial_authority in one outlines.parquet per authority. The method computes roof centroids for evaluation only. Keep these extracts entirely outside the index build. Use Shapely 2.2, DuckDB and pyproj as above.
+
+From the private input directory with both original council captures and their plots.py outputs, set NZ to the absolute country directory and ROOFS to the revision directory.
+
+```sh
+python "$NZ/bench/roofs.py" "$ROOFS"
+for t in dev north; do
+  (cd "$NZ" && node bench/run.mjs "$OLDPWD/$t.json" "$OLDPWD/$t-pred.json")
+  python "$NZ/bench/subset.py" "$t" "$t-pred.json" "$t"
+  for ref in plots roofs; do
+    "$NZ/node_modules/.bin/tsx" "$NZ/bench/score.ts" "$t-$ref.json" "$t-selected.json" > "$t-$ref-score.json"
+  done
+  python "$NZ/bench/panel.py" "$t-eligible.json" "$t-panel.json"
+done
+```
+
+Run the Worker and the isolated regional Photon service on each panel as above. The mask uses all intersecting roof rings. Require exactly one, valid, single-part and strictly inside the plot with an interior centroid. Exclude repeated building IDs within each cohort. The panel filter applies the comparator window before deterministic sampling. Neither the original southern check fold nor register predictions influence selection. A single detected roof need not be a residence. Undetected structures, vintage differences and council address origins limit inference.
