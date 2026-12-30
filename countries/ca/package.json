@@ -1,0 +1,12 @@
+{
+  "name": "ca-geocoder",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "esbuild": "0.28.2",
+    "miniflare": "5.20261217.1",
+    "prettier": "3.10.3",
+    "static-db-builder": "0.22.0",
+    "tsx": "4.23.18"
+  }
+}
