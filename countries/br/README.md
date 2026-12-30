@@ -20,7 +20,7 @@ bash scripts/build.sh
 ../../worker/node_modules/.bin/tsx bench/smoke.ts
 ~~~
 
-The build downloads two archives and a national Parquet sequentially, checks SHA256, writes
+The build downloads two archives and two national Parquet files sequentially, checks SHA256, writes
 postal.parquet and roads.parquet under .cache and builds public/data using
 SDB 0.22.0. No database service or geocoding account is needed. An optional
 list of UFs after the script name restricts the index. Omit it to build all
@@ -30,7 +30,7 @@ schema, counts and digests, then update the pins and API source metadata
 together. Never reuse an old manifest for new files.
 
 The Worker entry is src/index.ts. Bind INDEX to an isolated R2 root
-containing data/, streets/data/ and the UF/data/ directories as laid out under public/. Bind KEYS for authentication
+containing data/, districts/data/, streets/data/ and the UF/data/ directories as laid out under public/. Bind KEYS for authentication
 before exposing the service. Local tests omit KEYS. No deployment is part
 of the build.
 
@@ -66,7 +66,7 @@ pinned shapefile. Preserve these credits and change notices on redistribution.
 [IBGE CNEFE 2022, processed by Ipea](https://github.com/ipea/padronizacao_cnefe/releases/tag/v0.5.0).
 Pereira, Rafael H. M. and Herszenhut, Daniel (2025), geocodebr,
 Geolocalização de Endereços Brasileiros. Include [the MIT notice](IPEA-LICENSE.md)
-with copies of these data or substantial extracts. The national source is
+with copies of these data or substantial extracts. The primary national source is
 municipio_logradouro_numero_cep.parquet. Source rows are one-based.
 
 ### Ambiguous numbered addresses
@@ -78,3 +78,12 @@ For bulk work where wrong neighbourhoods are costly, request a CEP or a
 manual check when this exceeds 1,000 m. A single candidate can still be
 wrong. See [the second Rio evaluation](BENCHMARK.md#second-rio-evaluation).
 `street_variant` indicates a spelling or street-name substitution.
+
+### Optional locality
+
+Send a separate district in the form `street, number, district, municipality - UF`.
+For repeated numbers the API can return a matched `locality` and a source
+row from municipio_logradouro_numero_cep_localidade.parquet in the same
+Ipea release. Check whether locality is present before assuming a district
+was verified. An unmatched district allows the ordinary address search.
+The [São Paulo benchmark](bench/SP.md) documents this distinction.

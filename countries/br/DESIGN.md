@@ -114,3 +114,28 @@ Only the final point rows supply coordinates and source IDs.
 Computing the farthest alternative takes linear time in the candidate count
 and no additional reads. The distance is a warning about disagreement,
 not an error estimate. It does not affect ranking.
+
+## Explicit districts
+
+The parser accepts street, number, locality, municipality - UF with optional
+CEP. A dash can replace the comma before the locality. Single apartment,
+block and floor complements skip the extra lookup. With no separate locality
+the existing state path is unchanged.
+
+The same Ipea release includes municipio_logradouro_numero_cep_localidade.parquet.
+Its 50,225,509 groups represent the same 80,509,607 observations grouped
+more finely. Do not add counts across the two releases of the same survey.
+Build the supplementary SDB by UF, keeping repeated numbers within a
+municipality and street and excluding empty locality values. Use UF, folded
+municipality, folded street and number as a single exact key. The directory
+contains 907,106 keys and uses 38,123,296 manifest bytes. A build from the
+cached release took 31.3 seconds. Digest checks allow restart per state.
+
+Read the district and state indexes concurrently. Prefer an exact normalized
+locality. Only if absent, ignore a leading Bairro on either side. Require
+any supplied CEP to agree. Rank by dispersion, count and release row. Use
+the selected group's own coordinate and one-based source row. If the
+locality fails, preserve the previous result without reporting a locality.
+An administrative district may cover several census localities, and the
+same locality can span several streets. No spatial join with reference
+polygons is used.

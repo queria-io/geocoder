@@ -221,3 +221,46 @@ requests and 114.93/349.03 ms for 30 requests with 100 ms per read.
 The former averaged 1.31 reads, 41,582 bytes and 5.9 ms process CPU.
 Ten batches of 25 averaged 52 ms process CPU, high water 138,872 KiB
 for the entire process. Production isolate memory remains unverified.
+
+## São Paulo municipal references
+
+On 2026-12-30, method 0375855 was frozen after development on 1,250 SEHAB
+residential sites and 129 SVMA land sites. The [panel and commands](bench/SP.md)
+are separate from the Rio evaluation. No CEP was supplied. Both methods
+received the same address components. The geocodebr Python comparator at
+8122074 received structured fields. Rates use all inputs. Distances use
+answered inputs. Every returned municipality was São Paulo.
+
+|Held-out inputs|Method|Answers|Number|Within 100 m|Over 1 km|Median / p95 (m)|
+|---|---|---:|---:|---:|---:|---:|
+|Housing, 207|Worker|194|194|181 (87.44%)|6|22 / 119|
+|Housing, 207|geocodebr|207|195|174 (84.06%)|15|24 / 4,115|
+|Same housing with district|Worker|194|194|183 (88.41%)|4|22 / 103|
+|Same housing with district|geocodebr|207|195|184 (88.89%)|2|24 / 200|
+|Land, 27|Worker|23|23|20 (74.07%)|0|35 / 195|
+|Land, 27|geocodebr|27|23|18 (66.67%)|6|42 / 10,081|
+
+With the district field, three held-out housing results used the locality
+table. Among answers, 94.33% were within 100 m. The Worker abstained 13
+times and fell one hit short of the control on all inputs. This small
+panel represents selected multi-household properties, with damaged text
+and large sites excluded. Do not extrapolate to all dwellings or cities.
+
+### In-index locality challenge
+
+Run python bench/districts.py and tsx bench/districts.ts after the full
+build. Each UF contributes 100 deterministically sampled repeated-number
+keys with a unique locality row, without supplying CEP. The expected rows
+come from the same Ipea groups as the index. The Worker retrieved 2,698
+of 2,700 source rows by ID. Without district, 1,270 first results fell
+within 100 m of the source coordinate. With district, 2,698 did.
+This deliberately enriched sample measures retrieval only.
+
+Local workerd on SEHAB development inputs, using node bench/runtime.mjs
+district 100 30, gave p50/p95 219.52/539.55 ms for serial reads and
+113.91/426.89 ms with parallel reads. Both used 2.27 reads per input.
+At zero added delay (district 0 100), p50/p95 were 7.47/16.69 ms,
+with 2.17 reads, 61,211 bytes and 6.3 ms mean process CPU. Ten 25-address
+batches (district-batch 0 10) averaged 152 ms CPU and reached 217,428 KiB
+process high water. This includes workerd overhead and does not establish
+compliance with the isolate memory limit.
