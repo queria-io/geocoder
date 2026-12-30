@@ -308,3 +308,57 @@ matched the prior result hashes. Peak sampled used MiB were 32.23 mixed,
 56 respectively. A 60-batch mixed run observed 38.40 MiB used and 52.95
 MiB allocated at peak, with process HWM 181,620 KiB. Production memory
 and concurrent requests remain unverified.
+
+## Missing-state retrieval
+
+Run `python bench/national.py` and `../../worker/node_modules/.bin/tsx bench/national.ts`.
+On one deterministic in-index row per municipality (5,570), removing
+the UF and CEP previously produced no answers. The nationwide directory
+returned 5,040 answers with 5,024 first-place source-row matches. Adding
+the original CEP gave 5,567 answers and 5,567 source matches. Neither
+variant returned a wrong municipality code in this sample. With a state,
+source matches remained 5,553 plain and 5,569 each with CEP and unit
+variants. This measures retrieval of indexed inputs, not independent
+location accuracy. The 2,700 locality challenge aggregates were unchanged.
+
+## Rio residential-area holdout
+
+Method fixed at 64e6835. See [Rio sampling and provenance](bench/RIO.md)
+for the independent 6,236 small low-rise buildings in predominantly
+residential areas. These are 2013 municipal building centroids in one
+city. Occupancy and household type are unknown. Do not generalize this
+to detached homes or national residential performance. Neither engine
+received district or CEP. The Worker parsed address strings locally.
+Offline geocodebr Python 8122074 received structured fields and the Rio
+municipality slice of the verified release.
+
+| Measure | Worker | geocodebr |
+|---|---:|---:|
+| Answers and correct municipalities | 4985 | 6236 |
+| Number matches including estimates | 4919 | 4925 |
+| Address point / interpolation, % all | 72.10 / 6.78 | 69.00 / 9.97 |
+| Median / p90 / p95 metres, answered | 17 / 110 / 8379 | 21 / 25992 / 31461 |
+| Within 10 / 25 / 50 m, % all | 12.64 / 59.20 / 68.75 | 11.71 / 55.68 / 64.79 |
+| Within 100 m, count and % all | 4467 (71.63%) | 4240 (67.99%) |
+| Within 250 m, % all | 73.83 | 71.01 |
+| Over 1 km, count and % all | 299 (4.79%) | 1691 (27.12%) |
+| Within 100 m / over 1 km, % answered | 89.61 / 6.00 | 67.99 / 27.12 |
+| Top 1 / 3 / 5 within 100 m, % all | 71.63 / 72.50 / 72.74 | 67.99 / unavailable / unavailable |
+
+The Worker abstained 1,251 times. The control includes coarse fallbacks.
+Among 363 multi-candidate Worker responses, 228 first choices exceeded
+1 km. The existing diagnostic that removes responses with alternatives
+over 1 km from the first retained 4,673 answers, with 70.17% within
+100 m and 1.27% over 1 km across all inputs. This diagnostic does not
+change the API response.
+
+On the same 4,985 cases answered by both, the 100 m rates were 89.61%
+and 84.03%, median distances were both 17 m, and the rates over 1 km
+were 6.00% and 11.19% respectively. On 4,716 cases with number matches
+from both, 100 m rates were 90.06% and 87.98%, medians 16 and 17 m,
+and rates over 1 km 5.92% and 7.46%. These are selected subsets.
+
+Across all cases, 307 were within 100 m only for the Worker and 80 only
+for geocodebr, including 51 Worker abstentions. Run the paired audit in
+[the reference guide](bench/RIO.md) for the cross-tabs. No ranking
+changes were made from these results.

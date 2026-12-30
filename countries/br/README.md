@@ -109,3 +109,9 @@ every 5 ms at most once in flight. Peak used sums usedSize, embedder heap
 and backing storage at each sample. Peak allocated substitutes totalSize.
 Sampling misses short spikes and does not include all native allocations.
 Process HWM covers all of workerd. Neither is a production memory limit test.
+
+For an address formatted as `street, number, municipality`, UF may be
+omitted when the normalized municipality is nationally unique in the
+release. A trailing CEP can disambiguate a shared name. Explicit states
+and postal constraints are preserved. Rebuild the base SDB after the
+point source is available, as in `bash scripts/build.sh`.

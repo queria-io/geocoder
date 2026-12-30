@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { open, forward } from "../src/search";
-import { score, type Reference } from "./score";
+import { score, type Point, type Reference } from "./score";
 import { distanceM } from "../../../worker/src/nearby";
 import { bucket } from "./local";
 const db = open(bucket);
@@ -30,12 +30,16 @@ type Prediction = {
   municipio_encontrado: string;
   estado_encontrado: string;
 };
-const control: Prediction[] | undefined =
-  process.argv[2] === "ipea"
+const paired = process.argv[2] === "paired";
+const predictions: Prediction[] | undefined =
+  paired || process.argv[2] === "ipea"
     ? JSON.parse(readFileSync(".cache/control/" + split + ".json", "utf8")).sort(
         (a: Prediction, b: Prediction) => a.idx - b.idx,
       )
     : undefined;
+if (predictions && (predictions.length !== input.length || predictions.some((p, i) => p.idx !== i)))
+  throw Error("Incomplete comparator output");
+const control = paired ? undefined : predictions;
 function adapt(p: Prediction) {
   if (p.lat == null || p.lon == null) return [];
   const t = p.tipo_resultado.slice(0, 2);
@@ -73,28 +77,77 @@ for (const ref of input) {
       : null,
   );
 }
-if (!check)
+if (!check && !paired)
   writeFileSync(
     control ? ".cache/control/errors.json" : ".cache/errors.json",
     JSON.stringify(errors),
   );
-const stats = score(rows);
-for (const key of ["postal1", "postal3", "postal5"]) stats[key] = null;
-if (control) stats.top3 = stats.top5 = null;
-const automatic = score(reviewed);
-for (const key of ["postal1", "postal3", "postal5"]) automatic[key] = null;
-const multiple = rows.filter((row) => row.results.length > 1);
-console.log(
-  JSON.stringify(
-    {
-      ...stats,
-      ...(control || process.argv[2] === "baseline"
-        ? {}
-        : { without_distant_alternatives: automatic }),
-      multiple: multiple.length,
-      over1000_multiple: multiple.length ? score(multiple).over1000 : null,
-    },
-    null,
-    2,
-  ),
-);
+if (paired) {
+  const records = rows.map(({ ref, results }) => ({
+    ref,
+    results,
+    other: adapt(predictions![ref.idx]),
+  }));
+  function compare(subset: typeof records) {
+    const local = score(subset);
+    const other = score(subset.map(({ ref, other }) => ({ ref, results: other })));
+    const compact = (s: typeof local) =>
+      Object.fromEntries(
+        ["n", "answers", "p50", "p90", "p95", "within100", "over1000"].map((k) => [k, s[k]]),
+      );
+    let onlyLocal = 0,
+      onlyOther = 0;
+    for (const { ref, results, other } of subset) {
+      const close = (p: Point | undefined) =>
+        !!p && distanceM(ref.latitude, ref.longitude, p.latitude, p.longitude) <= 100;
+      const a = close(results[0]),
+        b = close(other[0]);
+      if (a && !b) onlyLocal++;
+      if (b && !a) onlyOther++;
+    }
+    return {
+      local: compact(local),
+      ipea: compact(other),
+      within100_local_only: onlyLocal,
+      within100_ipea_only: onlyOther,
+    };
+  }
+  console.log(
+    JSON.stringify(
+      {
+        all: compare(records),
+        both_answered: compare(records.filter((x) => x.results.length && x.other.length)),
+        both_numbered: compare(
+          records.filter(
+            (x) =>
+              x.results[0]?.match_level === "house_number" &&
+              x.other[0]?.match_level === "house_number",
+          ),
+        ),
+      },
+      null,
+      2,
+    ),
+  );
+} else {
+  const stats = score(rows);
+  for (const key of ["postal1", "postal3", "postal5"]) stats[key] = null;
+  if (control) stats.top3 = stats.top5 = null;
+  const automatic = score(reviewed);
+  for (const key of ["postal1", "postal3", "postal5"]) automatic[key] = null;
+  const multiple = rows.filter((row) => row.results.length > 1);
+  console.log(
+    JSON.stringify(
+      {
+        ...stats,
+        ...(control || process.argv[2] === "baseline"
+          ? {}
+          : { without_distant_alternatives: automatic }),
+        multiple: multiple.length,
+        over1000_multiple: multiple.length ? score(multiple).over1000 : null,
+      },
+      null,
+      2,
+    ),
+  );
+}

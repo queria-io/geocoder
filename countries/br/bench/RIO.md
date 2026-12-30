@@ -200,3 +200,11 @@ unset RIO_SPLIT
 
 The inventory in lowrise.lock.json pins every new source page and the panel.
 Only aggregate results and hashes are tracked.
+
+After both predictions are available, run
+`RIO_SPLIT=lowrise ../../worker/node_modules/.bin/tsx bench/audit.ts paired`.
+This recomputes local predictions with the frozen method and aligns the
+offline comparator by input index. Report both common subsets separately
+from unconditional rates. The subsets depend on the algorithms.
+For development-only miss categories run both dev audits, then
+`node bench/misses.mjs`.

@@ -150,3 +150,21 @@ controls wasted decoding on random lookups, with a cost in metadata and
 sometimes read count. Publish regenerated clients and all prefixes together.
 Retain directory metadata for 30 prefixes across calls. Each request has its own
 clients until it completes. All 30 compressed directories total 1,492,617 bytes before decoding.
+
+## Omitted state in a numbered address
+
+Use the verified nationwide Ipea points file before building the base
+index. Collect distinct municipality codes for each normalized name,
+including states outside a partial build. Emit `u:<city>` only when
+there is a single code. For homonyms emit `u:<city>:<CEP>` only where
+the pair identifies one code. The value is the UF used to select the
+existing state index. The same source provides both keys and coordinates.
+
+Require a comma-delimited street, positive number and municipality.
+Look up the applicable keys together. Accept one state only, then use
+the usual numbered lookup with the original postal constraint. Never
+retry a failed explicit UF as an omitted one. Do not guess between
+homonyms without a unique key. Uniqueness applies to the pinned census
+vintage, so municipal changes require a refreshed nationwide directory.
+The additional keys cost 202,190 manifest bytes and one lookup for the
+eligible missing-state path.
