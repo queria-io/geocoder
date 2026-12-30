@@ -326,3 +326,32 @@ into plain numbers. Rebuild the control index for each mode. Report the
 ordinary paired counts and a separate 1 cm tie band because the Worker
 stores coordinates rounded to seven decimal degrees. The tie band does
 not change any distance threshold or percentile.
+
+### Piemonte locality fallback
+
+Use the point-only development files. Save the original candidate lists before changing the reader. Neither the diagnostic nor the paired comparison accepts a municipality in the confirmation split.
+
+```sh
+mkdir -p .cache/pi-before
+panels="dev extra-repeat-dev extra-dev practical matching abbr district trento_district"
+node_modules/.bin/tsx bench/run.ts $panels
+for p in $panels; do cp ".cache/it-$p.json" .cache/pi-before/; done
+python bench/piemonte.py .cache/pi-before --diagnostic
+python bench/housing.py --expanded
+```
+
+After the reader change, keep the SDB manifest and panel inputs fixed.
+Use the saved municipality-only Addok controls from the development protocol.
+Run the same profile on both versions with
+`PROFILE=.cache/dev.json SINGLES=50 node bench/local.mjs it 0` and
+repeat with a final argument of 100.
+
+```sh
+node_modules/.bin/tsx bench/run.ts $panels
+python bench/piemonte.py .cache/pi-before
+python bench/piemonte_control.py .cache/pi-before
+python bench/scope_compare.py .cache/pi-before practical matching abbr district trento_district
+python bench/housing.py --expanded
+```
+
+The diagnostic compares a unique census name with the municipality response where the input has a road type and a final civic number. It estimates potential changes before running the reader. The paired comparison measures actual responses. Positive net counts mean more observations in the named band. Report repeated municipalities separately from new municipalities.

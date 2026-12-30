@@ -307,6 +307,20 @@ export async function forward(
   const street = parts?.[1] ?? rest;
   if (street) {
     const prefix = /^(frazione|localita|borgata|regione) /;
+    // Restrict rural fallbacks to a named, unambiguous Piemonte town without street coverage.
+    const town = best[0].row;
+    const rural =
+      parts &&
+      town[4] === 1 &&
+      best[0].name &&
+      town[13]?.places &&
+      !town[13].streets &&
+      best.every((c) => c.row[1] === town[1]);
+    const roadPlace =
+      rural && street.startsWith("strada ") ? street.slice(7) : "";
+    const ruralType =
+      rural &&
+      /^(cascina|cascine|cantone|tetto|borgo|case|casale|nucleo) /.test(street);
     // Some registers store Loc. literally. Probe both spellings in one read.
     const expand = street.startsWith("loc ") && /(^|,)\s*loc\.\s+/i.test(q);
     const streets = expand
@@ -354,6 +368,13 @@ export async function forward(
         ...(fullPlace && scope?.numbered !== false
           ? ["l:" + row[1] + ":" + fullPlace]
           : []),
+        ...(roadPlace ? ["l:" + row[1] + ":" + roadPlace] : []),
+        ...(rural && (prefix.test(street) || ruralType)
+          ? ["l:" + row[1] + ":" + street]
+          : []),
+        ...(ruralType
+          ? ["l:" + row[1] + ":" + street.slice(street.indexOf(" ") + 1)]
+          : []),
         ...(scope?.places !== false && (expand || prefix.test(street) || !parts)
           ? ["l:" + row[1] + ":" + place]
           : []),
@@ -386,6 +407,13 @@ export async function forward(
         const exact = hits.filter((r) => norm(r[9]) === (fullStreet || rest));
         if (exact.length) return pack(exact, codes, limit);
       }
+      if (level === "locality" && roadPlace && hits.length === 1) {
+        // A road can lead to a settlement without the access being inside it.
+        const proxy: Row = [...hits[0]];
+        proxy[0] = "municipality";
+        return pack([proxy, town], codes, limit);
+      }
+      if (level === "locality" && roadPlace) continue;
       if (level === "locality" && fullPlace && best[0].name) {
         const exact = hits.filter((r) => norm(r[9]) === fullPlace);
         if (exact.length) return pack(exact, codes, limit);

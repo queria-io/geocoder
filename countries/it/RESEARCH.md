@@ -218,3 +218,14 @@ house-number tokens in helpers/index.py and the matcher reconstructs a
 token from the query in helpers/results.py. A street-first Italian query
 therefore needs explicit handling before comparing civic retrieval.
 The evaluation protocol includes both the original and adapted versions.
+
+## Piemonte settlement names
+
+ISTAT census localities can include a settlement type in the official
+name. A named road may also refer to a settlement in the same municipality.
+Neither a locality name nor a road destination describes an entrance.
+The [paired experiment](bench/README.md#piemonte-locality-fallback)
+therefore distinguishes full settlement labels from a weaker inference
+based on a road name. It uses only existing ISTAT localities and the
+municipality directory at runtime. No additional civic source was verified
+as independent of the regional reference.

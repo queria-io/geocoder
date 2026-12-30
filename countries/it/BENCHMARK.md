@@ -565,3 +565,38 @@ runtime overhead.
 The peak sampled heap was 11,179,116 bytes, process high-water mark
 149,420 KiB, and HTTP failures zero. The 13.8 ms CPU target was missed.
 The production isolate memory limit remains unverified.
+
+### Piemonte locality fallback, 30 December 2026
+
+The [development comparison](bench/README.md#piemonte-locality-fallback)
+used the same nationwide index before and after. No Piemonte access
+records or reference coordinates entered the index. The two large
+panels informed the choice of rules. The 52 additional development
+inputs in previously unseen municipalities had no changes. The
+confirmation split remained closed.
+
+|Panel|Inputs|Closer / farther|Median m|Within 100 m|Over 1 km|
+|---|---:|---:|---:|---:|---:|
+|Initial development|15,672|153 / 3|606.78 → 593.39|5.9788 → 6.2021%|32.9632 → 32.2231%|
+|Additional accesses in previously observed municipalities|17,873|166 / 2|600.89 → 589.95|6.0035 → 6.2888%|31.9197 → 31.1699%|
+
+Both panels retained 100% response and municipality agreement and
+zero civic matches. The five losses were all on Strada queries. The
+largest additional error was 42.33 m. No input newly exceeded 1 km
+or lost a result within 100 m. A diagnostic applying the same inference
+to Via would have made 218 distances worse, so it was excluded.
+
+For the 1,422 accesses associated with a single residential building
+within 5 m, median error fell from 435.91 to 426.16 m and the share
+over 1 km from 25.9494% to 25.3165%. The share within 100 m stayed at
+7.0323%. Using one access per building (929) gave 431.73 to 418.56 m,
+25.7266% to 24.8654% over 1 km and 6.3509% within 100 m both times.
+These dense cells do not represent all homes. Ordered candidates
+were unchanged on 60,638 inputs across the practical, matching,
+abbreviation, Palermo district and Trento district controls.
+
+Local workerd on 50 warm initial-panel queries with no added delay
+gave p50/p95/p99 of 25/36/45 ms, previously 18/37/40 ms. Mean CPU
+rose from 9.4 to 13.6 ms and mean reads from 2.34 to 2.48. With
+100 ms per simulated read the new percentiles were 128/233/237 ms.
+The national index stayed at 160,838,059 bytes.

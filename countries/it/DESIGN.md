@@ -200,3 +200,9 @@ alongside the publisher's literal street name wherever the prefix occurs.
 Use the existing alternate-name path for both the street and the civic
 number. Every form retains the same record ID, and the reverse grid
 continues to contain one point per access.
+
+## Piemonte locality fallback
+
+For a numbered input with a unique named municipality in Piemonte, consult existing ISTAT locality keys only when the coverage metadata shows localities but no streets. Rural designators such as Cascina or Cantone may form part of a census name. Look up the full name and the name without its designator in the same SDB request. Keep an exact numbered locality ahead of these alternatives.
+
+A Strada can be named after a settlement it leads to. A single matching settlement in the same municipality supplies a candidate position. Report only a municipality match and locality coordinates, retain the original municipal position as an alternative and expose ambiguity even when the caller requests one result. Multiple census hits do not select a destination. Do not infer a destination from Via. This lookup cannot identify a road segment or civic number.

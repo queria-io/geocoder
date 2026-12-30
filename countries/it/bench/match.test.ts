@@ -595,3 +595,99 @@ test("a numeric subnumber before a one-word district is not a new civic", async 
   );
   assert.equal(hit.results[0].source.id, "subnumber-demo");
 });
+
+function ruralLookup(
+  names: string[],
+  region = 1,
+  streets = false,
+): typeof lookup {
+  return async (keys) => {
+    const rows: Awaited<ReturnType<typeof lookup>> = [];
+    if (keys.includes("c:citta fittizia"))
+      rows.push([
+        "municipality",
+        "000000",
+        "Città Fittizia",
+        "ZZ",
+        region,
+        "localita",
+        "seat",
+        8,
+        45,
+        "",
+        "",
+        null,
+        null,
+        {
+          streets,
+          literal: false,
+          expanded: false,
+          places: true,
+          numbered: false,
+        },
+      ]);
+    names.forEach((name, i) => {
+      if (keys.includes("l:000000:" + norm(name)))
+        rows.push([
+          "locality",
+          "000000",
+          "Città Fittizia",
+          "ZZ",
+          region,
+          "localita",
+          "p" + i,
+          8.1,
+          45,
+          name,
+          "",
+          null,
+        ]);
+    });
+    return rows;
+  };
+}
+
+test("a road named for a settlement remains an ambiguous municipal match", async () => {
+  const query = "Strada Esempio 3, Città Fittizia ZZ";
+  const read = ruralLookup(["Esempio"]);
+  const reply = await forward(read, query, true, 5);
+  assert.equal(reply.ambiguous, true);
+  assert.deepEqual(
+    reply.results.map((x) => x.source.id),
+    ["p0", "seat"],
+  );
+  assert.equal(reply.results[0].match_level, "municipality");
+  assert.equal(reply.results[0].coordinates_level, "locality");
+  assert.equal((await forward(read, query, false, 1)).ambiguous, true);
+  for (const lookup of [
+    ruralLookup(["Esempio"], 9),
+    ruralLookup(["Esempio"], 1, true),
+    ruralLookup(["Esempio", "Esempio"]),
+  ])
+    assert.equal(
+      (await forward(lookup, query, true, 5)).results[0].source.id,
+      "seat",
+    );
+  assert.equal(
+    (await forward(read, query.replace("Strada", "Via"), true, 5)).results[0]
+      .source.id,
+    "seat",
+  );
+});
+
+test("rural locality names can include their type", async () => {
+  for (const [street, name] of [
+    ["Cascina Esempio", "Cascina Esempio"],
+    ["Borgata Esempio", "Borgata Esempio"],
+    ["Cantone Esempio", "Esempio"],
+  ]) {
+    const hit = await forward(
+      ruralLookup([name]),
+      street + " 7, Città Fittizia ZZ",
+      true,
+      5,
+    );
+    assert.equal(hit.results[0]?.match_level, "locality");
+    assert.equal(hit.results[0]?.source.id, "p0");
+  }
+});
