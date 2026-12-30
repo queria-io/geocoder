@@ -138,3 +138,11 @@ The final SDB run reproduced all returned candidates for the 58,540 northern con
 |100|761 / 256|238 / 299 / 325|3.02 / 73,830 / 2|27.4|130|
 
 No HTTP errors. Peak process memory was 155,168 KiB and peak sampled heap was 15,704,004 bytes. CPU remains above target and the isolate memory limit remains unverified. Different input populations preclude a speedup claim.
+
+## Reverse boundary control
+
+The municipal interior-point panel uses the same generalized ISTAT polygons as the index. Before containment, 517 of 7,896 queries returned a different municipality and 86 had no answer. After containment, all 7,896 agreed with the expected code, including 125 civic answers. In the historical 10,000-query matching panel, wrong municipalities decreased from three to zero and misses from two to zero. Civic answers in the expected municipality stayed at 9,965. Two first-choice civic IDs changed in each panel. The matching panel's first-choice ID agreement remained 9,758/10,000. Multiple entrances can share a location.
+
+SDB revision 00072d22fc9c6f33acce105359ce342557fd875a4ff6d23d0c6902e4375e51b3 took 109.437 seconds to compile after 45.458 seconds of input generation. Size grew from 133,141,562 to 139,407,843 bytes. The largest boundary value was 3,696 bytes.
+
+Run PROFILE=.cache/municipal.json SINGLES=50 REVERSE=1 node bench/local.mjs it 0 and repeat with 100. Local workerd p50/p95/p99 were 26/59/133 ms and 130/166/182 ms respectively. Mean reads were 3.12 and 81,376 bytes, with 20.2 and 22.8 ms mean process CPU. No HTTP errors. These are reverse lookups, not forward or production latencies.

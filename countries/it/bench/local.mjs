@@ -149,20 +149,29 @@ if (process.env.SERVE) {
   const panel = JSON.parse(readFileSync(process.env.PROFILE, "utf8"));
   // Walk a source-sorted sample of 10,000 with a coprime stride.
   const inputs = panel.map((_, i) => panel[(i * 2713) % panel.length].address);
+  const reverse = process.env.REVERSE === "1";
   const timings = [];
   const n = Number(process.env.SINGLES ?? 20);
   if (!Number.isInteger(n) || n < 1 || n > inputs.length || inputs.length < 25)
     throw Error("Invalid profile sample");
-  for (let i = 0; i < n + 2; i++) {
+  for (let i = 0; i < n + (reverse ? 1 : 2); i++) {
     reads = bytes = waves = 0;
+    const point = panel[(Math.max(0, i - 1) * 2713) % panel.length];
     const start = performance.now();
     const batch = i === n + 1;
     const before = counters();
     const res = await mf.dispatchFetch(
-      "http://localhost/v1/forward" +
-        (batch
-          ? "/batch"
-          : "?" + new URLSearchParams({ address: inputs[Math.max(0, i - 1)] })),
+      reverse
+        ? "http://localhost/v1/reverse?" +
+            new URLSearchParams({
+              latitude: String(point.lat),
+              longitude: String(point.lon),
+            })
+        : "http://localhost/v1/forward" +
+            (batch
+              ? "/batch"
+              : "?" +
+                new URLSearchParams({ address: inputs[Math.max(0, i - 1)] })),
       batch
         ? {
             method: "POST",
@@ -174,6 +183,7 @@ if (process.env.SERVE) {
     await res.arrayBuffer();
     const after = counters();
     timings.push({
+      ...(reverse ? { reverse: true } : {}),
       i,
       ms: Math.round(performance.now() - start),
       status: res.status,
