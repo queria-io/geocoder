@@ -61,3 +61,23 @@ Supply a CSV with columns region (two-letter code) and population (2021 Census c
 For the augmented regional comparison, append `--register` to the Photon preparation command. Use a fresh directory for this import. The adapter uses one CSD name per location and no postal code for the Manitoba assessment control. The evaluation queries for this comparison have no postal codes.
 
 To verify the two layers, run `bash scripts/register.sh` again and compare the inventory from `python scripts/verify.py`. Never combine a stale manifest with a new data file. For the first release without the register use f61145a and dataset-statcan 4f89a89. Only that pair reproduces the initial release inventory.
+
+## External parcel controls, December 2026
+
+Use a separate directory outside the index stage. The six inputs are pinned in parcels.sha256. The publishers can replace files without changing URLs. A changed digest requires a new snapshot, review and split. Do not put individual rows in version control. Use the Python environment from the build with the same spatial extension directory. Allow 5 GB of temporary storage in addition to the free space reserve.
+
+```sh
+P="$PWD/.cache/parcels"
+python bench/fetch_parcels.py "$P"
+python bench/parcels.py "$P" QC AB BC
+python bench/parcel_split.py
+python bench/overlap.py "$STATCAN_GEO"
+```
+
+* [Québec 2026 property roll](https://www.donneesquebec.ca/recherche/dataset/roles-d-evaluation-fonciere-du-quebec) and [municipal directory](https://donneesouvertes.affmunqc.net/repertoire/MUN.csv), Ministère des Affaires municipales et de l'Habitation, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Adapted for assessment matching. The structure PDF in the GeoPackage archive describes reference points derived from the visual centre encoded in the assessment identifier. Some are adjusted manually. The ministry checks positions against cadastre and orthophotos. Use unflagged single points in NAD83, treating coordinates as approximate WGS84. Join the official street type, article and direction dictionaries. Select positive dwelling counts and a single civic number without a suffix. Exclude the eight ODA provider city names. Do not attempt to reidentify redacted parties.
+* [Calgary assessment](https://data.calgary.ca/d/4bsw-nn7w), 2026 residential assessment class and land with improvements. Compute an interior point of the valid parcel polygon. The classification does not establish occupancy. Contains information licensed under the [Open Government Licence – City of Calgary](https://data.calgary.ca/d/Open-Data-Terms/u45n-7awa).
+* Vancouver [assessment parcels](https://opendata.vancouver.ca/explore/dataset/property-parcel-polygons/) joined to the [2026 tax report](https://opendata.vancouver.ca/explore/dataset/property-tax-report/) by land coordinate. Keep residential or residential inclusive zoning and take a polygon interior point. Zoning is a proxy, not proof of a dwelling. Contains information licensed under the [Open Government Licence – Vancouver](https://opendata.vancouver.ca/pages/licence/).
+
+Drop duplicate normalized addresses, repeated source identifiers and repeated coordinate pairs. Split by municipality in QC and by 0.02-degree cell in AB and BC. The low 64 bits as returned by DuckDB md5_number_lower of parcel-v1|group modulo five select bucket zero for checks. Order by MD5 of parcel-v1|source ID and retain up to 3,000 development and 10,000 check rows per region. Parcel boundaries can cross cells. The controls provide no postal code. The output files are private. Raw reference coordinates, polygons, street labels and source records are never fed to a search index.
+
+**Do not describe these as independent national accuracy.** The city rolls and parcel maps are external to the build but the original providers may overlap. Compare distinct coordinate pairs rounded to five decimals to flag possible reuse. A collision does not prove copying, and absence of a collision does not certify independence. Report the regions and cohorts separately.
