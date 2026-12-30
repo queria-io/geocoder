@@ -7,7 +7,8 @@ select norm(locality) city, plz, cell(lat,lon) grid,
  json_array(state, source_row::varchar, locality, plz, lat, lon)::varchar v
 from '.cache/DE.parquet' where state is not null;
 create view homes as
-select norm(case when state='NI' then regexp_replace(municipality,
+select state='BY' and starts_with(oid,'LOD2-') as lod2,
+ norm(case when state='NI' then regexp_replace(municipality,
  ', (Stadt|Flecken|Landeshauptstadt|Hansestadt|Klosterflecken|Nordseebad|Inselgemeinde)$','')
  else coalesce(municipality,locality) end) city, norm(locality) postal, regexp_replace(norm(street),'str$','strasse')||':'||lower(replace(house||coalesce(suffix,''),' ','')) street_key,
  cell(round(lat,6),round(lon,6)) grid,
@@ -24,7 +25,10 @@ copy (
  union all
  select 'a:'||left(city,i::int),v from places,range(2,least(length(city),8)+1) t(i)
  union all
- select unnest(case when postal is not null and postal<>city then
+ select unnest(case
+   when lod2 and contains(street_key,'platz:') then
+    ['h:'||city||':'||street_key,'h:'||city||':'||replace(street_key,'platz:','pl:'),grid]
+   when postal is not null and postal<>city then
     ['h:'||city||':'||street_key,'h:'||postal||':'||street_key,grid]
    else ['h:'||city||':'||street_key,grid] end),v from homes
 ) to '.cache/entries.parquet' (format parquet, compression zstd);
