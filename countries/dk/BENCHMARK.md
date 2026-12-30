@@ -944,3 +944,47 @@ and drop batches that have only one postcode. For size two, 22 of 384
 rows received an inferred code, wrong on 14. One previous 100 m hit was
 lost and one gained. For sizes five and 25 there were no inferences on
 385 and 386 mixed rows respectively. Do not infer scope from row order.
+
+### All residential controls with the locality removed
+
+Run at 1449a2c on the national SDB. For each split, strip the locality
+and postcode, preserve source order within each postcode and split into
+batches of at most 25. Singleton tails stay unscoped. In the single
+query mode, rows share I/O only. The paired runs took 458.30 s in Node
+with an in-memory file reader. These are regression results across the
+available GeoFA municipalities. The population is not nationally representative.
+
+|Panel and mode|Inputs|Answers|Municipality|≤100 m|>1 km|Median / p95 m|
+|---|---:|---:|---:|---:|---:|---:|
+|Dev single|94833|94223|66691|66312|27904|4 / 210066|
+|Dev shared postcode|94833|94223|91909|91875|2339|3 / 16|
+|Test single|94638|94027|66471|66015|28001|4 / 208707|
+|Test reject ambiguous|94638|52010|51957|51948|53|3 / 11|
+|Test shared postcode|94638|94027|91657|91620|2393|3 / 15|
+
+Distances use answered rows. Counts refer to all inputs. Removing only
+the new bare abbreviation answers gives 56 fewer development answers
+and 61 fewer test answers. Every addition was within 100 m. The test
+single-query house count was 94,010. Strict top 1/3/5 counts went from
+65,913/78,455/82,450 to 91,518/92,768/93,100 with the batch constraint.
+
+|Test group|Inputs|Single >1 km|Shared >1 km|
+|---|---:|---:|---:|
+|Detached|61395|20074|1619|
+|Terraced|12647|3683|389|
+|Multifamily|17586|3550|354|
+|Farmhouse|3010|694|31|
+
+Shared scope moved 25,605 test rows from beyond 1 km to within 100 m,
+three to the middle band and none in the reverse direction. Of 82,091
+rows with an inferred code, two disagreed with the label. Running
+`python bench/postal_audit.py` reproduces the two disagreements on
+exact keys. Both belong to a two-row batch and neither had the labelled
+postcode among its exact candidates. A unique intersection can still be wrong.
+
+With POSTAL_TEST=1 plus the five earlier probe flags, local workerd
+passed 44 probes each at zero and 100 ms simulated read delay.
+Warm single-query p50/p95/p99 was 17.01/33.92/43.99 ms and
+114.00/121.76/131.57 ms respectively. The 15-row scoped GET and POST
+each read 233,488 bytes in ten reads. Process peak RSS was 170.64 and
+166.87 MiB. This cannot certify a 128 MiB isolate budget.
