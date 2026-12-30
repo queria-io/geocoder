@@ -340,16 +340,16 @@ export async function forward(
   }
   if (!candidates.length) {
     // Resolve recent same-code renames only when the current town is absent.
-    const records = places
-      ? await places([
-          "l/" + q.zip + "/" + q.way,
-          "m/" + q.zip,
-
-          ...(q.city && !names.size
-            ? ["h/" + q.zip + "/" + q.city, "f/" + q.zip + "/" + q.city]
-            : []),
-        ])
-      : [];
+    const localityKeys = ["l/" + q.zip + "/" + q.way, "m/" + q.zip];
+    const unknownTown = q.city && !names.size;
+    let records =
+      places && unknownTown
+        ? await places([
+            ...localityKeys,
+            "h/" + q.zip + "/" + q.city,
+            "f/" + q.zip + "/" + q.city,
+          ])
+        : [];
     if (q.city && !names.size) {
       const former = records.filter((x) => x.key.startsWith("h/"));
       if (former.length === 1) {
@@ -402,6 +402,15 @@ export async function forward(
       if (corrected.length === 1)
         return { results: corrected, ambiguous: false };
     }
+    // A normal street answer never uses a locality or a municipal seat.
+    if (
+      !unknownTown &&
+      places &&
+      (!retryResult.results.length ||
+        (Number(q.number.split(" ")[0]) >= 5000 &&
+          retryResult.results[0]?.match_level !== "address"))
+    )
+      records = await places(localityKeys);
     const preferLocality =
       Number(q.number.split(" ")[0]) >= 5000 &&
       retryResult.results[0]?.match_level !== "address" &&

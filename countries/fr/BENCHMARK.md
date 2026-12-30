@@ -198,7 +198,32 @@ For a merged municipality, search up to three alternate postal directories
 only after a local miss and require a single house match in the same municipality.
 
 The primary SDB uses an 8 KiB compressed block target. Individual large rows,
-adjacent blocks and the cold index can exceed that size. Auxiliary indexes
+adjacent blocks and the cold index can exceed that size. The locality index targets 4 KiB and the grid and postal directory
 keep their original settings. Finish a full build with the primary table.
 Compare warm workerd CPU over all 100 singles, including the repeated first
 request. Record cold requests and the 25-address batch separately.
+
+### New Lyon tiles after the model freeze
+
+Use `python bench/lidar.py 60 --reserve --stage` then
+`python bench/lidar.py 60 --reserve` and
+`python bench/regional_compare.py reserve REPORT_FOLDER` with the bridged
+pre-survey build. The first step is optional. It stages raw files, with
+up to four transfers and at least 1.4 seconds between request starts.
+The second step decodes one tile at a time and retains receipts.
+Exclude all 55 initial tiles and all 60 additional tiles before selection.
+Use only the original held-out municipality stratum, ranking remaining
+tiles by eligible sale count, then tile identifier. A municipality can
+recur across test rounds. Reject an address already evaluated. Report
+this sample separately. Density-based selection is not population sampling.
+
+The final reader defers locality and municipal seat lookups when a street
+answer is sufficient. To verify this optimization, compare the entire
+ordered output of bench/score.ts with the preceding revision on the same
+development sample, including all candidates and source metadata.
+
+Use `python bench/survey_summary.py REPORT_FOLDER BREST_TAG RESERVE_TAG`
+for an exploratory pooled comparison and sensitivity to housing class and
+roof isolation. Do not include the earlier test tiles. Treat municipalities
+as clusters and keep the per-city-region results. A positive pooled interval
+cannot establish superiority in rural France or overseas departments.

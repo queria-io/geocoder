@@ -297,3 +297,45 @@ test("alternate postal codes require a single house in the same town", async () 
     "address",
   );
 });
+test("a recovered road does not read the municipal seat", async () => {
+  const reads: string[] = [];
+  const directory = async () => [
+    {
+      key: "p/00000",
+      value: [
+        street.street,
+        street.c,
+        street.town,
+        "00",
+        "2026",
+        "48",
+        "2",
+        null,
+        null,
+      ],
+    },
+  ];
+  const lookup = async (keys: string[]) => {
+    reads.push(...keys);
+    return [];
+  };
+  const found = await forward(
+    read,
+    "12 bis Rue Test 00000 Exemple",
+    false,
+    1,
+    directory,
+    lookup,
+  );
+  assert.equal(found.results[0].match_level, "address");
+  assert.ok(!reads.some((k) => k.startsWith("m/") || k.startsWith("l/")));
+  await forward(
+    read,
+    "42 Chemin Inconnu 00000 Exemple",
+    false,
+    1,
+    directory,
+    lookup,
+  );
+  assert.ok(reads.includes("m/00000"));
+});

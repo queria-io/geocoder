@@ -7,7 +7,7 @@ import subprocess
 from pathlib import Path
 
 parser = argparse.ArgumentParser()
-parser.add_argument("split", choices=["dev", "check", "brest"])
+parser.add_argument("split", choices=["dev", "check", "brest", "reserve"])
 parser.add_argument("reports", type=Path)
 parser.add_argument("--tag", default="reader")
 args = parser.parse_args()
@@ -16,11 +16,25 @@ root = base / ".cache/panel"
 brest = args.split == "brest"
 folder = base / (".cache/finistere" if brest else ".cache/regions")
 areas = ["29"] if brest else ["08", "53", "61", "971", "974"]
+if args.split == "reserve":
+    folder = base / ".cache/bridged"
+    areas = ["69"]
 panel = []
 reference = []
 bench = base / "bench"
 for dep in areas:
     source = root / (dep + "-" + ("check" if brest else args.split) + ".json")
+    if args.split == "reserve":
+        source = base / ".cache/lidar/reserve-check.json"
+        rows = json.loads(source.read_text())
+        previous = set()
+        for key in ("dev", "check", "additional-check"):
+            previous.update(
+                (x["city"], x["address"])
+                for x in json.loads((source.parent / (key + ".json")).read_text())
+            )
+        if any((x["city"], x["address"]) in previous for x in rows):
+            raise ValueError("Repeated query")
     panel.extend(json.loads(source.read_text()))
     out = source.with_name(source.stem + "-addok.json")
     if not out.exists():

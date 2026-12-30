@@ -31,6 +31,6 @@ export default defineConfig({
   },
   limits: {
     buildMemoryBytes: aux ? 6_000_000_000 : 2_000_000_000,
-    maxReadBytes: aux || places ? 524288 : 8192,
+    maxReadBytes: places ? 4096 : aux ? 524288 : 8192,
   },
 });

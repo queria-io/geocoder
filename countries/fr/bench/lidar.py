@@ -6,6 +6,8 @@ import re
 import shutil
 import sys
 import time
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from pathlib import Path
 from urllib.error import HTTPError
@@ -20,6 +22,23 @@ from pyproj import Transformer
 root = Path(".cache/lidar")
 plan = json.loads((root / "plan.json").read_text())
 world = Transformer.from_crs(3946, 4326, always_xy=True)
+
+
+gate = threading.Lock()
+stop = root / "blocked"
+
+
+def fetch(url):
+    with gate:
+        time.sleep(1.4)
+        if stop.exists() or shutil.disk_usage(root).free < 7_000_000_000:
+            raise SystemExit("Stopped")
+    try:
+        return urlopen(url, timeout=180)
+    except HTTPError as exc:
+        if exc.code in (403, 429):
+            stop.write_text(str(exc.code))
+        raise
 
 
 def load(tile):
@@ -39,9 +58,15 @@ def load(tile):
         if shutil.disk_usage(root).free < 6_000_000_000:
             raise SystemExit("Disk reserve")
         temp = dest.with_suffix(".laz")
-        time.sleep(1.3)
-        with urlopen(url, timeout=180) as response, temp.open("wb") as f:
-            shutil.copyfileobj(response, f)
+        if not temp.exists() or not reserve:
+            with (
+                fetch(url) as response,
+                temp.with_suffix(".part").open("wb") as f,
+            ):
+                shutil.copyfileobj(response, f)
+            temp.with_suffix(".part").replace(temp)
+        if "--stage" in sys.argv:
+            return None
         with temp.open("rb") as f:
             digest = hashlib.file_digest(f, "sha256").hexdigest()
         cells = np.zeros((1000, 1000), dtype=np.int32)
@@ -124,8 +149,10 @@ plan = plan[:3] + sorted(
 )
 # Fresh towns and tiles, excluding every municipality in the first 55 tiles
 # before geometric filtering. Use only the original holdout stratum.
+reserve = "--reserve" in sys.argv
 additional = "--additional" in sys.argv
-if additional:
+initial = plan
+if additional or reserve:
     seen = {row["city"] for item in plan[:55] for row in item["rows"]}
 
     def eligible(row):
@@ -144,6 +171,34 @@ if additional:
     plan = plan[:30] + sorted(
         plan[30:], key=lambda item: -sum(r["kind"] == "Maison" for r in item["rows"])
     )
+if reserve:
+    # Exclude entire tiles from both earlier rounds, not just matched addresses.
+    used = {t["tile"]["nom"] for t in initial[:55] + plan[:60]}
+    plan = [
+        dict(
+            tile=t["tile"],
+            rows=[
+                x
+                for x in t["rows"]
+                if hashlib.sha256(("fr1/" + x["city"]).encode()).hexdigest()[0] < "3"
+            ],
+        )
+        for t in initial
+        if t["tile"]["nom"] not in used
+    ]
+    plan = sorted(
+        [t for t in plan if t["rows"]],
+        key=lambda t: (-len(t["rows"]), t["tile"]["nom"]),
+    )
+if "--stage" in sys.argv:
+    if not reserve:
+        raise SystemExit("Reserve only")
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        for i, _ in enumerate(
+            pool.map(load, [item["tile"] for item in plan[: int(sys.argv[1])]])
+        ):
+            print("staged", i, flush=True)
+    raise SystemExit(0)
 sets = {"dev": [], "check": []}
 for index, item in enumerate(plan[: int(sys.argv[1])]):
     tile = item["tile"]
@@ -155,7 +210,7 @@ for index, item in enumerate(plan[: int(sys.argv[1])]):
         print(index, tile["nom"], getattr(e, "code", type(e).__name__), flush=True)
         if isinstance(e, HTTPError) and e.code in [403, 429]:
             raise SystemExit(1)
-        if index == 0:
+        if reserve or index == 0:
             raise
         continue
     for row in estimate(tile, cells, item["rows"]):
@@ -169,9 +224,17 @@ for index, item in enumerate(plan[: int(sys.argv[1])]):
         flush=True,
     )
 for key, rows in sets.items():
-    if additional and key == "dev":
+    if (additional or reserve) and key == "dev":
         continue
-    prefix = "additional-" if additional else "pilot-" if "--pilot" in sys.argv else ""
+    prefix = (
+        "reserve-"
+        if reserve
+        else "additional-"
+        if additional
+        else "pilot-"
+        if "--pilot" in sys.argv
+        else ""
+    )
     out = root / (prefix + key + ".json")
     out.write_text(json.dumps(rows))
     print(key, len(rows), hashlib.sha256(out.read_bytes()).hexdigest())
