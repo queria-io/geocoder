@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 [[ $BE_DATA = /* && $BE_DATASET = /* ]]
 mkdir -p .cache "$BE_DATA"
 npm ci
-(cd "$BE_DATASET" && python fetch.py && dbt build --profiles-dir .)
+(cd "$BE_DATASET" && python fetch.py && dbt build --profiles-dir . && python verify.py)
 python scripts/coverage.py
 python scripts/entries.py
 node_modules/.bin/sdb build

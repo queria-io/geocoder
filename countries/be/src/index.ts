@@ -77,21 +77,27 @@ export async function forward(
 ) {
   // A comma after a leading civic number distinguishes reversed input from numeric street names.
   const text = address
-    .replace(/^\s*(\d+[a-z+_0-9/-]*)\s*,\s*([^,]+),/i, "$2 $1,")
+    .replace(
+      /^\s*(\d+[a-z+_0-9/-]*)\s*,\s*(.+(?=,\s*(?:B-)?[1-9]\d{3}\b)|[^,]+),/i,
+      "$2 $1,",
+    )
     .trim()
     .replace(/[,;\s]+/g, " ")
     .replace(/\s+(belgium|belgië|belgique|belgien)$/iu, "")
     .trim();
   if (/\b(postbus|boîte postale|postfach|po box)\b/iu.test(text))
     return { results: [] };
-  const postal = text.match(/\s(?:B-)?([1-9]\d{3})(?:\s+(.+))?$/i);
+  // A box can itself have four digits. Use the last standalone postcode token.
+  const postal = [...text.matchAll(/\s(?:B-)?([1-9]\d{3})(?=\s|$)/gi)].at(-1);
   const body = (postal ? text.slice(0, postal.index) : text).replace(
     /\s+(?:bus|bo[iî]te|bte|box)\s+.+$/iu,
     "",
   );
   const match = body.match(/^(.+)\s+(\d+[a-z+_0-9/-]*)(?:\s+(.+))?$/i);
   const street = match?.[1] ?? body;
-  const city = fold(postal?.[2] ?? match?.[3] ?? "");
+  const city = fold(
+    postal ? text.slice(postal.index + postal[0].length) : (match?.[3] ?? ""),
+  );
   const house = match?.[2]?.toLowerCase();
   const streets = (await lookup<Street>(["n" + fold(street)])).filter(
     (s) =>
@@ -99,7 +105,9 @@ export async function forward(
       (!city ||
         [s.cn, s.cf, s.cd, s.pn, s.pf].some((n) => n && fold(n) === city)),
   );
-  const candidates = streets.slice(0, 20);
+  // Multiple postal names on a single street group are not separate candidates.
+  const groups = [...new Map(streets.map((s) => [s.id, s])).values()];
+  const candidates = groups.slice(0, 20);
   const hits = await Promise.all(
     candidates.map(async (s) => {
       const points = await lookup<Point>(["p" + s.id]);
@@ -116,8 +124,8 @@ export async function forward(
   const list = full.length ? full : hits;
   return {
     results: list.slice(0, limit),
-    ambiguous: list.length > 1 || streets.length > 20,
-    truncated: streets.length > 20 || list.length > limit,
+    ambiguous: list.length > 1 || groups.length > 20,
+    truncated: groups.length > 20 || list.length > limit,
   };
 }
 async function reverse(

@@ -1,0 +1,117 @@
+openapi: 3.1.0
+info:
+  title: Belgian address lookup
+  version: 0.1.0
+  description: Local development API. Coordinates are in WGS84. Source is FPS BOSA BeSt under CC BY 4.0.
+paths:
+  /v1/forward:
+    get:
+      operationId: forward
+      parameters:
+        - {$ref: '#/components/parameters/address'}
+        - {$ref: '#/components/parameters/include'}
+        - {$ref: '#/components/parameters/limit'}
+      responses:
+        '200': {$ref: '#/components/responses/matches'}
+        '400': {$ref: '#/components/responses/invalid'}
+  /v1/forward/batch:
+    post:
+      operationId: forwardBatch
+      parameters:
+        - {$ref: '#/components/parameters/include'}
+        - {$ref: '#/components/parameters/limit'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [addresses]
+              properties:
+                addresses:
+                  type: array
+                  minItems: 1
+                  maxItems: 100
+                  items: {type: string, minLength: 1, maxLength: 300}
+      responses:
+        '200':
+          description: One response per input in request order
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [results]
+                properties:
+                  results:
+                    type: array
+                    items: {$ref: '#/components/schemas/response'}
+        '400': {$ref: '#/components/responses/invalid'}
+        '413': {description: Declared body exceeds 200000 bytes}
+  /v1/reverse:
+    get:
+      operationId: reverse
+      parameters:
+        - {name: latitude, in: query, required: true, schema: {type: number, minimum: 49, maximum: 52}}
+        - {name: longitude, in: query, required: true, schema: {type: number, minimum: 2, maximum: 7}}
+        - {$ref: '#/components/parameters/include'}
+        - {$ref: '#/components/parameters/limit'}
+      responses:
+        '200': {$ref: '#/components/responses/matches'}
+        '400': {$ref: '#/components/responses/invalid'}
+  /v1/autocomplete:
+    get:
+      operationId: autocomplete
+      description: Enter a street prefix of at least four normalized letters or digits.
+      parameters:
+        - {$ref: '#/components/parameters/address'}
+        - {$ref: '#/components/parameters/include'}
+        - {$ref: '#/components/parameters/limit'}
+      responses:
+        '200': {$ref: '#/components/responses/matches'}
+        '400': {$ref: '#/components/responses/invalid'}
+components:
+  parameters:
+    address: {in: query, name: address, required: true, schema: {type: string, minLength: 1, maxLength: 300}}
+    include: {in: query, name: include, schema: {type: string, enum: [codes]}}
+    limit: {in: query, name: limit, schema: {type: integer, default: 10, minimum: 1, maximum: 20}}
+  responses:
+    invalid: {description: Invalid input}
+    matches:
+      description: Ordered candidates, possibly empty
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/response'}
+  schemas:
+    response:
+      type: object
+      required: [results]
+      properties:
+        ambiguous: {type: boolean}
+        truncated: {type: boolean}
+        results:
+          type: array
+          items:
+            type: object
+            required: [formatted_address, match_level, coordinates_level, source]
+            properties:
+              formatted_address: {type: string}
+              latitude: {type: number}
+              longitude: {type: number}
+              distance: {type: number, description: Approximate reverse distance in metres}
+              match_level: {enum: [house_number, street]}
+              coordinates_level: {enum: [address_point, street, null]}
+              source:
+                type: object
+                required: [name, region]
+                properties:
+                  name: {const: BeSt}
+                  region: {type: string}
+                  address_id: {type: string}
+                  street_id: {type: string}
+              codes:
+                type: object
+                properties:
+                  municipality_id: {type: string}
+                  street_id: {type: string}
+                  region_code: {type: string}
+                  postcode: {type: string}

@@ -1,9 +1,13 @@
 """Count current registration records and civic sites independently of units."""
+
 import duckdb, os
 from pathlib import Path
-db=duckdb.connect(config={'memory_limit':'4GB','threads':3})
-paths=[str(Path(os.environ['BE_DATA'])/(r+'.parquet')) for r in ['bru','wal','vlg']]
-db.read_parquet(paths).create_view('addresses')
+
+db = duckdb.connect(config={"memory_limit": "4GB", "threads": 3})
+paths = [
+    str(Path(os.environ["BE_DATA"]) / (r + ".parquet")) for r in ["bru", "wal", "vlg"]
+]
+db.read_parquet(paths).create_view("addresses")
 db.execute("""copy (
 select region_code,municipality_id,count(*) as records,
 count(distinct (street_id,house_number,postcode)) as sites,

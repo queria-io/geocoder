@@ -1,3 +1,4 @@
+import { classify } from "./failures.mjs";
 import { build } from "esbuild";
 import { readFileSync, openSync, readSync, closeSync } from "node:fs";
 import { report, score } from "./score.mjs";
@@ -31,8 +32,15 @@ const lookup = await open({
     return { arrayBuffer: async () => Uint8Array.from(b).buffer };
   },
 });
-const scores = [];
+const scores = [],
+  failures = {};
 for (const r of JSON.parse(readFileSync(process.argv[2]))) {
-  scores.push(score(r, (await forward(lookup, r.address)).results));
+  const response = await forward(lookup, r.address);
+  const record = score(r, response.results);
+  const group = classify(r, response, record);
+  failures[group] = (failures[group] ?? 0) + 1;
+  scores.push(record);
 }
-console.log(JSON.stringify({ reads, bytes, ...report(scores) }, null, 2));
+console.log(
+  JSON.stringify({ reads, bytes, failures, ...report(scores) }, null, 2),
+);

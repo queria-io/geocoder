@@ -17,7 +17,7 @@ select id,r,m,z,sf,sn,sd,cf,cn,cd,pf,pn from points group by all;
 create temp table names as
 select distinct unnest([fold(sf),fold(sn),fold(sd)]) as s, * from catalog;
 copy (
-select 'n'||s as k, to_json(list(struct_pack(id,r,m,z,sf,sn,sd,cf,cn,cd,pf,pn) order by id))::varchar as v
+select 'n'||s as k, to_json(list(struct_pack(id,r,m,z,sf,sn,sd,cf,cn,cd,pf,pn) order by id,sf,sn,sd,cf,cn,cd,pf,pn))::varchar as v
 from names where s!='' group by s
 union all
 select 'p'||id, to_json(list(struct_pack(h,a,y,x) order by h,a))::varchar from points group by id
@@ -26,9 +26,15 @@ select 'g'||(y//500)||':'||(x//500),
  to_json(list(struct_pack(id,h,a,y,x) order by id,h,a))::varchar
 from points group by y//500,x//500
 union all
-select 's'||id,to_json(list(struct_pack(id,r,m,z,sf,sn,sd,cf,cn,cd,pf,pn) order by sf,sn,sd))::varchar
+select 's'||id,to_json(list(struct_pack(id,r,m,z,sf,sn,sd,cf,cn,cd,pf,pn) order by sf,sn,sd,cf,cn,cd,pf,pn))::varchar
 from catalog group by id
 union all
 select 'a'||left(s,4),to_json(list(distinct s order by s))::varchar
 from names where length(s)>=4 group by left(s,4)
-) to '.cache/entries.parquet' (format parquet,compression zstd);
+) to '.cache/unsorted.parquet' (format parquet,compression zstd);
+
+-- Parallel aggregation may finish regions in any order. Canonicalize the SDB input.
+set threads=1;
+set preserve_insertion_order=true;
+copy (select * from '.cache/unsorted.parquet' order by k)
+to '.cache/entries.parquet' (format parquet,compression zstd);

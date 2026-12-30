@@ -12,6 +12,19 @@ export async function smoke(mf) {
   const single = await call(
     "forward?" + new URLSearchParams({ address, include: "codes" }),
   );
+  for (const variant of [
+    "16, Rue de la Loi, 1000 Bruxelles",
+    "16, Rue de la Loi, Bruxelles",
+    "Rue de la Loi 16 bus 1234, 1000 Bruxelles",
+  ]) {
+    const reply = await call(
+      "forward?" + new URLSearchParams({ address: variant, include: "codes" }),
+    );
+    assert.equal(
+      reply.results[0]?.source.address_id,
+      single.results[0].source.address_id,
+    );
+  }
   const [site] = single.results;
   assert.equal(site.match_level, "house_number");
   assert.equal(site.codes.postcode, "1000");
