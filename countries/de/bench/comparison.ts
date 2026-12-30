@@ -32,7 +32,7 @@ export function comparison(system: string, panel: string) {
       q: address,
     });
     const port =
-      panel === "mv-schools" || panel === "roofs-mv"
+      panel === "mv-schools" || panel === "roofs-mv" || panel === "homes-mv"
         ? 18085
         : panel === "schools-ni"
           ? 18084
