@@ -4,6 +4,8 @@ Frozen service a98472e. SDB 0.22.0 revision d395e1b7c40e0cb55ad103538f875a26eded
 
 ## Independent access locations
 
+**Historical results only.** The original orthophoto criterion also admitted 84 approximate or interpolated features in development and three in confirmation. The original confirmation run was not repeated. Current panel generation retains 15,588 development and 3,847 confirmation observations. Use the point-only follow-up below for the revised protocol.
+
 Regione Piemonte BDTRE, CC BY 4.0. Of 50,000 WFS features, 22,667 identified an orthophoto survey. Retain only unique numbered labels whose original locality agrees with the containing current municipality. All selected development points are mapped at 1:10,000. The service has no civic layer in this region. These are no-CAP inputs with strong municipality evidence. The selection favours explicit, current municipal names. It does not establish national, general residential or urban/rural performance.
 
 Rates are percentages of all queries except that distance percentiles use answers only. An unanswered request does not count as a distant answer. Distance is great-circle distance to the observed access.
@@ -65,23 +67,25 @@ Verona retrieval control (python bench/verona.py --verify after the offline run)
 
 ## Additional Piemonte observations
 
-Frozen lookup 9c1d15a, extension protocol 44429ee. The next 58,000 features included 26,075 additional orthophoto observations. The procedure in bench/README.md retained 17,965 additional development addresses in 743 previously observed municipalities, 52 development addresses in new municipalities and just six new confirmation observations. Do not extrapolate from these six. No original confirmation queries were repeated.
+The quality audit excluded 92 approximate or interpolated features from the previous-geography development sample. The two new-geography samples were unchanged. The additional scores use only points tagged puntuale and were computed from the original responses with no further queries.
+
+Frozen lookup 9c1d15a, point-only extension protocol. The next 58,000 features included 26,075 additional orthophoto observations. The procedure in bench/README.md retained 17,873 additional development addresses in 743 previously observed municipalities, 52 development addresses in new municipalities and just six new confirmation observations. Do not extrapolate from these six. No original confirmation queries were repeated.
 
 |Panel|N|Municipality %|Civic %|p50 m|Within 100 m %|Over 1 km %|
 |---|---:|---:|---:|---:|---:|---:|
-|Previous geography, development|17,965|100|0|603.55|5.9783|32.1570|
+|Previous geography, development|17,873|100|0|600.89|6.0035|31.9197|
 |New geography, development|52|100|0|356.79|17.3077|19.2308|
 |New geography, confirmation|6|100|0|149.04|16.6667|16.6667|
 
-All were answered. The previous-geography sample includes 829 locality matches and 17,136 municipality matches. Replacing every returned point by the interior point of the same predicted municipality increases median error to 1,481.20 m. The served result was closer for 13,593 accesses and farther for 4,372. Both estimates missed by more than a kilometre for 4,746. A street or access layer independent of the evaluation source is needed here.
+All were answered. The previous-geography sample includes 828 locality matches and 17,045 municipality matches. Replacing every returned point by the interior point of the same predicted municipality increases median error to 1,480.47 m. The served result was closer for 13,540 accesses and farther for 4,333. Both estimates missed by more than a kilometre for 4,684. A street or access layer independent of the evaluation source is needed here.
 
 |Province|N|Served p50 m|Interior p50 m|Served over 1 km|
 |---|---:|---:|---:|---:|
-|AL|1768|426.95|1310.35|350|
-|AT|1893|633.15|1418.04|714|
+|AL|1765|426.95|1310.35|348|
+|AT|1892|632.52|1417.66|714|
 |BI|663|679.33|1170.77|259|
-|CN|3172|593.16|1989.87|966|
-|NO|2474|739.78|1091.06|950|
-|TO|6387|700.24|1491.75|2303|
+|CN|3167|593.13|1988.71|961|
+|NO|2472|739.51|1091.06|949|
+|TO|6306|692.83|1488.80|2239|
 |VB|433|464.49|1902.65|68|
 |VC|1175|312.97|1378.28|167|

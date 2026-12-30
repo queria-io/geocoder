@@ -23,3 +23,7 @@ From the same pinned boundary vintage, verify both python scripts/sources.py --r
 Run node_modules/.bin/tsx bench/run.ts extra-dev extra-repeat-dev and, separately in the Addok environment, python bench/offline.py for each panel name. Score the resulting JSON as above. Keep extra-check sealed until a fixed method is selected.
 
 For the point-selection experiment run python bench/proxies.py .cache/it-extra-repeat-dev.json. This keeps the exact same returned municipality codes and candidate order, substitutes the corresponding ISTAT polygon interior point and scores the differences by province. It rejects street and address inputs to avoid discarding stronger evidence.
+
+### Reference quality correction
+
+Require both orthophoto provenance and acc_pc_geo equal to puntuale. Some features labelled orthophoto also have interpolated or approximate geometry. Apply the geometry filter after checking label uniqueness so duplicate removal cannot introduce new test cases. To audit original eligibility counts without writing any panels, run python bench/panel.py --audit. For an ordered subset of an existing run use python bench/rescore.py extra-repeat-dev it (or addok) after panel regeneration. Score the resulting strict-prefixed file without issuing new searches. A fresh run on the filtered panels needs no rescore step.

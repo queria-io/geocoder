@@ -7,6 +7,12 @@ from sources import cache,truth,digest,extension
 def fold(s):
     return ''.join(c for c in unicodedata.normalize('NFD',s or '').lower() if c.isalnum())
 def save(name,data):
+    # Reject non-point quality only after counting duplicate labels.
+    if data and "_quality" in data[0]:
+        data=[r for r in data if r.pop("_quality") == "puntuale"]
+    if "--audit" in sys.argv:
+        print(name, len(data))
+        return
     path=cache/(name+'.json')
     path.write_text(json.dumps(data,sort_keys=True,ensure_ascii=False))
     print(name,len(data),digest(path))
@@ -47,11 +53,13 @@ for page in [*truth, *(extension if extra else {})]:
         if extra and (key in old_keys or (code in previous and held_out(code))):
             continue
         target = repeat if code in previous else groups
-        target[code,fold(p['tp_str_nom']),civic].append(dict(address=f"{p['tp_str_nom']} {civic}, {p['tp_str_loc']} {province}",code=code,lat=lat,lon=lon,kind='suffix' if suffix else 'simple',source='bdtre',scale=p['sc_acq']))
+        target[code,fold(p['tp_str_nom']),civic].append(dict(_quality=p["acc_pc_geo"],address=f"{p['tp_str_nom']} {civic}, {p['tp_str_loc']} {province}",code=code,lat=lat,lon=lon,kind='suffix' if suffix else 'simple',source='bdtre',scale=p['sc_acq']))
 print('ortho',len(seen))
 for check in (False,True):
     name = 'check' if check else 'dev'
     save('extra-'+name if extra else name,[v[0] for (code,_,_),v in sorted(groups.items()) if len(v)==1 and held_out(code)==check])
+if "--audit" in sys.argv:
+    sys.exit()
 if extra:
     save("extra-repeat-dev", [v[0] for _,v in sorted(repeat.items()) if len(v)==1])
     sys.exit()
