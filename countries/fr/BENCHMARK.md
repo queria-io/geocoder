@@ -399,3 +399,31 @@ The whole-component subset is reported separately. The class is a
 10 m land-cover observation and does not certify a roof or entrance.
 Both satellite products use Sentinel imagery. Parcel linkage and
 cadastral selection limit independence even for disjoint households.
+
+### Saint-Martin subdivision diagnostic
+
+Use the replication cache from the settlement runs, including the
+2021 H2 sale extract, the 971 parcel file and previous regional,
+settlement and footprint exclusions. Run `python bench/island_panel.py`
+for 2022–25, then repeat with `--reserve` for 2021 H2. Each cohort
+excludes parcels and queries from the other and from 2026. Require a
+unique plot, address and housing type and an interior parcel centroid.
+The area range is 60–5,000 square metres. These are cadastral proxies.
+Keep the development, check and earlier-period results separate.
+The first split hashes the label remaining after removing the first
+number token and the postal suffix. The earlier period can share street
+names but does not reuse the same parcel or query.
+
+Run `python bench/island_compare.py REPORTS` with the national index,
+Git history and the Addok environment used for the transfer tests.
+The script runs the previous reader (4c0a025), current reader and
+department-local Addok including BAN 977 and 978. It resamples fiscal
+labels within the single commune, with 2,000 draws. Compare distances
+within 100, 250 and 1,000 m and report coverage separately. Do not infer
+population-wide performance from these small clustered samples.
+
+For postal code 97150, an explicit subdivision or residence prefix
+may be followed by a development name and a district. When there is
+one verified district suffix in commune 97801, retain exact aliases
+and close spelling matches, but prefer locality precision to a weak
+street similarity match. A district centroid is never an entrance.

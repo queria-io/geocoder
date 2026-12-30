@@ -542,3 +542,77 @@ test("the directory can fail independently of an accepted fiscal alias", async (
   );
   assert.equal(exact.results[0]?.source.id, "test");
 });
+test("a verified island district prevents a weak subdivision match", async () => {
+  const town = "Saint-Martin",
+    c = "97801",
+    z = "97150";
+  const candidate = { ...street, town, c, z, street: "Rue du Belvédère" };
+  const ways = async (keys: string[]) =>
+    keys
+      .filter((key) => key === "s/97150/rue du belvedere")
+      .map((key) => ({ key, value: candidate }));
+  const directory = async () => [
+    {
+      key: "p/97150",
+      value: [candidate.street, c, town, "978", street.stamp, "18", "-63"],
+    },
+  ];
+  const place = {
+    place: "District Exemple",
+    town,
+    c,
+    z,
+    dep: "978",
+    stamp: street.stamp,
+    n: 15,
+    a: 18,
+    b: -63,
+  };
+  const query = async (code: string, zip = z) => {
+    const places = async (keys: string[]) =>
+      keys
+        .filter((k) => k === "l/97150/district exemple")
+        .map((key) => ({ key, value: { ...place, c: code } }));
+    return (
+      await forward(
+        ways,
+        "12 lot Belvédère District Exemple " + zip + " Saint-Martin",
+        true,
+        1,
+        directory,
+        places,
+      )
+    ).results[0];
+  };
+  const answer = await query(c);
+  assert.equal(answer?.coordinates_level, "locality");
+  assert.equal(answer?.source.id, undefined);
+  assert.equal(answer?.codes?.commune, c);
+  assert.notEqual((await query("97117"))?.match_level, "locality");
+  assert.notEqual((await query(c, "00000"))?.match_level, "locality");
+});
+test("a matching postal lookup is reused and skipped on exact address hits", async () => {
+  const calls: string[] = [];
+  const track = async (keys: string[]) => {
+    calls.push(...keys);
+    return read(keys);
+  };
+  const directory = async () => [
+    {
+      key: "p/00000",
+      value: [
+        street.street,
+        street.c,
+        street.town,
+        "00",
+        street.stamp,
+        "48",
+        "2",
+      ],
+    },
+  ];
+  await forward(track, "12 bis Rue du Test 00000 Exemple", true, 1, directory);
+  assert.ok(!calls.includes("c/exemple"));
+  await forward(track, "11 rue des autres 00000 Exemple", true, 1, directory);
+  assert.equal(calls.filter((k) => k === "c/exemple").length, 1);
+});

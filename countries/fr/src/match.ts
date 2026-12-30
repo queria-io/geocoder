@@ -336,12 +336,32 @@ export async function forward(
     return ranked(candidates, limit);
   // Start independent fallback reads together, only after a street miss.
   const aliasKey = "t/" + q.zip + "/" + q.way;
-  const [alias, postal] = await Promise.allSettled([
-    !candidates.length && places && q.city ? places([aliasKey]) : [],
+  // In Saint-Martin subdivision labels often end in a named district.
+  // Read only complete suffix tokens, alongside the fiscal alias.
+  const districtKeys: string[] = [];
+  if (
+    q.zip === "97150" &&
+    q.city &&
+    /^(?:lot|lotissement|res|residence) /.test(q.way)
+  ) {
+    const words = q.way.split(" ");
+    for (let n = Math.min(4, words.length - 2); n >= 1; n--) {
+      const suffix = words.slice(-n).join(" ");
+      if (suffix.length >= 5) districtKeys.push("l/" + q.zip + "/" + suffix);
+    }
+  }
+  const cityKey = !candidates.length && q.number && q.city ? "c/" + q.city : "";
+  const [alias, postal, postcodes] = await Promise.allSettled([
+    !candidates.length && places && q.city
+      ? places([aliasKey, ...districtKeys])
+      : [],
     candidates.length ? [] : directory(["p/" + q.zip]),
+    cityKey ? read([cityKey]) : [],
   ]);
   if (alias.status === "rejected") throw alias.reason;
-  const direct = alias.value;
+  const direct = districtKeys.length
+    ? alias.value.filter((r) => r.key === aliasKey)
+    : alias.value;
   if (direct.length === 1 && direct[0].key === aliasKey) {
     const { c, way, id, stamp, row_number } = direct[0].value;
     const hits = [];
@@ -385,7 +405,13 @@ export async function forward(
   let otherZips: string[] = [];
   if (q.number) {
     if (names.size === 1) {
-      const alts = await read(["c/" + [...names.values()][0]]);
+      const key = "c/" + [...names.values()][0];
+      if (key === cityKey && postcodes.status === "rejected")
+        throw postcodes.reason;
+      const alts =
+        key === cityKey && postcodes.status === "fulfilled"
+          ? postcodes.value
+          : await read([key]);
       otherZips = alts
         .filter((a) => a.value !== q.zip)
         .slice(0, 8)
@@ -444,7 +470,17 @@ export async function forward(
         if (results.length) return { results, ambiguous: resolved.ambiguous };
       }
     }
-    const retryResult = await retry(read, rows, q, codes, limit);
+    const district =
+      districtKeys.length && names.has("97801")
+        ? alias.value.filter(
+            (r) =>
+              districtKeys.includes(r.key) &&
+              r.value.c === "97801" &&
+              sameCity(r.value.town, q.city),
+          )
+        : [];
+    const useDistrict = district.length === 1;
+    const retryResult = await retry(read, rows, q, codes, limit, useDistrict);
     // A municipality can have several postal codes after a merger.
     // Only accept an alternate code when the house and municipality both agree.
     if (
@@ -476,7 +512,8 @@ export async function forward(
         return { results: corrected, ambiguous: false };
     }
     // A normal street answer never uses a locality or a municipal seat.
-    if (
+    if (useDistrict && !retryResult.results.length) records = district;
+    else if (
       !unknownTown &&
       places &&
       (!retryResult.results.length ||
@@ -877,6 +914,7 @@ async function retry(
   q: NonNullable<ReturnType<typeof parse>>,
   codes: boolean,
   limit: number,
+  districtKnown = false,
 ) {
   const zip = q.zip!;
   const target = signature(norm(q.way));
@@ -921,7 +959,7 @@ async function retry(
       keys.add("s/" + zip + "/" + norm(street));
     else if (q.city && !keys.size) compareLater.push([street, labels]);
   }
-  if (!keys.size && compareLater.length) {
+  if (!keys.size && !districtKnown && compareLater.length) {
     const similarity = similarityFor(target);
     for (const [street, labels] of compareLater) {
       let score = 0;
