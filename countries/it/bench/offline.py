@@ -2,7 +2,8 @@
 import csv,json,sys,tempfile,subprocess,os,time
 from pathlib import Path
 panel=sys.argv[1]
-adapted = "--italian" in sys.argv
+preserve = "--keep-slash" in sys.argv
+adapted = "--italian" in sys.argv or preserve
 if adapted and panel!="entrance_control":
     raise ValueError("The Italian adapter requires the two-city control")
 rows=json.load(open('.cache/'+panel+'.json'))
@@ -19,7 +20,17 @@ with tempfile.TemporaryDirectory() as tmp:
                 print(json.dumps(dict(type='municipality',citycode=r['code'],city=r['city'],name=r['city'],context=r['province'],lat=float(r['lat']),lon=float(r['lon']),importance=.5)),file=f)
             if panel=="entrance_control":
                 with open('.cache/entrance-streets.ndjson') as streets:
-                    f.writelines(streets)
+                    if preserve:
+                        from addok_it import encode
+                        for line in streets:
+                            doc=json.loads(line)
+                            numbers=doc["housenumbers"]
+                            doc["housenumbers"]={encode(k,True):v for k,v in numbers.items()}
+                            if len(numbers)!=len(doc["housenumbers"]):
+                                raise ValueError("Civic encoding collision")
+                            print(json.dumps(doc),file=f)
+                    else:
+                        f.writelines(streets)
         for cmd in [['batch',tmp+'/it.ndjson'],['ngrams']]:
             subprocess.run(['addok',*cmd],check=True)
         from addok.config import config
@@ -30,13 +41,13 @@ with tempfile.TemporaryDirectory() as tmp:
             config.PROCESSORS = config.PROCESSORS + type(config.PROCESSORS)([mark_civic])
         for r in rows:
             r["answers"]=[]
-            query = number_first(r["address"]) if adapted else r["address"]
+            query = number_first(r["address"],preserve) if adapted else r["address"]
             for x in search(query,limit=5):
                 level = "address" if x.type=="housenumber" else x.type
                 r["answers"].append(dict(latitude=float(x.lat),longitude=float(x.lon),
                                          codes=dict(municipality=x.citycode),
                                          coordinates_level=level,match_level=level))
-        prefix = 'addok-it-' if adapted else 'addok-'
+        prefix = 'addok-slash-' if preserve else 'addok-it-' if adapted else 'addok-'
         Path('.cache/'+prefix+panel+'.json').write_text(json.dumps(rows))
     finally:
         redis.terminate()

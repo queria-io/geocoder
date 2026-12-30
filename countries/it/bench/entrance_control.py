@@ -46,17 +46,30 @@ def prepare():
 
 
 def evaluate():
-    from compare import compare
+    from compare import compare,error
+    from collections import Counter
+
+    def paired(before,after):
+        result = compare(before,after)
+        # Seven decimal places can move an Italian point by less than one centimetre.
+        counts = Counter()
+        for a,b in zip(before,after,strict=True):
+            x,y = error(a),error(b)
+            counts["closer" if y+0.01<x else "farther" if x+0.01<y else "tie"] += 1
+        result["paired_1cm"] = counts
+        return result
     control = "addok-it" if "--italian" in sys.argv else "addok"
+    if "--keep-slash" in sys.argv:
+        control = "addok-slash"
     runs = [json.loads((cache/f"{label}-entrance_control.json").read_bytes()) for label in (control,"it")]
     results = {}
     for name in panels:
         subset = [[r for r in run if r["panel"]==name] for run in runs]
         if not all(len(s)==1000 for s in subset):
             raise ValueError("Incomplete comparison")
-        results[name] = {"all":compare(*subset)}
+        results[name] = {"all":paired(*subset)}
         for kind in ("simple","suffix"):
-            results[name][kind]=compare(*[[r for r in s if r["kind"]==kind] for s in subset])
+            results[name][kind]=paired(*[[r for r in s if r["kind"]==kind] for s in subset])
     print(json.dumps(results,indent=2))
 
 

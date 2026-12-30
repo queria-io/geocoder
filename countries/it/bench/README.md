@@ -317,3 +317,12 @@ qualifiers like Addok's indexer and flags a leading alphanumeric number.
 The raw input remains in the panel for pairing. This is a local
 adaptation, not an upstream Italian preset. The adapter cannot distinguish
 all number strings after slash removal.
+
+For a second adapted control use `--keep-slash` in place of
+`--italian` in both commands. This preserves each slash as the
+literal token sequence "slash" in both the index and query. It tests
+whether differences persist when numeric qualifiers no longer collapse
+into plain numbers. Rebuild the control index for each mode. Report the
+ordinary paired counts and a separate 1 cm tie band because the Worker
+stores coordinates rounded to seven decimal degrees. The tie band does
+not change any distance threshold or percentile.

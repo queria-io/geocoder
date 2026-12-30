@@ -12,3 +12,9 @@ class NumberFirst(unittest.TestCase):
     def test_no_number_before_first_comma(self):
         for label in ("Via Fittizia, Città 12, ZZ","Via Fittizia, 00100",""):
             self.assertEqual(number_first(label),label)
+
+    def test_subnumber_boundary(self):
+        self.assertNotEqual(number_first("Via Fittizia 5/2, ZZ",True),
+                            number_first("Via Fittizia 52, ZZ",True))
+        self.assertEqual(number_first("Via Fittizia 5/2, ZZ",True),
+                         "5slash2 Via Fittizia, ZZ")
