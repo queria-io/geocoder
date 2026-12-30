@@ -117,3 +117,39 @@ test("country and province after commas do not replace a municipality", async ()
       "municipality",
     );
 });
+test("a numbered locality outranks its shorter locality name", async () => {
+  const read: typeof lookup = async (keys) => {
+    const rows = await lookup(keys);
+    for (const label of ["Borgo", "Borgo 2"]) {
+      if (keys.includes("l:000000:" + norm(label))) {
+        rows.push([
+          "locality",
+          "000000",
+          "Città Fittizia",
+          "ZZ",
+          9,
+          "localita",
+          label,
+          11,
+          43,
+          label,
+          "",
+          null,
+        ]);
+      }
+    }
+    return rows;
+  };
+  for (const [number, expected] of [
+    ["2", "Borgo 2"],
+    ["7", "Borgo"],
+  ]) {
+    const reply = await forward(
+      read,
+      "Località Borgo " + number + ", Città Fittizia ZZ",
+      true,
+      1,
+    );
+    assert.equal(reply.results[0]?.source.id, expected);
+  }
+});

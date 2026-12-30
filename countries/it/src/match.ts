@@ -201,14 +201,17 @@ export async function forward(
     rest.match(/^(.+?) (\d+)(?: ?([a-z]+))?$/);
   const street = parts?.[1] ?? rest;
   if (street) {
-    const place = street.replace(/^(frazione|localita|borgata|regione) /, "");
+    const prefix = /^(frazione|localita|borgata|regione) /;
+    const place = street.replace(prefix, "");
+    // A terminal number can be part of the official locality name.
+    const fullPlace =
+      parts && prefix.test(rest) ? rest.replace(prefix, "") : "";
     const keys = best.flatMap(({ row }) => {
       const hasPoints = civicRegions.has(row[4]);
       return [
         ...(hasPoints ? ["s:" + row[1] + ":" + street] : []),
-        ...(/^(frazione|localita|borgata|regione) /.test(street) || !parts
-          ? ["l:" + row[1] + ":" + place]
-          : []),
+        ...(fullPlace ? ["l:" + row[1] + ":" + fullPlace] : []),
+        ...(prefix.test(street) || !parts ? ["l:" + row[1] + ":" + place] : []),
         ...(hasPoints && parts
           ? ["a:" + row[1] + ":" + street + " " + parts[2] + (parts[3] ?? "")]
           : []),
@@ -222,6 +225,10 @@ export async function forward(
         // A numeric subcivic (12/3) and a separate civic (123) share the compact key.
         return r[10].split("/")[0].match(/^\d+/)?.[0] === parts[2];
       });
+      if (level === "locality" && fullPlace && best[0].name) {
+        const exact = hits.filter((r) => norm(r[9]) === fullPlace);
+        if (exact.length) return pack(exact, codes, limit);
+      }
       const postal = cap ? hits.filter((r) => r[11] === cap) : [];
       if (postal.length) return pack(postal, codes, limit);
       if (hits.length && best[0].name) return pack(hits, codes, limit);
