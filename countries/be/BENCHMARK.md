@@ -447,3 +447,51 @@ among answers fell from 191.71 to 141.60 m. This panel is region-capped,
 not population-weighted. For local timing run `python bench/unlocated.py`
 then `bash bench/profile-variants.sh b42f78a unlocated`. This uses 500
 unlocated registry inputs at stride 181 and cannot measure accuracy.
+
+### Single-letter civic extensions
+
+Run `python bench/suffixes.py` with BE_DATA and a private .cache directory.
+Within each region, retain current single-letter numbers having one
+unambiguous location, sample one per street by MD5 of number and postcode,
+then split by the first hex digit of the seeded regional street ID.
+Digits 0 through 3 designate confirmation. Limit each region to 2,000
+streets per split. These panels are disjoint from each other within this
+experiment. They use the indexed register, not independent survey data.
+
+Run `node bench/control.mjs 45ea6ed` and
+`node bench/run.mjs .cache/letter-dev.json --mask --paired`.
+Mask the requested number and all co-located points at index precision.
+The references breakdown describes the returned point relative to the
+requested number. Run the same command with letter-check.json only after
+freezing. Digests of the UTF-8 JSON files follow.
+
+* Development 5,730 SHA-256 4296c2440ef5d5d3887523df7de826ff7428d2fa125aa982fd8695b0b0a61e99
+* Confirmation 4,582 SHA-256 4f7fdcbb53be20f1f8bb4e5bbf51e650078bdbcd087bf01ebf355dd4b3951c9d
+
+At 899c647 both versions answered 4,577 of 4,582 confirmation inputs.
+The median among answers fell from 106.29 to 17.02 m and p95 from 750.24
+to 90.38 m. The threshold counts use all inputs.
+
+| Region | Inputs | Within 100 m before | After | Over 1 km before | After |
+|---|---:|---:|---:|---:|---:|
+| Brussels | 582 | 342 | 578 | 6 | 0 |
+| Flanders | 2,000 | 878 | 1,899 | 77 | 1 |
+| Wallonia | 2,000 | 977 | 1,910 | 49 | 1 |
+| Total | 4,582 | 2,197 | 4,387 | 132 | 2 |
+
+Among paired answers, 4,076 moved closer and 269 farther. Of 27 that
+moved outside 100 m, 19 used the principal number and eight used another
+integer. Both errors above 1 km used another integer. No new answer
+crossed above 1 km. Do not extrapolate these results to addresses
+actually missing from the registry or to other number formats.
+
+For local timing, generate unlocated.json with bench/unlocated.py and
+run `bash bench/profile-variants.sh 45ea6ed letter`. This selects the
+first 500 eligible queries at stride 69 after filtering to missing
+single-letter positions with usable address strings.
+
+For three additional timing rounds use the third argument `repeat`.
+Discard the cold request and five singles from each run. Across 60 batches
+per version, local p95 was 385 ms before and 356 ms after. The first
+20-batch test showed the opposite direction (256 and 397 ms). Treat timing
+differences as inconclusive. Mean reads stayed at two per single request.

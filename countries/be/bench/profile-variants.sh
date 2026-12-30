@@ -19,6 +19,20 @@ else
   exit 2
 fi
 export PROFILE="$control/sample.json" SINGLES=100 BATCHES=20
+# Reverse the run order between rounds to check batch timing variability.
+if [[ ${3:-} == repeat ]]; then
+  export SINGLES=5
+  for i in 1 2 3; do
+    versions=(new old)
+    if [[ "$i" == 2 ]]; then versions=(old new); fi
+    for version in "${versions[@]}"; do
+      dir="$root"
+      if [[ "$version" == old ]]; then dir="$control"; fi
+      (cd "$dir" && node bench/local.mjs be 0) >".cache/repeat-$version-$i.json"
+    done
+  done
+  exit 0
+fi
 (cd "$control" && node bench/local.mjs be 0) >.cache/old-perf.json
 node bench/local.mjs be 0 >.cache/new-perf.json
 BATCHES=1 node bench/local.mjs be 100 >.cache/delayed-perf.json
