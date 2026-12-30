@@ -11,7 +11,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 from pyproj import Transformer
 from shapely.geometry import LineString, Point
-from listings import FILES, ROOT, acquire
+from listings import FILES, ROOT, acquire, COPELAND_DIGESTS
 
 manifest = json.loads(Path("scripts/housing.json").read_text())
 FILES.update(manifest)
@@ -265,6 +265,30 @@ def compact_keys():
     # Preserve the complete token sequence. A missing delimiter is tolerable
     # only when the remaining key and town pick exactly one source property.
     db = duckdb.connect()
+    # Both place names must be represented locally. Count distinct points
+    # so that a single block of flats cannot supply all the evidence.
+    # Include names suppressed from the short-name index (multiple units,
+    # competing identifiers or numbered buildings) when checking conflicts.
+    db.execute("create temp table conflicts(name varchar, town varchar)")
+    names = set()
+    for page in range(len(COPELAND_DIGESTS)):
+        for f in json.loads(acquire(f"llpg{page * 2000}.json").read_bytes())["features"]:
+            a = f["attributes"]
+            if a["PAO_NAME"] and a["STREET_TOWN"]:
+                names.add(tuple(re.sub("[^A-Z0-9]", "", a[k].upper())
+                                for k in ("PAO_NAME", "STREET_TOWN")))
+    db.executemany("insert into conflicts values (?, ?)", sorted(names))
+    db.execute("""create temp table named as
+      select * from '.cache/premises-index.parquet'
+      where starts_with(k,'N:') and starts_with(reference,'LLPG/')""")
+    db.execute("""create temp table neighbours as
+      select a.k, b.locality as town
+      from named a join '.cache/premises.parquet' b
+      on abs(a.latitude-b.latitude)<0.02 and abs(a.longitude-b.longitude)<0.033
+      where starts_with(b.reference,'LLPG/') and a.locality<>b.locality
+      and (111200*(a.latitude-b.latitude))**2 +
+          (111200*cos(radians((a.latitude+b.latitude)/2))*(a.longitude-b.longitude))**2 <= 4000000
+      group by a.k,b.locality having count(distinct (b.latitude,b.longitude))>=5""")
     db.execute("""copy (
       with keyed as (
         select *, replace(replace(k,'Q:',''),', ', ' ') || '|' || locality as compact
@@ -277,6 +301,12 @@ def compact_keys():
       union all
       select 'U:' || replace(compact,'|',' ') as k,* exclude(k,compact) from keyed
       qualify count(*) over(partition by replace(compact,'|',' '))=1
+      union all
+      select 'T:' || substr(a.k,3) || '|' || n.town as k, a.* exclude(k)
+      from named a join neighbours n using(k)
+      where not exists (select 1 from conflicts c
+        where c.name=regexp_replace(substr(split_part(a.k,'|',1),3),'[^A-Z0-9]','','g')
+          and c.town=regexp_replace(n.town,'[^A-Z0-9]','','g'))
       order by 1
     ) to '.cache/components.parquet' (format parquet,compression zstd)""")
     towns = {

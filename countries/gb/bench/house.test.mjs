@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { estateKey, house, designation, compound, twoPlaces, streetInput, unitVariant, homeLabels } from "../src/house.mjs";
+import { namedContext, estateKey, house, designation, compound, twoPlaces, streetInput, unitVariant, homeLabels } from "../src/house.mjs";
 import { parseUnit } from "../src/postal.mjs";
 
 test("preserve number suffix, saint and directions", () => {
@@ -123,4 +123,14 @@ test("council labels preserve district, unit and postal context", () => {
   assert.equal(estateKey("7 Fiction Road, Bristol", "NG11AA"), null);
   assert.equal(estateKey("7 Fiction Road"), null);
   assert.equal(estateKey("7-9 Fiction Road, Bristol"), null);
+});
+
+test("keep both places in order for named council properties", () => {
+  const towns = new Set(["SAMPLETON", "NORTH EXAMPLE"]);
+  assert.equal(namedContext("Sample House, Sampleton, North Example", towns),
+    "T:SAMPLE HOUSE|SAMPLETON|NORTH EXAMPLE");
+  for (const s of ["Flat One", "Example Unit", "PO Box", "1 High Street", "Unknown, House"])
+    assert.equal(namedContext(s + ", Sampleton, North Example", towns), undefined);
+  assert.equal(namedContext("Sample House, Sampleton, Sampleton", towns), undefined);
+  assert.equal(namedContext("Sample House, Elsewhere, Sampleton", towns), undefined);
 });

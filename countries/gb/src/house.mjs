@@ -164,3 +164,15 @@ export function estateKey(label, postcode) {
   if (postcode && !postcode.startsWith(city === "BRISTOL" ? "BS" : "NG")) return null;
   return parts.join(", ");
 }
+
+// Preserve the order of the council locality and the surrounding place.
+// A unit or street is never stripped to obtain a shorter property name.
+export function namedContext(address, towns) {
+  const parts = clean(address).split(/\s*,\s*/);
+  if (parts.length !== 3) return;
+  const [name, place, outer] = parts;
+  if (place === outer || !towns.has(place) || !towns.has(outer)) return;
+  if (/\b(FLAT|UNIT|APT|APARTMENT|ROOM|FLOOR|SUITE|BLOCK|PO BOX|BFPO|FREEPOST)\b/.test(name)) return;
+  const short = compound(name + ", " + place, null);
+  if (short?.k.startsWith("N:")) return "T:" + short.k.slice(2) + "|" + outer;
+}

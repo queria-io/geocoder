@@ -11,7 +11,8 @@ import { selectStreet } from "./streets";
 import { building } from "./designations";
 import { completedHome, componentKey, estimated, homeKeys, rangeKey } from "./housing";
 import { estate, completionKey } from "./estates";
-import { estateKey, unitVariant, house, compound, twoPlaces, streetInput } from "./house.mjs";
+import { components as towns } from "./housing-places.generated";
+import { namedContext, estateKey, unitVariant, house, compound, twoPlaces, streetInput } from "./house.mjs";
 import { parseUnit, agrees } from "./postal.mjs";
 
 type Env = ApiBindings & { INDEX: R2Bucket };
@@ -200,6 +201,21 @@ function forward(env: Env, codes: boolean) {
         );
         if (matches.length === 1)
           return { address, results: [building(matches[0], codes, undefined, false)] };
+      }
+    }
+    if (!parsed && query?.k.startsWith("Q:")) {
+      const context = namedContext(address, towns);
+      if (context) {
+        const matches = await store.components(context);
+        if (matches.length === 1) {
+          const row = matches[0];
+          const match = building({ ...row, k: "N:" + context.slice(2) }, codes, undefined, false);
+          return { address, results: [{
+            ...match,
+            evidence: "register_name_with_nearby_locality",
+            ambiguity: "Name and first locality match the council register. The last place is nearby, not a verified postal town.",
+          }] };
+        }
       }
     }
     const range = !parsed && rangeKey(query);

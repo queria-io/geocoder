@@ -29,3 +29,9 @@ The 236 possible gaps on 142 links in 25 localities may include deliberately ski
 [Input URLs and SHA-256](scripts/housing.json). The main build runs `scripts/housing.py` after the directory projection and council imports. Original files are needed because live services change. Compare input terms and hashes on every update. Keep the cache and generated files private.
 
 Run `npm test` and `node --import tsx bench/housing.mjs` after building. Snapshot retrieval tests exercise the actual SDB. For interpolation the build hides numeric residential UPRNs divisible by five before creating brackets. It compares the estimated position with the hidden council point in British National Grid metres. It also measures a straight-line estimate on exactly the same eligible cases. This check uses one register and does not establish independent accuracy or the existence of missing addresses.
+
+## Named properties with two places
+
+The postcode-free fallback accepts a complete registered short name followed by the council locality and a second place, separated by commas in that order. The first two fields must identify one named Copeland register property. The second place must have at least five distinct registered coordinate pairs within approximately 2 km of the property. The build uses an equirectangular distance approximation. Reject a competing primary name in the second place, including raw records excluded from short-name lookup. Unit markers are not accepted in this route.
+
+The result has evidence `register_name_with_nearby_locality`. Proximity does not establish an official postal town or prove that the input refers to this property. Use the evidence field to exclude these suggestions when an exact postal match is required. This adds no source properties or identifiers. Source and attribution are the same [Copeland register](README.md#property-points). Run `node --import tsx bench/localities.mjs` after building the snapshot.
