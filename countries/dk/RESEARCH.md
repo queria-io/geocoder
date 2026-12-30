@@ -156,3 +156,17 @@ and rights before creating an evaluation panel. A house-number UUID joined
 to DAR would reuse the labels being tested. A [research example](https://github.com/adivea/MELICA/blob/604bab04b3b526496b46b4130fe1133b21869e11/scripts/08_GeocodingBBR.R)
 also illustrates how a coordinate can acquire a reverse-geocoded label.
 That workflow cannot supply independent addresses.
+
+## Historical public search engine
+
+The official [Klimadatastyrelsen GSearch repository](https://github.com/Klimadatastyrelsen/gsearch/tree/1e917d0ed6a1d88c061138a8f7112cc5dd7dc000)
+(MIT, Dataforsyningen) announces closure on 1 November 2026.
+The former REST API cannot be assumed available to new token holders.
+Its PostgreSQL implementation is public. The house-number search builds
+prefix queries from whitespace-separated tokens and a phonetic variant.
+Three text-search vectors cover literal, unaccented/synonym and phonetic
+forms. The normal path combines text ranks with a phonetic tie-breaker,
+then number and display text. A separate frequent-prefix path can bypass
+full ranking. The API serves numbered registry objects, without range
+interpolation. The standalone local SQL experiment does not establish
+operational service behavior or the performance of Adressevælger.

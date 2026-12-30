@@ -368,3 +368,36 @@ control, not native list support. Candidate truncation may eliminate
 the true municipality before any intersection. The list-size diagnostics
 subdivide each existing 25-row list, leaving singleton tails independent.
 They count changes in distance bands without exporting individual sites.
+
+### Historical GSearch SQL setup
+
+Use a **disposable local** PostgreSQL 17 cluster with PostGIS 3.5,
+fuzzystrmatch, unaccent and dict_xsyn. Use a private Unix socket.
+Do not point this test at a shared database. Clone
+[Klimadatastyrelsen/gsearch](https://github.com/Klimadatastyrelsen/gsearch)
+at 1e917d0ed6a1d88c061138a8f7112cc5dd7dc000. Install its two
+db/seed/templates/*.rules files in the disposable installation's
+share/tsearch_data directory. Use psycopg[binary] 3.2.13 and the DK
+build environment. With PGHOST set to the private socket directory:
+
+```sh
+createdb --template=template0 --encoding=UTF8 --locale=C.UTF-8 --locale-provider=icu --icu-locale=da-DK dk_gsearch
+export PGDATABASE=dk_gsearch
+python bench/gsearch_build.py /path/to/gsearch
+python bench/gsearch_query.py lists-test save-bare
+GSEARCH=1 node_modules/.bin/tsx bench/external.ts lists-test save-bare
+```
+
+Only the isolated comparison process uses PostgreSQL. The script reads
+the upstream SQL directly from pinned Git objects. It omits the role
+ownership statement, builds the tables before inserting data and replaces
+the foreign registry joins with a local DAR projection of all 2,609,257
+sites. Names stand in for road IDs and source rows for house IDs.
+Display text is reconstructed. Road codes, road points and municipality
+names are unavailable. These fields do not drive the normal text rank.
+Use the original road and house vector definitions, indexes, count table
+and api.husnummer function. Run the raw strings with fixed filter 1=1,
+limit five and output SRID 4326. Count timeouts and parsing failures as
+unanswered. Retain the aggregate scores only. Stop the local cluster
+after comparison. This is a common-input SQL comparison, without the
+public Java request layer, production data or service deployment.
