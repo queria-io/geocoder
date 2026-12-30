@@ -477,3 +477,19 @@ county road, point lookup can exchange CR, County Highway and CTH while
 preserving the entire letter code and any leading cardinal direction.
 Circle does not qualify as a county road. Both fallbacks still require a
 unique matching point and never interpolate a road under an alias.
+
+### Optional place envelopes
+
+Run `PLACE_BOUNDS=1 bash scripts/build.sh` to add a list of bounding
+boxes per normalized place name to the existing US catalog. The build
+uses the same Census polygons as the geo index. Keep the two indexes
+from the same snapshot together, including when switching releases.
+The US build receipt includes the boundary file digest when enabled.
+For a separate postal catalog, run `PLACE_BOUNDS=1 bash scripts/zbp.sh`
+after building geo.
+
+During city verification, a road position outside all boxes for that
+label cannot match. Points on or inside a box still require polygon
+verification. The resolver also retains polygon verification for missing
+boxes and unincorporated queries. The optional catalog does not change
+reverse lookup or the source of administrative codes.

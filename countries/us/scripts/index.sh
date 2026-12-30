@@ -10,6 +10,7 @@ if [[ ${HPMS_TRIAL:-} == 1 ]]; then
 fi
 export DBT_SEND_ANONYMOUS_USAGE_STATS=false
 if [[ $REGION == US ]]; then
+  if [[ ${PLACE_BOUNDS:-} == 1 ]]; then python scripts/place_bounds.py; fi
   dbt run --profiles-dir . --no-partial-parse --select areas entries
 else
   python scripts/region.py "$REGION"

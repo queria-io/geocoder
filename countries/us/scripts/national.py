@@ -29,8 +29,14 @@ def build(st, code, client, supplement=False):
         Path("src/aliases.json"),
         Path("scripts/region.py"),
     ]
+    if st == "US" and os.getenv("PLACE_BOUNDS") == "1":
+        source.append(Path("scripts/place_bounds.py"))
+        with (root / "boundaries.parquet").open("rb") as stream:
+            boundary_hash = hashlib.file_digest(stream, "sha256").digest()
+    else:
+        boundary_hash = b""
     version = hashlib.sha256(
-        b"".join(p.read_bytes() for p in source) + json.dumps(roads).encode()
+        boundary_hash + b"".join(p.read_bytes() for p in source) + json.dumps(roads).encode()
     ).hexdigest()
     folder = Path("public/sdb") / name / "data"
     if (

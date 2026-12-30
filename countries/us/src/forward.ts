@@ -7,6 +7,7 @@ export type Read = ReturnType<typeof store>;
 export type Row = {
   kind: string;
   placeIds?: string[];
+  boxes?: [number, number, number, number][];
   id: string;
   st?: string;
   region: string;
@@ -347,6 +348,14 @@ export async function forward(
         r.strategy = "county_subdivision";
         scored.push({ r, score });
         continue;
+      }
+      // A box can exclude a place, never confirm it. Unincorporated
+      // queries still need a full lookup even outside every place.
+      if (!r.locality && !unincorporated) {
+        const boxes = areas.find((x) => x.kind === "place_bounds" && x.key === "C:" + city)?.boxes;
+        if (boxes?.length && !boxes.some(([w, s, e, n]) =>
+          r.lng >= w && r.lng <= e && r.lat >= s && r.lat <= n
+        )) continue;
       }
       const area = r.locality ?? (await areaAt(r.lat, r.lng));
       if (

@@ -47,3 +47,11 @@ from read_csv('.cache/zbp-cities.csv',header=true,all_varchar=true)
 where regexp_full_match(zip,'[0-9]{5}') and regexp_full_match(st,'[A-Z]{2}')
 qualify count(*) over(partition by st,zip)=1
 {% endif %}
+{% if env_var('PLACE_BOUNDS','') == '1' %}
+union all
+-- Keep homonyms across state lines. The resolver tests the place name alone.
+select 'C:' || city, to_json({kind:'place_bounds',
+  boxes:list([west::double,south::double,east::double,north::double] order by west,south,east,north)})::varchar
+from read_csv('.cache/place_bounds.csv',header=true,all_varchar=true)
+group by city
+{% endif %}
