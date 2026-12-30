@@ -304,3 +304,38 @@ It cannot establish how the address or point was created. Check source
 lineage, building surveys, point placement codes, positional accuracy,
 property grouping and independent address collection before admitting
 any label. Only the synthetic inventory test has run.
+
+## Local lists without town or postcode
+
+The Worker at 25c414c was tested on a new register panel. Run
+`python bench/lists.py` after sample.py and residential.py.
+Exclude all earlier sampled postal streets. Keep source rows congruent
+to 2 modulo 5 with non-null municipality. Partition by the first MD5 hex
+digit of lists3/postcode/street (0–7 development, 8–f confirmation).
+Deduplicate house numbers per postal street and draw up to 25 per
+municipality in MD5(lists3/source_row) order. Each of 98 municipalities
+contributed 25 rows per partition. The actual query contains only a
+street and house number. These are registry matching controls.
+The grouping assumption carries additional location information.
+
+Use `node_modules/.bin/tsx bench/run.ts lists-dev` and repeat on
+lists-test after freezing. Run with MODE unset, joint, mixed and
+municipality. Joint receives only the shared-municipality assumption.
+Mixed sorts by street across municipalities to stress that assumption.
+Municipality supplies the correct code directly, an oracle control.
+
+|Partition and mode|Inferred rows|Answered|Correct municipality|Within 100 m|Over 1 km|
+|---|---:|---:|---:|---:|---:|
+|Development, separate|0|2450|1697|1689|761|
+|Development, joint|2425|2450|2438|2367|83|
+|Confirmation, separate|0|2450|1692|1687|763|
+|Confirmation, joint|2450|2450|2450|2387|63|
+|Confirmation, mixed|0|2450|1692|1687|763|
+|Confirmation, supplied code|0|2450|2450|2387|63|
+
+On the confirmation lists, both separate and joint runs used 2,190
+reads and 47,410,287 bytes. The 63 remaining outliers were within
+the correct municipality. Top three and five strict counts for joint
+were 2,448 and 2,450. No assertion about arbitrary mixed lists or
+single-address improvement follows. For local HTTP checks use
+`COUNT=0 SINGLE=1 LIST_TEST=1 node bench/local.mjs dk 0`.

@@ -100,3 +100,18 @@ coverage and order-independent row fingerprints. It leaves the rebuild
 under .cache for inspection. SDB revisions and physical file hashes may
 change with parallel row ordering. See [benchmark details](BENCHMARK.md)
 for the evaluation commands.
+
+## Lists from one municipality
+
+On GET or POST `/v1/forward/batch`, set `scope=single_municipality`
+only if you know that **all** rows belong to one municipality. This is
+useful when you do not know its code. Use 2–25 rows, and omit
+`local_government_code`. POST accepts the same scope value in JSON.
+
+The service intersects exact candidate municipalities across all rows.
+If one common code remains, each row reports `municipality_inferred=true`
+and results are ranked within that municipality. Use `include=codes`
+to see the code. If evidence is missing, conflicting or inconclusive,
+the flag is false and the normal independent lookup runs. Supply
+`ambiguity=reject` to withhold unresolved ties. A mixed list can share
+a spurious common code. Leave scope unset for mixed or unknown lists.

@@ -121,3 +121,38 @@ is another lead. The [secondary schema description](https://github.com/kasperjun
 suggests addressRepresentation, currentUse and building points.
 Neither source was ingested. The public GSearch replacement also
 requires credentials. No private addresses were sent to public APIs.
+
+## Building point lineage
+
+GeoDanmark describes [municipal alignment of BBR points and GeoDanmark
+buildings](https://www.geodanmark.dk/home/vejledninger/geokoderen_vejledning/).
+The [2025 workshop, pp. 7–8](https://www.geodanmark.dk/wp-content/uploads/2025/05/Praesentation-webinar-geokodning-og-et-GeoDanmark-perspektiv-19.-maj-2025.pdf)
+explains that the initial point can be the automatically assigned parcel
+centroid. The [2026 workflow, pp. 15–16](https://www.geodanmark.dk/wp-content/uploads/2019/10/Geokodning-i-GeoDanmark-perspektiv-2026.pdf)
+describes moving the point and changing its quality class. Even a point
+inside a footprint need not represent an entrance. A high confidence
+classification alone does not identify who placed the point.
+
+For an authorized snapshot, run the read-only inspection in BENCHMARK.md.
+The ISO point and GeoPackage checks count malformed, missing, empty,
+unsupported, inconsistent-CRS, zero and non-finite geometries separately
+from usable numeric XY pairs. Inspect the source, quality and position
+counts together. Some exports may omit all three fields.
+
+The working interpretation from [secondary code lists](https://github.com/Byggerne/fagproject-02122/blob/a4ff9d982f4a8fa89974e8939671cada4c938f5b/bbrcodes.json)
+and a [generated BBR model](https://github.com/JO-Informatik-ApS/DAWA-Replication/blob/ccce75eb3f4982ed31183f26f85e265613699de6/JOInformatik.DawaReplication.DataAccess/GeneratedTypes/Bbr_bygning.cs)
+is subject to provider verification.
+
+|Field|Meaning|Provisional code to review|
+|---|---|---|
+|byg133KildeTilKoordinatsæt|Source|L, land surveyor|
+|byg134KvalitetAfKoordinatsæt|Quality|1, secure placement|
+|byg135SupplerendeOplysningOmKoordinatsæt|Position|11, inside the above-ground building or facility|
+
+The audit counts this combination only for manual review. Never infer a
+surveyed entrance from it. Verify individual survey provenance, residential
+use, address assignment independent of the indexed register, property IDs
+and rights before creating an evaluation panel. A house-number UUID joined
+to DAR would reuse the labels being tested. A [research example](https://github.com/adivea/MELICA/blob/604bab04b3b526496b46b4130fe1133b21869e11/scripts/08_GeocodingBBR.R)
+also illustrates how a coordinate can acquire a reverse-geocoded label.
+That workflow cannot supply independent addresses.

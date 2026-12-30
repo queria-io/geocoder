@@ -51,3 +51,16 @@ of the same parity and prevents long extrapolations beyond known sites.
 Apply this test before folding and scoring the reference candidates.
 Keep the result distinct from interpolation. For a fully specified
 number without a postal code, no road fallback runs.
+
+### Optional municipality constraint
+
+Before applying ranking or the response limit, gather the municipality
+codes of each row's full exact candidates after normal postal and
+locality filtering. Intersect the sets only under the explicit
+single_municipality batch scope. Any empty row or missing municipality
+code disables the inference. A unique intersection restricts candidates
+without replacing the tie policy. A street estimate cannot supply a vote.
+The intersection is linear in the number of retrieved candidates and
+requires no extra SDB keys. An incorrect list scope can still bias
+answers, particularly for short lists. The default path never shares
+evidence between rows.
