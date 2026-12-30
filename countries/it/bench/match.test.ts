@@ -249,3 +249,35 @@ test("containment outranks a closer municipal proxy, but preserves civic hits", 
     "000002",
   );
 });
+test("disambiguate a compound civic from the same compact letters", async () => {
+  const read: typeof lookup = async (keys) => {
+    const rows = await lookup(keys);
+    if (keys.includes("a:000000:via dell esempio 12ab")) {
+      for (const number of ["12/AB", "12/A/B"]) {
+        rows.push([
+          "address",
+          "000000",
+          "Città Fittizia",
+          "ZZ",
+          9,
+          "iternet",
+          "demo",
+          11,
+          43,
+          "Via dell'Esempio",
+          number,
+          null,
+        ]);
+      }
+    }
+    return rows;
+  };
+  const result = await forward(
+    read,
+    "Via dell'Esempio 12/A/B, Città Fittizia",
+    true,
+    5,
+  );
+  assert.equal(result.results.length, 1);
+  assert.match(result.results[0].formatted_address, /12\/A\/B/);
+});

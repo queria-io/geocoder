@@ -145,6 +145,7 @@ export async function forward(
   const empty = pack([], codes, limit);
   if (/\bcasella\s+postale\b/i.test(q)) return empty;
   const cap = q.match(/\b\d{5}\b/)?.[0];
+  let compound = "";
   const filtered = q
     .replace(
       /(\d(?:[/\-]?[a-z0-9]+|\/\.)?)\s*,?\s+(?:(?:interno|int|scala|piano)\b\.?\s+[a-z0-9]+\b\s*)+/gi,
@@ -157,6 +158,14 @@ export async function forward(
         ({ "p.zza": "piazza", "v.le": "viale", "c.so": "corso" })[
           x.toLowerCase()
         ] ?? x,
+    )
+    // Compact only explicit multipart qualifiers, keeping their boundaries for tie checks.
+    .replace(
+      /\b(\d+)\/([a-z0-9]+(?:\/[a-z0-9]+)+\/?|\d+\s+[a-z])(?=\s*(?:,|$))/gi,
+      (original, base, suffix) => {
+        compound = norm(original);
+        return base + "~" + norm(suffix).replaceAll(" ", "");
+      },
     )
     // Preserve a letter followed by a Latin qualifier as one civic suffix.
     .replace(/(\d\s*[/\-]\s*[a-z])\s+(bis|ter|quater)\b/gi, "$1$2")
@@ -241,6 +250,7 @@ export async function forward(
       const hits = found.filter((r) => {
         if (r[0] !== level) return false;
         if (level !== "address" || !parts) return true;
+        if (compound && norm(r[10]) !== compound) return false;
         // A numeric subcivic (12/3) and a separate civic (123) share the compact key.
         return r[10].split("/")[0].match(/^\d+/)?.[0] === parts[2];
       });

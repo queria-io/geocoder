@@ -179,3 +179,11 @@ The first candidate recovered the original door ID 60,260 times, rising
 to 61,870 in the top five. Distances improved for 62,005 inputs and
 worsened for nine. Multiple entrances can share one lookup key.
 All 52 municipality-only results involved multipart civic qualifiers.
+
+### Compound qualifiers
+
+With the same index, retaining the boundaries of slash-separated qualifiers
+and numeric qualifiers followed by a spaced letter resolved the remaining
+52 controls. All 62,066 now reach a civic number. Exact source ID recovery
+is 60,312 at rank one, 61,730 by rank three and 61,922 by rank five.
+All 52 improved in distance, with no regressions on this panel.
