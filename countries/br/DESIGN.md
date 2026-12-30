@@ -32,3 +32,12 @@ ties by record identifier. Direction is an assumption checked on adjacent
 intervals by bench/ranges.py. Return all alternatives up to the limit.
 These are estimates on a photogrammetric centerline. A building may lie
 well away from it. Neither parcel nor dwelling identity is implied.
+
+## Read budget
+
+Use a per-bucket WeakMap for completed SDB metadata and a per-request
+client for block reads. Reusing metadata reduced the average from 3 to
+1.07 reads on the postal fixture. There is no in-flight request cache across
+Worker invocations. The 0.5 degree cell and its eight neighbors cover a 40 km
+search within Brazilian latitudes. Filter by distance before truncation.
+Prefix entries start at three characters. Neither operation searches roads.

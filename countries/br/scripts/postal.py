@@ -1,4 +1,5 @@
 """Fetch one pinned, country-sized GeoNames snapshot for both consumers."""
+
 import hashlib
 import shutil
 import urllib.request

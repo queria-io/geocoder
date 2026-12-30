@@ -1,0 +1,63 @@
+# Brazil
+
+Experimental Worker for **major Brazilian postal codes and places**, with
+**street number interpolation in Porto Alegre only**. It cannot currently
+geocode residential lists nationwide. There is no public endpoint.
+
+[Evidence](RESEARCH.md) · [Design](DESIGN.md) · [Evaluation](BENCHMARK.md)
+
+## Local build
+
+Use Node 24, Python 3.12 and the same pnpm installation as the root Worker.
+From this directory, install the dependencies once in an isolated environment.
+
+~~~sh
+pnpm --dir ../../worker install --frozen-lockfile
+npm ci
+python -m pip install -r requirements.txt
+bash scripts/build.sh
+../../worker/node_modules/.bin/tsc -p tsconfig.json
+../../worker/node_modules/.bin/tsx bench/smoke.ts
+~~~
+
+The build downloads two public archives sequentially, checks SHA256, writes
+postal.parquet and roads.parquet under .cache and builds public/data using
+SDB 0.22.0. No database service or geocoding account is needed. An optional
+list of UFs after the script name restricts the index. Omit it to build all
+regions. Verified ZIP files are local restart points. No archives or rows
+belong in Git. For an update, stage new archives separately, review rights,
+schema, counts and digests, then update the pins and API source metadata
+together. Never reuse an old manifest for new files.
+
+The Worker entry is src/index.ts. Bind INDEX to an isolated R2 root
+containing data/ as laid out under public/. Bind KEYS for authentication
+before exposing the service. Local tests omit KEYS. No deployment is part
+of the build.
+
+## Interface
+
+* GET /v1/forward?address=S%C3%A3o%20Paulo%20SP&include=codes
+* GET /v1/forward/batch with repeated address parameters, or POST a JSON
+  object such as {"addresses":["01000-000","Brasília DF"],"include":"codes"}.
+  Supply one to 25 inputs. Output order follows the input.
+* GET /v1/reverse?latitude=-23.627&longitude=-46.635 finds postal reference
+  points within 40 km. This does not resolve boundaries or street addresses.
+* GET /v1/autocomplete?address=Sao%20Pau searches place prefixes of at least
+  three normalized characters.
+
+Use limit from 1 to 20. An empty results array means no supported match.
+Check ambiguous before accepting a first result. Each result distinguishes
+match_level from coordinates_level. A postal_place is an estimate. A
+house_number result is interpolated on a street, without checking occupancy.
+Apartment numbers do not change its coordinates. include=codes exposes
+available identifiers, including nullable municipality codes.
+
+## Attribution
+
+[GeoNames](https://www.geonames.org/), [BR.zip](https://download.geonames.org/export/zip/BR.zip),
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Postal punctuation
+removed, names normalized for search, source line counted from one.
+[Prefeitura Municipal de Porto Alegre, USIG/CGIU/SMAMS](https://dadosabertos.poa.br/dataset/eixos-de-logradouros),
+Eixos de Logradouros, Creative Commons Attribution as listed by the provider.
+Geometry reprojected and rounded for interpolation. OBJECTID refers to the
+pinned shapefile. Preserve these credits and change notices on redistribution.

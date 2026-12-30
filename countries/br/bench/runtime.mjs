@@ -76,6 +76,17 @@ const mf = new Miniflare(
 );
 try {
   await mf.ready;
+  if (mode === "discovery") {
+    for (const route of [
+      "autocomplete?address=Sao%20Pau",
+      "reverse?latitude=-23.627&longitude=-46.635",
+    ]) {
+      const response = await mf.dispatchFetch("http://local/v1/" + route);
+      if (!response.ok || !(await response.json()).results.length) throw Error("Discovery failed");
+    }
+    console.log("Discovery passed");
+    process.exitCode = 0;
+  }
   const pid = execFileSync("ps", ["--ppid", String(process.pid), "-o", "pid=,comm="], {
     encoding: "utf8",
   }).match(/(\d+)\s+workerd\b/)?.[1];
