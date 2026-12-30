@@ -37,7 +37,8 @@ let last = 0,
   bytes = 0;
 const mf = new Miniflare(
   convertV4MiniflareOptions({
-    inspectorPort: 0,
+    host: "127.0.0.1",
+    inspectorPort: process.env.SERVE ? undefined : 0,
     port: Number(process.env.PORT ?? 8799),
     workers: [
       {
@@ -98,7 +99,14 @@ const mf = new Miniflare(
   }),
 );
 await mf.ready;
-{
+if (process.env.SERVE) {
+  console.log(String(await mf.ready));
+  await new Promise((resolve) => {
+    process.once("SIGINT", resolve);
+    process.once("SIGTERM", resolve);
+  });
+  await mf.dispose();
+} else {
   // Linux process counters include workerd runtime and inspector overhead.
   // They do not measure billed Worker CPU or isolate memory.
   const ticks =
@@ -174,7 +182,15 @@ await mf.ready;
         : undefined,
     );
     const data = await res.json();
-    if (!res.ok || (jp ? data.n !== 2 : !data.results))
+    if (
+      !res.ok ||
+      (jp
+        ? data.n !== 2
+        : batch
+          ? data.results?.length !== 25 ||
+            data.results.some((x) => !x.results?.length)
+          : !data.results?.length)
+    )
       throw Error("Request failed " + res.status);
     const after = counters();
     timings.push({

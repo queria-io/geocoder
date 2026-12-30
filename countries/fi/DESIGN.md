@@ -3,3 +3,13 @@
 Postal district and municipality are different constraints. Preserve five digits as text. Build exact SDB keys from each attested street language and the complete house identifier, removing spaces and punctuation except range hyphens. Search nationally even without a postcode. Use postal code and then locality to disambiguate. Never claim delivery, unit, or entrance precision. Keep duplicates as candidates. No interpolation without verified road ranges.
 
 Use separate key namespaces for reverse cells and street suggestions. Geographic cells are 0.005 degrees north and 0.01 east. The surrounding nine cells contain every point within 300 m in Finland. Check distance using the shared function. A four-character prefix bounds the initial suggestion search. Exact house lookup should need one SDB client initialization plus a directory and data read. Plan for about 1 GB per four million 250-byte rows before compression. Bound range reads at 256 KiB. Verify hot keys, cache and isolate usage before deployment.
+
+## Resolution and evidence
+
+Postal locality is checked against both language columns. Reject a conflicting locality. Keep the hyphen and attached letters. Discard a staircase only when a unit follows it. With no locality and no postcode many street numbers remain ambiguous. Avoid widening a failed postal constraint.
+
+Duplicate buildings retain stable address-key order for ties. For a single municipality and postal area with three or more matching points, order by distance to the arithmetic mean using longitude scaled by the cosine of latitude. The optional building join promotes candidates reporting at least one dwelling within this same group. It does not add or move points. It supplies the building key when this evidence is present.
+
+If a number fails and fallback=street is explicit, use the r namespace with an exact street and a supplied postal code. Within a street, postal and municipality group pick an observed building nearest the group mean. Do not return its house number as matched. Both precision levels say street. The representative can be far from the request on a long street. Leave this off for delivery. No road interpolation is enabled.
+
+The g namespace uses the complete 3 by 3 neighbourhood and then distance checks. The s namespace deduplicates street, postcode and municipality before indexing. All four namespaces share a single SDB exact index. No secondary database runs in the Worker. Request-scoped clients share only SDB's memory map for a given bucket binding. Replace the binding when changing releases.
