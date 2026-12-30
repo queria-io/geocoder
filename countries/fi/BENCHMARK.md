@@ -47,3 +47,20 @@ For each revision, run SINGLES=100 node bench/local.mjs fi 0 and repeat with 100
 |a5c2959|0|16 / 27 / 37|11.0|110 / 138|124368|
 |62dc387|100|124 / 150 / 170|17.2|350 / 841|123592|
 |a5c2959|100|119 / 133 / 162|13.9|140 / 788|123656|
+
+## Direct WFS build, 2026-12-30 UTC
+
+At d9f8447 the national WFS delivery had 3,884,694 unique address keys and 3,570,058 numbered sites with a street name. Each address joined to a building in the 3,822,649-row building delivery. The municipality codes covered all 308 entries in the Statistics Finland list. This is a check on source coverage. It does not measure the share of real addresses that are present.
+
+Run RYHTI_DIRECT=1 bash scripts/build.sh. Starting from checked CSV pages, repeat validation, projection, key generation and SDB compilation took 318.878 seconds locally. The new index used 324,936,678 bytes versus 322,946,873 bytes in the archived build. The original manifest digest was unchanged. The 3,862,225 shared address keys included 780 points that shifted over 100 m, including 75 over 1 km. Neither delivery can serve as independent truth for the other.
+
+Run SINGLES=100 node bench/local.mjs fi 0 and repeat with 100, then repeat both commands with RYHTI_DIRECT=1. Both used the same September development inputs, a cold request followed by 100 warm singles and a batch of 25. No HTTP errors occurred. Warm reads averaged one object and one stage per single, with 31,267 bytes for September and 30,878 for December.
+
+|Delivery|Delay ms|Cold / second ms|Warm p50 / p95 / p99 ms|Mean process CPU ms|Batch CPU / wall ms|Process high water KiB|
+|---|---:|---:|---:|---:|---:|---:|
+|September|0|161 / 31|20 / 31 / 38|15.7|120 / 136|126672|
+|December|0|193 / 33|21 / 31 / 90|15.9|210 / 165|126776|
+|September|100|477 / 147|114 / 128 / 153|10.8|120 / 782|124096|
+|December|100|433 / 306|131 / 306 / 409|30.3|260 / 1146|126128|
+
+The delayed December run was slower despite a similar read volume. These single local runs include process and inspector overhead. They do not establish the cause of the difference or production performance. The independent national accuracy test remains open.
