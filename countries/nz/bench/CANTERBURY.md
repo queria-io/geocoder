@@ -30,3 +30,45 @@ After scoring, run the following diagnostics. COMP holds the isolated comparator
 "$NZ/node_modules/.bin/tsx" "$NZ/bench/paired.ts" external.json nz-external.json "$COMP/full.json"
 python "$NZ/bench/plot_audit.py" external.json nz-external.json "$PARQUET"
 ```
+
+## Official road and locality context
+
+The additional geographic round uses the same source, plot eligibility, input construction, seed and metrics. Keep separate snapshot directories and use exactly these council labels.
+
+* Development — Timaru District Council.
+* Check — Selwyn District Council and Waitaki District Council. Only the portion of Waitaki published in this service is eligible.
+
+Use `--round K` in both roots for generation and polygon scoring, adding `--reserve` in the check root only. Freeze before generating the latter. The baseline is 9113e9a with the previous places tree. Use a separate checkout and set INDEX_ROOT and BUNDLE to its public directory and bundled Worker when comparing with an earlier build. Use the same national address revision in both. Keep each Worker with its own index.
+
+```sh
+# Timaru. Add --reserve to both canterbury.py invocations for the two other districts.
+python "$NZ/bench/canterbury.py" --round K
+root=$PWD
+for sample in external panel; do
+  (cd "$NZ" && node bench/run.mjs "$root/$sample.json" "$root/nz-$sample.json")
+  "$NZ/node_modules/.bin/tsx" "$NZ/bench/score.ts" "$sample.json" "nz-$sample.json"
+done
+python "$NZ/bench/canterbury.py" --round K external.json nz-external.json
+```
+
+Use a single regional Photon 1.3.0 index with competing cities. In a fresh directory run `bash "$NZ/bench/canterbury.sh" "$DUMP" "$JAR" K` and start the service as above. For each group in its own private directory set COMP to a different empty output directory. Do not resume a previous panel with new input.
+
+```sh
+python "$NZ/bench/photon.py" panel.json "$COMP/panel.jsonl"
+"$NZ/node_modules/.bin/tsx" "$NZ/bench/score.ts" panel.json "$COMP/panel.json"
+"$NZ/node_modules/.bin/tsx" "$NZ/bench/paired.ts" panel.json nz-panel.json "$COMP/panel.json"
+```
+
+For the national spelling test in a new private directory run the following commands. Each label comes from the same official sources used to build the index. Select up to 40 rows per authority and form, ordered by MD5 of the decimal ID plus nz-k, then label. Forms may share a point. Major names are a diagnostic control and are not loaded as aliases. The small number of eligible major names prevents generalization.
+
+```sh
+python "$NZ/bench/context.py" "$NZ_ADDRESSES" "$NZ_ROADS" "$NZ_LOCALITIES"
+root=$PWD
+(cd "$NZ" && node bench/run.mjs "$root/context.json" "$root/nz-context.json")
+python "$NZ/bench/highways.py" context.json nz-context.json
+"$NZ/node_modules/.bin/tsx" "$NZ/bench/score.ts" context.json nz-context.json
+```
+
+For the local context performance test use the first 100 panel records, without shuffling, for single requests and the full Timaru panel for batches. Set BATCH to 1 or 25, pass workerd and the delay in milliseconds as the last two arguments to run.mjs and use a separate output file for every run. Repeat batches with HEAP=1 for post-response V8 samples. Verify that all ordered candidate lists match the Node run. Timing results on this deliberately difficult input distribution should be reported separately from the national control.
+
+An additional diagnostic was specified after the original check showed no activation of the new paths. In the check directory run `python "$NZ/bench/omissions.py"`. This takes only inputs ending in one of the 13 supported English road types before the comma and removes that single word. Repeat the panel commands with omissions.json and fresh output paths. This is an edited subset and does not replace the check. Do not tune the Worker on these results.

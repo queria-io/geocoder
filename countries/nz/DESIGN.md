@@ -32,3 +32,15 @@ Only after a literal forward miss, retry the same SDB rows without a parenthesiz
 Expand SH at the beginning of the road field only when followed by one to three digits and an optional letter. Allow spacing and periods. Normalize before computing the SDB prefix, so SH and State Highway share one lookup. Keep directional and section information. State Hwy already matches a road type abbreviation.
 
 Include town plus full authority among literal tails. Some inputs contain the district stem followed by the full district name. Accept this weaker evidence only for forward point lookup, after matching the road and number. Rank it below a registered locality or town match and exclude it from neighbour interpolation. Do not infer an authority from a bare stem. A repeated name can also be a real town, so exact town evidence takes precedence. Equally plausible district-only points retain deterministic ID order and ambiguity. No extra index or fallback read is needed for the stem comparison.
+
+## Authority-scoped names
+
+The national places SDB stores town medians and two disjoint key families. Uppercase discriminators cannot collide with lowercased town names. Context is optional. Rebuild the Worker together with the SDB trees to keep bundled manifests and version metadata aligned.
+
+* For tR, join current address roads to NZ Addresses: Roads on ID and full name. Key by folded road_name_body and authority. Only accept groups of typed roads without a directional suffix. Every folded road must start with the body. For a short body, require one road because the four-character civic prefix could change with the road type. For longer bodies every competitor is in the same civic lookup. When the key changes, fetch the corrected prefix once.
+* For tL, split additional_name on commas and fold each part. Keep only one locality ID per alternative label and authority. The point must have the exact canonical suburb_locality and folded full road. A multi-authority string is kept intact, so an individual authority cannot activate that alias. Major place names alone are too broad to establish locality identity.
+* Only after literal failure, use the comma-delimited road and authority, or road, additional label and authority. Require exactly one matching point across all hints before returning an address ID. An unsuccessful context probe leaves previous recovery paths available. A missing address point does not establish that a competing typed road is impossible. Inspect the returned full address before acting on an inferred type.
+
+The extra SDB lookup can add one serial round on a miss and another for a changed short prefix. Keep the 16 KiB read setting for both the point and places indexes. All context joins happen at build time. The API returns no geometry from a road or locality.
+
+Keep one memory map per SDB destination. Version eviction in static-db-builder 0.22.0 removes keys belonging to other revisions in the same map. Sharing a map between the point and places clients can therefore repeatedly evict warm data. Splitting the maps leaves the lookup and scoring rules unchanged.

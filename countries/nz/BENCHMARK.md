@@ -200,3 +200,66 @@ Same performance protocol as above. No HTTP errors. Reads are mean calls per req
 |Japanese fixture, 100 ms per read|100|515 / 222|220 / 270 / 403|10.1|2.02 / 293|103,960|
 
 The batch process exceeded 128 MiB RSS. In a separate run with identical responses the maximum sampled V8 used heap plus backing store after a batch was 18,673,451 bytes. Neither measure establishes peak isolate memory or production compliance.
+
+## Official road bodies and locality names, 2026-12-30 UTC
+
+[Protocol and commands](bench/CANTERBURY.md). Worker fb6c799 and baseline 9113e9a share the national index of 2,437,919 current points. The expanded places SDB uses the official road and locality files. The first trial required a unique road before considering the house number. The revision can resolve competing road types when all candidates share a prefix and only one matches the number. The following two tests have different reference standards.
+
+### Dependent spelling probes
+
+Across 67 authorities, exact first-choice address ID matches rose from 3 to 4,282 of 5,257 generated forms. The intermediate trial matched 4,173. All returned first IDs agreed with the source on this sample. The revised method matched 2,411 of 2,680 road-body inputs, 1,871 of 2,574 additional names and none of three major-name controls. Three additional-name probes already worked via earlier paths. These are constructed examples with full authority context.
+
+### Geographic development
+
+Contains data sourced from Canterbury Maps and partners licensed for reuse under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The comparison measures distances to derived plot centroids. The authority was provided and the original street labels can share lineage with the national address register. Treat this as a regional test of council input formats. None of the council records entered the search index.
+
+|Timaru, 15,718 plots|Answered|Within 100 m|Over 1 km|Median / p95 m among answers|
+|---|---:|---:|---:|---:|
+|Previous|82|80|0|11 / 62|
+|Unique road trial|12,143|11,808|0|11 / 75|
+|Revised|13,014|12,670|0|11 / 73|
+
+The previous method required road types that are often absent here. All 12,932 extra answers used road_name_body. No previous first result became more distant. Single residential plots had 10,755 successes within 100 m out of 12,867. Multi-residential plots had 422 of 952. Of the 530 unanswered multi-residential inputs, 358 had a hyphenated first token. Assigning a range to a specific unit would require stronger evidence.
+
+### Geographic check and local comparator
+
+The full check covers 25,816 qualifying Selwyn plots and 746 qualifying Waitaki plots in the Canterbury service. The sample is dominated by Selwyn. Of 26,562 inputs the Worker answered 26,013, with 25,965 address points and 48 interpolations. Median and p95 among answers were 11 m and 141 m. There were 23,894 first results within 100 m and 40 over 1 km. Of those 40, 38 were marked ambiguous and 36 had a candidate within 100 m in the first five. None of the new name variants fired. The results cannot establish an improvement on these original strings. Of the answers, 25,939 were inside the plot and 2,081 were inside but over 100 projected metres from its centroid.
+
+Photon 1.3.0 ran locally with a 464,405-document regional import from the 2026-12-27 NZ dump, © OpenStreetMap contributors, ODbL. This limits competing candidates outside the region. The Worker used its national index. Both received the same text and requested up to five results. The check panel weights the districts equally, 250 each. The Timaru panel is a development subset. No panel should be added to its parent cohort.
+
+|Panel and method|n|Answers|Number|District|Median / p95 m|Within 100 m|Over 1 km|
+|---|---:|---:|---:|---:|---:|---:|---:|
+|Timaru, Worker|250|208|208|208|12 / 65|204|0|
+|Timaru, Photon|250|250|250|250|12 / 70|243|3|
+|Check, previous|500|452|450|452|11 / 99|430|0|
+|Check, revised|500|452|450|452|11 / 99|430|0|
+|Check, Photon|500|482|473|479|10 / 139|447|5|
+
+In Timaru all 39 additional Photon hits occurred on abstentions. In the check, both systems were within 100 m on 425 inputs. The Worker alone succeeded on five and Photon alone on 22. Selwyn tied at 230 hits. Waitaki accounted for the 17-hit deficit. Answered-only rates in the check were 430/452 and 447/482. The all-input rates were 86.0% and 89.4%. The results do not establish national superiority.
+
+### Post-check omission test
+
+The full original check returned byte-identical candidate lists before and after the revision. To test transfer of the rule we subsequently removed the terminal road type from 250 eligible check panel strings, 226 in Selwyn and 24 in Waitaki. No changes were made to matching after this diagnostic. These edited inputs overrepresent Selwyn.
+
+|Method|Answered|Number|Median / p95 m|Within 100 m|Over 1 km|
+|---|---:|---:|---:|---:|---:|
+|Previous|0|0|unavailable|0|0|
+|Revised|230|230|10 / 132|215|0|
+|Photon|250|246|9 / 179|225|5|
+
+The Worker alone was within 100 m on five inputs and Photon alone on 15. The Worker abstained on all 15. This stress test measures tolerance to a specific omission and does not estimate its prevalence.
+
+### Cache isolation, local workerd
+
+After freezing the matcher, ea058e8 separated the SDB memory maps. All ordered results on the 100 Timaru panel singles matched before and after, including the delayed runs. Each run starts cold. Delay is simulated per read. CPU uses process ticks. The national control uses the existing population probe protocol. Machine load can affect timing. Mean reads equal the observed serial waves here.
+
+|Input and configuration|First / second ms|p50 / p95 / p99 ms|Mean CPU ms|Reads / bytes|Peak RSS KiB|
+|---|---:|---:|---:|---:|---:|
+|Timaru shared|157 / 76|46.8 / 75.4 / 120.4|27.8|4.16 / 107,653|144,660|
+|Timaru separate|168 / 45|15.8 / 37.4 / 49.5|10.7|2.22 / 23,625|130,864|
+|Timaru shared, 100 ms delay|729 / 462|455 / 677 / 835|35.7|4.16 / 107,653|143,840|
+|Timaru separate, 100 ms delay|759 / 227|229 / 363 / 628|19.9|2.22 / 23,625|128,756|
+|National control separate, 100 singles|143 / 28|10.2 / 25.6 / 63.4|6.4|1.02 / 10,993|118,848|
+|Timaru separate, ten batches of 25|338 / 153|127 / 351 / 351|167|52.6 / 550,523|173,272|
+
+No timed HTTP errors. Batch RSS exceeded 128 MiB. With the inspector enabled the highest sampled post-response V8 heap plus backing store was 38,947,619 bytes. Neither metric establishes the peak isolate footprint or production performance.

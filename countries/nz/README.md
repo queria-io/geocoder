@@ -47,3 +47,11 @@ A `range_midpoint` result is interpolated. A `parent_number` result for a spaced
 A `road_variant` of `annotation` identifies a unique place-qualified point recovered after removing a parenthesized private-road or state highway annotation. See [residential evaluation](bench/WAIMAKARIRI.md).
 
 For a direct numeric route match, `road_variant: "state_highway"` indicates expansion of SH shorthand. A result with `area_variant: "repeated_district"` uses a repeated district name as context. This does not confirm a town. Inspect `ambiguous` when more than one point shares that context. See [regional tests](bench/CANTERBURY.md).
+
+## Optional official name context
+
+Use the same national ingestion build for all layers. With NZ_DATASET, the update script loads them together. To rebuild from existing snapshots, set NZ_ADDRESSES, NZ_ROADS and NZ_LOCALITIES to their absolute Parquet paths before running `bash scripts/update.sh`. Address-only builds remain supported. Supplying only one of the two context sources fails the build. Check `source.context` for the included revisions.
+
+For comma-delimited forward queries, an omitted road type may yield `road_variant: "road_name_body"` with `road_id`. A recognized alternative place label may yield `area_variant: "additional_name"` with `locality_id`. The IDs reference the corresponding LINZ layers in `source.context_sources`. The point and source_id always come from NZ Addresses for these variants. Supply the full territorial authority as the final field. These variants do not run for autocomplete or reverse lookup.
+
+Crown copyright (c) - Land Information New Zealand. [NZ Addresses: Roads](https://www.arcgis.com/home/item.html?id=09ff3b0ab03f498f96170a8ee7d3ab5f) and [NZ Suburbs and Localities](https://www.arcgis.com/home/item.html?id=cfe52bdf2a76491d86c4f433957f2460), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Selected, joined and normalized for lookup.
