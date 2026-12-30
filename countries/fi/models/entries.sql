@@ -5,7 +5,7 @@ select address_key id, a.building_key building, if(b.apartment_count>0,'1','0') 
  concat(number_part_of_address_number,subdivision_letter_of_address_number,
  if(number_part_of_address_number2 is null,'','-'),number_part_of_address_number2,subdivision_letter_of_address_number2) h,
  round(latitude,7) lat,round(longitude,7) lng
-from read_parquet('.cache/ryhti-20260930/*/*.parquet',hive_partitioning=false) a
+from address_data a
 left join building_info b using(building_key)
 where number_part_of_address_number is not null and coalesce(address_name_fin,address_name_swe) is not null
 and ($pilot=false or left(postal_code,2) in ('00','22'));
@@ -27,4 +27,4 @@ copy (
  from read_csv('.cache/municipal.csv',all_varchar=true)
  union all
  select distinct 's:'||left(norm(street),4),to_json([street,pc,mun])::varchar from names
-) to '.cache/entries.parquet' (format parquet);
+) to '$entries' (format parquet);

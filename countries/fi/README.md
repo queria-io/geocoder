@@ -67,3 +67,19 @@ Lähde: Syke Ryhti. Building addresses (30 September 2026 snapshot), and buildin
 The default build also downloads [Statistics Finland municipal divisions 2026](https://avoindata.suomi.fi/data/fi/dataset/kuntapohjaiset-tilastointialueet) under CC BY 4.0. It retains only distinct code and name pairs and verifies their digest. Preserve .cache/municipal.json for offline replay alongside the address ZIP. A changed digest requires review.
 
 Source catalogues include [Ryhti addresses](https://avoindata.suomi.fi/data/fi/dataset/rakennetun-ympariston-tietojarjestelman-rakennusten-osoitetiedot), [Ryhti buildings](https://avoindata.suomi.fi/data/fi/dataset/rakennetun-ympariston-tietojarjestelman-rakennustiedot) and [Paavo](https://avoindata.suomi.fi/data/fi/dataset/paavo-postinumeroaluetilastot).
+
+### Direct national snapshot
+
+To build from the national Ryhti WFS, run the following from countries/fi with the dependencies above.
+
+```sh
+python scripts/test_direct.py
+RYHTI_DIRECT=1 bash scripts/build.sh
+RYHTI_DIRECT=1 python scripts/coverage.py
+```
+
+The WFS build is a separate address-only index. Keep 16 GB free for a fresh run. It stores UTF-8 CSV pages, receipts and the 17-column address projection in .cache/ryhti-direct. The addresses directory contains Parquet by two-digit postal prefix. The coverage report uses Paavo denominators. The index is under public/ryhti-direct/data. Use that data directory with the INDEX binding, keeping the data prefix. The Worker gets the date from the same SDB manifest it uses to search. The original untagged index is the September delivery. To compare response times with the original development inputs, keep .cache/dev.jsonl from the original build and run RYHTI_DIRECT=1 SINGLES=100 node bench/local.mjs fi 100.
+
+A changed page stops the build. To reproduce the pinned version after a live update, restore the retained raw pages under .cache/ryhti-direct/raw. For a new edition run python scripts/ryhti-pages.py --stage in a clean checkout. Repeat there to resume. Check the count, dates, terms, field layout and page hashes in downloads.json and verified.json against the source before replacing models/ryhti-pages.json. Update the delivery date in scripts/direct.py, sdb.config.ts and bench/local.mjs together. Rebuild and compare coverage, source links, coordinates and search results. Do not copy partial pages between editions.
+
+Lähde: Syke Ryhti, open_address, retrieved 2026-12-30. Selected fields, converted EPSG:3067 to longitude and latitude, rounded coordinates to seven decimals and built search keys. [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

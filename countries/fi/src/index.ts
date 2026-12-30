@@ -7,7 +7,9 @@ import {
 import { rejectUnknown } from "../../../worker/src/api/parameters";
 import { store, type Bucket } from "./store";
 import { forward } from "./forward";
-type Env = ApiBindings & { INDEX: Bucket };
+type Env = ApiBindings & {
+  INDEX: Bucket;
+};
 const batch = "/v1/forward/batch";
 const app = apiApp<{ Bindings: Env }>("geocoder", undefined, {
   units: {
@@ -15,13 +17,13 @@ const app = apiApp<{ Bindings: Env }>("geocoder", undefined, {
       rows(body.addresses ?? query.getAll("address"), 25),
   },
 });
-const source = {
+const source = (version: string) => ({
   dataset: "Syke Ryhti",
   municipal_names: "Statistics Finland, municipal divisions 2026",
-  version: "2026-09-30",
+  version,
   license: "https://creativecommons.org/licenses/by/4.0/",
   changes: "Selected fields, normalized keys and rounded coordinates",
-};
+});
 function options(p: Record<string, unknown>) {
   const limit = Number(p.limit ?? 1);
   if (
@@ -49,15 +51,11 @@ app.get("/v1/forward", async (c) => {
   rejectUnknown(query, ["address", "limit", "include", "fallback"]);
   const { codes, limit } = options(c.req.query());
   const address = validate(query.get("address"));
+  const mode = fallbackMode(c.req.query());
+  const read = store(c.env.INDEX);
   return c.json({
-    ...(await forward(
-      store(c.env.INDEX),
-      address,
-      codes,
-      limit,
-      fallbackMode(c.req.query()),
-    )),
-    source,
+    ...(await forward(read, address, codes, limit, mode)),
+    source: source(await read.version()),
   });
 });
 import { mapLimit } from "../../../worker/src/limit";
@@ -80,7 +78,7 @@ app.on(["GET", "POST"], batch, async (c) => {
   const results = await mapLimit(list.map(validate), 4, (address) =>
     forward(read, address, codes, limit, estimate),
   );
-  return c.json({ results, source });
+  return c.json({ results, source: source(await read.version()) });
 });
 app.get("/v1/reverse", async (c) => {
   const q = new URL(c.req.url).searchParams;
@@ -103,7 +101,8 @@ app.get("/v1/reverse", async (c) => {
           ":" +
           (Math.floor(lng * 100) + dx),
       );
-  const points = await store(c.env.INDEX)(cells);
+  const read = store(c.env.INDEX);
+  const points = await read(cells);
   const nearby = points
     .map((r) => ({
       ...result(r, codes),
@@ -119,7 +118,7 @@ app.get("/v1/reverse", async (c) => {
     longitude: lng,
     results: nearby.slice(0, limit),
     ambiguous: nearby.length > 1 && nearby[0].distance === nearby[1].distance,
-    source,
+    source: source(await read.version()),
   });
 });
 app.get("/v1/autocomplete", async (c) => {
@@ -130,7 +129,8 @@ app.get("/v1/autocomplete", async (c) => {
   if (text.length < 4)
     return reject("invalid_request", "Enter at least four street characters");
   const { limit, codes } = options(c.req.query());
-  const rows = await store(c.env.INDEX)(["s:" + text.slice(0, 4)]);
+  const read = store(c.env.INDEX);
+  const rows = await read(["s:" + text.slice(0, 4)]);
   const places = rows
     .filter((r) => norm(r[0]).startsWith(text))
     .sort((a, b) => a.join().localeCompare(b.join(), "fi"));
@@ -143,7 +143,7 @@ app.get("/v1/autocomplete", async (c) => {
       coordinates_level: null,
       ...(codes ? { codes: { postal_code: pc, municipality: mun } } : {}),
     })),
-    source,
+    source: source(await read.version()),
   });
 });
 export default app;

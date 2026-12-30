@@ -8,7 +8,9 @@ const jp = process.argv[2] === "jp";
 const lag = Number(process.argv[3] ?? 100);
 const root = jp
   ? "../../worker/test/fixture-index"
-  : process.env.ROOT || "public/sdb";
+  : process.env.ROOT ||
+    (process.env.RYHTI_DIRECT === "1" ? "public/ryhti-direct" : "public/sdb");
+const version = process.env.RYHTI_DIRECT === "1" ? "2026-12-30" : "2026-09-30";
 const bundle = await build({
   nodePaths: ["../../worker/node_modules"],
   stdin: {
@@ -192,6 +194,8 @@ if (process.env.SERVE) {
           : !data.results?.length)
     )
       throw Error("Request failed " + res.status);
+    if (!jp && data.source?.version !== version)
+      throw Error("Unexpected source version");
     const after = counters();
     if (!jp) {
       for (const item of batch ? data.results : [data]) {
@@ -228,8 +232,11 @@ if (process.env.SERVE) {
       );
       if (r.status !== expected)
         throw Error("Unexpected status " + path + " " + r.status);
-      if (expected === 200 && !(await r.json()).results.length)
-        throw Error("No result " + path);
+      if (expected === 200) {
+        const data = await r.json();
+        if (!data.results.length || data.source?.version !== version)
+          throw Error("Invalid result or source " + path);
+      }
     }
     await check("forward", { address: inputs[0], include: "codes" });
     await check("forward", { address: inputs[0], fallback: "locality" });

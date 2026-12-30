@@ -1,8 +1,13 @@
 """Check source identifiers without replacing any cached files."""
 
-import json, time, urllib.request
+from pathlib import Path
+import json, os, time, urllib.request
 
-for name, count in [("open_address", 3862373), ("open_building", 3822649)]:
+addresses = 3862373
+if os.getenv("RYHTI_DIRECT") == "1":
+    addresses = json.loads(Path("models/ryhti-pages.json").read_text())["count"]
+
+for name, count in [("open_address", addresses), ("open_building", 3822649)]:
     time.sleep(1.2)
     url = (
         "https://paikkatiedot.ymparisto.fi/geoserver/ryhti_building/ogc/features/v1/collections/"

@@ -1,4 +1,8 @@
-import { createClient } from "static-db-builder/client";
+import {
+  createClient,
+  loadManifest,
+  type ClientOptions,
+} from "static-db-builder/client";
 import { search } from "./sdb.generated";
 export interface Bucket {
   get(
@@ -13,7 +17,7 @@ export function store(bucket: Bucket) {
     memory = new Map();
     pool.set(bucket, memory);
   }
-  const db = createClient(search, {
+  const options: ClientOptions = {
     memory,
     files: async (path) => (await bucket.get(path))?.arrayBuffer() ?? null,
     range: async (path, offset, length) => {
@@ -21,10 +25,25 @@ export function store(bucket: Bucket) {
       if (!obj) throw Error("Missing address block");
       return obj.arrayBuffer();
     },
-  });
-  return async (keys: string[]) =>
-    (await (await db).entries.lookup.many(keys)).map(
+  };
+  const manifest = loadManifest(search, options);
+  const open = async () =>
+    createClient(search, { ...options, manifest: await manifest });
+  let db: ReturnType<typeof open> | undefined;
+  const read: Read = async (keys) =>
+    (await (await (db ??= open())).entries.lookup.many(keys)).map(
       (r) => JSON.parse(r.v) as string[],
     );
+  return Object.assign(read, {
+    async version() {
+      const { sourceVersion } = await manifest;
+      if (/^[a-f0-9]{64}$/.test(sourceVersion)) return "2026-09-30";
+      const date = /^ryhti-(\d{4}-\d{2}-\d{2})-[a-f0-9]{64}$/.exec(
+        sourceVersion,
+      );
+      if (!date) throw Error("Unknown address delivery");
+      return date[1];
+    },
+  });
 }
-export type Read = ReturnType<typeof store>;
+export type Read = (keys: string[]) => Promise<string[][]>;

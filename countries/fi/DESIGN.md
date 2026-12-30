@@ -21,3 +21,11 @@ After ranking, scan the filtered rows once and measure each position from the se
 ## Optional locality fallback
 
 Only retry the filtered street and number rows when none has the supplied postcode. Reuse the original SDB block. Require a match in the Finnish or Swedish postal locality field and a single destination postcode and municipality across the surviving rows. Suppress the municipal alias path on retry. This allows a reviewer to examine conflicts without changing existing matches. A locality and number can still identify the wrong place if the input is inaccurate.
+
+## Direct address delivery
+
+The WFS and the archived ZIP project to the same columns. The direct path checks the total before and after new downloads, the size of each page and strict address key order across pages. The receipt pins SHA-256 of decompressed CSV bytes. A live WFS provides no transaction across requests. Equal counts cannot rule out concurrent changes. Keep the reviewed bytes to reproduce the exact delivery.
+
+Only EPSG:3067 point geometries are accepted. Project eastings and northings in that order. Round only after projection. Reject missing building links, duplicate address keys and points outside the national bounding box. The partition key is for storage only. Use address_key to trace a result and building_key to join an optional building table.
+
+For direct builds the SDB source plugin prefixes the Parquet version hash with the Ryhti delivery date. The client loads a manifest through SDB and supplies that manifest to createClient. This keeps attribution and lookup on one version without another object read. Old untagged SHA-256 versions identify the September archive in this Worker. Use a separate binding for each staged snapshot.

@@ -57,7 +57,7 @@ def pages():
         (root / "buildings.json").write_text(json.dumps(hashes, indent=2) + "\n")
 
 
-def project():
+def project(addresses=".cache/ryhti-20260930"):
     import duckdb
 
     db = duckdb.connect(config={"threads": 3, "memory_limit": "6GB"})
@@ -74,10 +74,13 @@ def project():
     if counts[:2] != (expected, expected):
         raise ValueError("Expected one row per building")
     print("building totals", counts)
+    db.read_parquet(addresses + "/*/*.parquet", hive_partitioning=False).create_view(
+        "addresses"
+    )
     db.execute("""copy (
       select a.municipality_number,count(*) address_rows,count(b.building_key) joined,
         countif(apartment_count>0) with_apartments,countif(apartment_count>1) with_multiple
-      from read_parquet('.cache/ryhti-20260930/*/*.parquet',hive_partitioning=false) a
+      from addresses a
       left join '.cache/open_building.parquet' b using(building_key)
       group by 1 order by 1) to '.cache/join.csv' (header)""")
 
