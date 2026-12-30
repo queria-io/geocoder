@@ -315,6 +315,16 @@ changes in the comparison. Neither changes the Worker.
 The provider text flags these transformations. The original source ID is
 preserved. Use the returned ZIP to trace the statistical label.
 
+To test road spellings as well, use
+`PARCEL_ROAD_KEYS=1 SITE_ALIASES=1 bash scripts/sites.sh WI`. For a
+parcel number ending in a compass letter, the build also indexes the
+numeric part under a TIGER/Line street in the same ZIP if the street
+names agree after removing spaces, optionally with that letter at the
+front of the road name. Multiple parcels and existing numeric keys block
+the alias. This tests a spelling, not the position of the road segment.
+The original parcel ID remains in the result. A parcel center can be
+farther from the building than a road estimate. The switch defaults to off.
+
 #### National ZIP city comparison
 
 Run `bash scripts/zbp.sh` after staging the standard US area inputs.

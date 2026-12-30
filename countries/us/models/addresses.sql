@@ -19,7 +19,12 @@ with locations as (
  )
  from locations left join hints using (zip)
 {% endif %}
-), points as (
+ )
+{% set parcel_keys_enabled = env_var('PARCEL_ROAD_KEYS','') == '1' and env_var('SITE_ALIASES','') == '1' and env_var('LOCAL_SITES','') %}
+{% if parcel_keys_enabled %}
+{{ parcel_keys() }}
+{% endif %}
+, points as (
  select 'P:'||{{clean('house')}}||' '||name_key k,
  to_json({kind:'address',id:id,house:house,street:street,zip:zip,city:city,postal:postal,urb:urb,county:county,
  lat:lat,lng:lng,provider:provider,placement:placement
@@ -33,6 +38,12 @@ with locations as (
  })::varchar v
  from {% if env_var('FL_PARCELS','') and env_var('FL_CITY_HINTS','') == '1' %}candidates{% else %}locations{% endif %}
  join {{ref('streets')}} using(street)
+{% if parcel_keys_enabled %}
+ union all select 'P:'||house||' '||name_key,
+ to_json({kind:'address',id:id,house:house,street:street,zip:zip,city:city,postal:postal,urb:urb,county:county,
+ lat:lat,lng:lng,provider:provider,placement:placement,pointLevel:'parcel',pointSource:provider})::varchar
+ from alternate
+{% endif %}
 ), sides as (
  select 'R:'||name_key k,to_json({kind:'range',id:id,street:street,zip:zip,a:a::bigint,b:b::bigint,
  parity:parity,line:line::json,geoid:geoid
