@@ -22,7 +22,7 @@ const councils = {
   },
 };
 
-const sources = {
+export const sources = {
   England: {
     dataset: "Historic England listed buildings",
     archive_sha256: "79bad57ddc68f07d637c9ead00809a9e111d6d91115062e37e5d5f337559db60",

@@ -1,0 +1,330 @@
+{
+  "article-2000.json": [
+    "https://www.planning.data.gov.uk/entity.json?dataset=article-4-direction-area&limit=500&exclude_field=geometry&quality=authoritative&offset=2000",
+    "888e0f0280ac41c5bd4facb5b9c18fb4bfa8d9577eb15411355563e1d8625810"
+  ],
+  "article-2500.json": [
+    "https://www.planning.data.gov.uk/entity.json?dataset=article-4-direction-area&limit=500&exclude_field=geometry&quality=authoritative&offset=2500",
+    "0ab73819c76cb7c7cbc87539ad7cbdcbe8ddd47985444cec21af7a58203cf157"
+  ],
+  "article-4000.json": [
+    "https://www.planning.data.gov.uk/entity.json?dataset=article-4-direction-area&limit=500&exclude_field=geometry&quality=authoritative&offset=4000",
+    "2a49beca2bee3b45a9fe0bc5d5d17d62d09b2b020b0b86706ecedc3f1ef461de"
+  ],
+  "article-5500.json": [
+    "https://www.planning.data.gov.uk/entity.json?dataset=article-4-direction-area&limit=500&exclude_field=geometry&quality=authoritative&offset=5500",
+    "e9e2f93a47ef7c1a83c96047da6e51d9f074bfd57dd68c248dcbf5d360f3a890"
+  ],
+  "article-6500.json": [
+    "https://www.planning.data.gov.uk/entity.json?dataset=article-4-direction-area&limit=500&exclude_field=geometry&quality=authoritative&offset=6500",
+    "685959a7ad5665e749cdda71e815aec6cdc2b9470edbe8db08fe4600ca8a6656"
+  ],
+  "article-7000.json": [
+    "https://www.planning.data.gov.uk/entity.json?dataset=article-4-direction-area&limit=500&exclude_field=geometry&quality=authoritative&offset=7000",
+    "805eddecfdd0943efdd61dd5569fe1bf4c23d67a4917f9202a728453f838cd51"
+  ],
+  "plan-b77cc4a-0.json": [
+    "https://services-eu1.arcgis.com/POJbzR621qo3Lw3P/arcgis/rest/services/Listed_Buildings_public/FeatureServer/0/query?where=uprns+IS+NOT+NULL&outFields=OBJECTID_1%2Clisted_building%2Cuprns%2Cend_date&returnGeometry=true&outSR=27700&orderByFields=OBJECTID_1&resultRecordCount=500&resultOffset=0&f=json",
+    "b246bf4184a778506c46aedf917ca56abd5d66e96ed917e3092690a0504a09d3"
+  ],
+  "plan-b77cc4a-500.json": [
+    "https://services-eu1.arcgis.com/POJbzR621qo3Lw3P/arcgis/rest/services/Listed_Buildings_public/FeatureServer/0/query?where=uprns+IS+NOT+NULL&outFields=OBJECTID_1%2Clisted_building%2Cuprns%2Cend_date&returnGeometry=true&outSR=27700&orderByFields=OBJECTID_1&resultRecordCount=500&resultOffset=500&f=json",
+    "42927a4bde5b4482817979ffa7db126e7dc9445fa5a6c89bd62b8bee5bdc900e"
+  ],
+  "plan-b77cc4a-1000.json": [
+    "https://services-eu1.arcgis.com/POJbzR621qo3Lw3P/arcgis/rest/services/Listed_Buildings_public/FeatureServer/0/query?where=uprns+IS+NOT+NULL&outFields=OBJECTID_1%2Clisted_building%2Cuprns%2Cend_date&returnGeometry=true&outSR=27700&orderByFields=OBJECTID_1&resultRecordCount=500&resultOffset=1000&f=json",
+    "70f97dd26215d28ecc4fba4a493e70ed3203355de4732d344bf0d54aa7ab8d40"
+  ],
+  "plan-b77cc4a-1500.json": [
+    "https://services-eu1.arcgis.com/POJbzR621qo3Lw3P/arcgis/rest/services/Listed_Buildings_public/FeatureServer/0/query?where=uprns+IS+NOT+NULL&outFields=OBJECTID_1%2Clisted_building%2Cuprns%2Cend_date&returnGeometry=true&outSR=27700&orderByFields=OBJECTID_1&resultRecordCount=500&resultOffset=1500&f=json",
+    "1e050833131d5810da907b65ed51c936bf58505f778cb1f7dc2626cefb62cc8d"
+  ],
+  "plan-cf7fed6-0.json": [
+    "https://services-eu1.arcgis.com/U9TdzyuSbEnjj4tz/arcgis/rest/services/Listed_Buildings/FeatureServer/0/query?where=UPRN+IS+NOT+NULL&outFields=FID%2CEng_Her_ID%2CListEntry%2CUPRN%2CPostcode&returnGeometry=true&outSR=27700&orderByFields=FID&resultRecordCount=500&resultOffset=0&f=json",
+    "4309d2a79588d8e5d4c0e24ecb669e73aa64c43334fcb510b06829b3d4ea885a"
+  ],
+  "plan-cf7fed6-500.json": [
+    "https://services-eu1.arcgis.com/U9TdzyuSbEnjj4tz/arcgis/rest/services/Listed_Buildings/FeatureServer/0/query?where=UPRN+IS+NOT+NULL&outFields=FID%2CEng_Her_ID%2CListEntry%2CUPRN%2CPostcode&returnGeometry=true&outSR=27700&orderByFields=FID&resultRecordCount=500&resultOffset=500&f=json",
+    "ea6589eaf0478585a2131c3825bd6721e0996f983873ede332f0d7cc7bc07e4a"
+  ],
+  "plan-cf7fed6-1000.json": [
+    "https://services-eu1.arcgis.com/U9TdzyuSbEnjj4tz/arcgis/rest/services/Listed_Buildings/FeatureServer/0/query?where=UPRN+IS+NOT+NULL&outFields=FID%2CEng_Her_ID%2CListEntry%2CUPRN%2CPostcode&returnGeometry=true&outSR=27700&orderByFields=FID&resultRecordCount=500&resultOffset=1000&f=json",
+    "187541750b0bf3dae4a67d5b3aa81d5637c64dafd1a9d4864d87767772f88c69"
+  ],
+  "council-131-pr1-0.json": [
+    "https://www.planning.data.gov.uk/entity.json?dataset=listed-building-outline&limit=500&exclude_field=geometry&quality=authoritative&organisation_entity=131&offset=0",
+    "95c60e84d86d2a34f8ed479bbf670e945912abefa1bba7093a66c18ab47c62b9"
+  ],
+  "council-131-pr1-1000.json": [
+    "https://www.planning.data.gov.uk/entity.json?dataset=listed-building-outline&limit=500&exclude_field=geometry&quality=authoritative&organisation_entity=131&offset=1000",
+    "1832c36d8470229877055238bdf81dd0cf85bccad0cf62b751a3b71204bb0699"
+  ],
+  "council-131-pr1-1500.json": [
+    "https://www.planning.data.gov.uk/entity.json?dataset=listed-building-outline&limit=500&exclude_field=geometry&quality=authoritative&organisation_entity=131&offset=1500",
+    "2ea97dffe8484c9f96c5635b7bebc66f5f054340c13fab4fb0bc266ac7701938"
+  ],
+  "council-131-pr1-2000.json": [
+    "https://www.planning.data.gov.uk/entity.json?dataset=listed-building-outline&limit=500&exclude_field=geometry&quality=authoritative&organisation_entity=131&offset=2000",
+    "4f20340e3fb4228cafb95d5b0872010441de1f8615413062a7a78ad933faff49"
+  ],
+  "council-131-pr1-500.json": [
+    "https://www.planning.data.gov.uk/entity.json?dataset=listed-building-outline&limit=500&exclude_field=geometry&quality=authoritative&organisation_entity=131&offset=500",
+    "cf6df738011584721cfd4ae794d49f1a33bf289295f274d1941021c8942be167"
+  ],
+  "council-229-pr3-0.json": [
+    "https://www.planning.data.gov.uk/entity.json?dataset=tree&limit=500&exclude_field=geometry&quality=authoritative&organisation_entity=229&offset=0",
+    "b5a6f0e134d0a95a8d831b04521e9cd87a39be3e25e67faff798f9a03165138e"
+  ],
+  "council-229-pr3-1000.json": [
+    "https://www.planning.data.gov.uk/entity.json?dataset=tree&limit=500&exclude_field=geometry&quality=authoritative&organisation_entity=229&offset=1000",
+    "9ac2d24b1a853a7c9709141cd46dd06b6126d2ab0a825d2f50899ca2115f861c"
+  ],
+  "council-229-pr3-1500.json": [
+    "https://www.planning.data.gov.uk/entity.json?dataset=tree&limit=500&exclude_field=geometry&quality=authoritative&organisation_entity=229&offset=1500",
+    "1380b26d8ad21b030119dd4eb135aa6d8ce7c95447c0922d7521e114d9b851c0"
+  ],
+  "council-229-pr3-2000.json": [
+    "https://www.planning.data.gov.uk/entity.json?dataset=tree&limit=500&exclude_field=geometry&quality=authoritative&organisation_entity=229&offset=2000",
+    "1347dac65e6c06ba83fd6d7837fa688fb31361de34a0a784676aee5bffd24503"
+  ],
+  "council-229-pr3-2500.json": [
+    "https://www.planning.data.gov.uk/entity.json?dataset=tree&limit=500&exclude_field=geometry&quality=authoritative&organisation_entity=229&offset=2500",
+    "acbfb8b7f09ad1465becb2be25cd58afebc6b3173dd8e5ca47441e12e62597bd"
+  ],
+  "council-229-pr3-3000.json": [
+    "https://www.planning.data.gov.uk/entity.json?dataset=tree&limit=500&exclude_field=geometry&quality=authoritative&organisation_entity=229&offset=3000",
+    "fbb81058afe49dedacdbc6a3f0b53770e71892b3d8bde6721a36787fc3ee9999"
+  ],
+  "council-229-pr3-3500.json": [
+    "https://www.planning.data.gov.uk/entity.json?dataset=tree&limit=500&exclude_field=geometry&quality=authoritative&organisation_entity=229&offset=3500",
+    "ba018bd47b3771428ae9425f3ece74733e1517b7ea9f04d85ef1516015951172"
+  ],
+  "council-229-pr3-4000.json": [
+    "https://www.planning.data.gov.uk/entity.json?dataset=tree&limit=500&exclude_field=geometry&quality=authoritative&organisation_entity=229&offset=4000",
+    "408f462ea27a3455b4df03c76aec4d8d38b45dce191ca30f89fd04f28a8a4f6a"
+  ],
+  "council-229-pr3-4500.json": [
+    "https://www.planning.data.gov.uk/entity.json?dataset=tree&limit=500&exclude_field=geometry&quality=authoritative&organisation_entity=229&offset=4500",
+    "daf61b096e9fee113ae2f969a99e555e2c04df09573a1fb62969a6435180cf5d"
+  ],
+  "council-229-pr3-500.json": [
+    "https://www.planning.data.gov.uk/entity.json?dataset=tree&limit=500&exclude_field=geometry&quality=authoritative&organisation_entity=229&offset=500",
+    "a642313d9095c30c0a87cdf3b216c9431013f352b1052ec4a2611fd3646f0e90"
+  ],
+  "council-229-pr3-5000.json": [
+    "https://www.planning.data.gov.uk/entity.json?dataset=tree&limit=500&exclude_field=geometry&quality=authoritative&organisation_entity=229&offset=5000",
+    "c50254e7027ae1d6ee099e38e0d63f0d64b0bb72b0cc7f0428ab26da2cdb6a42"
+  ],
+  "council-229-pr3-5500.json": [
+    "https://www.planning.data.gov.uk/entity.json?dataset=tree&limit=500&exclude_field=geometry&quality=authoritative&organisation_entity=229&offset=5500",
+    "5880543d4615e618ad577775ae00476450df127359b2df277c47fc425fdcf6b5"
+  ],
+  "council-229-pr3-6000.json": [
+    "https://www.planning.data.gov.uk/entity.json?dataset=tree&limit=500&exclude_field=geometry&quality=authoritative&organisation_entity=229&offset=6000",
+    "3cf6cee29803f8de4484964608f3de7e82f0621b31fed551390aae1095f9008f"
+  ],
+  "council-229-pr3-6500.json": [
+    "https://www.planning.data.gov.uk/entity.json?dataset=tree&limit=500&exclude_field=geometry&quality=authoritative&organisation_entity=229&offset=6500",
+    "07723c80e381093467cd3d16b61c8d1a580f0413d7905d8190db069d7ea3991d"
+  ],
+  "council-235-pr1-0.json": [
+    "https://www.planning.data.gov.uk/entity.json?dataset=listed-building-outline&limit=500&exclude_field=geometry&quality=authoritative&organisation_entity=235&offset=0",
+    "e6aa196fbdb6688ec8f1b34c740db5df0999934159ebf042299f8261251fa61a"
+  ],
+  "council-235-pr1-1000.json": [
+    "https://www.planning.data.gov.uk/entity.json?dataset=listed-building-outline&limit=500&exclude_field=geometry&quality=authoritative&organisation_entity=235&offset=1000",
+    "98a6eb46f5ec495a79217c02a1dcf65cec6449e28c5e290a1a51a8c88e64a03c"
+  ],
+  "council-235-pr1-1500.json": [
+    "https://www.planning.data.gov.uk/entity.json?dataset=listed-building-outline&limit=500&exclude_field=geometry&quality=authoritative&organisation_entity=235&offset=1500",
+    "505fa3b59631c770e347ca9cf97199f37212c976b74d342ee184f54a8f244c65"
+  ],
+  "council-235-pr1-2000.json": [
+    "https://www.planning.data.gov.uk/entity.json?dataset=listed-building-outline&limit=500&exclude_field=geometry&quality=authoritative&organisation_entity=235&offset=2000",
+    "778d68fa30f5d2bd1f9913993bb05f2a15f22a0f4a7d2a87ac8ba8a3ea3c2021"
+  ],
+  "council-235-pr1-2500.json": [
+    "https://www.planning.data.gov.uk/entity.json?dataset=listed-building-outline&limit=500&exclude_field=geometry&quality=authoritative&organisation_entity=235&offset=2500",
+    "ca97ebab6b7fe7259f736591959e373e24f97757bbf2ec96428706c3f006e1d5"
+  ],
+  "council-235-pr1-500.json": [
+    "https://www.planning.data.gov.uk/entity.json?dataset=listed-building-outline&limit=500&exclude_field=geometry&quality=authoritative&organisation_entity=235&offset=500",
+    "a446dbea5110e9020dd7b27487b539bee008c03f320d07b61a27068429f604e4"
+  ],
+  "council-235-pr3-0.json": [
+    "https://www.planning.data.gov.uk/entity.json?dataset=tree&limit=500&exclude_field=geometry&quality=authoritative&organisation_entity=235&offset=0",
+    "9a65d1013ecc3d043dddb78f83801412bd2fe2ec6ea739ec2126982fbbce829b"
+  ],
+  "council-235-pr3-1000.json": [
+    "https://www.planning.data.gov.uk/entity.json?dataset=tree&limit=500&exclude_field=geometry&quality=authoritative&organisation_entity=235&offset=1000",
+    "420d083126042aa8f6ba25e9c85efe471e61e196cc21c507f4edcf42da3b0eb6"
+  ],
+  "council-235-pr3-1500.json": [
+    "https://www.planning.data.gov.uk/entity.json?dataset=tree&limit=500&exclude_field=geometry&quality=authoritative&organisation_entity=235&offset=1500",
+    "9f60d62cd41f4af2cc6d3452bbd1a4a1cf9a3093fc4d3a43f17d1fde3aed834f"
+  ],
+  "council-235-pr3-500.json": [
+    "https://www.planning.data.gov.uk/entity.json?dataset=tree&limit=500&exclude_field=geometry&quality=authoritative&organisation_entity=235&offset=500",
+    "9fbafde13db734c7eb53358074487c4d9651314b4304150188cbcdf95519f4a7"
+  ],
+  "council-249-pr1-0.json": [
+    "https://www.planning.data.gov.uk/entity.json?dataset=listed-building-outline&limit=500&exclude_field=geometry&quality=authoritative&organisation_entity=249&offset=0",
+    "9faeea1ee6fe10045b9eb9344bc41bdd88840e86bfd5af72dc59adb7adfa99bc"
+  ],
+  "council-249-pr1-500.json": [
+    "https://www.planning.data.gov.uk/entity.json?dataset=listed-building-outline&limit=500&exclude_field=geometry&quality=authoritative&organisation_entity=249&offset=500",
+    "a808dcf4c4cabe5c22360d7f963e77cbceaec89218b0480991baf14499301efd"
+  ],
+  "council-251-pr1-0.json": [
+    "https://www.planning.data.gov.uk/entity.json?dataset=listed-building-outline&limit=500&exclude_field=geometry&quality=authoritative&organisation_entity=251&offset=0",
+    "3c3d84dcbf26c3029ddc1a9442d975c2f1eba9a4e663d96750623c99ec4116b8"
+  ],
+  "council-251-pr1-1000.json": [
+    "https://www.planning.data.gov.uk/entity.json?dataset=listed-building-outline&limit=500&exclude_field=geometry&quality=authoritative&organisation_entity=251&offset=1000",
+    "6f23292f50e4abbe2d2be897aaa97a1e62a16fd96e5bb9e38f19402ba78819f0"
+  ],
+  "council-251-pr1-1500.json": [
+    "https://www.planning.data.gov.uk/entity.json?dataset=listed-building-outline&limit=500&exclude_field=geometry&quality=authoritative&organisation_entity=251&offset=1500",
+    "8bc921ed7acd2aff2a7c77d9136d5653646e5b54060e2a81a2863e731bbecd46"
+  ],
+  "council-251-pr1-500.json": [
+    "https://www.planning.data.gov.uk/entity.json?dataset=listed-building-outline&limit=500&exclude_field=geometry&quality=authoritative&organisation_entity=251&offset=500",
+    "f2b8955635f608dff4bb2b51cbc0c50bc178694cc272a9284191b7c9beca35cd"
+  ],
+  "council-251-pr3-0.json": [
+    "https://www.planning.data.gov.uk/entity.json?dataset=tree&limit=500&exclude_field=geometry&quality=authoritative&organisation_entity=251&offset=0",
+    "4e7d7cea21a295853baefd455390599971815ebee5bfca3ff1333f961f9bbcb7"
+  ],
+  "council-251-pr3-1000.json": [
+    "https://www.planning.data.gov.uk/entity.json?dataset=tree&limit=500&exclude_field=geometry&quality=authoritative&organisation_entity=251&offset=1000",
+    "7b8b2ffaf6e85dfdca29ba4e0c1d402a07c53b620fe3b33c38438bff5280c2d9"
+  ],
+  "council-251-pr3-500.json": [
+    "https://www.planning.data.gov.uk/entity.json?dataset=tree&limit=500&exclude_field=geometry&quality=authoritative&organisation_entity=251&offset=500",
+    "734629b8803722acfe7f1ec2b45616f46e8c3647e49250ccd63fe7043f18e24d"
+  ],
+  "council-270-pr1-0.json": [
+    "https://www.planning.data.gov.uk/entity.json?dataset=listed-building-outline&limit=500&exclude_field=geometry&quality=authoritative&organisation_entity=270&offset=0",
+    "36a4d6af04a8b116d918a8327a92b0ca368922106b3e6ca73ebc053bb7801817"
+  ],
+  "council-271-pr1-0.json": [
+    "https://www.planning.data.gov.uk/entity.json?dataset=listed-building-outline&limit=500&exclude_field=geometry&quality=authoritative&organisation_entity=271&offset=0",
+    "9a78db6bbffe18cd331963b52910ca899c8149619c42a5d426a06e91d762e212"
+  ],
+  "council-271-pr1-500.json": [
+    "https://www.planning.data.gov.uk/entity.json?dataset=listed-building-outline&limit=500&exclude_field=geometry&quality=authoritative&organisation_entity=271&offset=500",
+    "c79f65010f195b7996b5292e669afb4ad982abd6d034fb27cc1fdd7dcdfecaf2"
+  ],
+  "council-316-pr3-0.json": [
+    "https://www.planning.data.gov.uk/entity.json?dataset=tree&limit=500&exclude_field=geometry&quality=authoritative&organisation_entity=316&offset=0",
+    "7a0a2a077b93eca93690191a2c14970c3c73c33575a15517ad82cc11aaae585f"
+  ],
+  "council-316-pr3-1000.json": [
+    "https://www.planning.data.gov.uk/entity.json?dataset=tree&limit=500&exclude_field=geometry&quality=authoritative&organisation_entity=316&offset=1000",
+    "1a07bd390ee87930e67c2b8957287c5d2f0cdbfc34851890f9aef6de595b3ce3"
+  ],
+  "council-316-pr3-1500.json": [
+    "https://www.planning.data.gov.uk/entity.json?dataset=tree&limit=500&exclude_field=geometry&quality=authoritative&organisation_entity=316&offset=1500",
+    "1ef65f9bce66d8bb34ff75481d4ab122c6b27d8f20123004969ebd25ada75da8"
+  ],
+  "council-316-pr3-500.json": [
+    "https://www.planning.data.gov.uk/entity.json?dataset=tree&limit=500&exclude_field=geometry&quality=authoritative&organisation_entity=316&offset=500",
+    "0fb4ab339aba5ab8ee542109d50fd744850faed6065c3699b24bc2ff883ceb2b"
+  ],
+  "council-74-pr3-0.json": [
+    "https://www.planning.data.gov.uk/entity.json?dataset=tree&limit=500&exclude_field=geometry&quality=authoritative&organisation_entity=74&offset=0",
+    "ee281fe09306303c83a2889c0160ce8ee5024ffc7b31e224d1d964cc756b0fdd"
+  ],
+  "council-74-pr3-1000.json": [
+    "https://www.planning.data.gov.uk/entity.json?dataset=tree&limit=500&exclude_field=geometry&quality=authoritative&organisation_entity=74&offset=1000",
+    "1f1015656f236fa83d53055d1355005037cab33e5bde97e8cdba5d33ded4bdc3"
+  ],
+  "council-74-pr3-1500.json": [
+    "https://www.planning.data.gov.uk/entity.json?dataset=tree&limit=500&exclude_field=geometry&quality=authoritative&organisation_entity=74&offset=1500",
+    "e43744579db1c984c5f8c2ee73ef7755daa915716330bc6a067eaee04fd4ea2d"
+  ],
+  "council-74-pr3-500.json": [
+    "https://www.planning.data.gov.uk/entity.json?dataset=tree&limit=500&exclude_field=geometry&quality=authoritative&organisation_entity=74&offset=500",
+    "832962209acb534dc659a7e24d6ac3aea1fe587cf6b41047ea695207895a599b"
+  ],
+  "council-88-pr1-0.json": [
+    "https://www.planning.data.gov.uk/entity.json?dataset=listed-building-outline&limit=500&exclude_field=geometry&quality=authoritative&organisation_entity=88&offset=0",
+    "0c82d23d5bc95d12e1c2d0e7c854b6e07c43df8a572c572b6d249867ddbeb0b0"
+  ],
+  "council-88-pr1-1000.json": [
+    "https://www.planning.data.gov.uk/entity.json?dataset=listed-building-outline&limit=500&exclude_field=geometry&quality=authoritative&organisation_entity=88&offset=1000",
+    "c8887510d681de17e15bbf8d16c9918d61afaa19199a3c5dfeac24bcb5b57590"
+  ],
+  "council-88-pr1-1500.json": [
+    "https://www.planning.data.gov.uk/entity.json?dataset=listed-building-outline&limit=500&exclude_field=geometry&quality=authoritative&organisation_entity=88&offset=1500",
+    "5226e3743b145360cde87e1c175a8e13228c5d802c74ae194007f327b84cd848"
+  ],
+  "council-88-pr1-2000.json": [
+    "https://www.planning.data.gov.uk/entity.json?dataset=listed-building-outline&limit=500&exclude_field=geometry&quality=authoritative&organisation_entity=88&offset=2000",
+    "b7c71653c0c693e613acabd374019c9d6603b567a5b17b39a67582411214368a"
+  ],
+  "council-88-pr1-500.json": [
+    "https://www.planning.data.gov.uk/entity.json?dataset=listed-building-outline&limit=500&exclude_field=geometry&quality=authoritative&organisation_entity=88&offset=500",
+    "c4a065220b0b4da7ad5ecbdbd9205f9b78dd21b75627839ced3c7e0ff65f2738"
+  ],
+  "council-88-pr3-0.json": [
+    "https://www.planning.data.gov.uk/entity.json?dataset=tree&limit=500&exclude_field=geometry&quality=authoritative&organisation_entity=88&offset=0",
+    "4326a4e7037e5cc1af74acf90f538900b97d98d2505252f5be7633f7456971b4"
+  ],
+  "council-88-pr3-1000.json": [
+    "https://www.planning.data.gov.uk/entity.json?dataset=tree&limit=500&exclude_field=geometry&quality=authoritative&organisation_entity=88&offset=1000",
+    "42d0ef986b175c6d6c87ad30903c2bb4547d12ba55aea731855534e15229bf78"
+  ],
+  "council-88-pr3-1500.json": [
+    "https://www.planning.data.gov.uk/entity.json?dataset=tree&limit=500&exclude_field=geometry&quality=authoritative&organisation_entity=88&offset=1500",
+    "19e6570e31943b42cbe7401d2c9197199de58ac40ec48d903db78a845c8d6308"
+  ],
+  "council-88-pr3-2000.json": [
+    "https://www.planning.data.gov.uk/entity.json?dataset=tree&limit=500&exclude_field=geometry&quality=authoritative&organisation_entity=88&offset=2000",
+    "196d2d5c52d6c7a6ab965bb82f97be5d7ef4c44720345c917a3315e2e7f60eac"
+  ],
+  "council-88-pr3-2500.json": [
+    "https://www.planning.data.gov.uk/entity.json?dataset=tree&limit=500&exclude_field=geometry&quality=authoritative&organisation_entity=88&offset=2500",
+    "a702e9ac4952c11e78df02d1df16324dcdd092e4ccdb50d0f1986cf008219c4f"
+  ],
+  "council-88-pr3-3000.json": [
+    "https://www.planning.data.gov.uk/entity.json?dataset=tree&limit=500&exclude_field=geometry&quality=authoritative&organisation_entity=88&offset=3000",
+    "470c1566730853457c3f53358da0f46ab7e74b66f895caaad11954673259df95"
+  ],
+  "council-88-pr3-3500.json": [
+    "https://www.planning.data.gov.uk/entity.json?dataset=tree&limit=500&exclude_field=geometry&quality=authoritative&organisation_entity=88&offset=3500",
+    "ff7d2ea00ca7ff32c51f42623fe1198cec97dac0566392aaed55c1aeed068c72"
+  ],
+  "council-88-pr3-4000.json": [
+    "https://www.planning.data.gov.uk/entity.json?dataset=tree&limit=500&exclude_field=geometry&quality=authoritative&organisation_entity=88&offset=4000",
+    "0098226304630a23c8bcaa8ad9b83f3e35753973cb8bd3b48603d3537bef5393"
+  ],
+  "council-88-pr3-4500.json": [
+    "https://www.planning.data.gov.uk/entity.json?dataset=tree&limit=500&exclude_field=geometry&quality=authoritative&organisation_entity=88&offset=4500",
+    "90eae21f613a45b35b385919fc3fda52d4a27f36743a1e17f94751d0127a0bcd"
+  ],
+  "council-88-pr3-500.json": [
+    "https://www.planning.data.gov.uk/entity.json?dataset=tree&limit=500&exclude_field=geometry&quality=authoritative&organisation_entity=88&offset=500",
+    "1a3e03141d56513ffee0916f1efe95f9c6f61e40ea694d0862945ab6acbbcfc3"
+  ],
+  "council-88-pr3-5000.json": [
+    "https://www.planning.data.gov.uk/entity.json?dataset=tree&limit=500&exclude_field=geometry&quality=authoritative&organisation_entity=88&offset=5000",
+    "b6aabdf7e2a2011bc155f26fdbdd8f6c89b0c7dd47df12a52f7cc436fd98926b"
+  ],
+  "council-88-pr3-5500.json": [
+    "https://www.planning.data.gov.uk/entity.json?dataset=tree&limit=500&exclude_field=geometry&quality=authoritative&organisation_entity=88&offset=5500",
+    "41de13721be58c97f4aad58728c90bb1fe6e8d34026cacede6714f49f00fb4ea"
+  ],
+  "council-88-pr3-6000.json": [
+    "https://www.planning.data.gov.uk/entity.json?dataset=tree&limit=500&exclude_field=geometry&quality=authoritative&organisation_entity=88&offset=6000",
+    "a7a28eae0a98bcd27355060b19f49825e3eeadcfc01bfbcc1d3f846ea88b3d37"
+  ],
+  "council-88-pr3-6500.json": [
+    "https://www.planning.data.gov.uk/entity.json?dataset=tree&limit=500&exclude_field=geometry&quality=authoritative&organisation_entity=88&offset=6500",
+    "92cf717f73b2cb2674a8a1666b92f07423cacd8a5823775f4b6901ff47c7e94f"
+  ],
+  "council-88-pr3-7000.json": [
+    "https://www.planning.data.gov.uk/entity.json?dataset=tree&limit=500&exclude_field=geometry&quality=authoritative&organisation_entity=88&offset=7000",
+    "ec55d86f9589206befc5be8911929d04c9c7f8a81cdc2c4d16ae017c469706b1"
+  ]
+}

@@ -5,6 +5,7 @@ import { distanceM } from "../../../worker/src/nearby";
 import { createClient } from "static-db-builder/client";
 import { search } from "./sdb.generated";
 import snapshot from "./snapshot.generated";
+import { planningKey, planned } from "./planning";
 import { registerKey, registered } from "./registers";
 import { selectStreet } from "./streets";
 import { building } from "./designations";
@@ -36,6 +37,7 @@ function reader(bucket: R2Bucket) {
   });
   return {
     units: async (keys: string[]): Promise<Unit[]> => (await db).entries.lookup.many(keys),
+    planning: async (key: string) => (await db).planning.lookup(key),
     register: async (key: string) => (await db).registers.lookup(key),
     streets: async (keys: string[]) => (await db).streets.lookup.many(keys),
     buildings: async (key: string) => (await db).premises.lookup(key),
@@ -86,8 +88,10 @@ function forward(env: Env, codes: boolean) {
     const parsed = parseUnit(address);
     const query = house(address, parsed) ?? compound(address, parsed);
     const road = parsed ? null : streetInput(address);
-    const key = registerKey(parsed ? parsed.before.replace(/[, ]+$/, "") : address);
-    if (!parsed && !query && !road && !key) return { address, results: [] };
+    const label = parsed ? parsed.before.replace(/[, ]+$/, "") : address;
+    const key = registerKey(label);
+    const planning = planningKey(label);
+    if (!parsed && !query && !road && !key && !planning) return { address, results: [] };
     const store = (read ??= reader(env.INDEX));
     let lookup: Promise<Unit[]> | undefined;
     if (parsed) {
@@ -97,10 +101,11 @@ function forward(env: Env, codes: boolean) {
         pending.set(parsed.code, lookup);
       }
     }
-    const [units, points, hits] = await Promise.all([
+    const [units, points, hits, plans] = await Promise.all([
       lookup ?? [],
       query ? store.buildings(query.k) : [],
       key ? store.register(key) : [],
+      planning ? store.planning(planning) : [],
     ]);
     const unit = units.find(
       (u) => parsed && agrees(parsed, snapshot.dataset === "Open Postcode Geo" ? u.district : null),
@@ -109,6 +114,9 @@ function forward(env: Env, codes: boolean) {
     const hit = hits.length === 1 ? hits[0] : undefined;
     if (hit?.uprn && (!parsed || (unit && hit.pc === parsed.code)))
       return { address, results: [registered(hit, codes)] };
+    const plan = plans.length === 1 ? plans[0] : undefined;
+    if (plan?.uprn && (!parsed || (unit && plan.pc === parsed.code)))
+      return { address, results: [planned(plan, codes)] };
     if (query && (!parsed || unit)) {
       const nearby = points.filter((p) => {
         if (!unit) return p.locality && p.locality === query.place;
@@ -152,6 +160,7 @@ function forward(env: Env, codes: boolean) {
         }
       }
     }
+    if (!parsed && plan) return { address, results: [planned(plan, codes)] };
     if (!parsed && hit) return { address, results: [registered(hit, codes)] };
     if (road) {
       const candidate = selectStreet(await store.streets(road.keys), road.keys, codes);
