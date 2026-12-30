@@ -4,6 +4,12 @@ from sources import cache,digest
 import csv,subprocess,zipfile,json,shutil
 
 def convert():
+    tmp=cache/'ferrara.tmp.csv'
+    tmp.unlink(missing_ok=True)
+    subprocess.run(['ogr2ogr','-f','CSV','-lco','GEOMETRY=AS_XY','-t_srs','EPSG:4326',
+                    '-select','ID_CIV,NUMERO,ESPONENTE,VIA_NOME_U',str(tmp),
+                    '/vsizip/'+str((cache/'ferrara.zip').resolve())],check=True)
+    tmp.replace(cache/'ferrara.csv')
     tmp=cache/'verona.tmp.csv'
     tmp.unlink(missing_ok=True)
     subprocess.run(['ogr2ogr','-f','CSV','-lco','GEOMETRY=AS_XY',

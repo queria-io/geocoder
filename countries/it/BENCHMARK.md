@@ -100,3 +100,22 @@ Run bench/profile.sh on the unchanged 10,000-address control population from bef
 |100 ms|523 / 248|229 / 259 / 313|3.34 / 85,977 / 2.00|23.0|280|
 
 No HTTP errors. Peak sampled heap was 20,669,244 bytes and the highest process high-water mark was 169,624 KiB. Neither measures the full isolate footprint. The 128 MiB limit remains unverified. The zero-delay run exceeded the 35 ms and 91 ms latency goals and the CPU target.
+
+## Sensitivity to municipality size
+
+The point-only development set for repeated Piemonte municipalities contains 17,873 observations in 743 municipalities. All joined the 2021 census. Those municipalities accounted for 2,487,790 of the region's 4,256,350 residents. The following calculations reuse the frozen responses. They cannot recover missing geography or correct for within-municipality selection. Only one observed municipality had at least 100,000 residents.
+
+|Weighting within observed municipalities|Median m|Within 100 m %|Over 1 km %|
+|---|---:|---:|---:|
+|Equal municipality|389.05|11.3845|19.5613|
+|Equal observation|600.89|6.0035|31.9197|
+|2021 population|735.99|3.8187|38.8191|
+
+|Population|Municipalities|Observations|Unweighted median m|
+|---|---:|---:|---:|
+|Below 5,000|643|9,250|384.20|
+|5,000 to 19,999|77|4,109|710.28|
+|20,000 to 99,999|22|4,004|1,095.40|
+|100,000 and above|1|510|2,155.30|
+
+Municipality size is not a classification of rural housing. All three weightings give 100% municipal agreement and zero civic matches for this source.

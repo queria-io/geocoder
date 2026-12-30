@@ -7,6 +7,10 @@ select 'bologna' as source,id_civ as id,'037006' as code,denominazi as street,re
 split_part(geo_point_2d,',',2)::double as lon,split_part(geo_point_2d,',',1)::double as lat
 from read_csv('.cache/bcsv',delim=';',all_varchar=true)
 union all
+select 'ferrara',regexp_replace(id_civ,'\.0+$',''),'038008',via_nome_u,
+regexp_replace(numero,'\.0+$',''),esponente,null,x::double,y::double
+from read_csv('.cache/ferrara.csv',all_varchar=true)
+union all
 select 'verona',id_oggetto,'023091',nome_via,num_civ,esp,null,x::double,y::double
 from read_csv('.cache/verona.csv',all_varchar=true)
 union all
@@ -26,7 +30,7 @@ select if(count(*)=count(distinct (source,id)) and countif(id is null or lon is 
 copy (with totals as (
 select cod_reg,sum(pop21) population,sum(abi21) dwellings,sum(edi21) buildings from localita group by all
 ), evidence as (
-select case source when 'verona' then 5 when 'ascot' then 6 when 'iternet' then 9 when 'ctn' then 19 else 8 end region,count(*) points,count(distinct (code,street,num,suffix)) addresses from points group by 1
+select case source when 'verona' then 5 when 'ascot' then 6 when 'iternet' then 9 when 'ctn' then 19 when 'bologna' then 8 when 'ferrara' then 8 else error('Unknown source') end region,count(*) points,count(distinct (code,street,num,suffix)) addresses from points group by 1
 )
 select totals.*,coalesce(points,0) points,coalesce(addresses,0) addresses,0 as indexed_road_ranges,
 coalesce(points,0)/dwellings per_dwelling,coalesce(points,0)/buildings per_building

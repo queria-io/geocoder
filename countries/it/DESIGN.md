@@ -31,3 +31,9 @@ Reverse asks SDB for the query cell and eight neighbours at both scales. Within 
 ### Sardinia
 
 Use the [ISTAT concordance effective 1 January 2026](https://www.istat.it/classificazione/codici-dei-comuni-delle-province-e-delle-regioni/) within region 20 before joining census localities. Require a bijection between all 377 distinct census codes and all 377 current codes. Keep the original LOC_ID in results. The public census table still uses the original geography. Mergers elsewhere require separate evidence.
+
+### Former municipal codes and municipal feeds
+
+Keep the published municipality in the ASCOT projection. For an absent municipality code, consider a current municipality in the same region only when its official name starts with the former name as a full component and its generalized polygon contains the access. Require exactly one such candidate. This conservatively recovers Fiumicello inside Fiumicello Villa Vicentina. A general boundary can exclude true addresses near the edge. Queries still require the current municipality. The API retains the original access ID.
+
+Ferrara and Bologna share a region. Keep coverage by source distinct and deduplicate the region switch used by the Worker. The Ferrara transformation uses the CRS and datum transformation embedded in the published shapefile. No new query stage is required.

@@ -14,10 +14,13 @@ select 'l:'||code||':'||norm(name),rowdata('locality','localita',id,x,y,name,'',
 from places join cities using(code);
 create table usable as
 select p.*,city,province,region,norm(street) as road,concat_ws('/',num,nullif(ltrim(suffix,'/'),'')) as civic
-from points p join (select code,city,province,region from cities) using(code)
+from (
+    select p.* replace (coalesce(a.current_code,p.code) as code)
+    from points p left join reassigned a on p.source='ascot' and p.id=a.id
+) p join (select code,city,province,region from cities) using(code)
 where region<>getvariable('omit') and num is not null and num not in ('0','-1') and length(norm(street))>0;
 copy (select region,source,count(*) as indexed,count(distinct code) as municipalities,
-count(distinct (code,road,civic)) as distinct_civics from usable group by all order by region)
+count(distinct (code,road,civic)) as distinct_civics from usable group by all order by region,source)
 to '.cache/indexed.csv' (header);
 create table streets as
 with centers as (select code,road,avg(lon) as cx,avg(lat) as cy from usable group by all)
