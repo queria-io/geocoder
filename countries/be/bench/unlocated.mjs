@@ -2,6 +2,8 @@
 import { forward, lookup } from "./local-index.mjs";
 import { readFileSync } from "node:fs";
 const counts = {};
+const details = {};
+
 const memo = new Map();
 const read = async (keys) => {
   const k = JSON.stringify(keys);
@@ -47,6 +49,30 @@ for (const row of JSON.parse(readFileSync(".cache/unlocated.json"))) {
     const flags = (group.review ??= {});
     flags[issue] = (flags[issue] || 0) + 1;
   }
+  if (key === "different_group" || key === "unanswered") {
+    const known =
+      (
+        await read([
+          "p" +
+            [
+              row.region_code,
+              row.municipality_id,
+              row.street_id,
+              row.postcode,
+            ].join(":"),
+        ])
+      ).length > 0;
+    const form = /^\d+[a-z+_0-9/-]*$/i.test(row.house_number)
+      ? "simple"
+      : "complex";
+    const reason = [
+      key,
+      known ? "located" : "empty",
+      form,
+      first?.coordinates_level ?? "none",
+    ].join("/");
+    details[reason] = (details[reason] || 0) + 1;
+  }
   group[key] = (group[key] || 0) + 1;
 }
-console.log(JSON.stringify(counts, null, 2));
+console.log(JSON.stringify({ ...counts, details }, null, 2));

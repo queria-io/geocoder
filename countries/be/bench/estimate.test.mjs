@@ -86,3 +86,24 @@ assert.equal(
   (await test("Rue Fictive 2 Testville")).results[0].source.address_id,
   "left",
 );
+// An unlocated street must not inherit points from a folded namesake.
+const missing = { ...street, sf: "Rue Fíctive", id: "BE-WAL:99999:3:9999" };
+const lookup = async ([key]) =>
+  key === "nruefictive"
+    ? [street, missing]
+    : key === "p" + street.id
+      ? points
+      : [];
+assert.equal(
+  (await forward(lookup, "Rue Fíctive 2, 9999 Testville")).results.length,
+  0,
+);
+assert.equal(
+  (await forward(lookup, "Rue Fictive 2, 9999 Testville")).results[0].source
+    .address_id,
+  "left",
+);
+for (const number of ["2 3/4", "2B 3", "2B B 3", "2/3.4"]) {
+  const r = await forward(lookup, "Rue Fictive " + number + ", 9999 Testville");
+  assert.equal(r.results[0].coordinates_level, "street");
+}

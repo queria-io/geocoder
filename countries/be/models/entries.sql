@@ -13,7 +13,14 @@ postname_fr as pf,postname_nl as pn,
 round(latitude*100000)::int as y,round(longitude*100000)::int as x
 from sites join raw on address_id=a and region_code=left(id,6);
 create temp table catalog as
-select id,r,m,z,sf,sn,sd,cf,cn,cd,pf,pn from points group by all;
+select id,r,m,z,sf,sn,sd,cf,cn,cd,pf,pn from points group by all
+union
+-- Keep the names of current streets even when no site can supply coordinates.
+select region_code||':'||municipality_id||':'||street_id||':'||postcode,
+region_code,municipality_id,postcode,streetname_fr,streetname_nl,streetname_de,
+municipality_name_fr,municipality_name_nl,municipality_name_de,postname_fr,postname_nl
+from raw where status='current' and street_id is not null and postcode is not null
+and municipality_id is not null and not coalesce(latitude between 49 and 52 and longitude between 2 and 7,false);
 create temp table names as
 select distinct unnest([fold(sf),fold(sn),fold(sd)]) as s, * from catalog;
 copy (

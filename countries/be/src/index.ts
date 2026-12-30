@@ -93,22 +93,52 @@ export async function forward(
     /\s+(?:bus|bo[iî]te|bte|box)\s+.+$/iu,
     "",
   );
-  const match = body.match(/^(.+)\s+(\d+[a-z+_0-9/-]*)(?:\s+(.+))?$/i);
-  const street = match?.[1] ?? body;
+  const match = body.match(/^(.+)\s+(\d+[a-z+_0-9./-]*)(?:\s+(.+))?$/i);
+  let street = match?.[1] ?? body;
   const city = fold(
     postal ? text.slice(postal.index + postal[0].length) : (match?.[3] ?? ""),
   );
   // Before a postcode, keep unmatched suffixes as part of the civic number.
   // Only an explicit box marker above can discard unit text.
-  const house = (
+  let house = (
     postal && match?.[3] ? match[2] + " " + match[3] : match?.[2]
   )?.toLowerCase();
-  const streets = (await lookup<Street>(["n" + fold(street)])).filter(
-    (s) =>
-      (!postal || s.z === postal[1]) &&
-      (!city ||
-        [s.cn, s.cf, s.cd, s.pn, s.pf].some((n) => n && fold(n) === city)),
-  );
+  const findStreets = async (name: string) =>
+    (await lookup<Street>(["n" + fold(name)])).filter(
+      (s) =>
+        (!postal || s.z === postal[1]) &&
+        (!city ||
+          [s.cn, s.cf, s.cd, s.pn, s.pf].some((n) => n && fold(n) === city)),
+    );
+  let streets = await findStreets(street);
+  // Prefer a registered numeric street. Otherwise try a compound number.
+  if (!streets.length && postal && house) {
+    const compound = street.match(/^(.+) (\d+[a-z+_0-9./-]*(?: [a-z]+)?)$/i);
+    if (compound) {
+      street = compound[1];
+      house = compound[2].toLowerCase() + " " + house;
+      streets = await findStreets(street);
+    }
+  }
+  // Keep real spelling distinctions when folding collides locally.
+  const spelling = (v: string) =>
+    v
+      .normalize("NFC")
+      .toLowerCase()
+      .replace(/[,;\s]+/g, " ")
+      .trim();
+  if (streets.length > 1 && (postal || city)) {
+    const written = spelling(street);
+    const literal = streets.filter((s) =>
+      [s.sn, s.sf, s.sd].some((n) => n && spelling(n) === written),
+    );
+    if (literal.length)
+      streets = streets.filter(
+        (s) =>
+          literal.includes(s) ||
+          !literal.some((x) => x.m === s.m && x.z === s.z),
+      );
+  }
   // Multiple postal names on a single street group are not separate candidates.
   const groups = [...new Map(streets.map((s) => [s.id, s])).values()];
   const candidates = groups.slice(0, 20);
