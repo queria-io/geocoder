@@ -21,3 +21,10 @@ A street group may contain different postal locality labels. Preserve all alias 
 When only one street group remains with a postcode or locality and an integer house number has no exact match, look for n−2 and n+2. This keeps parity and avoids assuming a continuous sequence across a large gap. If both have distinct positions no more than 200 m apart, return their midpoint. The limit keeps each anchor within approximately 100 m of the estimate. It does not bound the error to the requested location. Curved streets, renumbering and rural properties can violate this model.
 
 Otherwise prefer the lower adjacent same-parity point, then the upper, as a street representative. If neither exists, or the input is ineligible, retain the middle record in index order. This uses the existing point block and up to two additional linear scans. No road geometry, extrapolation, extra index or extra lookup is involved. Never infer a number or box from this estimate.
+
+## Spaced civic suffixes
+
+With a postcode, retain text between the number and the postcode for the full
+civic lookup after stripping explicit unit markers. Discarding a detached
+letter can falsely identify the unsuffixed property. Without a postcode the
+trailing words may identify the locality, so retain the locality interpretation.

@@ -40,7 +40,9 @@ for (const row of JSON.parse(readFileSync(".cache/unlocated.json"))) {
               )
           ? "case_equivalent"
           : /\s/.test(row.house_number)
-            ? "split_number"
+            ? /\s+(?:bus|bo[iî]te|bte|box)\s+.+$/iu.test(row.house_number)
+              ? "explicit_unit"
+              : "split_number"
             : "other_number";
     const flags = (group.review ??= {});
     flags[issue] = (flags[issue] || 0) + 1;

@@ -143,3 +143,16 @@ corresponding figures were 485/225 ms, 220/255/280 ms and 16.1 ms.
 Batch CPU was 120 and 150 ms, respectively. No HTTP errors. Maximum sampled
 heap plus backing storage was 17.92 MB, process high water reached 167400 KiB.
 Neither measures peak isolate memory. These are local diagnostics, not live R2 results.
+
+### Spaced suffix audit (1fe0ec0)
+
+After the paired experiment, the separate unlocated audit exposed apparent
+matches that dropped part of a number. Keeping detached suffixes before
+postcodes reduced the 26 apparent address points to 12 (11 explicit unit
+markers and one case-insensitive match). None certifies a unit position.
+The revised totals are 80064 street representatives, 11579 midpoints,
+4669 unanswered and 48 different street IDs within the expected municipality
+and postcode, in addition to the 12 points. The latter two review categories
+should not be counted as recovered sites. All aggregate metrics and read
+counts on the original 6871 development inputs were unchanged. Confirmation
+results above apply to their respective frozen commits only.
