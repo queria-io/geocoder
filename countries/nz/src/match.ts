@@ -113,29 +113,34 @@ export async function forward(
     const fields = body.split(",").map(fold);
     if ((fields.length === 2 || fields.length === 3) && fields.every(Boolean)) {
       const road = fields[0], area = fields.at(-1)!;
-      const alias = fields.length === 3;
-      const lookup = alias ? "tL" + fields[1] : "tR" + road;
-      const hints = await read([lookup + ":" + area]);
-      if (hints.length && hints.every((h) =>
-        h[1] === (alias ? "locality" : "road") && fold(h[5] ?? "") === area
-      )) {
-        const prefix = (alias ? road : fold(hints[0][2])).slice(0, 4);
+      const place = fields.length === 3 ? fields[1] : undefined;
+      const keys = ["tR" + road + ":" + area];
+      if (place) keys.push("tL" + place + ":" + area);
+      const hints = (await read(keys)).filter((h) => fold(h[5] ?? "") === area);
+      // A full road with a documented alias takes precedence over an inferred type.
+      const alias = place && hints.find((h) => h[1] === "locality");
+      if (alias) {
+        const matches = sites.filter((s) =>
+          fold(s[2]) === road && fold(s[5] ?? "") === area && s[3] && s[3] === alias[3],
+        );
+        if (matches.length === 1)
+          return [{ ...result(matches[0], codes, false), area_variant: "additional_name", locality_id: alias[0] }];
+      }
+      const roads = hints.filter((h) => h[1] === "road");
+      if (roads.length) {
+        const prefix = fold(roads[0][2]).slice(0, 4);
         const candidates = input.slice(0, 4) === prefix
           ? sites : await read(["n" + number + ":" + prefix]);
-        const matches = hints.flatMap((hint) =>
+        const matches = roads.flatMap((hint) =>
           candidates.filter((s) =>
-            fold(s[2]) === (alias ? road : fold(hint[2])) && fold(s[5] ?? "") === area &&
-            (!alias || (s[3] && s[3] === hint[3])),
+            fold(s[2]) === fold(hint[2]) && fold(s[5] ?? "") === area &&
+            (!place || hint[3] === null || hint[3] === (s[3] ?? "")) &&
+            (!place || fold(s[3] ?? "") === place || fold(s[4] ?? "") === place),
           ).map((s) => ({ s, hint })),
         );
         if (matches.length === 1) {
           const [{ s, hint }] = matches;
-          return [{
-            ...result(s, codes, false),
-            ...(alias
-              ? { area_variant: "additional_name", locality_id: hint[0] }
-              : { road_variant: "road_name_body", road_id: hint[0] }),
-          }];
+          return [{ ...result(s, codes, false), road_variant: "road_name_body", road_id: hint[0] }];
         }
       }
     }
@@ -230,6 +235,16 @@ export async function forward(
         const distance = (s: Site) => distanceM(center[6], center[7], s[6], s[7]);
         ties.sort((a, b) => distance(a.s) - distance(b.s));
       }
+    }
+  }
+  // A comma-delimited locality is more specific than a town covering several suburbs.
+  // Retain every tied point and preserve the previous order within each tier.
+  if (!complete && ties.length > 1) {
+    const fields = body.split(",").map(fold);
+    if (fields.length === 3 && fields[1] && fields[2]) {
+      const specific = (s: Site) =>
+        Number(fold(s[3] ?? "") === fields[1] && fold(s[5] ?? "") === fields[2]);
+      ties.sort((a, b) => specific(b.s) - specific(a.s));
     }
   }
   return ties.slice(0, limit).map((x) => {

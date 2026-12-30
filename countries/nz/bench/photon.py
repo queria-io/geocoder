@@ -22,7 +22,7 @@ with out.open("a") as f:
                 (
                     v
                     for k, v in p.items()
-                    if k in ["district", "county", "city"] and v.endswith(" District")
+                    if k in ["district", "county", "city"] and isinstance(v, str) and v.endswith((" District", " City"))
                 ),
                 None,
             )

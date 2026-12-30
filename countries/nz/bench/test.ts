@@ -186,3 +186,29 @@ test("competing official road types are resolved only by a unique point", async 
   assert.equal(r.road_id, 31);
   assert.equal(r.source_id, 11);
 });
+test("a supplied locality resolves identical names on different road IDs", async () => {
+  const points: Site[] = ["North", "South"].map((name, i) =>
+    [10 + i, "7", "Example Road", name, "Testville", "Test District", -40, 175]);
+  const hints: Site[] = points.map((p, i) =>
+    [30 + i, "road", p[2], p[3], null, p[5], 0, 0]);
+  const lookup: Read = async (keys) => {
+    if (keys.includes("tRexample:testdistrict")) return hints;
+    return keys.includes("n7:exam") ? points : [];
+  };
+  const [r] = await forward(lookup, "7 Example, South, Test District", 1, false);
+  assert.equal(r.road_id, 31);
+  assert.equal(r.source_id, 11);
+  for (const body of ["Example", "Example, East", "Example, Testville"])
+    assert.deepEqual(await forward(lookup, "7 " + body + ", Test District", 1, false), []);
+  assert.deepEqual(await forward(lookup, "7 Example, South, Other District", 1, false), []);
+});
+test("locality evidence leads a town tie without suppressing alternatives", async () => {
+  const a: Site = [1, "9", "Example Road", "West", "Harbour", "Test District", -40, 175];
+  const b: Site = [2, "9", "Example Road", "Harbour", "East", "Test District", -41, 174];
+  const lookup: Read = async () => [a, b];
+  const hits = await forward(lookup, "9 Example Road, Harbour, Test District", 2, false);
+  assert.deepEqual(hits.map((r) => r.source_id), [2, 1]);
+  assert.ok(hits.every((r) => r.ambiguous));
+  const plain = await forward(lookup, "9 Example Road, Test District", 2, false);
+  assert.deepEqual(plain.map((r) => r.source_id), [1, 2]);
+});
