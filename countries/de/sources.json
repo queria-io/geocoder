@@ -71,6 +71,13 @@
     "attribution": "©GeoBasis-DE / LVermGeoRP 2026, dl-de/by-2-0, www.lvermgeo.rlp.de [Daten bearbeitet] https://www.govdata.de/dl-de/by-2-0 https://lvermgeo.rlp.de/geodaten-geoshop/open-data"
   },
   "MV": {
+    "boundaries": {
+      "url": "https://www.geodaten-mv.de/dienste/dfg_download?index=0&dataset=ed18da3f-d8a2-433e-9a31-447ca1b84c9f&file=DFG_MV.zip",
+      "member": "DFG_2026-09-29.gpkg",
+      "sha256": "bee9f6d88c31461146c3b100ddcc4263553f9b3579afdb3c2fb2f9af29d23a5a",
+      "license": "CC-BY-4.0",
+      "attribution": "©GeoBasis-DE/MV/CC BY 4.0 (Quelle verändert), DFG 2026-09-29 https://creativecommons.org/licenses/by/4.0/ https://laiv.geodaten-mv.de/afgvk/Liegenschaftskataster/Beschreibung?produkt=DFG"
+    },
     "url": "https://data.openaddresses.io/cache/uploads/jeffdefacto/2026-11-17-narbu/mv_alkis_addresses.csv.zip",
     "provider": "https://laiv.geodaten-mv.de/afgvk/Liegenschaftskataster/Beschreibung?produkt=ALKIS",
     "member": "mv_alkis_addresses.csv",

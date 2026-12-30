@@ -13,8 +13,10 @@ select state='BY' and starts_with(oid,'LOD2-') as lod2,
  else coalesce(municipality,locality) end) city, norm(locality) postal, regexp_replace(norm(street),'str$','strasse')||':'||lower(replace(house||coalesce(suffix,''),' ','')) street_key,
  case when lod2 and contains(oid,':multi:') then null
       else cell(round(lat,6),round(lon,6)) end grid,
- json_array(state,oid,coalesce(municipality,locality),plz,round(lat,6),round(lon,6),street,house||coalesce(suffix,''),
- case when state='MV' and municipality is null then 'D' else quality end)::varchar v
+ case when state='MV' and ags is not null then
+ json_array(state,oid,municipality,plz,round(lat,6),round(lon,6),street,house||coalesce(suffix,''),quality,locality,ags,gmk)
+ else json_array(state,oid,coalesce(municipality,locality),plz,round(lat,6),round(lon,6),street,house||coalesce(suffix,''),
+ case when state='MV' and municipality is null then 'D' else quality end) end::varchar v
 from address_points
 where quality in ('A','B','G','P') and state in (select state from enabled);
 copy (

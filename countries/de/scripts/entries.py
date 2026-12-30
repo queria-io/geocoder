@@ -2,6 +2,7 @@ import os
 
 from project import Path, db, sources
 
+panel = os.getenv("PANEL", "full")
 states = {
     "munich": ["BY"],
     "supplement": ["HH", "BY"],
@@ -10,8 +11,13 @@ states = {
     "nw-he": ["NW", "HE"],
     "west": ["BE", "BB", "BW", "NW", "HE", "RP"],
     "full": [key for key in sources if key != "DE"],
-}[os.getenv("PANEL", "full")]
+}["full" if panel == "admin" else panel]
 files = [f".cache/{state}.parquet" for state in (states or ["BE"])]
+if "MV" in states:
+    from mv import project
+
+    project()
+    files[states.index("MV")] = ".cache/MV-admin.parquet"
 if "HH" in states:
     from neighborhoods import aliases
 
@@ -21,9 +27,10 @@ if os.getenv("PANEL") == "munich" or os.getenv("WITH_MUNICH") == "1":
     if "BY" not in states:
         raise ValueError("Munich requires the BY panel")
     files.append(".cache/munich.parquet")
-db.read_parquet(files, union_by_name=".cache/munich.parquet" in files).create_view(
-    "address_points"
-)
+points = db.read_parquet(files, union_by_name=True)
+if "MV" not in states:
+    points = points.project("*, null::varchar as ags, null::varchar as gmk")
+points.create_view("address_points")
 if os.getenv("PANEL") == "munich" and os.getenv("SINGLE_ONLY") == "1":
     db.execute(
         "create temp table controls as select * from address_points where not contains(oid, ':multi:')"
@@ -38,8 +45,8 @@ print(
     db.sql("select kind,count(*) from estimated group by kind").fetchall(),
 )
 entries = ".cache/entries.parquet"
-if os.getenv("PANEL") == "munich":
-    entries = ".cache/munich-entries.parquet"
+if panel in ("munich", "admin"):
+    entries = f".cache/{panel}-entries.parquet"
 db.execute(
     Path("models/entries.sql").read_text().replace(".cache/entries.parquet", entries)
 )

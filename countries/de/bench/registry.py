@@ -93,9 +93,17 @@ with p.open(encoding="utf-8-sig", newline="") as f:
         st = states[row["Bundesland"]]
         pool.add((st, c, z, s, n))
 print(counts, len(pool))
+if "--mv" in sys.argv:
+    path = Path(".cache/registry-mv.json")
+    sample = sorted(r for r in pool if r[0] == "MV")
+    path.write_text(json.dumps(sample))
+    print("mv", len(sample), hashlib.sha256(path.read_bytes()).hexdigest())
+    sys.exit(0)
+
 if "--street" in sys.argv:
     pattern = re.compile(
-        r"^(?:Dr[.]|Prof[.]|St[.]|Doktor|Professor|Sankt)[ -]|pl[.]$|platz$", re.IGNORECASE
+        r"^(?:Dr[.]|Prof[.]|St[.]|Doktor|Professor|Sankt)[ -]|pl[.]$|platz$",
+        re.IGNORECASE,
     )
     sample = sorted(r for r in pool if pattern.search(r[3]))
     path = Path(".cache/registry-street.json")
