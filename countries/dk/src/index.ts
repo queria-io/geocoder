@@ -145,6 +145,18 @@ export function sharedCode(sets: Site[][]) {
   return common?.size === 1 ? [...common][0] : undefined;
 }
 
+// Propose a code only for checking exceptions. Never return it on votes alone.
+export function proposal(groups: Site[][]) {
+  const counts = new Map<string, number>();
+  for (const group of groups) {
+    for (const code of new Set(group.map((x) => x[5])))
+      if (code) counts.set(code, (counts.get(code) ?? 0) + 1);
+  }
+  const votes = [...counts].sort((a, b) => b[1] - a[1]);
+  if (!votes.length || votes[0][1] * 2 <= groups.length || votes[0][1] === votes[1]?.[1]) return;
+  return votes[0][0];
+}
+
 export function rank(
   q: Query,
   sites: Site[],
@@ -217,9 +229,52 @@ export async function forward(
   }
   const exact = await lookup(queries.flatMap((q) => q?.keys ?? []));
   const matches = queries.map((q) => (q ? q.keys.flatMap((k) => exact.get(k) ?? []) : []));
-  const shared = options.scope
-    ? sharedCode(queries.map((q, i) => (q ? localCandidates(q, matches[i]).eligible : [])))
-    : undefined;
+  const eligible = options.scope
+    ? queries.map((q, i) => (q ? localCandidates(q, matches[i]).eligible : []))
+    : [];
+  let shared = options.scope ? sharedCode(eligible) : undefined;
+  const bare = queries.map((q) => q && !q.zip && !q.locality);
+  const possible = options.scope && !shared && bare.every(Boolean) ? proposal(eligible) : undefined;
+  const requested = queries.map((q, i) =>
+    q && bare[i] && (!matches[i].length || (possible && !matches[i].some((x) => x[5] === possible)))
+      ? "s/" + fold(q.street)
+      : "",
+  );
+  const streets = new Map<string, string[]>();
+  const prefixes = [...new Set(requested.filter(Boolean))];
+  if (prefixes.length) {
+    for (const row of await (await open(bucket)).entries.lookup.many(prefixes)) {
+      if (!streets.has(row.k)) streets.set(row.k, []);
+      streets.get(row.k)!.push(row.v);
+    }
+  }
+  const refs = requested.map((key) => {
+    const names = streets.get(key) ?? [];
+    // A full prefix page can hide additional postal districts.
+    if (names.length >= 5) return [];
+    return [
+      ...new Set(
+        names.flatMap((v) => {
+          const [street, zip] = JSON.parse(v);
+          return "s/" + fold(street) === key ? ["r/" + fold(street) + "/" + zip] : [];
+        }),
+      ),
+    ];
+  });
+  const references = await lookup(refs.flat());
+  const alternatives = refs.map((keys) => keys.flatMap((k) => references.get(k) ?? []));
+  const streetResult = (q: Query, sites: Site[], code?: string) =>
+    rank(q, code ? sites.filter((x) => x[5] === code) : sites, codes, limit, options, true);
+  if (
+    possible &&
+    queries.every(
+      (q, i) =>
+        q &&
+        (matches[i].some((x) => x[5] === possible) ||
+          streetResult(q, alternatives[i], possible).candidate_count > 0),
+    )
+  )
+    shared = possible;
   const answers = queries.map((q, i) =>
     q
       ? rank(
@@ -240,11 +295,13 @@ export async function forward(
   const roads = await lookup(
     queries.flatMap((q, i) => (q?.zip && !answers[i].candidate_count ? [roadKey(q)] : [])),
   );
-  const output = queries.map((q, i) =>
-    q?.zip && !answers[i].candidate_count && roads.has(roadKey(q))
-      ? rank(q, roads.get(roadKey(q))!, codes, limit, options, true)
-      : answers[i],
-  );
+  const output = queries.map((q, i) => {
+    if (!q || answers[i].candidate_count) return answers[i];
+    if (q.zip) return streetResult(q, roads.get(roadKey(q)) ?? []);
+    if (!alternatives[i].length) return answers[i];
+    if (!shared && !options.local_government_code && refs[i].length > 1) return answers[i];
+    return streetResult(q, alternatives[i], shared);
+  });
   return options.scope
     ? output.map((answer) => ({ ...answer, municipality_inferred: !!shared }))
     : output;

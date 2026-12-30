@@ -43,7 +43,7 @@ test("invalid requests fail before storage", async () => {
   assert.equal(res.status, 400);
 });
 
-import { rank, sharedCode, type Site } from "../src/index";
+import { proposal, rank, sharedCode, type Site } from "../src/index";
 const first: Site = ["Prøvevej", "12A", "1111", "Testby", null, "0101", 55, 12, 1, 1];
 const second: Site = ["Prøvevej", "12A", "2222", "Andenby", null, "0202", 56, 10, 2, 6];
 test("registration count breaks a tie but cannot remove uncertainty", () => {
@@ -100,4 +100,17 @@ test("batch scope requires a list and cannot override a supplied code", async ()
     const res = await app.request("/v1/forward/batch?" + query, {}, {});
     assert.equal(res.status, 400);
   }
+});
+test("a street reference proposal requires unique majority support across rows", () => {
+  assert.equal(proposal([[first], [first, second], []]), "0101");
+  assert.equal(proposal([[first], [second]]), undefined);
+  assert.equal(
+    proposal([
+      [first, second],
+      [first, second],
+      [first, second],
+    ]),
+    undefined,
+  );
+  assert.equal(proposal([[first, first], []]), undefined);
 });
