@@ -7,7 +7,20 @@ regions = sys.argv[1:] or ["bru", "wal", "vlg"]
 db.read_parquet(
     [str(Path(os.environ["BE_DATA"]) / (r + ".parquet")) for r in regions]
 ).create_view("raw")
-db.execute(Path("models/entries.sql").read_text())
+sql = Path("models/entries.sql").read_text()
+if os.getenv("VERVIERS_DATA") and "wal" in regions:
+    db.read_parquet(
+        str(Path(os.environ["VERVIERS_DATA"]) / "adresses.parquet")
+    ).create_view("verviers")
+    db.execute(Path("models/verviers.sql").read_text())
+    print(
+        "Municipal additions",
+        db.execute("select count(*) from additions").fetchone()[0],
+    )
+    sql = sql.replace(
+        "-- Supplemental sites", "insert into points by name select * from additions;"
+    )
+db.execute(sql)
 print(
     db.execute(
         "select left(k,1),count(*),max(strlen(v)) from '.cache/entries.parquet' group by all"

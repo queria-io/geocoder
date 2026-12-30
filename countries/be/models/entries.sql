@@ -12,6 +12,7 @@ municipality_name_fr as cf,municipality_name_nl as cn,municipality_name_de as cd
 postname_fr as pf,postname_nl as pn,
 round(latitude*100000)::int as y,round(longitude*100000)::int as x
 from sites join raw on address_id=a and region_code=left(id,6);
+-- Supplemental sites
 create temp table catalog as
 select id,r,m,z,sf,sn,sd,cf,cn,cd,pf,pn from points group by all
 union

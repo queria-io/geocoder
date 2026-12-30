@@ -107,3 +107,19 @@ for (const number of ["2 3/4", "2B 3", "2B B 3", "2/3.4"]) {
   const r = await forward(lookup, "Rue Fictive " + number + ", 9999 Testville");
   assert.equal(r.results[0].coordinates_level, "street");
 }
+const hash = "a".repeat(64);
+const mixed = [{ ...points[0], a: "verviers:42:" + hash + ":left" }, points[1]];
+for (const h of ["2", "4"]) {
+  const source = (await test("Rue Fictive " + h + ", 9999 Testville", mixed))
+    .results[0].source;
+  assert.deepEqual(source.coordinate_sources, [
+    {
+      address_id: "left",
+      name: "Ville de Verviers",
+      source_row: 42,
+      source_sha256: hash,
+    },
+  ]);
+  if (h === "2") assert.equal(source.address_id, "left");
+  else assert.deepEqual(source.anchor_address_ids, ["left", "right"]);
+}

@@ -7,8 +7,14 @@ cd "$(dirname "$0")/.."
 mkdir -p .cache "$BE_DATA"
 npm ci
 (cd "$BE_DATASET" && python fetch.py && dbt build --profiles-dir . && python verify.py)
+if [[ -n ${VERVIERS_DATA:-} ]]; then
+  : "${VERVIERS_DATASET:?Set VERVIERS_DATASET to the municipal project}"
+  [[ $VERVIERS_DATA = /* ]]
+  (cd "$VERVIERS_DATASET" && python fetch.py && dbt build --profiles-dir .)
+fi
 python scripts/coverage.py
 python scripts/entries.py
+if [[ -n ${VERVIERS_DATA:-} ]]; then python bench/municipal.py; fi
 node_modules/.bin/sdb build
 node_modules/.bin/tsc
 node bench/test.mjs

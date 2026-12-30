@@ -29,7 +29,14 @@ for (const row of JSON.parse(readFileSync(".cache/unlocated.json"))) {
           )
         ? "different_group"
         : first.coordinates_level;
-  if (key === "different_group" || key === "address_point") {
+  if (first?.source.coordinate_sources?.length) {
+    const label = "municipal/" + key;
+    details[label] = (details[label] || 0) + 1;
+  }
+  if (
+    key === "different_group" ||
+    (key === "address_point" && !first.source.coordinate_sources)
+  ) {
     const issue =
       key === "different_group"
         ? ["region_code", "municipality_id", "postcode", "street_id"].find(

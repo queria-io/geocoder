@@ -107,6 +107,17 @@ components:
                   name: {const: BeSt}
                   region: {type: string}
                   address_id: {type: string}
+                  coordinate_sources:
+                    type: array
+                    description: Municipal positions keyed by BeSt record, including interpolation anchors.
+                    items:
+                      type: object
+                      required: [name, address_id, source_row, source_sha256]
+                      properties:
+                        name: {type: string}
+                        address_id: {type: string}
+                        source_row: {type: integer, minimum: 1}
+                        source_sha256: {type: string, pattern: '^[a-f0-9]{64}$'}
                   anchor_address_ids: {type: array, minItems: 2, maxItems: 2, items: {type: string}}
                   street_id: {type: string}
               codes:

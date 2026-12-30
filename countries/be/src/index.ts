@@ -42,6 +42,32 @@ export async function open(bucket: R2Bucket) {
       : [];
 }
 type Lookup = Awaited<ReturnType<typeof open>>;
+// Registry identifiers stay separate from municipal coordinate receipts.
+function provenance(region: string, ids: string[], anchors = false) {
+  const municipal: {
+    address_id: string;
+    name: string;
+    source_row: number;
+    source_sha256: string;
+  }[] = [];
+  const refs = ids.map((id) => {
+    const match = /^verviers:(\d+):([a-f0-9]{64}):(.+)$/.exec(id);
+    if (!match) return id;
+    municipal.push({
+      address_id: match[3],
+      name: "Ville de Verviers",
+      source_row: Number(match[1]),
+      source_sha256: match[2],
+    });
+    return match[3];
+  });
+  return {
+    name: "BeSt",
+    region,
+    ...(anchors ? { anchor_address_ids: refs } : { address_id: refs[0] }),
+    ...(municipal.length ? { coordinate_sources: municipal } : {}),
+  };
+}
 function result(s: Street, p: Point, codes: boolean, exact: boolean) {
   return {
     formatted_address: [
@@ -56,7 +82,7 @@ function result(s: Street, p: Point, codes: boolean, exact: boolean) {
     longitude: p.x / 1e5,
     match_level: exact ? "house_number" : "street",
     coordinates_level: exact ? "address_point" : "street",
-    source: { name: "BeSt", region: s.r, address_id: p.a },
+    source: provenance(s.r, [p.a]),
     ...(codes
       ? {
           codes: {
@@ -157,7 +183,7 @@ export async function forward(
               latitude,
               longitude,
               coordinates_level: "interpolation",
-              source: { name: "BeSt", region: s.r, anchor_address_ids },
+              source: provenance(s.r, anchor_address_ids, true),
             };
           }
         }
