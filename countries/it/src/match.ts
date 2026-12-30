@@ -161,7 +161,7 @@ export async function forward(
     )
     // Compact only explicit multipart qualifiers, keeping their boundaries for tie checks.
     .replace(
-      /\b(\d+)\/([a-z0-9]+(?:\/[a-z0-9]+)+\/?|\d+\s+[a-z])(?=\s*(?:,|$))/gi,
+      /\b(\d+)\s*\/\s*([a-z0-9]+(?:\s*\/\s*[a-z0-9]+)+\/?|\d+\s+[a-z])(?=\s*(?:,|$))/gi,
       (original, base, suffix) => {
         compound = norm(original);
         return base + "~" + norm(suffix).replaceAll(" ", "");

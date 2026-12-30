@@ -205,3 +205,9 @@ For the six excluded overlapping towns, bench/valley_overlap.py found
 12 qualifier conflicts in 7,371 uniquely paired numbered records with
 a qualifier column on both sides. Do not silently transfer qualifiers
 from the older valley release to a municipal view missing that column.
+
+Allowing whitespace around explicit slash separators then recovered one
+additional civic and its source ID. The final valley panel contains 23,299
+civic responses and 23,284 first-rank ID matches. The remaining municipal
+fallback contains an uncertain suffix in the source. These figures measure
+same-source matching and cannot establish independent residential accuracy.

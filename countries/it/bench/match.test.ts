@@ -280,4 +280,11 @@ test("disambiguate a compound civic from the same compact letters", async () => 
   );
   assert.equal(result.results.length, 1);
   assert.match(result.results[0].formatted_address, /12\/A\/B/);
+  const spaced = await forward(
+    read,
+    "Via dell'Esempio 12 / A /B, Città Fittizia",
+    true,
+    5,
+  );
+  assert.deepEqual(spaced.results, result.results);
 });
