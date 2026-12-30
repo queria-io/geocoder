@@ -1,4 +1,5 @@
-with locations as (
+{% set road_cities_enabled = env_var('ROAD_CITY_HINTS','') == '1' and env_var('LOCAL_SITES','') and env_var('SITE_ALIASES','') == '1' and env_var('PARCEL_LOCALITY','') == '1' %}
+with {{ 'source_locations' if road_cities_enabled else 'locations' }} as (
  select house,street,zip,city,postal,urb,county,lat::double lat,lng::double lng,provider,placement,id
  from '.cache/points.parquet'
  where coalesce(upper(lifecycle),'') not in ('RETIRED','INACTIVE','DELETED')
@@ -20,9 +21,16 @@ with locations as (
  from locations left join hints using (zip)
 {% endif %}
  )
+{% if road_cities_enabled %}
+{{ road_cities() }}
+{% endif %}
 {% set parcel_keys_enabled = env_var('PARCEL_ROAD_KEYS','') == '1' and env_var('SITE_ALIASES','') == '1' and env_var('LOCAL_SITES','') %}
 {% if parcel_keys_enabled %}
 {{ parcel_keys() }}
+{% set trunks_enabled = env_var('TRUNK_KEYS','') == '1' and env_var('REGION') == 'WI' %}
+{% if trunks_enabled %}
+{{ trunk_keys() }}
+{% endif %}
 {% endif %}
 , points as (
  select 'P:'||{{clean('house')}}||' '||name_key k,
@@ -42,7 +50,11 @@ with locations as (
  union all select 'P:'||house||' '||name_key,
  to_json({kind:'address',id:id,house:house,street:street,zip:zip,city:city,postal:postal,urb:urb,county:county,
  lat:lat,lng:lng,provider:provider,placement:placement,pointLevel:'parcel',pointSource:provider})::varchar
- from alternate
+ from (select * from alternate
+ {% if trunks_enabled %}
+ union all by name select * from trunks
+ {% endif %}
+ )
 {% endif %}
 ), sides as (
  select 'R:'||name_key k,to_json({kind:'range',id:id,street:street,zip:zip,a:a::bigint,b:b::bigint,

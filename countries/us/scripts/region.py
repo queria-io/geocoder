@@ -91,6 +91,8 @@ for table, paths, schema in [
             from site_aliases import town_sites
 
             town_sites(db, [row for key in local_keys for row in town_rows(key)])
+            if os.getenv("ROAD_CITY_HINTS") == "1":
+                db.execute("copy names to '.cache/site_cities.parquet' (format parquet)")
         db.execute("copy augmented to '.cache/points.parquet' (format parquet)")
         continue
     db.execute(f"copy {table} to '.cache/{table}.parquet' (format parquet)")

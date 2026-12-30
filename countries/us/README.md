@@ -348,6 +348,30 @@ PARCEL_LOCALITY=1 PARCEL_ROAD_KEYS=1 SITE_ALIASES=1 bash scripts/sites.sh WI
 All changes apply at build time. Responses retain parcel precision.
 The default build does not use these experimental keys.
 
+#### Wisconsin road and parcel evidence
+
+To test both additions in an isolated Wisconsin build, run
+
+```sh
+TRUNK_KEYS=1 ROAD_CITY_HINTS=1 PARCEL_LOCALITY=1 PARCEL_ROAD_KEYS=1 SITE_ALIASES=1 bash scripts/sites.sh WI
+```
+
+* `TRUNK_KEYS` adds keys for county trunk highways with letter designations
+  (CTH, CR, County Highway) and numbered state trunk highways (STH, SR).
+  Keep the literal parcel spelling for display. Require a ZIP, a single
+  parcel for the proposed key and no literal match in that ZIP.
+  This option adds no TIGER ranges.
+* `ROAD_CITY_HINTS` can supply a missing postal city for a parcel without
+  a ZIP. Require a single recorded road ZIP for the normalized street in
+  the source county and a unique in-state ZBP label. Preserve existing
+  city evidence. The supporting road ZIP appears in the provider note
+  only. A statistical city is not proof of postal delivery or municipal
+  membership.
+
+Both options default to off. They change the SDB build only. Check the
+source parcel ID, the transformation in the provider note and the
+coordinate level before relying on a parcel center as a building location.
+
 #### National ZIP city comparison
 
 Run `bash scripts/zbp.sh` after staging the standard US area inputs.
