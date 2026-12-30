@@ -89,3 +89,9 @@ On a national forward miss with a supplied postcode, `evidence.opposite_support`
 ### Rebuilding the primary index
 
 Run `node_modules/.bin/sdb build` with the national entries Parquet to regenerate the primary data and client together. The primary compressed block limit is now 12 KiB. The alias build keeps its previous limit. Existing data files retain their original block sizes.
+
+### Brisbane street names and locality boundaries
+
+A supplementary table links selected municipal street names or types to indexed roads in the same locality and postcode. It requires a complete address and a unique direct principal match. The response uses the indexed address. `evidence.road_locality_crosswalk` identifies the municipal register, state road extracts and locality boundaries used to generate the table. The boundary check applies to the reference street sites. It does not verify the caller's position or infer a different suburb.
+
+In addition to the street sources credited above, the correspondence uses [Locality boundaries — Queensland](https://www.data.qld.gov.au/dataset/locality-boundaries-queensland) © State of Queensland (Department of Natural Resources and Mines, Manufacturing and Regional and Rural Development) 2026, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Boundaries were projected and used to check site containment.

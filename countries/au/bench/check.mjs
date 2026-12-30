@@ -419,3 +419,27 @@ for (const q of [unitQuery.replace(" 0800",""),unitQuery.replace("Unit","Shop"),
   assert.deepEqual((await viaSynonym([syn],q)).results,[]);
 assert.deepEqual(await viaSynonym([syn],unitQuery,byKey),parent);
 assert.deepEqual((await viaSynonym([syn],unitQuery,async()=>[base,base])).results,[]);
+
+// A registered spelling can change the road label, never the locality or unit.
+import locality from "../src/road-locality.json" with {type:"json"};
+const cityStreet="SAMPLEWOOD CT TEST QLD 4000";
+assert.ok(!Object.hasOwn(locality.forms,cityStreet));
+locality.forms[cityStreet]="SAMPLE WOOD CT TEST";
+try {
+  const q="7/10 "+cityStreet;
+  const r={...row,region:"QLD",postcode:"4000",sha:register.manifest,
+    address:"7/10 SAMPLE WOOD COURT TEST QLD 4000"};
+  const hit=(await estimate([r],q)).results[0];
+  assert.equal(hit.match_level,"unit");
+  assert.equal(hit.evidence.road_locality_crosswalk.boundary_sha256,locality.boundary_sha256);
+  assert.equal(hit.evidence.road_type_crosswalk,undefined);
+  assert.equal((await estimate([r,{...r,address:q,id:"unchanged"}],q)).results[0].evidence.address_detail_pid,"unchanged");
+  for (const input of [q.slice(0,-5),q.replace("TEST","EAST TEST"),q.replace("7/","8/"),
+    q.replace("QLD","NSW"),q.replace("4000","4001"),q.replace("WOOD","WOD")])
+    assert.deepEqual((await estimate([r],input)).results,[]);
+  for (const group of [[r,r],[{...r,sha:"old"}],[{...r,type:"STL"}],[{...r,principal:false}]])
+    assert.deepEqual((await estimate(group,q)).results,[]);
+  assert.deepEqual((await estimate([r],q,true)).results,[]);
+} finally {
+  delete locality.forms[cityStreet];
+}

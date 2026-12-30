@@ -97,3 +97,11 @@ On a national residential unit miss with state and postcode, try one extra alias
 During the alias build, verify all four source receipts. Attach the principal PID only for a unique SYNONYM link to a bare principal with a distinct child, matching state and postcode, and a property or building centroid within 30 m. The radius limits disagreement between points on a site. It cannot establish a unit location. Preserve the alias coordinates and distinguish its PID from the principal PID in the response. Older aliases without the optional field cannot activate this fallback.
 
 Run `python bench/test_synonyms.py` for synthetic join checks and `npm test` for matching and response checks.
+
+## Supplementary Brisbane street correspondence
+
+Build from the complete municipal register and Queensland principal streets, independently of evaluation rows. Within a locality and unsuffixed type, consider a missing city spelling of at least six letters. Remove spaces and hyphens for comparison and allow one insertion or deletion. Require one candidate spelling absent from the city list, with one national street ID and postcode. Also reconsider the original type conflicts with exactly two distinct principal locations. Retain full type words where the parser has no abbreviation.
+
+Require a single operational current road ID, matching national name and type, and no suffix on the relevant Queensland segments. Require at least two distinct principal points, all inside the official locality polygon, with median distance at most 50 m and maximum at most 100 m from the road centreline. The boundary check adds evidence for smaller groups. A pair of points still gives limited evidence of road identity.
+
+Use the existing release, direct point, uniqueness and complete address checks at lookup time. Only stored street correspondences can be applied. The Worker never searches by edit distance, changes the locality or uses the translated street to interpolate.

@@ -220,3 +220,9 @@ Primary data grew from 868,303,036 to 872,218,857 bytes. The decompressed ordere
 Of seven unanswered Brisbane unit queries with the same civic number in the source, five matched three linked alternate addresses. All five new parent estimates were within 25 m. One was over 1 km away in the postcode-partitioned Data61 Lucene comparison. A gap geocode and a street locality lacked sufficient evidence. Across 30,000 development inputs, responses rose from 29,886 to 29,891 and hits within 100 m from 29,765 to 29,770. Eight errors exceeded 1 km in each run. Existing answers were identical. Treat these as development results from three sites.
 
 The national build preserved all 823,888 alias rows, with 13,110 linked rows referencing 10,571 principal parents. The alias index grew from 32,127,613 to 32,350,140 bytes. Replaying the five changes in one local workerd batch took 105 reads and 1,908,098 bytes including startup and prior unsuccessful searches.
+
+### Locality-checked street register
+
+The supplementary table contains 12 spelling and two type correspondences. On 30,000 Brisbane development queries, 26 comparator-only inputs had no matching street, locality, state and postcode combination. Four gained direct answers on three roads, two within 25 m and all four within 100 m. The postcode-partitioned Data61 Lucene component was within 100 m for three of these four.
+
+Answers increased from 29,891 to 29,895, hits within 100 m from 29,770 to 29,774 and errors beyond 1 km remained at eight. Existing answers were unchanged. Eight additional panels totalling 23,879 inputs had identical responses. A local workerd replay of the four changes required 42 reads and 1,198,227 bytes including initialization. No independent accuracy claim follows from these development panels.
