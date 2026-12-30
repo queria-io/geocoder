@@ -57,19 +57,28 @@ export function parse(input: string) {
     .replace(/,\s*\d+[ºª°]\s*\w*\s*,/u, ",");
   if (/\bapartado (?:de )?correos\b/i.test(q)) return;
   const zip = q.match(/\b\d{5}\b/);
-  const split = zip ? zip.index! : q.lastIndexOf(",");
+  // A municipality can contain commas. Prefer the separator following the portal.
+  const separator = [...q.matchAll(/\d(?:[a-z]|bis|acc[a-z]?)?\s*,/gi)].at(-1);
+  const split = zip
+    ? zip.index!
+    : separator
+      ? separator.index! + separator[0].length - 1
+      : q.lastIndexOf(",");
   const head = (split < 0 ? q : q.slice(0, split)).trim().replace(/,\s*$/, "");
-  const city =
-    split < 0 ? "" : norm(q.slice(split + (zip ? 5 : 1)).split(",")[0]);
+  const city = split < 0 ? "" : norm(q.slice(split + (zip ? 5 : 1)));
   if (!zip && !city) return;
   const number = head.match(
-    /[\s,]+(?:(km|pk|n[º°.]?)\s*)?(\d+)(?:\s*([a-z]|bis))?$/i,
+    /[\s,]+(?:(km|pk|n[º°.]?)\s*)?(\d+)(?:\s*([a-z]|bis|acc[a-z]?|[a-z]\d+))?$/i,
   );
   const label = norm(number ? head.slice(0, number.index) : head);
-  const [kind, ...rest] = label.split(" ");
+  // Some authorities put two road classes in tipo_vial, separated by a comma or slash.
+  const compound = head.match(/^\p{L}{2,}\s*[,/]\s*\p{L}+(?=\s)/u);
+  const [first, ...rest] = label.split(" ");
+  const kind = compound ? norm(compound[0]) : first;
   const bare = rest.join(" ");
   const names = [
     label,
+    compound ? label.slice(kind.length).trim() : "",
     bare,
     bare.replace(/^(de la |del |de |la |el )/, ""),
   ].filter(Boolean);
