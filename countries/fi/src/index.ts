@@ -35,10 +35,16 @@ function options(p: Record<string, unknown>) {
     reject("invalid_request", "Use limit 1 to 20 and include=codes");
   return { codes: p.include === "codes", limit };
 }
-function fallbackMode(p: Record<string, unknown>): boolean | "locality" {
+function fallbackMode(
+  p: Record<string, unknown>,
+): boolean | "locality" | "unit" {
+  if (p.fallback === "unit") return "unit";
   if (p.fallback === "locality") return "locality";
   if (p.fallback !== undefined && p.fallback !== "street")
-    reject("invalid_request", "Use fallback=street or fallback=locality");
+    reject(
+      "invalid_request",
+      "Use fallback=street, fallback=locality or fallback=unit",
+    );
   return p.fallback === "street";
 }
 function validate(s: unknown) {

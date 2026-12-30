@@ -123,3 +123,68 @@ assert.deepEqual(
   await forward(one, exact, true, 1, "locality"),
   await forward(one, exact, true, 1),
 );
+
+// An uppercase detached letter can identify a staircase or a subdivision.
+const mainRow = [
+  "main",
+  "Testitie",
+  "4",
+  "00001",
+  "Mallila",
+  "",
+  "005",
+  "61",
+  "23",
+];
+const letterRow = ["letter", "Testitie", "4B", ...mainRow.slice(3)];
+const doorway = "Testitie 4 B 00001 Mallila";
+const unitRead = async (keys: string[]) =>
+  keys.includes("a:testitie:4") ? [mainRow] : [];
+assert.equal((await forward(unitRead, doorway, true, 1)).candidate_count, 0);
+const unit = await forward(unitRead, doorway, true, 1, "unit");
+assert.equal(unit.results[0]?.ignored_staircase, "B");
+const both = await forward(
+  async () => [mainRow, letterRow],
+  doorway,
+  true,
+  1,
+  "unit",
+);
+assert.equal(both.results[0]?.source_id, "letter");
+assert.equal(both.results[0]?.ignored_staircase, undefined);
+assert.equal(both.candidate_count, 1);
+for (const address of [
+  "Testitie 4B 00001 Mallila",
+  "Testitie 4 b 00001 Mallila",
+  "Testitie 4 B Mallila",
+  "Testitie 4 B 00001",
+  "Testitie 4 B 00002 Mallila",
+]) {
+  assert.equal(
+    (await forward(unitRead, address, true, 1, "unit")).candidate_count,
+    0,
+  );
+}
+for (const floor of ["2. krs", "3 kerros", "1. vån.", "4 våning"]) {
+  const r = await forward(
+    unitRead,
+    "Testitie 4 B, " + floor + ", 00001 Mallila",
+    true,
+    1,
+    "unit",
+  );
+  assert.equal(r.results[0]?.ignored_floor, true);
+  assert.equal(r.results[0]?.ignored_staircase, "B");
+}
+assert.equal(
+  (
+    await forward(
+      async () => [mainRow, [...mainRow.slice(0, 6), "006", "61", "23"]],
+      doorway,
+      true,
+      1,
+      "unit",
+    )
+  ).candidate_count,
+  0,
+);

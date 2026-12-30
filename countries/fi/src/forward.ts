@@ -34,6 +34,7 @@ export function parse(address: string) {
   if (!m || /^(PL|PB|PO BOX)$/i.test(m[1])) return;
   return {
     key: "a:" + norm(m[1]) + ":" + norm(m[2] + (m[3] || "")),
+    staircase: m[3] && /^[A-Z]$/.test(m[3]) ? m[3] : undefined,
     pc: m[4],
     city: norm(m[5] || ""),
   };
@@ -66,11 +67,30 @@ export async function forward(
   address: string,
   codes: boolean,
   limit: number,
-  fallback: boolean | "locality" = false,
+  fallback: boolean | "locality" | "unit" = false,
 ) {
-  const q = parse(address);
-  const numbered = q ? await read([q.key]) : [];
-  const matches = numbered.filter((r) => !q?.pc || r[3] === q.pc);
+  // Only discard a labelled floor immediately before a supplied postcode.
+  const line =
+    fallback === "unit"
+      ? address.replace(
+          /[,\s]+\d{1,2}\.?\s+(?:krs\.?|kerros|vån\.?|våning)(?=[,\s]+(?:FI-|AX-)?\d{5}(?:[,\s]|$))/i,
+          "",
+        )
+      : address;
+  const q = parse(line);
+  // Fetch both interpretations together, keeping the exact subdivision first.
+  const probe =
+    fallback === "unit" && q?.pc && q.pc !== "00000" && q.city && q.staircase;
+  const numbered = q
+    ? await read(probe ? [q.key, q.key.slice(0, -1)] : [q.key])
+    : [];
+  let matches = numbered.filter((r) => !q?.pc || r[3] === q.pc);
+  let staircase = false;
+  if (probe && matches.length) {
+    const exact = matches.filter((r) => norm(r[2]) === q.key.split(":")[2]);
+    if (exact.length) matches = exact;
+    else staircase = true;
+  }
   const anchorsFor = !matches.length && fallback === true && q?.pc;
   const retry = !matches.length && fallback === "locality" && q?.pc && q.city;
   const choices = anchorsFor
@@ -102,6 +122,12 @@ export async function forward(
       municipalities.some(([code]) => r[6] === code),
     );
   }
+  if (
+    staircase &&
+    rows.length &&
+    (!rows[0][6] || rows.some((r) => r[6] !== rows[0][6]))
+  )
+    rows = [];
   if (anchorsFor) {
     const anchors = rows;
     anchors.sort((a, b) => a[0].localeCompare(b[0]));
@@ -148,6 +174,8 @@ export async function forward(
     results: rows.slice(0, limit).map((r) => ({
       ...result(r, codes),
       ...(administrative ? { locality_match: "municipality" } : {}),
+      ...(line !== address ? { ignored_floor: true } : {}),
+      ...(staircase ? { ignored_staircase: q?.staircase } : {}),
       ...(retry ? { postal_code_match: false } : {}),
       ...(r[10]
         ? {

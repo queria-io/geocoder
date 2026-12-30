@@ -23,3 +23,5 @@ The [Turku and Kaarina map layer](https://avoindata.suomi.fi/data/fi/dataset/tur
 ## Direct distribution
 
 The [Ryhti building WFS](https://paikkatiedot.ymparisto.fi/geoserver/ryhti_building/wfs?service=WFS&version=2.0.0&request=GetCapabilities) serves open_address as CSV. Sort by address_key and page with startIndex and count. The raw location_geometry_data point comes with location_srid. Do not treat its coordinates as degrees. The WFS and the archived export both descend from Ryhti and cannot validate each other as independent references. A newer source may change postal fields without moving a building.
+
+[Helsinki address numbering](https://www.hel.fi/fi/kaupunkiymparisto-ja-liikenne/tontit-ja-rakentamisen-luvat/tonttiasioiden-hoitaminen/kiinteistonmuodostus-ja-kaupanvahvistus/osoitenumerointi) distinguishes the street address of a plot from staircase letters and apartment numbers. Stairs can carry uppercase letters. A subdivision letter can also be part of the registered number, so retain exact subdivisions when present.

@@ -240,6 +240,20 @@ if (process.env.SERVE) {
     }
     await check("forward", { address: inputs[0], include: "codes" });
     await check("forward", { address: inputs[0], fallback: "locality" });
+    const floor = [t.street, t.house, "2. krs", t.postal, t.locality].join(" ");
+    await check("forward", { address: floor, fallback: "unit" });
+    const units = await mf.dispatchFetch("http://localhost/v1/forward/batch", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ addresses: [floor, inputs[0]], fallback: "unit" }),
+    });
+    const unitPair = (await units.json()).results;
+    if (
+      !units.ok ||
+      !unitPair[0].results[0]?.ignored_floor ||
+      unitPair[0].results[0].source_id !== unitPair[1].results[0]?.source_id
+    )
+      throw Error("Incorrect labelled floor handling");
     await check("forward", { address: inputs[0], fallback: "unknown" }, 400);
     const altered = [t.street, t.house, "99998", t.locality].join(" ");
     const retried = await mf.dispatchFetch(
