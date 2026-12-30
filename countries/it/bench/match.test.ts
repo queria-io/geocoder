@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { forward, norm } from "../src/match";
+import { forward, norm, reverse, covers } from "../src/match";
 const city = [
   "municipality",
   "000000",
@@ -176,4 +176,76 @@ test("preserve a Latin qualifier on a letter suffix", async () => {
     1,
   );
   assert.ok(!keysSeen.includes("a:000000:via dell esempio 12bbis"));
+});
+
+const square = (x: number, y: number, d: number): [number, number][] => [
+  [x, y],
+  [x + d, y],
+  [x + d, y + d],
+  [x, y + d],
+  [x, y],
+];
+test("polygon coverage respects holes and tile edges", () => {
+  const rings = [square(10, 40, 2), square(10.5, 40.5, 1)];
+  assert.equal(covers(rings, 11, 41), false);
+  assert.equal(covers(rings, 10.25, 41), true);
+  assert.equal(covers(rings, 10.5, 41), true);
+  assert.equal(covers(rings, 10, 40), true);
+  assert.equal(covers(rings, 9, 41), false);
+  assert.equal(covers(rings, 13, 40), false);
+});
+test("containment outranks a closer municipal proxy, but preserves civic hits", async () => {
+  type Row = Awaited<ReturnType<typeof lookup>>[number];
+  const town: Row = [
+    "municipality",
+    "000001",
+    "Comune Esempio",
+    "ZZ",
+    9,
+    "istat",
+    "000001",
+    11.15,
+    43,
+    "",
+    "",
+    null,
+    [square(11, 43, 0.05)],
+  ];
+  const proxy: Row = [
+    "municipality",
+    "000002",
+    "Altro Comune",
+    "ZZ",
+    9,
+    "istat",
+    "000002",
+    11.0001,
+    43,
+    "",
+    "",
+    null,
+  ];
+  const read: typeof lookup = async (keys) => {
+    assert.ok(keys.includes("b:220:860"));
+    return [proxy, town, town];
+  };
+  const r = await reverse(read, 43, 11, true, 5);
+  assert.equal(r.results[0].source.id, "000001");
+  assert.equal(r.ambiguous, false);
+  const address = await reverse(
+    async (keys) => [
+      ...(await read(keys)),
+      ...(await lookup(["a:000000:via dell esempio 12b"])),
+    ],
+    43,
+    11,
+    true,
+    5,
+  );
+  assert.equal(address.results[0].match_level, "address");
+  assert.equal(address.results[0].distance_m, 0);
+  assert.equal(
+    (await reverse(async () => [proxy], 43, 11, true, 1)).results[0].source.id,
+    "000002",
+  );
 });

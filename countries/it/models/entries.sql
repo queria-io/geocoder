@@ -41,6 +41,7 @@ floor(lon*1000)::int as gx,floor(lat*1000)::int as gy
 from usable;
 copy (
 select * from directory
+union all from read_csv('.cache/boundaries.csv',header=true,all_varchar=true)
 union all from streets
 union all select distinct 'z:'||cap,rowdata('municipality',source,id,lon,lat,'','',cap)
 from labels join (select distinct code,cap from usable where regexp_full_match(cap,'[0-9]{5}')) using(code)

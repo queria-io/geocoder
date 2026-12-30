@@ -34,7 +34,7 @@ curl 'http://127.0.0.1:8799/v1/reverse?latitude=44.4944&longitude=11.3426'
 curl 'http://127.0.0.1:8799/v1/autocomplete?address=bolo'
 ~~~
 
-Forward and autocomplete take address. Batch accepts 1–25 addresses by POST or repeated address parameters by GET. Options are limit (1–20, default 1) and include=codes. Batch returns a results array in input order. Each search has results and ambiguous, evaluated before truncation. Each candidate includes formatted_address, latitude, longitude, match_level, coordinates_level and source. Optional codes include municipality, province, region and cap. Only Bologna supplies CAP. Reverse returns distance_m to nearby records. Autocomplete accepts municipality prefixes or street prefixes with a comma and municipality.
+Forward and autocomplete take address. Batch accepts 1–25 addresses by POST or repeated address parameters by GET. Options are limit (1–20, default 1) and include=codes. Batch returns a results array in input order. Each search has results and ambiguous, evaluated before truncation. Each candidate includes formatted_address, latitude, longitude, match_level, coordinates_level and source. Optional codes include municipality, province, region and cap. Only Bologna supplies CAP. Reverse prefers a civic within 70 m, then a containing generalized municipality, then a nearby municipal proxy within 7 km. The distance_m field measures distance to the returned coordinate. Near borders the nearest civic can be in another municipality. Autocomplete accepts municipality prefixes or street prefixes with a comma and municipality.
 
 ## Reuse and attribution
 

@@ -5,7 +5,9 @@ import duckdb
 from pyproj import Transformer
 from data import boundaries, shapely
 from sources import sources
+from boundary import build as build_boundaries
 
+build_boundaries()
 db=duckdb.connect(config={'memory_limit':'5GB','threads':3,'temp_directory':'.cache/tmp'})
 db.execute("set preserve_insertion_order=false")
 db.execute("create view cities as from '.cache/cities.parquet'")

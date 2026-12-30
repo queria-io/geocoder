@@ -5,7 +5,7 @@ import {
   readSync,
   closeSync,
 } from "node:fs";
-import { reader, forward, type Bucket } from "../src/match";
+import { reader, forward, reverse, type Bucket } from "../src/match";
 const handles = new Map<string, number>();
 const bucket: Bucket = {
   async get(p, opts) {
@@ -38,9 +38,20 @@ const read = reader(bucket);
 try {
   for (const name of process.argv.slice(2)) {
     const rows = JSON.parse(readFileSync(".cache/" + name + ".json", "utf8"));
-    for (const r of rows)
-      r.answers = (await forward(read, r.address, true, 5)).results;
-    writeFileSync(".cache/it-" + name + ".json", JSON.stringify(rows));
+    for (const r of rows) {
+      const reply =
+        process.env.REVERSE === "1"
+          ? await reverse(read, r.lat, r.lon, true, 5)
+          : await forward(read, r.address, true, 5);
+      r.answers = reply.results;
+    }
+    writeFileSync(
+      ".cache/" +
+        (process.env.REVERSE === "1" ? "rev-" : "it-") +
+        name +
+        ".json",
+      JSON.stringify(rows),
+    );
     console.log(name, rows.length);
   }
 } finally {

@@ -7,6 +7,7 @@ export type Bucket = {
     options?: { range: { offset: number; length: number } },
   ): Promise<{ arrayBuffer(): Promise<ArrayBuffer> } | null>;
 };
+type Ring = [number, number][];
 type Row = [
   string,
   string,
@@ -20,6 +21,7 @@ type Row = [
   string,
   string,
   string | null,
+  rings?: Ring[],
 ];
 const pools = new WeakMap<Bucket, Map<string, unknown>>();
 export function reader(bucket: Bucket) {
@@ -283,6 +285,24 @@ export async function suggest(
   return pack(hits, codes, limit);
 }
 
+// Ray crossing with explicit edge handling. Clipping seams belong to both
+// adjacent tiles, but queries inspect only the tile containing the point.
+export function covers(rings: Ring[], lon: number, lat: number) {
+  let inside = false;
+  for (const ring of rings) {
+    for (let i = 1; i < ring.length; i++) {
+      const [a, b] = ring[i - 1];
+      const [c, d] = ring[i];
+      if (lat < Math.min(b, d) || lat > Math.max(b, d)) continue;
+      const cross = (lon - a) * (d - b) - (lat - b) * (c - a);
+      if (cross === 0 && lon >= Math.min(a, c) && lon <= Math.max(a, c))
+        return true;
+      if (b > lat !== d > lat && cross < 0 === d > b) inside = !inside;
+    }
+  }
+  return inside;
+}
+
 export async function reverse(
   read: Read,
   lat: number,
@@ -299,16 +319,33 @@ export async function reverse(
       [-1, 0, 1].map((dy) => prefix + ":" + (x + dx) + ":" + (y + dy)),
     );
   }
-  const hits = await read([...keys("r", 1000), ...keys("g", 10)]);
-  const ranked = hits
-    .map((row) => ({ row, distance: distanceM(lat, lon, row[8], row[7]) }))
-    // At 48 degrees latitude a cell is at least 74 m wide.
-    .filter(
-      ({ row, distance }) => distance <= (row[0] === "address" ? 70 : 7000),
-    )
-    .sort((a, b) => a.distance - b.distance);
-  const level = ranked[0]?.row[0];
-  const nearby = ranked.filter((x) => x.row[0] === level);
+  const tile = "b:" + Math.floor(lon * 20) + ":" + Math.floor(lat * 20);
+  const hits = await read([...keys("r", 1000), tile, ...keys("g", 10)]);
+  const containing = new Map<string, Row>();
+  for (const row of hits) {
+    if (row[12] && covers(row[12], lon, lat)) containing.set(row[1], row);
+  }
+  const ranked = (rows: Row[]) =>
+    rows
+      .map((row) => ({ row, distance: distanceM(lat, lon, row[8], row[7]) }))
+      .sort(
+        (a, b) =>
+          a.distance - b.distance ||
+          a.row[1].localeCompare(b.row[1]) ||
+          a.row[6].localeCompare(b.row[6]),
+      );
+  // A measured access can lie outside a generalized polygon. Retain the
+  // existing address search radius and prefer a real access over any proxy.
+  let nearby = ranked(hits.filter((r) => r[0] === "address")).filter(
+    (h) => h.distance <= 70,
+  );
+  if (!nearby.length) {
+    nearby = containing.size
+      ? ranked([...containing.values()])
+      : ranked(hits.filter((r) => !r[12] && r[0] === "municipality")).filter(
+          (h) => h.distance <= 7000,
+        );
+  }
   return {
     ambiguous: nearby.length > 1,
     results: nearby.slice(0, limit).map(({ row, distance }) => ({
