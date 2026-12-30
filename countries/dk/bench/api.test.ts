@@ -162,3 +162,14 @@ test("unit evidence only breaks ties at exact entrances", () => {
   }
   assert.equal(parse("Prøvevej 12A, 2. 1234, 1111 Testby")?.unit, "2 1234");
 });
+
+import { aliasKeys, resolveAlias } from "../src/index";
+test("street expansion requires a postcode, a complete token and one local site", () => {
+  const q = parse("Skt. Prøvevej 12A, 1111 Testby")!;
+  assert.deepEqual(aliasKeys(q), ["h/sanktproevevej/12a"]);
+  assert.deepEqual(aliasKeys(parse("Skt. Prøvevej 12A")!), []);
+  assert.deepEqual(aliasKeys(parse("Sktprøvevej 12A, 1111")!), []);
+  assert.equal(resolveAlias(q, [first, second]), first);
+  assert.equal(resolveAlias(q, [first, first]), undefined);
+  assert.equal(resolveAlias(q, [second]), undefined);
+});

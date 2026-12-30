@@ -195,6 +195,30 @@ export function referenceKeys(q: Query) {
   return keys;
 }
 
+// Only expand a standalone leading token. Never infer a postcode from an abbreviation.
+const expansions = new Map<string, string[]>([
+  ["skt", ["sankt"]],
+  ["sct", ["sankt"]],
+  ["nr", ["nørre"]],
+  ["gl", ["gammel"]],
+  ["ll", ["lille"]],
+  ["sdr", ["sønder", "søndre"]],
+]);
+export function aliasKeys(q: Query) {
+  if (!q.zip || q.keys.length !== 1) return [];
+  const parts = /^([a-z]+)\.?\s+(.+)$/i.exec(q.street);
+  if (!parts) return [];
+  const suffix = "/" + q.keys[0].split("/")[2];
+  return (expansions.get(parts[1].toLowerCase()) ?? []).map(
+    (prefix) => "h/" + fold(prefix + parts[2]) + suffix,
+  );
+}
+
+export function resolveAlias(q: Query, candidates: Site[]) {
+  const local = candidates.filter((x) => x[2] === q.zip);
+  return local.length === 1 ? local[0] : undefined;
+}
+
 export function rank(
   q: Query,
   sites: Site[],
@@ -283,7 +307,8 @@ export async function forward(
   const possible = options.scope && !shared && bare.every(Boolean) ? proposal(eligible) : undefined;
   const requested = queries.map((q, i) => {
     if (!q) return [];
-    if (q.zip && !localCandidates(q, matches[i]).eligible.length) return [roadKey(q)];
+    if (q.zip && !localCandidates(q, matches[i]).eligible.length)
+      return [roadKey(q), ...aliasKeys(q)];
     if (bare[i] && (!matches[i].length || (possible && !matches[i].some((x) => x[5] === possible))))
       return referenceKeys(q);
     return [];
@@ -321,6 +346,14 @@ export async function forward(
   );
   const output = queries.map((q, i) => {
     if (!q || answers[i].candidate_count || !alternatives[i].length) return answers[i];
+    if (q.zip) {
+      const direct = references.get(roadKey(q)) ?? [];
+      if (direct.length) return streetResult(q, direct, shared);
+      const alias = resolveAlias(q, alternatives[i]);
+      if (!alias) return answers[i];
+      const hit = rank(q, [alias], codes, limit, options);
+      return { ...hit, results: hit.results.map((r) => ({ ...r, street_expanded: true })) };
+    }
     return streetResult(q, alternatives[i], shared);
   });
   return options.scope
