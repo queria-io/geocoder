@@ -36,9 +36,12 @@ export function store(bucket: Bucket) {
     );
   return Object.assign(read, {
     async directoryVersion() {
-      return /^directories-(\d{4}-\d{2}-\d{2})-[a-f0-9]{64}$/.exec(
+      return /^(?:directories|supplement)-(\d{4}-\d{2}-\d{2})-[a-f0-9]{64}$/.exec(
         (await manifest).sourceVersion,
       )?.[1];
+    },
+    async hasNamedSites() {
+      return (await manifest).sourceVersion.startsWith("supplement-");
     },
     async version() {
       const { sourceVersion } = await manifest;

@@ -41,3 +41,9 @@ The second SDB has 160,245 keys and occupies 3,019,375 bytes for the December de
 ### Recovery after directory and unit misses
 
 Some Finnish service listings supply a locality in the form “district (municipality)”. After the other modes miss, use the final municipality as a constraint only when the municipal name index resolves it uniquely. Filter numbered records by that code before ranking and retain the original postcode. Preserve the submitted string in the response. For ordinary locality names reuse the existing postcode-conflict and street-anchor rules. One request-local numbered lookup can serve the different comparisons. No new index or municipal alias list is required.
+
+### Unnumbered names
+
+Use all numbered and unnumbered records in a postal area when checking uniqueness, including Finnish and Swedish spellings. A key of the form `n:<normalized name>:<postcode>` qualifies only when exactly one label remains, all number and subdivision fields are null and a building and municipality are present. Exclude digit-bearing names and common postal box tokens. This conservative rule discards repeated aliases even when they refer to the same building. The client checks the spelling again, allowing whitespace, case, dash variants and a trailing delimiter, and requires the postal locality or a uniquely resolved municipality. Never synthesize a number. The named-site index is joined to the optional city SDB by union of disjoint key spaces. Its records stay separate from the city publication tables.
+
+Numbered inputs take a different path. Recognized suffixes can be removed only if the remaining numbered address passes strict lookup with the original postcode and locality. Retain complete number ranges. A repeated postal label must agree with the supplied locality. The returned building need not be the requested wing or door. The retry never changes an earlier hit.

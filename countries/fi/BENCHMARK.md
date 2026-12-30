@@ -125,3 +125,11 @@ Run `node_modules/.bin/tsx bench/test.ts` for synthetic cases. With the December
 Use `bash scripts/layout.sh 8192` once on the December projection to produce the small-block variant. Run with `ROOT=public/small-blocks PROFILE_DIRECTORIES=extended FI_DIRECTORIES=1 RYHTI_DIRECT=1 SINGLES=1 node bench/local.mjs fi 100`. Setting `NO_INSPECTOR=1` skips the inspector connection and reports null heap samples. For paired runs use 25 singles and zero delay in both processes.
 
 In the 2026-12-30 local run, 78 batches of 25 facility queries with 100 ms simulated read latency had median response 1,099 ms and p95 1,300 ms. The mean process CPU delta was 95 ms per batch. There were 37.49 reads and 324,700 bytes per batch on average. These are warmed local process measurements. The process high-water mark of 184,244 KiB includes runtime overhead. The largest sampled V8 heap after a batch was 25,975,040 bytes. Neither measure certifies an isolate memory limit.
+
+### Named-site integrity
+
+Run `bash scripts/test-named.sh` after building the combined supplement. It reads all named rows from the derived Parquet, compares SDB values in batches of 128 and checks the parser and source identifier for each label. On 2026-12-30, 22,370 keys represented 21,750 source addresses across 302 municipality codes. All round trips passed. These results test index integrity only. The combined SDB occupies 4,376,060 bytes, including the original municipal entries.
+
+For the local facility profile use `ROOT=public/small-blocks FI_NAMED=1 FI_DIRECTORIES=1 PROFILE_DIRECTORIES=extended RYHTI_DIRECT=1 SINGLES=1 node bench/local.mjs fi 100` with the December small-block build and local panels. No residential accuracy claim follows from this test.
+
+The 160,245 municipal keys also returned identical rows in the same order from the directory and combined SDB clients. With the combined index and 100 ms simulated read latency, the 78 local batches of 25 had median 1,083.5 ms, p95 1,288 ms and mean process CPU delta 92.6 ms. Mean storage use was 38.31 reads and 364,024 bytes per batch. This measurement does not establish production memory compliance.

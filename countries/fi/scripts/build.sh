@@ -28,6 +28,7 @@ direct=os.getenv("RYHTI_DIRECT")=="1"
 points=".cache/ryhti-direct/addresses" if direct else ".cache/ryhti-20260930"
 entries=".cache/ryhti-direct/entries.parquet" if direct else ".cache/entries.parquet"
 db.execute(f"create view address_data as select * from read_parquet('{points}/*/*.parquet',hive_partitioning=false)")
+db.execute(Path("models/normalize.sql").read_text())
 sql=Path("models/entries.sql").read_text().replace("$pilot",str(os.getenv("PILOT")=="1"))
 db.execute(sql.replace("$entries",entries))
 print(db.sql(f"select left(k,1),count(*) from '{entries}' group by 1").fetchall())

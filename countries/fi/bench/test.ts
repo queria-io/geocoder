@@ -278,3 +278,77 @@ const corrected = await recover(
   1,
 );
 assert.equal(corrected?.results[0].codes?.postal_code, "00001");
+
+import { premises } from "../src/premises";
+const nameRow = [
+  "site",
+  "Övning, Ö",
+  null,
+  "00001",
+  "Testby",
+  "Testby",
+  "001",
+  "61",
+  "23",
+] as unknown as string[];
+const noRows = async () => [];
+const sites = async (keys: string[]) =>
+  keys[0] === "n:övningö:00001" ? [nameRow] : [];
+const noNumber = "Övning, Ö 00001 Testby";
+const named = await premises(noRows, sites, noNumber, true, 1);
+assert.equal(named?.results[0].match_level, "address_name");
+assert.equal(named?.results[0].coordinates_level, "building");
+assert.equal(named?.results[0].codes?.municipality, "001");
+assert.equal(
+  await premises(noRows, sites, noNumber.replace(",", ""), true, 1),
+  undefined,
+);
+assert.equal(
+  await premises(
+    noRows,
+    sites,
+    noNumber.replace("Testby", "Teststad"),
+    true,
+    1,
+  ),
+  undefined,
+);
+assert.equal(
+  await premises(noRows, async () => [nameRow, nameRow], noNumber, true, 1),
+  undefined,
+);
+const buildings = async (keys: string[]) =>
+  keys[0] === key
+    ? [[...sample.slice(0, 4), "Testby", ...sample.slice(5)]]
+    : [];
+for (const tag of [
+  "rak. 4, B-rappu",
+  "B-talo",
+  "hus C",
+  "ovi 3",
+  "2 ja 3. krs",
+]) {
+  const heading = "ÅÄÖväg 10b, " + tag + " 00001 Testby";
+  const answer = await premises(buildings, noRows, heading, true, 1);
+  assert.equal(answer?.address, heading);
+  assert.equal(answer?.results[0].match_level, "house_number");
+}
+for (const suffix of [
+  "Annanväg 2",
+  "11",
+  "/ 15",
+  "rak. 2, Annanväg 3",
+  "- 20",
+  "00002 Testby",
+]) {
+  assert.equal(
+    await premises(
+      buildings,
+      noRows,
+      "ÅÄÖväg 10b, " + suffix + " 00001 Testby",
+      true,
+      1,
+    ),
+    undefined,
+  );
+}

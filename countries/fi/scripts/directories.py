@@ -131,6 +131,7 @@ def main():
                 raise ValueError((agency, counts))
             print(agency, counts, flush=True)
             dest.replace(ROOT / dest.name)
+        db.execute(Path("models/normalize.sql").read_text())
         db.execute(Path("models/directories.sql").read_text())
         print(
             db.sql(

@@ -106,3 +106,11 @@ We select fields, transform EPSG:3879 to WGS84, round to seven decimal places an
 With the directory binding configured, `fallback=extended` preserves hits from `directory_unit`. On misses with both a postcode and locality it checks a municipality in parentheses after a district name. It requires a unique municipal code and the supplied postcode for this interpretation. Otherwise it can try the existing locality and street modes in that order. An unrecognized or conflicting parenthesized municipality stops that retry.
 
 Inspect `locality_match=parenthesized_municipality` for the district rule, `postal_code_match=false` for a conflicting postcode and `coordinates_level=street` for a representative point. A street match does not establish the house number. Keep the default strict mode when approximate results are unsuitable.
+
+### Named buildings and premises
+
+Run `bash scripts/build-named.sh` for the full December national and supplementary builds. When the verified December direct build is already available, run only `FI_NAMED=1 bash scripts/directories.sh`. This reuses the same nationwide address Parquet and both city extracts. The result under `public/supplement/data` is an alternative to the directory-only tree for the same optional `DIRECTORIES` binding. Pair it with the December national index. The ordinary directory build and the default strict mode remain available.
+
+With this supplement, `fallback=extended` can make one last attempt after earlier matches fail. It requires a postcode and locality. A unique unnumbered Ryhti name returns `match_level=address_name` and `coordinates_level=building`. This is the location of a registered building associated with the name. It does not establish a park centroid, public entrance, house number or occupancy. For numbered addresses with a recognized building, door, staircase or floor suffix, `ignored_qualifier=premises` indicates that the qualifier was not resolved. A duplicated postal locality is reported as `ignored_qualifier=repeated_locality`. Check ambiguity before using a result for navigation.
+
+The named records use the same Syke Ryhti attribution as the national index. The city entries retain their individual sources. No new source download is needed for names.

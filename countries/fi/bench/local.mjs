@@ -74,7 +74,11 @@ const mf = new Miniflare(
               );
             } else {
               const file = join(
-                city ? "public/directories" : root,
+                city
+                  ? process.env.FI_NAMED === "1"
+                    ? "public/supplement"
+                    : "public/directories"
+                  : root,
                 jp ? path.replace(/^.*\/builds\/[^/]+\//, "") : path,
               );
               let size;
@@ -270,6 +274,33 @@ if (process.env.SERVE) {
         .trim()
         .split("\n")
         .map((line) => JSON.parse(line));
+      if (process.env.FI_NAMED === "1") {
+        let found = false;
+        for (const t of panel.filter((t) => !/[0-9]/.test(t.street))) {
+          const address = [t.street, t.postal, t.locality].join(" ");
+          const r = await mf.dispatchFetch(
+            "http://localhost/v1/forward?" +
+              new URLSearchParams({
+                address,
+                include: "codes",
+                fallback: "extended",
+              }),
+          );
+          if (!r.ok) throw Error("Unexpected named site status");
+          const data = await r.json(),
+            hit = data.results[0];
+          if (hit?.match_level !== "address_name") continue;
+          if (
+            hit.coordinates_level !== "building" ||
+            hit.codes.postal_code !== t.postal ||
+            data.source.dataset !== "Syke Ryhti"
+          )
+            throw Error("Incorrect named site provenance");
+          found = true;
+          break;
+        }
+        if (!found) throw Error("No named site checked");
+      }
       if (["1", "extended"].includes(process.env.PROFILE_DIRECTORIES)) {
         const samples = [];
         for (let i = 0; i < panel.length; i += 25) {

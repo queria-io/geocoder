@@ -1,4 +1,3 @@
-create macro norm(s) as regexp_replace(lower(nfc_normalize(s)), '[^a-z0-9åäöšžéüáčđŋŧ-]', '', 'g');
 create temp table sites as
 select address_key id, a.building_key building, if(b.apartment_count>0,'1','0') dwelling, address_name_fin fi,address_name_swe sv,
  postal_office_fin town,postal_office_swe stad, postal_code pc, a.municipality_number mun,

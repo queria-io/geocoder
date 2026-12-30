@@ -1,4 +1,3 @@
-create macro norm(s) as regexp_replace(lower(nfc_normalize(s)), '[^a-z0-9åäöšžéüáčđŋŧ-]', '', 'g');
 copy (
  with points as (
    select *, unnest(list_distinct([street_fi,street_sv])) street

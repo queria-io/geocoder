@@ -6,6 +6,7 @@ import {
 } from "../../../worker/src/api/app";
 import { rejectUnknown } from "../../../worker/src/api/parameters";
 import { store, type Bucket } from "./store";
+import { premises } from "./premises";
 import { recover } from "./extended";
 import { directory } from "./directory";
 import { forward, canRetryUnit } from "./forward";
@@ -63,6 +64,12 @@ function lookup(
   limit: number,
 ) {
   let cityRead: ReturnType<typeof store> | undefined;
+  async function openDirectory() {
+    cityRead ??= store(env.DIRECTORIES!);
+    if ((await cityRead.directoryVersion()) !== "2026-12-30")
+      throw Error("Unexpected directory version");
+    return cityRead;
+  }
   return async (address: string) => {
     const useCities =
       mode === "directory" || mode === "directory_unit" || mode === "extended";
@@ -87,12 +94,7 @@ function lookup(
     );
     if (!useCities || primary.results.length) return primary;
     const municipal = await directory(
-      async (keys) => {
-        cityRead ??= store(env.DIRECTORIES!);
-        if ((await cityRead.directoryVersion()) !== "2026-12-30")
-          throw Error("Unexpected directory version");
-        return cityRead(keys);
-      },
+      async (keys) => (await openDirectory())(keys),
       address,
       codes,
       limit,
@@ -103,7 +105,15 @@ function lookup(
         ? await forward(read, address, codes, limit, "unit")
         : primary;
     if (unit.results.length || mode !== "extended") return unit;
-    return (await recover(national, address, codes, limit)) ?? primary;
+    const recovered = await recover(national, address, codes, limit);
+    if (recovered) return recovered;
+    const supplement = await openDirectory();
+    if (!(await supplement.hasNamedSites())) return primary;
+    if ((await read.version()) !== "2026-12-30")
+      throw Error("Mismatched Ryhti delivery");
+    return (
+      (await premises(national, supplement, address, codes, limit)) ?? primary
+    );
   };
 }
 function validate(s: unknown) {
