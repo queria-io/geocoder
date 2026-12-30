@@ -39,3 +39,7 @@ node_modules/.bin/tsx bench/local.ts dev 500 MB local
 Run `node_modules/.bin/tsx bench/workerd.ts 50 100 MB` with the variants file prepared. Replace 100 with 0 to remove the simulated delay per read. Replace MB with ON to exercise the largest index. The first input repeats once, then distinct list positions follow. The last request is a batch of 25. JP runs a storage control against the Japanese two-row town fixture. It does not execute a national Japanese address lookup.
 
 Use Linux with 100 clock ticks per second. The process counters include runtime and inspector overhead. V8 heap and backing sizes are samples after responses. The stage counter counts transitions from zero to active reads, so only the delayed single requests approximate sequential depth. Neither memory statistic proves compliance with production limits.
+
+## Additional input controls
+
+Run `python bench/practical.py` after preparing variants, then `node_modules/.bin/tsx bench/local.ts practical 18957`. These tests reuse the base rows. The script removes commas, adds unit suffixes, applies the abbreviation dictionary, folds accents, introduces a conflicting postal code, mistypes the town, prepends a building label or omits the region. The last three are negative controls. Abbreviation and accent variants include only changed streets. This produces 18,957 records with SHA-256 52fe528148edf0a95b69eb714c1309abae80ff02a22e79a85b22ece11b0fb3ab for this snapshot.

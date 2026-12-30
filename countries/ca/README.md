@@ -1,10 +1,10 @@
 # Canadian geocoder
 
-Experimental Worker for Canadian civic addresses. Run separately from the other country Workers. Returns empty results when it cannot resolve a number. Read [the design](DESIGN.md) and [research](RESEARCH.md) before interpreting a match.
+Experimental Worker for Canadian civic addresses. Run separately from the other country Workers. Returns street-level estimates for some unresolved numbers and empty results outside known ranges. Read [the design](DESIGN.md) and [research](RESEARCH.md) before interpreting a match.
 
 ## Rebuild
 
-Use Node 24, pnpm, an activated Python 3.12 environment with DuckDB 2.0.1 and Shapely 2.2.0, and a sibling checkout of [dataset-statcan](https://github.com/queria-io/dataset-statcan/pull/10) at fca2618. From this folder run
+Use Node 24, pnpm, an activated Python 3.12 environment with DuckDB 2.0.1 and Shapely 2.2.0, and a sibling checkout of [dataset-statcan](https://github.com/queria-io/dataset-statcan/pull/11) at 4f89a89. From this folder run
 
 ```sh
 pnpm --dir ../../worker install --frozen-lockfile
@@ -32,3 +32,18 @@ Contains information licensed under the [Open Government Licence – Canada](htt
 The build also verifies GeoYukon Civic Address Point and Building Footprints. It uses active civic points for YT. Coordinates and address authority records are described in [the catalogue](https://open.canada.ca/data/en/dataset/8b572680-f86a-44bd-8075-fdf7575e6d48). Contains information licensed under the [Open Government Licence – Yukon](https://open.yukon.ca/open-government-licence-yukon). Do not redistribute records without retaining the notices. The data server refreshes the same URLs. Preserve the dated archives from the build to reproduce these results.
 
 Run scripts/notices.py with the stage directory if developing against a prebuilt index. It generates the ignored .cache/notices.json module used by the Worker. ODA evidence includes the provider notice or provider name when no statement was supplied. The data package and API require a final attribution review.
+
+## Local release check
+
+See [measured coverage and limitations](BENCHMARK.md). Run from this directory after a complete build with no omitted regions. Keep local artifacts outside Git.
+
+```sh
+bash scripts/build.sh
+python scripts/verify.py > .cache/release.json
+../../worker/node_modules/.bin/tsc -p .
+for suite in test regression api; do node_modules/.bin/tsx "bench/$suite.ts"; done
+```
+
+Archive the inventory with the matching build. It checks input digests and receipts, verifies the active SDB file counts and lengths, and records SHA-256 for each object. Compare it with a trusted inventory after transfer. The first inventory alone cannot detect same-length corruption. Keep previous revisions available during cache turnover. Prepare a separate, access-controlled bucket binding with only the listed relative paths. Verify versioned objects before switching manifests and retain old manifests for rollback. A work bucket prefix is not a serving root.
+
+Before release, check all provider notices, including the records with missing statements, and retain source editions with the data. Confirm the API key service and metering against a private test instance, verify memory and latency under load, and obtain approval for any public URL or deployment. Without KEYS the shared app skips key checks. Do not expose this configuration.
