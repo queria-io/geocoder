@@ -238,3 +238,69 @@ public/sdb as .cache/sdb-v1, src/index.ts as .cache/v1.ts and
 src/sdb.generated.ts as .cache/sdb.generated.ts before rebuilding.
 Then run `node_modules/.bin/tsx bench/delta.ts dk2-train dk2-test save-dev save-check`.
 Near means at most 100 m, far means over 1 km.
+
+### Follow-up results
+
+The register comparison was frozen at 8c5c2bf. The subsequent street
+guard at 1157d6e affects only missing numbers with a postcode. All counts
+below use all inputs except distance quantiles, which use answers.
+
+|Panel and policy|n|Answers|Municipality|≤100 m|>1 km|
+|---|---:|---:|---:|---:|---:|
+|Reserved standard|4883|4883|4883|4883|0|
+|Reserved bare, registration count|4883|4883|3438|3419|1464|
+|Reserved bare, correct municipality supplied|4883|4883|4883|4729|154|
+|Reserved bare, reject tied candidates|4883|2739|2739|2739|0|
+|Earlier national comparison, updated DK|588|588|559|558|30|
+|Aarhus regression, updated DK|789|789|789|786|0|
+
+The previous bare baseline missed by over 1 km on 1,596 of the
+4,883 reserved rows. Ranking by registrations moved 201 from over
+1 km to within 100 m and 69 the other way. Bare top-3 and top-5
+counts reached 3,997 and 4,233. The earlier national comparison
+regressed from 562 to 558 within 100 m (four gains and eight losses).
+Bare addresses with multiple geographically separated candidates
+remain unsafe for unattended use. Prefer the reject policy when false
+positives are costly. A zero in this sample is no guarantee elsewhere.
+
+The earlier Aarhus panel is now a regression set. The national and
+municipality-only versions of DK gave identical aggregate accuracy.
+774 answers matched a house number. The remaining 15 were street
+references, 12 within 100 m. Median and p95 distances were 1 m and
+15 m. The detached subset reached 428/430 within 100 m and multi-unit
+buildings 185/185. The three farther answers were all within 1 km.
+For this panel Addok answered 789 with 755 within 100 m and Photon
+answered 789 with 785 within 100 m. Comparisons depend on source
+coverage, extract date and geographic scope.
+
+In the separate 3,808-row exploratory set without property IDs, the
+unbounded nearest-number rule introduced two errors over 1 km.
+Restricting references to a difference of at most two removed both
+and reduced answers from 3,802 to 3,797, including one lost result
+within 100 m. This set informed the guard and cannot validate it
+independently. Use `bench/run.ts save-unlinked` to repeat.
+
+### Updated local cost
+
+The national SDB occupies 140,822,883 bytes. Building from Parquet
+took 175.425 s. Run `CONTEXT_TEST=1 node bench/local.mjs dk 0` and
+repeat with 100. The last probes check a known municipality and a
+25-row missing-suffix batch. With no injected delay, warm single
+requests (30) had p50/p95 18.05/28.78 ms, mean process CPU 10.33 ms
+and one read averaging 21,066 bytes. With 100 ms per read the
+p50/p95 were 115.34/130.17 ms. The exact batch used 25 reads,
+the reference batch 50 across two rounds. Peak workerd process RSS
+reached 137.55 MiB including the latter probe. This exceeds the
+128 MiB process target. Isolate memory and production costs remain
+unverified. All 72 local HTTP probes passed.
+
+### BBR inventory
+
+After confirming rights and obtaining an approved INSPIRE BBR GeoPackage
+with a trusted SHA-256, run `python bench/bbr_audit.py FILE SHA256`
+(Python 3.11+). The read-only inventory counts non-empty address, use
+and ID fields, reports the declared CRS and tests the geometry header.
+It cannot establish how the address or point was created. Check source
+lineage, building surveys, point placement codes, positional accuracy,
+property grouping and independent address collection before admitting
+any label. Only the synthetic inventory test has run.

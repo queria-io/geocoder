@@ -123,13 +123,17 @@ export function rank(
   options: Context,
   streetOnly = false,
 ) {
-  const postal = sites.filter((x) =>
+  // Permit at most the next odd or even number on the same side.
+  const number = parseInt(q.keys[0].split("/")[2], 10);
+  const nearby = streetOnly
+    ? sites.filter((x) => Math.abs(parseInt(x[1], 10) - number) <= 2)
+    : sites;
+  const postal = nearby.filter((x) =>
     q.zip
       ? x[2] === q.zip
       : !q.locality || fold(x[3]) === q.locality || (x[4] && fold(x[4]) === q.locality),
   );
-  const eligible = postal.length ? postal : sites.filter((x) => q.town && fold(x[3]) === q.town);
-  const number = parseInt(q.keys[0].split("/")[2], 10);
+  const eligible = postal.length ? postal : nearby.filter((x) => q.town && fold(x[3]) === q.town);
   const hits = eligible
     .map((x) => ({
       x,
@@ -139,8 +143,6 @@ export function rank(
         Number(!!x[4] && q.context.includes(fold(x[4]))),
       gap: streetOnly ? Math.abs(parseInt(x[1], 10) - number) : 0,
     }))
-    // Permit at most the next odd or even number on the same side.
-    .filter((h) => h.gap <= 2)
     .sort((a, b) => b.score - a.score || a.gap - b.gap || b.x[9] - a.x[9] || a.x[8] - b.x[8]);
   const ambiguous =
     hits.length > 1 && hits[0].score === hits[1].score && hits[0].gap === hits[1].gap;

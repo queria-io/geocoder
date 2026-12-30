@@ -73,7 +73,7 @@ If a supplied postal code and street match but the number is missing
 from that street, a street estimate may be returned. Expect
 `match_level=street`, `coordinates_level=street_reference`, an empty
 house_number and a reference_house_number identifying the nearby
-registered number. Require house_number matches for entrance-level work.
+registered number. Only numeric differences up to two qualify. Require house_number matches for entrance-level work.
 Rebuild the index when upgrading the Worker.
 
 Optional private staging requires boto3 plus R2_ENDPOINT, R2_ACCESS_KEY_ID

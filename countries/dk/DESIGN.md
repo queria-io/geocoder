@@ -46,3 +46,8 @@ stem on the same folded street and postcode, preserving spelling and
 locality priorities. A changed suffix may refer to another entrance.
 Even with an identical numeric stem the result is a street reference.
 Numeric proximity alone cannot guarantee physical proximity.
+Limit the numeric difference to two. This allows an adjacent number
+of the same parity and prevents long extrapolations beyond known sites.
+Apply this test before folding and scoring the reference candidates.
+Keep the result distinct from interpolation. For a fully specified
+number without a postal code, no road fallback runs.

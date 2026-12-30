@@ -112,3 +112,12 @@ The Aarhus BBR building schema includes a road code but lacks the
 independent street label needed here. A borehole in the GEUS Jupiter
 survey cannot stand in for a residential entrance. These sources do
 not contribute to either the lookup or benchmark.
+
+[DK Property Trades](https://github.com/frederikhoengaard/dk-property-trades/tree/b7a82ede2fc078e8be74ce0c7863c376a0eb533d)
+describes over a million transactions with BBR coordinates. The
+coordinate generation method and database redistribution rights
+remain unresolved. The national [INSPIRE BBR feed](https://www2.sdfe.dk/INSPIRE/feeds/BBR.xml)
+is another lead. The [secondary schema description](https://github.com/kasperjunge/danish-building-years/tree/2e9fe12)
+suggests addressRepresentation, currentUse and building points.
+Neither source was ingested. The public GSearch replacement also
+requires credentials. No private addresses were sent to public APIs.

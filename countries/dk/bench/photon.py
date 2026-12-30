@@ -5,9 +5,9 @@ import sys
 from pathlib import Path
 from urllib.parse import urlencode
 from urllib.request import ProxyHandler, build_opener
-
 from zipfile import ZipFile
-from shapely import STRtree, Point
+
+from shapely import Point, STRtree
 from shapely.geometry import shape
 
 with ZipFile(".cache/kom.zip") as archive:
@@ -40,20 +40,20 @@ for panel in sys.argv[1:]:
             lon, lat = hit["geometry"]["coordinates"]
             number = props.get("housenumber", "")
             candidates.append(
-                dict(
-                    latitude=lat,
-                    longitude=lon,
-                    street=props.get("street", ""),
-                    house_number=number,
-                    codes=dict(
-                        postal_code=props.get("postcode", ""),
-                        local_government_code=municipality(lon, lat),
-                    ),
-                    match_level="house_number"
+                {
+                    "latitude": lat,
+                    "longitude": lon,
+                    "street": props.get("street", ""),
+                    "house_number": number,
+                    "codes": {
+                        "postal_code": props.get("postcode", ""),
+                        "local_government_code": municipality(lon, lat),
+                    },
+                    "match_level": "house_number"
                     if number
                     else props.get("type", "unknown"),
-                    coordinates_level="osm_feature",
-                )
+                    "coordinates_level": "osm_feature",
+                }
             )
         answers.append(candidates)
     Path(f".cache/photon-{panel}.json").write_text(json.dumps(answers))

@@ -3,6 +3,7 @@
 import hashlib
 import json
 from pathlib import Path
+
 import duckdb
 
 db = duckdb.connect(config={"threads": 3, "memory_limit": "4GB"})
