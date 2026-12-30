@@ -198,3 +198,15 @@ On the same local unlocated sample (100 warm singles), p50/p95 were 14/31 ms
 without added delay and 221/305 ms with 100 ms per read. Average process CPU
 was 10.9/17.7 ms and average reads were 2.00 (46013 bytes). No HTTP errors.
 This small sample does not establish a latency improvement or production limits.
+
+### Road-only input split
+
+Run `python bench/roads.py` with BE_DATA set. Keep only current, positive
+integer Namur sites with exactly one distinct position, separated before
+matching by the first MD5 nibble of be-roads-v1/ followed by street ID
+(0 through 3 reserved). This is an omission diagnostic conditional on known
+street identity, not a test of parsing or independent positional accuracy.
+Do not load municipal address or building panels for this experiment.
+
+* Development 30097 SHA-256 de5b8d4cb3d43c294b48d09e0008895411217386cf220b0db26cf06518046fa2
+* Confirmation 10668 SHA-256 ee07443af3c37d9a340bad103e048022c0978751ddd57bd0bdba7e15448486cb

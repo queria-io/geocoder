@@ -36,3 +36,14 @@ Additional methodological references for separating accuracy and repeatability a
 [Municipal addresses](https://data.namur.be/explore/dataset/namur-les-adresses/) include housing classes, approximate entrance locations and ICAR references. Both catalogs specify CC BY 4.0. Use geometry-derived positions as a separate related-source diagnostic. The address linkage and possibly the original geometry can overlap regional data. Never import these records for search.
 
 [Archived Wallonia CSV](https://opendata.bosa.be/download/best/archive/lambert72/openaddress-bewal-20261007.zip) uses EPSG:31370. Its zero planar coordinates transform into plausible-looking latitude and longitude inside a broad Belgium bounding rectangle. Check planar coordinates before trusting archived points. Do not reinstate a withdrawn position based solely on matching IDs.
+
+## Municipal centerlines
+
+[Ville de Namur](https://data.namur.be/explore/dataset/namur-filaire-des-voiries-par-section/)
+publishes intersection-to-intersection geometry, ICAR street references and
+start and end civic numbers per side. Remarks include decreasing ranges.
+[Ville de La Louvière](https://www.odwb.be/explore/dataset/voiries-la-louviere/)
+publishes lines, speed regimes and direction flags without civic ranges.
+Both catalogs specify [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+The geometry and ranges may predate current street naming. Neither catalog
+establishes independent surveyed residential coordinates.
