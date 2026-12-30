@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { direct } from "./direct";
-import { parse, norm } from "../src/index";
+import { parse, norm, localityRule } from "../src/index";
 const get = async (path: string) => {
   const res = await direct("http://local/v1/" + path, {});
   assert.equal(res.status, 200);
@@ -176,4 +176,57 @@ test("official marker spellings remain the primary key", () => {
     assert.equal(q?.number, "5b");
   }
   assert.equal(parse("Musterweg 5b, Beispiel")?.markerStreet, undefined);
+});
+test("postal town alternatives are bounded", () => {
+  assert.equal(localityRule("Beispiel", "Beispiel am Fluss"), "qualifier");
+  assert.equal(localityRule("Beispiel", "Beispiel (Land)"), "qualifier");
+  assert.equal(
+    localityRule("Beispiel a.d. Au", "Beispiel an der Au"),
+    "abbreviation",
+  );
+  assert.equal(localityRule("Beispiel OT Dorf", "Beispiel"), "district");
+  assert.equal(localityRule("Beispiel-West", "Beispiel"), "district");
+  for (const city of [
+    "Beispielstat",
+    "Beispielstaddt",
+    "Beispielstact",
+    "Beispielstatd",
+  ])
+    assert.equal(localityRule(city, "Beispielstadt"), "spelling");
+  for (const city of [
+    "Beispiel",
+    "Beispiel Dorf",
+    "Beispiel (Süd)",
+    "Keispiel",
+    "Beispielstadt",
+  ])
+    assert.equal(localityRule(city, "Beispiel"), undefined);
+  assert.equal(localityRule("Muster am Rhein", "Muster am Main"), undefined);
+  assert.equal(localityRule("Muste", "Muster"), undefined);
+});
+test("postal locality alternatives are opt-in and identify both sources", async () => {
+  const { readFileSync } = await import("node:fs");
+  const sample = JSON.parse(readFileSync(".cache/check.json", "utf8"))[0];
+  const query = (place: string, zip: string, flag: boolean) =>
+    get(
+      "forward?include=codes&address=" +
+        encodeURIComponent(
+          sample.street + " " + sample.number + ", " + zip + " " + place,
+        ) +
+        (flag ? "&fallback=locality" : ""),
+    );
+  const original = await query("Berlin", sample.plz, false);
+  assert.ok(original.results.length);
+  assert.deepEqual(await query("Berlin", sample.plz, true), original);
+  const place = "Berlin-Beispielviertel";
+  assert.equal((await query(place, sample.plz, false)).results.length, 0);
+  const h = (await query(place, sample.plz, true)).results[0];
+  assert.equal(h.source_id, original.results[0].source_id);
+  assert.equal(h.locality_variant, "district");
+  assert.equal(h.district_verified, false);
+  assert.equal(h.locality_matched, false);
+  assert.equal(h.postal_evidence.source.dataset, "DE");
+  assert.equal(h.source.dataset, "BE");
+  for (const bad of ["", "20095", "99999"])
+    assert.equal((await query(place, bad, true)).results.length, 0);
 });

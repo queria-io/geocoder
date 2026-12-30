@@ -153,6 +153,8 @@ export function localityRule(input: string, target: string) {
   const city = norm(input),
     key = norm(target);
   if (city === key || Math.min(city.length, key.length) < 4) return;
+  if (norm(target.replace(/ an (der|den) /iu, " a.d. ")) === city)
+    return "abbreviation";
   // Bare forms can omit a conventional geographic qualifier.
   const suffix = target.match(
     /^(.+?)(?:\s+\([^()]+\)|\s+(?:am|an der|an den|im|in der|auf dem|auf den|bei|ob der)\s+.+)$/iu,
@@ -242,6 +244,57 @@ function engine(env: Env, p: Record<string, unknown>) {
     candidate_count: list.length,
     results: list.slice(0, limit).map((x) => format(x, p.include === "codes")),
   });
+  async function recover(
+    place: string,
+    zip: string,
+    street: string,
+    number: string,
+  ) {
+    const areas = await byPlace("p:" + zip);
+    const city = norm(place);
+    // A postal label can differ from the cadastral form of a preposition.
+    const exact = areas.filter((a) => norm(a[2]) === city);
+    const options = exact.length
+      ? exact
+      : areas.filter((a) => localityRule(place, a[2]));
+    if (options.length !== 1) return;
+    const area = options[0];
+    const rule = exact.length ? "abbreviation" : localityRule(place, area[2]);
+    if (!rule) return;
+    const full = norm(area[2]);
+    const short = norm(area[2].replace(/ an (der|den) /iu, " a.d. "));
+    const keys = [...new Set([full, short])].filter((k) => k !== city);
+    if (!keys.length) return;
+    if (rule === "spelling" && (await byPlace("c:" + city)).length) return;
+    const candidates = (
+      await read(keys.map((k) => "h:" + k + ":" + street + ":" + number))
+    ).filter(
+      (x) =>
+        x[0] === area[0] &&
+        x[8] !== "D" &&
+        (!x[3] || x[3] === zip) &&
+        x[7]?.replace(/\s/g, "").toLowerCase() === number,
+    );
+    if (candidates.length !== 1) return;
+    const answer = result(candidates);
+    const evidence = format(area, false);
+    return {
+      ...answer,
+      results: [
+        {
+          ...answer.results[0],
+          locality_variant: rule,
+          locality_matched: false,
+          ...(rule === "district" ? { district_verified: false } : {}),
+          postal_evidence: {
+            locality: area[2],
+            source_id: evidence.source_id,
+            source: evidence.source,
+          },
+        },
+      ],
+    };
+  }
   return {
     async forward(address: string) {
       const q = parse(address);
@@ -272,47 +325,8 @@ function engine(env: Env, p: Record<string, unknown>) {
           );
         }
         if (!matches.length && q.zip && p.fallback === "locality") {
-          const areas = await byPlace("p:" + q.zip);
-          const options = areas.filter((a) => localityRule(q.place, a[2]));
-          if (
-            options.length === 1 &&
-            !areas.some((a) => norm(a[2]) === q.city)
-          ) {
-            const area = options[0];
-            const rule = localityRule(q.place, area[2]);
-            if (rule !== "spelling" || !(await byPlace("c:" + q.city)).length) {
-              const candidates = (
-                await read([
-                  "h:" + norm(area[2]) + ":" + street + ":" + q.number,
-                ])
-              ).filter(
-                (x) =>
-                  x[0] === area[0] &&
-                  x[8] !== "D" &&
-                  (!x[3] || x[3] === q.zip) &&
-                  x[7]?.replace(/\s/g, "").toLowerCase() === q.number,
-              );
-              if (candidates.length === 1) {
-                const hit = format(candidates[0], p.include === "codes");
-                const evidence = format(area, false);
-                return {
-                  ...result(candidates),
-                  results: [
-                    {
-                      ...hit,
-                      locality_variant: rule,
-                      locality_matched: false,
-                      postal_evidence: {
-                        locality: area[2],
-                        source_id: evidence.source_id,
-                        source: evidence.source,
-                      },
-                    },
-                  ],
-                };
-              }
-            }
-          }
+          const recovered = await recover(q.place, q.zip, street, q.number!);
+          if (recovered) return recovered;
         }
         if (
           !matches.length &&
