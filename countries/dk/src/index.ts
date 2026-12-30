@@ -40,7 +40,10 @@ const fold = (s: string) =>
     .replace(/[^a-z0-9]/g, "");
 export function parse(address: string) {
   const s = address.trim().replace(/[,\s]+(?:danmark|denmark)$/i, "");
+  // A final four-digit door after a comma and dotted floor is not a postal district.
+  const door = /,\s*(?:st|kl|\d{1,2})\.\s+\d{4}$/i.test(s);
   let zip = [...s.matchAll(/(?:^|[\s,])(?:dk[- ]?)?(\d{4})(?=\s|,|$)/gi)].at(-1);
+  if (door) zip = undefined;
   // A street may end in a year. Keep explicit DK codes and already numbered addresses intact.
   if (
     zip &&
@@ -68,6 +71,18 @@ export function parse(address: string) {
     for (let i = 1; i < m[2].length; i++) {
       keys.push("h/" + fold(m[1]) + m[2].slice(0, i) + "/" + (m[2].slice(i) + m[3]).toLowerCase());
     }
+  const tail = s
+    .slice(head.length, zip?.index)
+    .split(",")
+    .filter((x) => x.trim())[0]
+    ?.trim();
+  const room =
+    tail && /^(st(?:ueplan)?|kl|\d{1,2})\.?\s*(?:sal\.?\s*)?(th|tv|mf|\d{1,4})?\.?$/i.exec(tail);
+  const unit = room
+    ? [room[1].toLowerCase().replace("stueplan", "st"), room[2]?.toLowerCase()]
+        .filter(Boolean)
+        .join(" ")
+    : undefined;
   const locality = !zip && s.includes(",") ? s.split(",").at(-1)?.trim() : "";
   return {
     locality:
@@ -75,6 +90,7 @@ export function parse(address: string) {
         ? fold(locality)
         : "",
     keys,
+    unit,
     street: m[1],
     zip: zip?.[1],
     town: zip ? fold(s.slice(zip.index + zip[0].length)) : "",
@@ -92,6 +108,7 @@ export type Site = [
   number,
   number,
   number,
+  string[]?,
 ];
 function decode(v: string): Site {
   return JSON.parse(v);
@@ -199,9 +216,17 @@ export function rank(
         Number(literal(x[0]) === literal(q.street)) * 4 +
         Number(q.context.includes(fold(x[3]))) * 2 +
         Number(!!x[4] && q.context.includes(fold(x[4]))),
+      unit: !streetOnly && !!q.unit && !!x[10]?.includes(q.unit),
       gap: streetOnly ? Math.abs(parseInt(x[1], 10) - number) : 0,
     }))
-    .sort((a, b) => b.score - a.score || a.gap - b.gap || b.x[9] - a.x[9] || a.x[8] - b.x[8]);
+    .sort(
+      (a, b) =>
+        b.score - a.score ||
+        a.gap - b.gap ||
+        Number(b.unit) - Number(a.unit) ||
+        b.x[9] - a.x[9] ||
+        a.x[8] - b.x[8],
+    );
   const ambiguous =
     hits.length > 1 && hits[0].score === hits[1].score && hits[0].gap === hits[1].gap;
   const withheld = ambiguous && options.ambiguity === "reject";
@@ -212,9 +237,9 @@ export function rank(
     withheld,
     results: withheld
       ? []
-      : hits.slice(0, limit).map(({ x }) => {
+      : hits.slice(0, limit).map(({ x, unit }) => {
           const r = result(x, codes);
-          if (!streetOnly) return r;
+          if (!streetOnly) return q.unit ? { ...r, unit_matched: unit } : r;
           // A nearby registered number anchors the street estimate. Never assert a house match.
           return {
             ...r,

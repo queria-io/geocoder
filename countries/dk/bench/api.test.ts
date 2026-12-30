@@ -139,3 +139,26 @@ test("a year at the end of a street can precede a bare house number", () => {
   assert.equal(parse("Prøvevej 17A 1234 2")?.zip, "1234");
   assert.equal(parse("Prøvevej DK-1234 2"), null);
 });
+
+test("unit evidence only breaks ties at exact entrances", () => {
+  const a: Site = [...first],
+    b: Site = [...second];
+  a[10] = ["1 tv", "st th", "2 1234"];
+  b[10] = ["1 th"];
+  for (const input of ["Prøvevej 12A, 1. tv", "Prøvevej 12A st. TH", "Prøvevej 12A, 2. 1234"]) {
+    const q = parse(input)!;
+    assert.equal(q.zip, undefined);
+    const hit = rank(q, [a, b], true, 1, {});
+    assert.equal(hit.results[0].codes?.postal_code, "1111");
+    assert.equal(hit.ambiguous, true);
+    assert.equal(rank(q, [a, b], true, 1, {}, true).results[0].codes?.postal_code, "2222");
+  }
+  for (const input of [
+    "Prøvevej 12A",
+    "Prøvevej 12A, 9. tv",
+    "Prøvevej 12A, 1. tv, 2222 Andenby",
+  ]) {
+    assert.equal(rank(parse(input)!, [a, b], true, 1, {}).results[0].codes?.postal_code, "2222");
+  }
+  assert.equal(parse("Prøvevej 12A, 2. 1234, 1111 Testby")?.unit, "2 1234");
+});
