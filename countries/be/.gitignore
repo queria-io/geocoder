@@ -3,3 +3,4 @@ node_modules/
 public/
 .wrangler/
 __pycache__/
+coverage.csv
