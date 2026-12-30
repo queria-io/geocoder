@@ -1,6 +1,6 @@
 # German geocoder (experimental)
 
-Standalone Worker. Postal locality lookup spans all 16 Länder. House numbers cover Berlin, Brandenburg, Baden-Württemberg, Lower Saxony, Rhineland-Palatinate, Mecklenburg-Western Pomerania, Saxony, Hamburg, North Rhine-Westphalia, Hesse and Thuringia. A response can be empty. The [benchmark](BENCHMARK.md) separates postal lookup, indexed spelling tests and independent positions.
+Standalone Worker. Postal locality lookup spans all 16 Länder. House numbers cover Berlin, Brandenburg, Baden-Württemberg, Lower Saxony, Rhineland-Palatinate, Mecklenburg-Western Pomerania, Saxony, Hamburg, North Rhine-Westphalia, Hesse and Thuringia, with a municipal pilot in Haar, Bavaria. A response can be empty. The [benchmark](BENCHMARK.md) separates postal lookup, indexed spelling tests and independent positions.
 
 ## Build locally
 
@@ -25,9 +25,15 @@ The publisher URLs can change in place. Keep the locked `.cache/<code>.zip` or `
 
 ### State snapshots
 
-The full panel has 16,774,934 eligible house points in 11 states. There is no house layer for Bavaria, Bremen, Saarland, Saxony-Anhalt or Schleswig-Holstein. See [measurements](BENCHMARK.md) for what was tested. Localities, building references and postal records differ in precision and coverage.
+The full panel has 16,778,410 eligible house points from 11 state releases and one municipal sample in Bavaria. There is no house layer for Bremen, Saarland, Saxony-Anhalt or Schleswig-Holstein. See [measurements](BENCHMARK.md) for what was tested. Localities, building references and postal records differ in precision and coverage.
 
 On a cache miss for NW, scripts/project.py calls scripts/nrw.py. This keeps 452 JSON pages under .cache/nrw, along with receipts for the response timestamps and hashes. Cached pages can also be stored as `<offset>.json.gz` after verifying the original bytes. It creates a deterministic ZIP of selected columns in page order. Retain the ZIP for offline builds. A change in count, order or values can invalidate the lock. After HTTP 403 or 429 the collector writes a stop marker. Check publisher access before resuming. Never mix snapshots when revising the lock. For TH the projection resolves component identifiers after streaming the GML. Run the ingestion tests with `python -m unittest discover -s scripts`.
+
+### Municipal additions
+
+The Bavarian file is an example release from Haar dated 1 March 2024. Only 3,476 complete address points enter retrieval. The provider gives X and Y without a confirmed datum. The build assumes ETRS89 / UTM 32N from the coordinate range and checks the location against a town envelope. This does not establish survey precision. See source.coordinate_note. Do not infer state-wide coverage.
+
+Hamburg search also accepts a city and district joined by a hyphen. The builder assigns aliases only for a point strictly inside a single polygon in the separately locked 2017 district snapshot. This does not validate today's boundary and does not change the original address file. Keep the boundary attribution in the response. To isolate the two additions for development, use PANEL=supplement with the build command. Finish with the full panel before running country tests.
 
 ## HTTP
 
@@ -36,7 +42,9 @@ On a cache miss for NW, scripts/project.py calls scripts/nrw.py. This keeps 452 
 - GET /v1/reverse?latitude=52.52&longitude=13.4 returns nearby indexed points within 600 m. It cannot establish an administrative boundary.
 - GET /v1/autocomplete?input=Ber&limit=5 searches locality prefixes of at least two normalized characters.
 
-Supply limit (1–20, default 1) and include=codes to get state and available postal code. Enter a street, number, comma, optional five-digit postal code and town. Use fallback=area on forward or in the batch body only if a postal locality point is useful when the number fails. Even an exact postal lookup may be kilometres from the site. BW, NW, HE, TH, NI, RP and MV lack point-level postal codes. For such points an input code must support the state, but the code itself remains unverified. Without a code, even a matching street and number may be in another state. With area fallback, a unique postal entry can return match_level=postal_code and locality_matched=false. Ambiguous cross-state localities after a failed street search can return alternatives with no selected result. The service does not match people, units or PO boxes. Check ambiguous and candidate_count before accepting the first result.
+Supply limit (1–20, default 1) and include=codes to get state and available postal code. Enter a street, number, comma, optional five-digit postal code and town. A leading number also works with an explicit comma between street and place. Use fallback=area on forward or in the batch body only if a postal locality point is useful when the number fails. Even an exact postal lookup may be kilometres from the site. BW, NW, HE, TH, NI, RP, BY and MV lack point-level postal codes. For such points an input code must support the state, but the code itself remains unverified. Without a code, even a matching street and number may be in another state. With area fallback, a unique postal entry can return match_level=postal_code and locality_matched=false. Ambiguous cross-state localities after a failed street search can return alternatives with no selected result. The service does not match people, units or PO boxes. Check ambiguous and candidate_count before accepting the first result.
+
+For Hamburg only, set `fallback=street` to allow an estimate when a bare house number is missing. A result with `estimated=true` and `match_level=street` gives either a compact group of suffixed addresses (`address_cluster`) or a midpoint between two nearby same-parity numbers (`interpolated`). The returned number repeats the request. Its existence is unverified. The field `support_ids` identifies the official points used. See [bounds and exclusions](DESIGN.md#optional-hamburg-street-estimates). Leave fallback unset for strict matching.
 
 ## Source notices
 
@@ -59,3 +67,7 @@ Additional attribution for the regional releases is recorded in [sources.json](s
 - ©GeoBasis-DE/MV/CC BY 4.0 (Quelle verändert). OpenAddresses.
 
 The extra address_point level indicates an official point without a confirmed position inside a building. NI uses representative points of building geometries. In MV, a cadastral district can be returned with no verified municipality. NI and MV extracts without a persistent identifier use the one-based data row in the pinned source version. Check state_ambiguous on no-code inputs. A single indexed street can still have a namesake elsewhere.
+
+
+- Stadt Haar, [Hausnummernverzeichnis](https://open.bydata.de/api/hub/search/datasets/hausnummernverzeichnis-haar), Beispiel 01.03.2024, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), Daten geändert.
+- Freie und Hansestadt Hamburg, Landesbetrieb Geoinformation und Vermessung (LGV), [Stadtteile 2017](https://www.daten-hamburg.de/geographie_geologie_geobasisdaten/ALKIS_Verwaltungsgrenzen/ALKISVerwaltungsgrenzen_HH_2017-01-24.zip), [dl-de/by-2-0](https://www.govdata.de/dl-de/by-2-0), Daten geändert.

@@ -209,3 +209,161 @@ A rebuild from cached projections took 498.447 seconds and wrote 583,823,673 byt
 The 640 postal controls recovered all original IDs at rank one. No dispatch failed in these timing runs. The five additional inspector batches sampled up to 17,676,832 bytes of used heap after dispatch. These measurements cannot establish peak isolate memory or remote latency.
 
 Run the build and the comparison setup above first. For a local repeat, set REGISTER_CSV to the pinned register path and LOCAL_NOMINATIM=1 with the local Saarland service running, then run `bash bench/repeat.sh /tmp/de-results` in a fresh output directory. The Frankfurt subset needs the separate city import and CENTRAL command above. The comparative run uses fixed input panels and reuses the same comparator outputs across index revisions. No individual results belong in the repository.
+
+## Independent street positions and school symbols
+
+The index uses none of the site observations below. Neither panel measures the true distance to a front door. Both are city-specific and lack housing-type labels. All inputs to each pair of systems are the same free-form strings, capped at five candidates. Only top-one results enter the main distances. Unanswered queries count as failures at the distance thresholds. The first-answer percentiles exclude unanswered queries.
+
+### Hamburg
+
+Source: Freie und Hansestadt Hamburg, Behörde für Umwelt, Klima, Energie und Agrarwirtschaft, [Straßenbaumkataster 2020-07-13](https://www.daten-hamburg.de/umwelt_klima/strassenbaumkataster/Strassenbaumkataster_HH_2020-07-13.zip), [dl-de/by-2-0](https://www.govdata.de/dl-de/by-2-0), Daten geändert. The municipal inventory describes continuing survey work and tree inspections. It provides street-side positions independently of the cadastral address points. How the city assigned individual street labels is less clear. Tree locations can be offset from buildings. The survey predates the 2026 address layer.
+
+Of 223,205 city records, retain 142,158 with simple positive numbers, street, district and a point inside the test window. Exclude relative labels such as opposite, ranges, missing positions and the separate port layer. Group by normalized street and number. Reject groups spanning more than about 30 m along either axis or with conflicting districts. Choose one measured point by salted ID hash and discard repeated coordinates. This leaves 65,437 sites. Split by normalized street before sampling, with 300 development, 600 check and 600 additional audit sites. Use no postal codes. Compare plain lines, a leading number, and Hamburg followed by a hyphen and district. The latter two are constructed input variants. They share sites with the plain panel and must not be added to it.
+
+For the paired 100 m difference, resample whole streets with replacement 5,000 times using seed 25119. Report the difference in percentage points over all inputs with a percentile interval. This captures sampling variation within this design. It cannot quantify bias in the surveyed locations or map coverage.
+
+### Hannover
+
+Source: © Landeshauptstadt Hannover (2026), [school map](https://opengeodata.hannover-stadt.de/SKH20_Schulstandorte.zip), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), digitized and transformed. Use the 2026/27 school map, the accompanying EPSG:25832 world file and the [JedeSchule directory](https://jedeschule.de/daten/) (CC0) for addresses alone. The city reports its own survey. The precise source of the underlying placement of each symbol is unknown. The diagram can displace symbols and the directory can have older street names or campus addresses. Treat these 39 named schools as a separate map reading exercise, outside the independent accuracy score.
+
+In the JPEG use two adjacent crops of 3,200 × 2,800 pixels starting at (4,400, 3,400) and (4,400, 6,200). Read the centres of identifiable school symbols at 35% scale. Match labels to the directory by school name, ignoring duplicate records and satellite campuses. Store only the reference keys and the measured centre offsets in bench/schools.py. The diameter of a symbol corresponds to approximately 120 m. Distances under 100 m require particular caution.
+
+### Repeat the comparisons
+
+Use the same local Nominatim 5.2 address import as for Saarland, separately for each city. Use [BBBike](https://download.bbbike.org/osm/bbbike/) Hamburg and Hannover PBF extracts retrieved 29 December 2026, © OpenStreetMap contributors. Keep these files outside all index and site preparation steps. The filter retains selected features, boundaries and dependencies in or near the study area. A clipped import changes the candidate set and can affect both address and locality labels.
+
+```sh
+python bench/hamburg_osm.py Hamburg.osm.pbf hh.osm.pbf HH
+python bench/hamburg_osm.py Hannover.osm.pbf ni.osm.pbf NI
+# Serve the Hamburg import on loopback port 18083.
+python bench/frontage.py Strassenbaumkataster_HH_2020-07-13.zip
+bash bench/frontage.sh /tmp/sites nominatim dev check audit
+bash bench/frontage.sh /tmp/sites final dev check audit
+python bench/paired.py > /tmp/sites/front-paired.json
+STREET=1 bash bench/frontage.sh /tmp/sites street dev check audit
+python bench/paired.py > /tmp/sites/front-street-paired.json
+node_modules/.bin/tsx --test bench/estimates.test.ts
+# Serve the Hannover import on loopback port 18084.
+python bench/schools.py SKH20_Schulstandorte.zip
+for mode in plain nozip first; do
+  COMPARE=nominatim node_modules/.bin/tsx bench/score.ts schools-ni "$mode"
+  node_modules/.bin/tsx bench/score.ts schools-ni "$mode"
+done
+```
+
+Use osmium 4.4.0 for clipping. SHA-256 of the local clips was b367ab43610eb6dc2a560d5721463015188b5038fe28eb1b173ca77520d0730c for Hamburg and 8eb308965fd744d5d7af84af635be335c0b9677fc32110a38b56869e55835098 for Hannover. The source hashes in the clipping script lock the inputs. Use the same release for both sides of each comparison. Save the paired output before moving on to another method because the local hit flags are replaced.
+
+The final build uses strict matching by default. Rows marked street enable fallback=street, fixed after the development run. The Number column excludes both kinds of estimates. For Nominatim it counts returned matching number tags. The first variant omits the postcode in both cities.
+
+### Hannover roof subset
+
+[Auszug aus den Geodaten des Landesamtes für Geoinformation und Landesvermessung Niedersachsen](https://www.lgln.de), © 2022. [DOP20 RGB](https://opengeodata.lgln.niedersachsen.de/), [dl-de/by-2-0](https://www.govdata.de/dl-de/by-2-0), Daten geändert. The aerial observations share a publisher with the Lower Saxony cadastral input. Their coordinates come from orthorectified flight imagery measured here, independently of the cadastral geometry and of either search result. We cannot exclude shared mapping control or survey ancestry. Use this as a small campus check.
+
+Use the [tile list](https://single-datasets.opengeodata.lgln.niedersachsen.de/pro-download-indices/dop/lgln-opengeodata-dop20.geojson) for the flight of 8 May 2022. Mosaic 2 km RGB tiles with lower left corners at eastings 546, 548 and 550 km and northings 5798, 5800, 5802, 5804 and 5806 km in EPSG:25832, skipping the three unneeded western tiles at 5800, 5804 and 5806. For each of 39 school symbols round its projected position to the nearest metre and inspect a north-up square of 1,600 by 1,600 native pixels centered there. Average to 320 by 320 pixels. Use the centre of the recorded pixel on a recognizable school roof close to the symbol, excluding unclear sites such as adjoining campuses. The 23 readings in bench/roofs.py were fixed before reviewing search outcomes. No search results enter the reference file. A reader could select a different wing. The flight predates the school map, and assignments have no field confirmation. The 20 cm pixel size does not measure horizontal accuracy.
+
+The schools-ni comparison stores the local candidate lists keyed by input string in ignored files. Run that comparison first. For roof readings, reuse exactly the candidates for the corresponding school query. A missing key stops the run.
+
+```sh
+python bench/roofs.py
+for mode in plain nozip first; do
+  COMPARE=nominatim node_modules/.bin/tsx bench/score.ts roofs-ni "$mode"
+  node_modules/.bin/tsx bench/score.ts roofs-ni "$mode"
+done
+```
+
+### Measurements, 29–30 December 2026 UTC
+
+The first panel compares the original parser at 08b0b53, the number-first rule at 104b018, the regional district trial and the final build. HH and NI use separate local comparator imports. Each reuses its fixed reference file across revisions.
+
+|Panel / method|Inputs|Answers|Number|Municipality|Median / p90 / p95 m|Within 100 m|Over 1 km|
+|---|---:|---:|---:|---:|---|---:|---:|
+|Dev base plain|300|275|275|275|14 / 26 / 33|270|2|
+|Dev base first|300|0|0|0|–|0|0|
+|Dev base district|300|0|0|0|–|0|0|
+|Dev inverted plain|300|275|275|275|14 / 26 / 33|270|2|
+|Dev inverted first|300|275|275|275|14 / 26 / 33|270|2|
+|Dev inverted district|300|0|0|0|–|0|0|
+|Dev district plain|300|275|275|275|14 / 26 / 33|270|2|
+|Dev district first|300|275|275|275|14 / 26 / 33|270|2|
+|Dev district district|300|272|272|272|14 / 25 / 30|269|1|
+|Dev final plain|300|275|275|275|14 / 26 / 33|270|2|
+|Dev final first|300|275|275|275|14 / 26 / 33|270|2|
+|Dev final district|300|272|272|272|14 / 25 / 30|269|1|
+|Dev street plain|300|279|275|279|14 / 26 / 34|274|2|
+|Dev street first|300|279|275|279|14 / 26 / 34|274|2|
+|Dev street district|300|276|272|276|14 / 26 / 32|273|1|
+|Dev nominatim plain|300|300|262|300|19 / 65 / 165|277|4|
+|Dev nominatim first|300|300|262|300|19 / 65 / 165|277|4|
+|Dev nominatim district|300|300|259|300|19 / 65 / 163|277|2|
+
+The confirmation draws use different streets from development. The main measure is the plain form. For each variant, the counts include the same sites once.
+
+|Panel / method|Inputs|Answers|Number|Municipality|Median / p90 / p95 m|Within 100 m|Over 1 km|
+|---|---:|---:|---:|---:|---|---:|---:|
+|check final plain|600|540|540|540|14 / 29 / 44|530|1|
+|check street plain|600|550|540|550|14 / 30 / 45|540|1|
+|check nominatim plain|600|599|538|599|19 / 67 / 185|555|6|
+|check final first|600|539|539|539|14 / 29 / 44|529|1|
+|check street first|600|549|539|549|14 / 30 / 44|539|1|
+|check nominatim first|600|599|538|599|19 / 67 / 185|555|6|
+|check final district|600|537|537|537|14 / 29 / 44|528|0|
+|check street district|600|547|537|547|14 / 29 / 44|538|0|
+|check nominatim district|600|598|535|598|19 / 62 / 163|556|2|
+|audit final plain|600|540|540|540|15 / 33 / 44|530|0|
+|audit street plain|600|549|540|549|15 / 34 / 46|538|0|
+|audit nominatim plain|600|600|535|599|19 / 64 / 170|555|8|
+|audit final first|600|539|539|539|15 / 33 / 45|529|0|
+|audit street first|600|548|539|548|15 / 34 / 46|537|0|
+|audit nominatim first|600|600|535|599|19 / 64 / 170|555|8|
+|audit final district|600|537|537|537|15 / 32 / 44|528|0|
+|audit street district|600|546|537|546|15 / 33 / 45|536|0|
+|audit nominatim district|600|600|530|600|19 / 66 / 161|554|3|
+
+|Within 100 m|Both|DE only|Nominatim only|Neither|DE minus Nominatim pp|95% interval pp|
+|---|---:|---:|---:|---:|---:|---|
+|dev final plain|260|10|17|13|-2.33|-5.63 to 1.0|
+|dev final first|260|10|17|13|-2.33|-5.63 to 1.0|
+|dev final district|258|11|19|12|-2.67|-6.04 to 0.72|
+|check final plain|522|8|33|37|-4.17|-6.43 to -2.03|
+|check final first|521|8|34|37|-4.33|-6.63 to -2.2|
+|check final district|521|7|35|37|-4.67|-6.93 to -2.51|
+|audit final plain|525|5|30|40|-4.17|-6.25 to -2.23|
+|audit final first|524|5|31|40|-4.33|-6.41 to -2.4|
+|audit final district|521|7|33|39|-4.33|-6.47 to -2.32|
+|dev street plain|263|11|14|12|-1.0|-4.17 to 2.14|
+|dev street first|263|11|14|12|-1.0|-4.17 to 2.14|
+|dev street district|261|12|16|11|-1.33|-4.7 to 2.03|
+|check street plain|532|8|23|37|-2.5|-4.34 to -0.68|
+|check street first|531|8|24|37|-2.67|-4.55 to -0.85|
+|check street district|531|7|25|37|-3.0|-4.89 to -1.15|
+|audit street plain|532|6|23|39|-2.83|-4.7 to -1.02|
+|audit street first|531|6|24|39|-3.0|-4.89 to -1.2|
+|audit street district|528|8|26|38|-3.0|-5.06 to -1.02|
+
+The following readings concern the school map only.
+
+|Panel / method|Inputs|Answers|Number|Municipality|Median / p90 / p95 m|Within 100 m|Over 1 km|
+|---|---:|---:|---:|---:|---|---:|---:|
+|Hannover final plain|39|38|38|0|26 / 53 / 69|38|0|
+|Hannover nominatim plain|39|39|38|0|18 / 51 / 65|39|0|
+|Hannover final nozip|39|38|38|0|26 / 53 / 69|38|0|
+|Hannover nominatim nozip|39|39|38|0|18 / 51 / 65|39|0|
+|Hannover final first|39|38|38|0|26 / 53 / 69|38|0|
+|Hannover nominatim first|39|39|38|0|18 / 51 / 65|39|0|
+
+These are the subset with separately digitized school roofs. They reuse school queries, so count them separately from the symbol readings.
+
+|Panel / method|Inputs|Answers|Number|Municipality|Median / p90 / p95 m|Within 100 m|Over 1 km|
+|---|---:|---:|---:|---:|---|---:|---:|
+|Roof final plain|23|23|23|0|22 / 53 / 59|23|0|
+|Roof nominatim plain|23|23|23|0|24 / 54 / 57|23|0|
+|Roof final nozip|23|23|23|0|22 / 53 / 59|23|0|
+|Roof nominatim nozip|23|23|23|0|24 / 54 / 57|23|0|
+|Roof final first|23|23|23|0|22 / 53 / 59|23|0|
+|Roof nominatim first|23|23|23|0|24 / 54 / 57|23|0|
+
+On the Hamburg audit set, optional estimates add seven clusters and two interpolated positions to the 540 exact responses. Eight of those nine additions fall within 100 m. On the check set all ten additions are clusters and fall within 100 m. Neither set closes the gap with the local comparator on that measure. Fewer large misses coincide with more unanswered inputs. Keep estimates opt-in. Distances here are to street trees, so the difference in medians among answers cannot establish a ranking for building accuracy.
+
+Municipality requires both literal name and state code. For Hannover this definition gives zero on both sides for different reasons. The German index includes the administrative suffix “, Landeshauptstadt” and the clipped comparator omits the state code. The secondary cityOnly measure drops that suffix and tests the city alone. The knownState field reports state-code availability. To repeat the school-symbol scoring from the same local candidates, set REPLAY=1 with COMPARE=nominatim on schools-ni after the initial import and run. The roof subset always reuses those candidates.
+
+Across all three query formats, the city alone matched 38/39 German results and 39/39 comparator results on the symbol panel, and 23/23 for each on the roof subset. The state code was present for every German answer and no comparator answer in this city. No other metric changed on replay. Neither the roof sample size nor its selection supports a conclusion about residential performance.
