@@ -410,3 +410,18 @@ Inspect `evidence.strategy` for `postal_city_street_variant` and
 `evidence.postal_id` for the supporting catalog row. Uniqueness in the
 catalog does not establish a delivery ZIP. The candidate keeps its own
 ZIP, coordinate precision and source ID. No extra SDB files are needed.
+
+#### Point evidence on named routes
+
+For a numbered highway bearing the name of the input state, the resolver
+also checks the corresponding state route. A compass before a lettered
+county road stays attached to the street when checking alternative
+county highway spellings. The fallback requires one point or parcel at
+the requested number and a matching ZIP or, if omitted, city. It keeps
+the source record and marks `evidence.strategy` as `route_point`.
+It cannot create a road interpolation.
+
+A city linked to just one ZIP in the catalog can also corroborate an
+otherwise unmatched literal point in that ZIP. This case requires a
+unique point and retains both the point and postal evidence IDs under
+`postal_city_point`. Postal labels can cross municipal boundaries.
