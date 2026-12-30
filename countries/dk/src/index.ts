@@ -171,6 +171,20 @@ export function sharedCode(sets: Site[][], field: 2 | 5 = 5) {
   return common?.size === 1 ? [...common][0] : undefined;
 }
 
+// An absent exact key carries no location evidence. Require two distinct
+// streets that each identify the common postcode without help from the list.
+export function partialPostcode(groups: Site[][]) {
+  const present = groups.filter((group) => group.length);
+  if (present.length === groups.length) return;
+  const code = sharedCode(present, 2);
+  if (!code) return;
+  const streets = new Set<string>();
+  for (const group of present) {
+    if (group.every((site) => site[2] === code)) streets.add(fold(group[0][0]));
+    if (streets.size >= 2) return code;
+  }
+}
+
 // Propose a code only for checking exceptions. Never return it on votes alone.
 export function proposal(groups: Site[][]) {
   const counts = new Map<string, number>();
@@ -353,6 +367,8 @@ export async function forward(
   const field = postalScope ? 2 : 5;
   let shared = options.scope ? sharedCode(eligible, field) : undefined;
   const bare = queries.map((q) => q && !q.zip && !q.locality);
+  const partial =
+    postalScope && !shared && bare.every(Boolean) ? partialPostcode(eligible) : undefined;
   const possible =
     options.scope === "single_municipality" && !shared && bare.every(Boolean)
       ? proposal(eligible)
@@ -388,11 +404,12 @@ export async function forward(
     )
   )
     shared = possible;
+  const scopeCode = matches.map((group) => shared ?? (group.length ? partial : undefined));
   const answers = queries.map((q, i) =>
     q
       ? rank(
           q,
-          shared ? matches[i].filter((x) => x[field] === shared) : matches[i],
+          scopeCode[i] ? matches[i].filter((x) => x[field] === scopeCode[i]) : matches[i],
           codes,
           limit,
           options,
@@ -419,7 +436,8 @@ export async function forward(
     const hit = rank(q, [alias], codes, limit, options);
     return { ...hit, results: hit.results.map((r) => ({ ...r, street_expanded: true })) };
   });
-  if (postalScope) return output.map((answer) => ({ ...answer, postal_code_inferred: !!shared }));
+  if (postalScope)
+    return output.map((answer, i) => ({ ...answer, postal_code_inferred: !!scopeCode[i] }));
   return options.scope
     ? output.map((answer) => ({ ...answer, municipality_inferred: !!shared }))
     : output;

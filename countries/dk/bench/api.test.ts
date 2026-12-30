@@ -206,3 +206,17 @@ test("short road names keep each word and require a long registered form", () =>
   assert.equal(longForm("Prøveby V.", "Prøveby Vej"), false);
   assert.equal(longForm("Prøveby Skovparks Vej", "Prøveby Skovparks Vejsti"), false);
 });
+
+import { partialPostcode } from "../src/index";
+test("partial postal evidence requires independent streets and no conflicting exact key", () => {
+  const third: Site = [...first];
+  third[0] = "Testpladsen";
+  const repeated: Site = [...first];
+  repeated[1] = "18";
+  assert.equal(partialPostcode([[first], [third], [], [first, second]]), first[2]);
+  assert.equal(partialPostcode([[first], [third], [second], []]), undefined);
+  assert.equal(partialPostcode([[first], [repeated], []]), undefined);
+  assert.equal(partialPostcode([[first], [third, second], []]), undefined);
+  assert.equal(partialPostcode([[first], [third]]), undefined);
+  assert.equal(partialPostcode([[], []]), undefined);
+});
