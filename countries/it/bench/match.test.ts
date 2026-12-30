@@ -566,3 +566,32 @@ test("an ordinal or date can complete the street name", async () => {
     assert.equal(result.results[0]?.coordinates_level, "locality");
   }
 });
+
+test("a numeric subnumber before a one-word district is not a new civic", async () => {
+  const read: typeof lookup = async (keys) => {
+    const rows = await lookup(keys);
+    if (keys.includes("d:000000:via esempio 4 2:borgo"))
+      rows.push([
+        "address",
+        "000000",
+        "Città Fittizia",
+        "ZZ",
+        4,
+        "trento",
+        "subnumber-demo",
+        11,
+        46,
+        "Via Esempio",
+        "4/2",
+        null,
+      ]);
+    return rows;
+  };
+  const hit = await forward(
+    read,
+    "Via Esempio 4/2, Borgo, Città Fittizia ZZ",
+    true,
+    5,
+  );
+  assert.equal(hit.results[0].source.id, "subnumber-demo");
+});

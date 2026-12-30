@@ -376,6 +376,8 @@ export async function forward(
             norm(r[9]) === fullStreet
           );
         if (level !== "address" || !parts) return true;
+        // A district key already preserves the boundary between number and subnumber.
+        if (qualified && norm(r[9] + " " + r[10]) === access) return true;
         if (compound && norm(r[10]) !== compound) return false;
         // A numeric subcivic (12/3) and a separate civic (123) share the compact key.
         return r[10].split("/")[0].match(/^\d+/)?.[0] === parts[2];
