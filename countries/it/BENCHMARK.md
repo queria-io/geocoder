@@ -396,3 +396,77 @@ Local workerd on 50 explicit district inputs gave warm p50 / p95 / p99
 of 23 / 44 / 79 ms and 225 / 253 / 331 ms with 100 ms added to each
 read. Mean process CPU was 14.8 and 16.8 ms, respectively, with four
 reads and 23,323 bytes per request on average.
+
+### Municipal access controls and Genova street identities
+
+On 30 December 2026 the cached build took 308.831 seconds. The index
+grew from 152,934,345 to 159,046,276 bytes. It contains 4,114,148 civic
+observations in 948 of 7,896 municipalities. Two more municipalities
+have street names without civic geometry. See the municipal controls
+in [the protocol](bench/README.md#municipal-controls).
+
+|Same-register input|Rows|Previous median error among answers|Previous within 100 m, all inputs|New first source ID matches|
+|---|---:|---:|---:|---:|
+|Padova|56,898|2,466.58 m|0.1722%|56,898|
+|Rimini|48,488|2,419.15 m|0.4805%|48,488|
+|Reggio nell'Emilia|48,057|2,852.56 m|0.3080%|48,057|
+|Reggio Emilia, short form|48,057|227,933.56 m|0%|48,057|
+|Reggio Emilia, CAP in place of town|48,057|No answers|0%|48,057|
+
+All five panels previously returned zero civic matches. The last two
+reuse the Reggio rows. After ingestion all 153,443 distinct records
+return their own point first, including 6,789 numeric subnumbers.
+These measurements test retrieval and cannot validate the coordinates
+themselves. There is one reverse grid entry per source ID. Two Rimini
+records share a position. The generalized ISTAT boundary excludes
+415 Padova, 51 Rimini and 216 Reggio points.
+
+The earlier short form resolved to the distant municipality of Re
+because its name matches the province abbreviation RE. The publisher's
+name now resolves to the correct municipality. A separate typo test
+across all 42 municipalities in that province changed 42 wrong answers
+to misses. All 42 correctly spelled controls and four short-name
+controls still identified the expected municipality.
+
+The Genova register initially recovered 4,000 of 4,002 street codes.
+Retaining ordinals and slash-separated dates as possible components of
+the name recovered the remaining two. All 4,002 first results have
+locality precision. No street distance score is available.
+
+Local workerd on the statistical-name Reggio panel, 50 warm singles
+per condition and one batch of 25. The baseline returned municipality
+positions. The new index also reads the civic keys. The injected delay
+applies to each simulated object read.
+
+|Build and delay|First / second ms|p50 / p95 / p99 ms|Mean CPU ms|Batch CPU ms|Reads / bytes / waves|
+|---|---|---|---:|---:|---|
+|Previous, 0 ms|181 / 33|17 / 35 / 93|11.2|40|3 / 19,406 / 1.02|
+|Current, 0 ms|173 / 36|19 / 41 / 59|13.4|120|5 / 28,639 / 2|
+|Previous, 100 ms|418 / 135|120 / 147 / 200|15.2|60|3 / 19,406 / 1|
+|Current, 100 ms|542 / 238|231 / 313 / 396|25.8|100|5 / 28,639 / 2|
+
+There were no HTTP errors. The largest sampled heap in the new runs
+was 11,478,516 bytes. The process high-water mark reached 147,796 KiB.
+The process includes the runtime and the heap omits other allocations.
+Neither establishes compliance with the production isolate memory limit.
+CPU values are process counters. These small samples do not establish
+national latency or production costs.
+
+### Boundary resolution check
+
+Against ISTAT's detailed edition for the same date, the count outside
+the assigned municipality changed from 682 to 180 of the 153,443 points.
+Of those, 136 were outside both editions and 44 only the detailed one.
+The count more than 100 m outside dropped from 126 to zero. The maximum
+remaining distances were 54.42 m in Padova, 66.01 m in Reggio and
+20.75 m in Rimini. Retain the municipal assignment supplied with the
+register. Polygon agreement is a consistency check and cannot establish
+entrance accuracy.
+
+The four existing panels retained identical ordered candidates across
+the register addition and parser changes. The 15,672 Piemonte development
+inputs still had no civic answers, 606.78 m median error, 5.9788% within
+100 m and 32.9632% beyond 1 km. The new municipalities do not cover this
+panel. The remaining controls comprise 10,000 matching, 4,873 abbreviation
+and 929 district inputs. Replaying these four and the five point panels
+after the parser changes preserved all 281,031 ordered candidate lists.

@@ -243,3 +243,9 @@ Run `python bench/municipal_audit.py padova rimini reggio` to compare point
 IDs with the reverse-key input and measure distance outside ISTAT polygons.
 Use `python bench/municipal_failures.py padova rimini reggio` after forward
 evaluation to count mismatches by cause.
+
+After the national build, `python bench/detail.py` fetches the separately
+pinned [ISTAT detailed boundaries](https://www.istat.it/storage/cartografia/confini_amministrativi/non_generalizzati/2026/Limiti01012026.zip)
+(1 January 2026, CC BY 4.0). It compares the same access points with
+both editions in UTM zone 32N and reports counts only. The detailed
+file is an audit input and is excluded from the Worker index.
