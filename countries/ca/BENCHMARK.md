@@ -366,3 +366,16 @@ Of 35,918 repeated inputs, 210 gained an answer and 195 entered the 100 m band. 
 The new city control retained 198,730 of 225,638 selected parcels. Of 156,640 development points, 101,147 coincided with ODA and 81,810 with NAR building points at five decimal places. Even at six decimals, 79,120 coincided with NAR. These counts may overlap. Exclude the entire control from independent scoring.
 
 The first 3,000 development rows yielded 2,980 answers and 2,964 within 100 m, with zero beyond 1 km. Roads alone yielded 2,443 answers and 2,269 within 100 m, with one beyond 1 km. Median distances were 0 m and 35 m. The 42,090 reserved rows were not evaluated. See [attribution and reproduction](bench/README.md).
+
+### Additional development comparison after fixing the method
+
+On Manitoba development rows 26,001–29,000, the previous method returned 2,576 answers and 1,861 within 100 m. All 12 newly answered cases were within 100 m. There were 50 errors beyond 1 km before and after the change.
+
+|Engine|Answers|City|Number level|Within 100 m|Over 1 km|Median m|
+|---|---:|---:|---:|---:|---:|---:|
+|Current|2,588|2,581|2,538|1,873|50|30|
+|Photon 1.3.0|2,417|2,344|2,417|1,729|228|29|
+
+On the 2,199 compact parcels in that sample, the current method answered 1,967 versus 2,011, and matched 1,961 city labels versus 1,962. It placed 1,778 within 100 m versus 1,657. The city lead on the repeated sample did not carry over.
+
+The remaining answer gap on the larger repeated compact set is a net measure. Both engines answered 25,564 cases and neither answered 1,048. Of 1,442 Photon-only answers, 266 were within 100 m and 902 exceeded 1 km. Of 780 answers returned only by the current service, 539 were within 100 m and 12 exceeded 1 km.
