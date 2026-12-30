@@ -156,7 +156,7 @@ if (process.env.SERVE) {
   for (let i = 0; i < n + 2; i++) {
     reads = bytes = waves = 0;
     const start = performance.now();
-    const batch = i === n + 1;
+    const batch = i === n + 1 || (i === 0 && process.env.COLD_BATCH === "1");
     const before = counters();
     const res = await mf.dispatchFetch(
       "http://localhost/v1/forward" +

@@ -599,3 +599,46 @@ db.execute("""copy (
 PY
 node_modules/.bin/tsx bench/verify_labels.ts < .cache/labels.ndjson
 ```
+
+### Loire airborne check
+
+Use the same CRAIG catalogue, fiscal exclusions and isolation rules as for
+Allier. Store the June 2026 Licence Ouverte 2.0
+[Etalab parcels for Loire](https://cadastre.data.gouv.fr/data/etalab-cadastre/2026-06-01/geojson/departements/42/cadastre-42-parcelles.json.gz)
+in `.cache/loire/cad.gz`. Flag a fiscal number of at least 5000 or a
+whole token LOT, RES, HAM, DOM, CITE or LD anywhere in the address.
+Select all 51 tiles with any flagged plot before inspecting point clouds.
+Keep unflagged plots in those tiles as a separate stratum. The flag is a
+text heuristic, and can also match a town name. This deliberately biased
+sample cannot estimate departmental accuracy. Coordinates are roof
+proxies. Parcel attribution still depends on fiscal records.
+
+```sh
+python bench/lidar_plots.py --loire
+python bench/lidar.py 51 --loire --stage
+python bench/lidar.py 51 --loire
+OUTPUT=.cache/loire/reference.json PANEL_SIZE=99999 python bench/compare.py 42 .cache/loire/check.json
+node_modules/.bin/tsx bench/score.ts .cache/loire/reference.json external 99999
+OUT=.cache/loire/reader.json node_modules/.bin/tsx bench/score.ts .cache/loire/check.json run 99999
+python bench/paired_report.py .cache/loire/reference.json .cache/loire/reader.json 99999
+```
+
+### Dispersed first-batch test
+
+Pass the national and overseas development panels in that order. The
+sampler uses only department, municipality and input text. It excludes
+Loire and interleaves 25 high numbers, 25 common abbreviations, 25
+other mainland inputs and 25 overseas inputs across distinct towns.
+Keep all input files local. Repeat each lag in fresh processes.
+
+```sh
+python bench/mixed.py "$NATIONAL_DEV" "$OVERSEAS_DEV" .cache/mixed.json
+for lag in 0 100; do
+  COLD_BATCH=1 PROFILE=.cache/mixed.json SINGLES=100 node bench/local.mjs fr "$lag" > ".cache/mixed-$lag.txt"
+done
+python bench/performance.py .cache/mixed-*.txt
+```
+
+With COLD_BATCH=1 the first request contains 25 addresses, followed by
+100 individual requests and the same batch again. The final column of
+performance.py reports first-request process CPU in milliseconds.

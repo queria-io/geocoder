@@ -5,6 +5,7 @@ import csv
 import gzip
 import hashlib
 import json
+import re
 import sqlite3
 import sys
 from pathlib import Path
@@ -14,12 +15,21 @@ import shapely
 from pyproj import Transformer
 
 root = Path(".cache/roof")
+loire = "--loire" in sys.argv
 allier = "--allier" in sys.argv
-if allier and "--ain" in sys.argv:
+if len({"--loire", "--allier", "--ain"}.intersection(sys.argv)) > 1:
     raise SystemExit("Select one department")
-craig = allier or "--ain" in sys.argv
-dep = "03" if allier else "01" if craig else "69"
-work = Path(".cache/allier" if allier else ".cache/ain" if craig else ".cache/lidar")
+craig = loire or allier or "--ain" in sys.argv
+dep = "42" if loire else "03" if allier else "01" if craig else "69"
+work = Path(
+    ".cache/loire"
+    if loire
+    else ".cache/allier"
+    if allier
+    else ".cache/ain"
+    if craig
+    else ".cache/lidar"
+)
 work.mkdir(exist_ok=True)
 db = duckdb.connect(config={"threads": 1, "memory_limit": "2GB"})
 for year, name in [
@@ -57,7 +67,7 @@ from clean anti join excluded using(parcel) anti join excluded e using(city,addr
 print("Unique", len(homes), flush=True)
 grid = Transformer.from_crs(4326, 2154 if craig else 3946, always_xy=True)
 if craig:
-    if not allier:
+    if not (loire or allier):
         with Path(".cache/research/flight.csv").open() as f:
             small = {
                 r["code_insee"]
@@ -105,8 +115,28 @@ with gzip.open(work / "cad.gz" if craig else root / "cad.json.gz") as f:
         if (i, j) not in tiles or min(a - i, b - j, i + 500 - c, j + 500 - d) < 2:
             continue
         row = homes[item["id"]]
+        if loire:
+            row["hard"] = int(row["address"].split()[0]) >= 5000 or bool(
+                re.search(
+                    r"\b(LOT|RES|HAM|DOM|CITE|LD)\b", row["address"], re.IGNORECASE
+                )
+            )
         groups[i, j].append(dict(**row, wkb=plot.wkb_hex))
-ordered = sorted(groups, key=lambda k: (-len(groups[k]), k))
+
+
+def rank(k):
+    rows = groups[k]
+    if loire:
+        return (
+            -sum(r["hard"] for r in rows),
+            -sum(r["kind"] == "Maison" for r in rows),
+            -len(rows),
+            k,
+        )
+    return -len(rows), k
+
+
+ordered = sorted(groups, key=rank)
 print(
     "tiles",
     len(ordered),

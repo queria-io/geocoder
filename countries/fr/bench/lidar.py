@@ -20,11 +20,20 @@ import scipy.ndimage as ndi
 import shapely
 from pyproj import Transformer
 
+loire = "--loire" in sys.argv
 allier = "--allier" in sys.argv
-if allier and "--ain" in sys.argv:
+if len({"--loire", "--allier", "--ain"}.intersection(sys.argv)) > 1:
     raise SystemExit("Select one department")
-craig = allier or "--ain" in sys.argv
-root = Path(".cache/allier" if allier else ".cache/ain" if craig else ".cache/lidar")
+craig = loire or allier or "--ain" in sys.argv
+root = Path(
+    ".cache/loire"
+    if loire
+    else ".cache/allier"
+    if allier
+    else ".cache/ain"
+    if craig
+    else ".cache/lidar"
+)
 plan = json.loads((root / "plan.json").read_text())
 world = Transformer.from_crs(2154 if craig else 3946, 4326, always_xy=True)
 
@@ -157,6 +166,7 @@ def estimate(tile, cells, rows):
             continue
         lon, lat = world.transform(px, py)
         yield {
+            **({"hard": row["hard"]} if "hard" in row else {}),
             "isolated": isolated,
             "city": row["city"],
             "dep": row["dep"],
@@ -172,11 +182,16 @@ if craig:
     flags = set(sys.argv[2:])
     fresh = "--fresh" in flags
     diagnostic = "--diagnostic" in flags
-    if allier and flags - {"--allier", "--stage"}:
-        raise SystemExit("Invalid Allier options")
-    if flags - {"--allier", "--ain", "--fresh", "--stage", "--diagnostic"} or (
-        diagnostic and flags != {"--ain", "--diagnostic"}
-    ):
+    if (loire or allier) and flags - {"--loire", "--allier", "--stage"}:
+        raise SystemExit("Invalid department options")
+    if flags - {
+        "--loire",
+        "--allier",
+        "--ain",
+        "--fresh",
+        "--stage",
+        "--diagnostic",
+    } or (diagnostic and flags != {"--ain", "--diagnostic"}):
         raise SystemExit("Invalid Ain options")
     if fresh or diagnostic:
         original = plan

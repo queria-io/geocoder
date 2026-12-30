@@ -27,4 +27,5 @@ for p in sys.argv[1:]:
         batch["ms"],
         batch["workerdCpuMs"],
         sum(d["status"] != 200 for d in data),
+        first["workerdCpuMs"],
     )

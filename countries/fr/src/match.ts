@@ -384,6 +384,46 @@ export async function forward(
         ),
       ),
   );
+  const aliasKey = "t/" + q.zip + "/" + q.way;
+  // Overseas subdivision labels often end in a named district.
+  // Read only complete suffix tokens, alongside the fiscal alias.
+  const districtKeys: string[] = [];
+  if (
+    /^97[1-4]/.test(q.zip ?? "") &&
+    q.city &&
+    /^(?:lot|lotissement|res|residence) /.test(q.way)
+  ) {
+    const words = q.way.split(" ");
+    for (let n = Math.min(4, words.length - 2); n >= 1; n--) {
+      const suffix = words.slice(-n).join(" ");
+      if (suffix.length >= 5) districtKeys.push("l/" + q.zip + "/" + suffix);
+    }
+  }
+  const localityKey = "l/" + q.zip + "/" + q.way;
+  const localityKeys = [localityKey, "m/" + q.zip];
+  // Keep the original label first. Only expand a named housing complex
+  // when we can verify its municipality, in the same lookup.
+  const complex = q.city && /^(?:lot|res) /.test(q.way);
+  if (complex) localityKeys.push("l/" + q.zip + "/" + expand(q.way));
+  const prefetch = Number(q.number?.split(" ")[0]) >= 5000 && !!q.city;
+
+  // High fiscal numbers without a street type often identify a locality.
+  // Overlap the fallback reads with the street lookup for this case alone.
+  const fallback = (cityKey: string) =>
+    Promise.allSettled([
+      places && q.city
+        ? places([aliasKey, ...districtKeys, ...(prefetch ? localityKeys : [])])
+        : [],
+      directory ? directory(["p/" + q.zip]) : [],
+      cityKey ? read([cityKey]) : [],
+    ]);
+  const early =
+    directory &&
+    q.zip &&
+    prefetch &&
+    !streetTypes.has(expand(q.way).split(" ")[0])
+      ? fallback("c/" + q.city)
+      : undefined;
   const matchedTowns = new Map<string, string>();
   const candidates: {
     rank: number;
@@ -411,6 +451,10 @@ export async function forward(
       });
     }
   }
+  if (early && candidates.length) {
+    await early;
+    return ranked(candidates, limit);
+  }
   // All fallbacks in a request share the same postal directory.
   if (
     !directory ||
@@ -418,37 +462,9 @@ export async function forward(
     candidates.some((c) => c.item.match_level === "address")
   )
     return ranked(candidates, limit);
-  // Start independent fallback reads together, only after a street miss.
-  const aliasKey = "t/" + q.zip + "/" + q.way;
-  // Overseas subdivision labels often end in a named district.
-  // Read only complete suffix tokens, alongside the fiscal alias.
-  const districtKeys: string[] = [];
-  if (
-    /^97[1-4]/.test(q.zip) &&
-    q.city &&
-    /^(?:lot|lotissement|res|residence) /.test(q.way)
-  ) {
-    const words = q.way.split(" ");
-    for (let n = Math.min(4, words.length - 2); n >= 1; n--) {
-      const suffix = words.slice(-n).join(" ");
-      if (suffix.length >= 5) districtKeys.push("l/" + q.zip + "/" + suffix);
-    }
-  }
-  const localityKey = "l/" + q.zip + "/" + q.way;
-  const localityKeys = [localityKey, "m/" + q.zip];
-  // Keep the original label first. Only expand a named housing complex
-  // when we can verify its municipality, in the same lookup.
-  const complex = q.city && /^(?:lot|res) /.test(q.way);
-  if (complex) localityKeys.push("l/" + q.zip + "/" + expand(q.way));
-  const prefetch = Number(q.number?.split(" ")[0]) >= 5000 && !!q.city;
   const cityKey = !candidates.length && q.number && q.city ? "c/" + q.city : "";
-  const [alias, postal, postcodes] = await Promise.allSettled([
-    !candidates.length && places && q.city
-      ? places([aliasKey, ...districtKeys, ...(prefetch ? localityKeys : [])])
-      : [],
-    candidates.length ? [] : directory(["p/" + q.zip]),
-    cityKey ? read([cityKey]) : [],
-  ]);
+  const [alias, postal, postcodes] = await (early ??
+    (candidates.length ? Promise.allSettled([[], [], []]) : fallback(cityKey)));
   if (alias.status === "rejected") throw alias.reason;
   const direct =
     prefetch || districtKeys.length
@@ -965,6 +981,7 @@ function prepareLabel(label: string) {
   };
 }
 type Label = ReturnType<typeof prepareLabel>;
+type Signature = { label: string; prepared?: Label };
 function similarityFor(a: string) {
   const x = roadBody(a);
   const parts = x.split(" ");
@@ -1139,7 +1156,7 @@ function near(a: string, b: string) {
 }
 const labelCache = new WeakMap<
   object,
-  { normalized: string; labels: Label[] }
+  { normalized: string; labels: Signature[] }
 >();
 async function retry(
   read: Read,
@@ -1154,7 +1171,7 @@ async function retry(
   const keys = new Set<string>();
   const alternatives = new Map<string, number>();
   const towns = new Map<string, string[][]>();
-  const compareLater: [string, Label[]][] = [];
+  const compareLater: [string, Signature[]][] = [];
   const former = new Map<string, string>();
   const valid = new Map<string, boolean>();
   function matches(t: string) {
@@ -1171,12 +1188,12 @@ async function retry(
     let prepared = labelCache.get(value);
     if (!prepared) {
       const normalized = norm(street);
-      const labels = [prepareLabel(signature(normalized))];
+      const labels = [{ label: signature(normalized) }];
       if (afnor && afnor !== street) {
         const normalizedAlt = norm(afnor);
         if (normalizedAlt !== normalized) {
           const alt = signature(normalizedAlt);
-          if (alt !== labels[0].label) labels.push(prepareLabel(alt));
+          if (alt !== labels[0].label) labels.push({ label: alt });
         }
       }
       prepared = { normalized, labels };
@@ -1205,7 +1222,11 @@ async function retry(
     const similarity = similarityFor(target);
     for (const [normalized, labels] of compareLater) {
       let score = 0;
-      for (const name of labels) score = Math.max(score, similarity(name));
+      for (const name of labels)
+        score = Math.max(
+          score,
+          similarity((name.prepared ??= prepareLabel(name.label))),
+        );
       if (score >= 0.52) alternatives.set("s/" + zip + "/" + normalized, score);
     }
   }

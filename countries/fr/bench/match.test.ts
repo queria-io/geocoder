@@ -902,3 +902,49 @@ test("overseas retry counts all matching houses before applying the result limit
   assert.notEqual((await ask(5, 2)).results[0]?.match_level, "address");
   assert.notEqual((await ask(9, 1)).results[0]?.match_level, "address");
 });
+
+test("a high locality number overlaps reads without overriding the street", async () => {
+  const calls: string[] = [];
+  const directory = async () => {
+    calls.push("postal");
+    throw Error("unavailable");
+  };
+  const track = async (keys: string[]) => {
+    if (keys[0]?.startsWith("c/")) return read(keys);
+    calls.push("street");
+    return [
+      {
+        key: keys[0],
+        value: { ...street, pts: [["5001", "48", "2", "test", "1", "entrée"]] },
+      },
+    ];
+  };
+  const exact = await forward(
+    track,
+    "5001 Les Pommiers 00000 Exemple",
+    true,
+    1,
+    directory,
+  );
+  assert.deepEqual(calls, ["postal", "street"]);
+  assert.equal(exact.results[0]?.match_level, "address");
+  calls.length = 0;
+  await forward(
+    track,
+    "5001 Rte des Pommiers 00000 Exemple",
+    true,
+    1,
+    directory,
+  );
+  assert.deepEqual(calls, ["street"]);
+  await assert.rejects(
+    forward(
+      async () => [],
+      "5001 Les Pommiers 00000 Exemple",
+      true,
+      1,
+      directory,
+    ),
+    /unavailable/,
+  );
+});

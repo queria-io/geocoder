@@ -131,6 +131,7 @@ console.log(
       ? { fresh: by("fresh"), small: by("small") }
       : {}),
     department: by("dep"),
+    ...(sample[0].hard !== undefined ? { hard: by("hard") } : {}),
     ...(sample[0].isolated !== undefined ? { isolated: by("isolated") } : {}),
   }),
 );
