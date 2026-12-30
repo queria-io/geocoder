@@ -64,3 +64,5 @@ Run SINGLES=100 node bench/local.mjs fi 0 and repeat with 100, then repeat both 
 |December|100|433 / 306|131 / 306 / 409|30.3|260 / 1146|126128|
 
 The delayed December run was slower despite a similar read volume. These single local runs include process and inspector overhead. They do not establish the cause of the difference or production performance. The independent national accuracy test remains open.
+
+Repeating the 100 ms delay test in reverse order gave December warm p50/p95/p99 of 131/157/174 ms and September 117/129/134 ms. Corresponding mean process CPU was 19.3 and 12.1 ms. All requests succeeded and average reads and bytes matched the first run. Tail latency varied substantially.
