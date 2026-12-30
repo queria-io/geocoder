@@ -43,3 +43,7 @@ A unique eligible range can supply a line estimate even when the entire section 
 3. **Section interior.** Keep the existing section rule when neither line can be used.
 
 For either line, reject zero length and isolated tangent points. Sample the point on the geometry nearest to the envelope centre. Limit the most distant envelope corner to 1 km from the sample in projected metres. This limits the span of the evidence. It cannot bound error to the actual entrance. A sample does not infer house numbering direction or certify a number.
+
+## Selecting an observed street sample
+
+When exactly one record exists across the two adjacent same-parity numbers (n−2 and n+2), use that portal as the street sample if all filtered points share its known postcode. A suffix, kilometre marker or suggestion cannot trigger this selection. Preserve the prior tie key, street label and street_sample level. The source ID identifies the sampled portal. No coordinate is extrapolated or treated as a match to the requested number. If both neighbours exist, keep the existing midpoint safeguards. Duplicate adjacent evidence cannot trigger the single-neighbour rule.

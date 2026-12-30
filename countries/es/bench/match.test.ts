@@ -235,3 +235,36 @@ test("an inferred border is distinct from a surveyed axis", async () => {
     0,
   );
 });
+
+test("one adjacent portal supplies only an observed street sample", async () => {
+  const distant: FixturePoint = ["40", "00000", 40008000, -3000000, "5"];
+  const input = "Calle Prueba 4, Ejemplo";
+  for (const p of [low, high]) {
+    const r = await forward(streets([p, distant]), input, true, 1);
+    const item = r.results[0];
+    assert.equal(item.match_level, "street");
+    assert.equal(item.coordinates_level, "street_sample");
+    assert.equal(item.latitude, p[2] / 1e6);
+    assert.ok("id_porpk" in item.source);
+    assert.equal(item.source.id_porpk, p[4]);
+    assert.ok(!("endpoint_ids" in item.source));
+    assert.ok(!item.matched_address.includes(" 4"));
+  }
+  const mixed: FixturePoint = ["40", "00001", 40008000, -3000000, "5"];
+  for (const points of [
+    [low, mixed],
+    [low, distant, low],
+    [low, distant, high, high],
+  ]) {
+    const item = (await forward(streets(points), input, true, 1)).results[0];
+    assert.equal(item.latitude, points[Math.floor(points.length / 2)][2] / 1e6);
+  }
+  const tied = await forward(
+    streets([high, distant], [["22", "00000", 41000000, -3000000, "3"]]),
+    input,
+    false,
+    2,
+  );
+  assert.equal(tied.ambiguous, true);
+  assert.equal(tied.results[0].latitude, 41);
+});

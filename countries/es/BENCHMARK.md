@@ -151,3 +151,22 @@ There were 316 new answers in the larger panel. Of those, 244 were within 100 m.
 The enriched index occupied 30,869,672 bytes, up 2,743,845. The three SDB roots together occupy 555,004,044 bytes. Generation of the enriched input took 80.4 s from prepared tables and the section SDB build took 21.7 s. These times exclude acquisition and preparation of the source tables.
 
 The ordinary 25,287 development inputs and 2,600 stress cases produced byte-identical prediction files before and after this change. On the reduced-primary outage profile (50 warm workerd queries), mean reads remained at 3.84 over two waves. Mean bytes increased from 78,878 to 80,455. Without simulated delay the new p50/p95 were 37/88 ms with 25.6 ms average CPU. With 100 ms per read they were 236/312 ms with 30.6 ms average CPU. These measurements apply to the outage profile only.
+
+## Adjacent street sample, 2026-12-30 UTC
+
+Repeat the missing-number protocol above at e4e3e8a and this revision. Save the first output as .cache/gaps-j.json before rerunning. Use the same national index and development inputs. These are masked source points, with no independent accuracy or holdout claim.
+
+|Measure|Previous|Adjacent sample|
+|---|---:|---:|
+|Answers / 7,380|7,338|7,338|
+|Confirmed numbers|0|0|
+|Median among answers (m)|12.61|9.07|
+|p90 / p95 among answers (m)|223.13 / 442.89|100.04 / 282.12|
+|Within 10 / 25 / 50 m|3,395 / 4,467 / 5,263|3,849 / 5,385 / 6,138|
+|Within 100 m|5,980 (81.03%)|6,603 (89.47%)|
+|Within 250 m|6,665|6,946|
+|Over 1 km|180|136|
+
+Run `python bench/gap_report.py j gaps dev stress` after saving baseline outputs for each panel with the same suffix. Of 1,936 changed first results on gaps, 649 crossed into 100 m and 26 crossed out, including three beyond 250 m. Of 136 remaining misses over 1 km, 134 are street samples and two are midpoints. Only ten of these 136 changed. On dev (25,287) and stress (2,600), 135 and 13 rows changed lower candidates, with no changes to first results or top-3/5 hits. Sections (8,429) and omitted (500) outputs were byte-identical.
+
+Run `PROFILE=.cache/dev.json SINGLES=50 node bench/local.mjs es 0` and repeat with 100 ms per read. Local warm p50/p95/p99 were 23/69/95 and 125/141/149 ms. Mean reads were 1.4 and 14,946 bytes in both runs. Mean sampled CPU was 16.2 and 14.2 ms. The zero-delay baseline measured 20/55/76 ms and 13 ms CPU. These short runs measure regular inputs and do not isolate time spent selecting a neighbour. No production measurements.

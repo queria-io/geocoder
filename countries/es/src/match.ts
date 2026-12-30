@@ -176,12 +176,18 @@ function similarTown(a: string, b: string) {
 }
 // Estimate one missing portal between consecutive same-parity neighbours.
 // Both endpoints must be within 100 m of the midpoint. Never infer existence.
-function midpoint(points: Point[], num: string) {
+function neighbours(points: Point[], num: string) {
   if (!/^[1-9]\d*$/.test(num) || !Number.isSafeInteger(Number(num))) return;
   const n = Number(num);
-  if (n <= 2) return;
-  const left = points.filter((p) => p[0] === String(n - 2));
+  if (n > Number.MAX_SAFE_INTEGER - 2) return;
+  const left = n > 2 ? points.filter((p) => p[0] === String(n - 2)) : [];
   const right = points.filter((p) => p[0] === String(n + 2));
+  // One observed neighbour is a street sample only. Keep its actual location.
+  if (left.length + right.length === 1) {
+    const adjacent = left[0] ?? right[0];
+    if (adjacent[1] && points.every((p) => p[1] === adjacent[1]))
+      return { adjacent };
+  }
   if (left.length !== 1 || right.length !== 1) return;
   const a = left[0],
     b = right[0];
@@ -358,7 +364,15 @@ export async function forward(
       (norm(s[3]) === q.names[0] ? 1 : 0);
     const sample = points[Math.floor(points.length / 2)];
     if (!exact.length && !suggest && !q.pk && q.num) {
-      const gap = midpoint(points, q.num);
+      const gap = neighbours(points, q.num);
+      if (gap?.adjacent) {
+        ranked.push({
+          score,
+          tieId: sample[4],
+          item: result(s, gap.adjacent, "street", codes),
+        });
+        continue;
+      }
       if (gap) {
         const { a, b } = gap;
         const item = result(s, a, "street", codes);
