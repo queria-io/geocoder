@@ -410,3 +410,46 @@ mean process CPU 26.67 to 30.00 ms, reads 13.83 to 17.42, bytes 98,669
 to 125,708, and separately sampled peak used memory 11.69 to 11.97 MiB.
 At 100 ms per read, twelve single queries had p50 110 to 118 ms.
 No HTTP errors occurred. Production performance is unverified.
+
+## District input and apartment fields
+
+Frozen search 5a7566c. The [Rio district panel](bench/RIO.md) contains
+7,591 independent building centroids. No CEP was supplied. The district
+is an unambiguous municipal street label, not a field observed in a
+customer list. The Worker parsed strings. Offline geocodebr Python
+8122074 received structured fields using the verified Rio extract.
+
+| Metric | Worker plain | Worker district | geocodebr plain | geocodebr district |
+|---|---:|---:|---:|---:|
+| Answers and correct municipalities | 6431 | 6431 | 7591 | 7591 |
+| House numbers including estimates | 6329 | 6329 | 6277 | 6198 |
+| Median / p90 / p95 m, answered | 17 / 136 / 4189 | 17 / 123 / 2315 | 21 / 20620 / 28496 | 23 / 2349 / 3986 |
+| Within 100 m, % all | 75.15 | 75.44 | 70.93 | 70.11 |
+| Over 1 km, % all | 5.01 | 4.58 | 23.26 | 17.17 |
+| Within 100 m, % answered | 88.71 | 89.05 | 70.93 | 70.11 |
+| Over 1 km, % answered | 5.91 | 5.41 | 23.26 | 17.17 |
+
+On 5,924 records where both returned a number with district, 89.62%
+versus 84.00% were within 100 m and 5.22% versus 5.79% exceeded 1 km.
+Adding district moved 35 Worker answers into the 100 m band and 13 out.
+Forty left the over-1-km group and eight entered. All 1,160 abstentions
+remained. This measures the value of district information. The parent
+already supported canonical districts with identical aggregate results.
+Adding a separate synthetic apartment before the district gave zero
+answers on b96c5b09 and reproduced the canonical aggregates on 5a7566c.
+
+Run `../../worker/node_modules/.bin/tsx bench/formats.ts` on the earlier
+2,700 repeated-number challenge. Apartment, spaced dash and comma-state
+layouts went from zero responses to 2,699 answers and 2,698 source matches
+each, equal to canonical. Omitting state gave 2,322 source matches, up
+from zero. Among 435 abbreviated districts, within 100 m rose from 198
+to 435 and over 1 km fell from 171 to zero. These are synthetic in-index
+tests, not national accuracy measurements.
+
+Local workerd, `node bench/runtime.mjs district-unit-batch 0 12`, 25 inputs
+each, gave p50/p95 74.60/268.69 ms, process CPU 58.33 ms, 51.33 reads
+and 350,848 bytes per batch. A separate inspector run sampled 33.97 MiB
+peak used. The old layout missed 300 inputs and the new one missed 23.
+Canonical district batch result hashes matched across builds. With 100 ms
+added per read, twelve single district-unit requests had p50/p95
+110.22/411.60 ms. These short local runs do not establish production limits.

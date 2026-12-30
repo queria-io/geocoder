@@ -6,9 +6,13 @@ import { open, forward } from "../src/search";
 import { bucket } from "./local";
 import type { Reference } from "./score";
 
+const split = process.env.RIO_SPLIT ?? "dev";
+const district = split === "bairro";
 // Use a local checkout of the parent and its own SDB, never a remote API.
 const base = ".cache/evidence-base/countries/br";
-const prior = (await import("../" + base + "/src/search.ts")) as typeof import("../src/search");
+const prior = district
+  ? { open, forward }
+  : ((await import("../" + base + "/src/search.ts")) as typeof import("../src/search"));
 const files = new Map<string, Buffer>();
 const old = prior.open({
   async get(path, options) {
@@ -21,23 +25,28 @@ const old = prior.open({
   },
 });
 const current = open(bucket);
-const split = process.env.RIO_SPLIT ?? "dev";
-if (!["dev", "refresh"].includes(split)) throw Error("Unsupported comparison");
+if (!["dev", "refresh", "bairro"].includes(split)) throw Error("Unsupported comparison");
 const data = readFileSync(".cache/rio/" + split + ".jsonl");
 const expected =
-  split === "refresh"
-    ? JSON.parse(readFileSync("bench/refresh.lock.json", "utf8")).sha256
+  split !== "dev"
+    ? JSON.parse(readFileSync("bench/" + split + ".lock.json", "utf8")).sha256
     : "6c17d7bea31b7a994166c89b1402a75c0f6c3719ecf0bd2d2c6a244ab47867c5";
 if (createHash("sha256").update(data).digest("hex") !== expected) throw Error("Split changed");
 const groups: Record<string, Record<string, number>> = {};
-const rows: Reference[] = data
+const rows: (Reference & { district?: string })[] = data
   .toString()
   .trim()
   .split("\n")
   .map((s) => JSON.parse(s));
 for (const ref of rows.sort((a, b) => a.address.localeCompare(b.address))) {
-  const a = (await prior.forward(old, ref.address, true, 5)).results[0];
-  const b = (await forward(current, ref.address, true, 5)).results[0];
+  const a = (await prior.forward(district ? current : old, ref.address, true, 5)).results[0];
+  const address = district
+    ? ref.address.replace(
+        /, Rio de Janeiro - RJ$/,
+        () => ", " + ref.district + ", Rio de Janeiro - RJ",
+      )
+    : ref.address;
+  const b = (await forward(current, address, true, 5)).results[0];
   const tag = (p: typeof a | undefined) => {
     if (!p) return "unanswered";
     const d = distanceM(ref.latitude, ref.longitude, p.latitude, p.longitude);

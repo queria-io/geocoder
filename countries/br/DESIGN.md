@@ -193,3 +193,19 @@ number of rows sharing that CEP in the retrieved number bands, breaking
 ties with dispersion then observation count. Beyond 25 m retain the
 dispersion ordering. This can favor longer roads when multiple streets
 have the same name. Preserve alternatives and report their separation.
+
+## District fields and complements
+
+Split numbered fields before removing punctuation. A state can follow a
+comma, slash or hyphen. Prefer commas between fields, otherwise accept
+spaced hyphens. Keep embedded hyphens in place names until normalization.
+Discard separate unit fields bearing recognized labels, keeping at most
+one remaining district. If the state is absent, use the municipality
+directory with the same CEP constraints as for an address without a district.
+An explicit unknown state does not trigger this inference.
+
+Prefer a literal district, then the existing BAIRRO prefix comparison.
+Only after both fail, expand a leading JD, VL, PQ, RES, CONJ, STA or STO
+followed by a name. A postal conflict cannot be resolved by expanding
+another prefix. A missing district match still allows the ordinary
+street path. No municipal evaluation labels are available to the Worker.

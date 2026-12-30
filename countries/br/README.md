@@ -115,3 +115,9 @@ omitted when the normalized municipality is nationally unique in the
 release. A trailing CEP can disambiguate a shared name. Explicit states
 and postal constraints are preserved. Rebuild the base SDB after the
 point source is available, as in `bash scripts/build.sh`.
+
+Numbered requests can include separate apartment and district fields,
+for example `Rua Exemplo, 25, Apto 12, Jardim Azul, Cidade Exemplo - SP`
+(synthetic). The unit is ignored for positioning. When available, provide
+district, UF and CEP to help distinguish repeated house numbers. The
+district may be absent from census locality data.

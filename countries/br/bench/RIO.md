@@ -244,3 +244,45 @@ and link the nested countries/br/node_modules to the current BR node_modules.
 Then run `RIO_SPLIT=refresh ../../worker/node_modules/.bin/tsx bench/changes.ts`.
 The two searches read separate indexes and emit only aggregate transitions.
 Do not use this panel to tune the method.
+
+## District evidence from municipal street codes
+
+Reserve the district column of the same IPP/PCRJ
+[street service](https://www.arcgis.com/home/item.html?id=899168c8feab4230a9f795ed07cdde7b)
+for evaluation only (CC BY 4.0). Use distinct CL and bairro pairs, with
+no geometry. Require a single nonempty district across all segments for
+each code, rejecting mixed null and known values. This label is reconstructed
+from the building's municipal street identifier. No reference coordinates,
+postal hints or census localities enter the input. Street boundaries and
+names can change. This favors streets contained in a single district.
+Results are conditional on this field being supplied accurately.
+
+Run after building all earlier panels. The 49 new 2,000-feature windows
+are centered at 4i / 200 of the FID span, i from 1 through 49. Exclude
+overlaps with all five previous splits by the same identifiers as before.
+Of 98,000 features, 9,079 passed the initial screens. Remove 357 prior
+overlaps and 1,131 without an unambiguous district. Reserve all remaining
+7,591 for evaluation (7,549 A101 and 42 A102). See bairro.lock.json.
+The development subset is drawn separately from the original dev split.
+
+```sh
+python bench/bairros.py
+python bench/rio.py --bairro
+export RIO_SPLIT=bairro
+python bench/ipea.py
+for layout in plain district; do
+  export RIO_LAYOUT=$layout
+  ../../worker/node_modules/.bin/tsx bench/audit.ts
+  ../../worker/node_modules/.bin/tsx bench/audit.ts ipea
+  ../../worker/node_modules/.bin/tsx bench/audit.ts paired
+done
+RIO_LAYOUT=unit ../../worker/node_modules/.bin/tsx bench/audit.ts
+../../worker/node_modules/.bin/tsx bench/changes.ts
+unset RIO_LAYOUT RIO_SPLIT
+```
+
+Use RIO_SPLIT=bairro-dev for development only. The unit variant inserts
+the same synthetic apartment token before each district. It tests parsing,
+not apartment location. The changes table compares plain to district
+using the same current Worker. For a parser baseline use b96c5b09 with
+the current benchmark scripts, the same panel and the same indexes.
