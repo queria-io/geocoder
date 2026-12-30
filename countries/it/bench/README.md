@@ -37,3 +37,9 @@ For reproducibility testing, copy .cache/entries.parquet to .cache/first.parquet
 Run python bench/street_shift.py OLD.parquet NEW.parquet to measure changes to street representatives shared by two index builds. Compare identical input populations when attributing differences to aggregation. This counts displacements, not improvements against ground truth.
 
 For the reverse control, run REVERSE=1 node_modules/.bin/tsx bench/run.ts municipal matching with each index and preserve both rev-*.json outputs off-index. Run python bench/reverse.py OLD NEW on each pair. Municipal inputs are representative interior points of the same generalized geography used by the builder. Matching inputs are indexed civic observations. These check retrieval and administrative consistency, not independently surveyed boundary accuracy.
+
+### Residential context in Piemonte
+
+Reuse only the point-only extra-repeat-dev service and Addok files from the development run. Run python bench/housing.py .cache/strict-it-extra-repeat-dev.json .cache/strict-addok-extra-repeat-dev.json (omit the strict- prefix for fresh point-only runs). The command verifies the two input sequences and the 120 building tiles pinned in housing.json. Run python bench/test_housing.py for controls.
+
+Rank 500 m EPSG:32632 cells by observed query count and break ties by grid coordinates. The first 120 concentrate the audit on high-density samples and bound the WFS download. Request a 5 m halo to avoid clipping the search at cell seams. Require a complete response, a single nearby footprint of any use within 5 m, a valid geometry, built status and either abitativa or residenziale. Five metres is a proximity sensitivity check for entrances offset from a facade, not a positional accuracy specification. Report polygon coverage separately from proximity. Keep building data out of the index. Category counts overlap the reported combined cohort.

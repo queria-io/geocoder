@@ -146,3 +146,14 @@ The municipal interior-point panel uses the same generalized ISTAT polygons as t
 SDB revision 00072d22fc9c6f33acce105359ce342557fd875a4ff6d23d0c6902e4375e51b3 took 109.437 seconds to compile after 45.458 seconds of input generation. Size grew from 133,141,562 to 139,407,843 bytes. The largest boundary value was 3,696 bytes.
 
 Run PROFILE=.cache/municipal.json SINGLES=50 REVERSE=1 node bench/local.mjs it 0 and repeat with 100. Local workerd p50/p95/p99 were 26/59/133 ms and 130/166/182 ms respectively. Mean reads were 3.12 and 81,376 bytes, with 20.2 and 22.8 ms mean process CPU. No HTTP errors. These are reverse lookups, not forward or production latencies.
+
+## Residential context audit
+
+Of the 17,873 previously scored Piemonte development observations, 3,092 fell in the selected dense cells. The 120 WFS responses contained 39,337 distinct building identifiers. With a 5 m search radius, 1,300 accesses had no nearby building, 975 had multiple buildings and 336 failed the status or use test. The remaining 481 accesses were associated with 366 buildings in 73 municipalities.
+
+|Association|N|Median m|Within 100 m %|Over 1 km %|
+|---|---:|---:|---:|---:|
+|Inside or on footprint|26|392.02|3.8462|11.5385|
+|Outside footprint, within 5 m|455|400.99|9.0110|27.4725|
+
+All 481 matched the municipality and none matched a civic number. Residential use is inferred from the nearby building. Only nine observations were near terraced houses and five near rural buildings. This does not establish apartment or detached-house accuracy. The address targets come from the original orthophoto controls and were never replaced with a building center.
