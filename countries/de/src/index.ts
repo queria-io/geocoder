@@ -1,3 +1,4 @@
+import { variants as mvVariants } from "./mvVariants";
 import {
   apiApp,
   reject,
@@ -458,7 +459,12 @@ function engine(env: Env, p: Record<string, unknown>) {
         }
         if (pair && !points.length) return result([]);
         if (!matches.length && q.zip && q.originalStreet && !q.markerStreet) {
-          const other = streetAlternative(q.originalStreet);
+          const shortened = mvVariants.find(
+            ([full]) => full === q.originalStreet!.replace(/str\.?$/, "straße"),
+          )?.[1];
+          const other = shortened
+            ? norm(shortened)
+            : streetAlternative(q.originalStreet);
           if (other) {
             const choices = (
               await read(["h:" + q.city + ":" + other + ":" + q.number])
@@ -470,10 +476,22 @@ function engine(env: Env, p: Record<string, unknown>) {
             );
             if (choices.length === 1) {
               const point = choices[0];
+              if (
+                shortened &&
+                (point[0] !== "MV" ||
+                  !point[10] ||
+                  !point[9] ||
+                  norm(point[2]) !== q.city ||
+                  spelling(point[6] ?? "").replace(/str\.?$/, "straße") !==
+                    shortened)
+              )
+                return result([]);
               let support;
-              if (!point[3]) {
+              if (!point[3] || shortened) {
                 const areas = (await byPlace("p:" + q.zip)).filter(
-                  (a) => norm(a[2]) === q.city,
+                  (a) =>
+                    norm(a[2]) === q.city ||
+                    (shortened && norm(a[2]) === norm(point[9] ?? "")),
                 );
                 if (
                   areas.length !== 1 ||
@@ -489,7 +507,7 @@ function engine(env: Env, p: Record<string, unknown>) {
                 results: [
                   {
                     ...hit.results[0],
-                    street_variant: "abbreviation",
+                    street_variant: shortened ? "surname" : "abbreviation",
                     ...(support ? { postal_evidence: support } : {}),
                   },
                 ],

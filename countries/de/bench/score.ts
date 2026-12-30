@@ -70,11 +70,13 @@ async function local(group: any[]) {
       body: JSON.stringify({
         addresses: group.map(query),
         ...(process.env.DE_STATE ? { state: process.env.DE_STATE } : {}),
-        ...(process.env.STREET
-          ? { fallback: "street" }
-          : process.env.AREA
-            ? { fallback: "area" }
-            : {}),
+        ...(process.env.SPELLING
+          ? { fallback: "spelling" }
+          : process.env.STREET
+            ? { fallback: "street" }
+            : process.env.AREA
+              ? { fallback: "area" }
+              : {}),
         include: "codes",
         limit: 5,
       }),

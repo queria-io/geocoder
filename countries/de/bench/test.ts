@@ -349,3 +349,33 @@ test("MV district constraints are conjunctive on the enriched index", async (t) 
   if (process.env.PANEL === "admin") assert.fail("No joined district control");
   t.skip("Earlier snapshot lacks administrative codes");
 });
+test("MV surname expansion requires postal and administrative evidence", async () => {
+  const query = (s: string, option = "&fallback=spelling") =>
+    get("forward?include=codes&address=" + encodeURIComponent(s) + option);
+  for (const address of [
+    "Ernst-Thälmann-Straße 22, 19306 Neustadt-Glewe",
+    "Rudolf-Breitscheid-Str. 32, 19258 Boizenburg/Elbe",
+  ]) {
+    const hit = (await query(address)).results[0];
+    assert.equal(hit.street_variant, "surname");
+    assert.equal(hit.codes.state, "MV");
+    assert.ok(hit.postal_evidence.source_id);
+    assert.equal((await query(address, "")).results.length, 0);
+    assert.equal(
+      (await query(address.replace(/\d{5} /, ""))).results.length,
+      0,
+    );
+    assert.equal(
+      (await query(address.replace(/\d{5}/, "10115"))).results.length,
+      0,
+    );
+    assert.equal(
+      (await query(address, "&fallback=spelling&state=BB")).results.length,
+      0,
+    );
+    assert.equal(
+      (await query(address.replace(/^[^-]+-/, "Example-"))).results.length,
+      0,
+    );
+  }
+});
