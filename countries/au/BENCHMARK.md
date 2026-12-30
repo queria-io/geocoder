@@ -174,3 +174,9 @@ On the same Brisbane development panels, 240 addresses previously received only 
 | Over 1 km | 8 | 8 | 42 |
 
 All prior responses on these panels were unchanged. No gain was observed on the additional 407 street-disjoint inputs. Local workerd reproduced all 62 added responses in three batches using 622 reads with 22,196,767 bytes. No index rebuild or extra neighbour requests were needed. These are reused panels and the comparison is specific to the postcode-partitioned adapter. Larger groups can still be far from the requested property.
+
+### Bracketing vicinity follow-up
+
+After the compact group changes, 178 inputs had only a comparator answer. Requiring an immediate neighbour for a two-site bracket and checking the radius for wider groups recovered eight unverified vicinities. All eight were within 100 m. The three panels gained five, three and zero responses. The 407 additional queries also showed no gain. Previous responses were unchanged. Across 30,000 inputs, answers rose from 29,821 to 29,829, hits within 100 m rose from 29,700 to 29,708, and errors over 1 km stayed at eight. The postcode-partitioned Data61 component had 29,999, 29,581 and 42 respectively. The gain is confined to development inputs.
+
+A separate Glenorchy diagnostic used 1,796 properties with an identifiable residential footprint among multiple buildings. The previous and updated workers returned identical responses. Among these, 1,746 first points fell within 100 m of the residential centroid. One property centroid was over 1 km away on the same large parcel. Shared upstream address data may affect this diagnostic. Do not pool it with independent evaluation.
