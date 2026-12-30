@@ -922,3 +922,25 @@ node_modules/.bin/tsx bench/external.ts geofa-test-paired
 DK_TOP5=1 node_modules/.bin/tsx bench/external.ts geofa-test-paired
 node_modules/.bin/tsx bench/bare.ts geofa-dev geofa-test geofa-test-paired
 ```
+
+### How much ambiguity is intrinsic?
+
+`python bench/bare_bounds.py geofa-dev geofa-test` groups literal street
+and house strings. Given one deterministic answer per string, all labels
+within a radius of that answer must lie within twice that radius of one
+another. We allow half a metre per label for rounding. The largest such
+neighbourhood bounds the possible hits from above. It need not be attainable.
+
+For the 94,638 test labels there are 85,308 distinct strings. At least
+9,330 inputs must be unanswered or more than 1 km away and at least
+9,008 must miss the municipality, including abstentions. Development
+has 85,655 strings among 94,833 inputs and corresponding lower bounds
+of 9,178 and 8,859. These are properties of this particular sample.
+They do not apply to lists with a valid common-district constraint.
+
+`node_modules/.bin/tsx bench/postal_stress.ts` deliberately violates the
+scope contract. Take consecutive bare queries from the 386-site control
+and drop batches that have only one postcode. For size two, 22 of 384
+rows received an inferred code, wrong on 14. One previous 100 m hit was
+lost and one gained. For sizes five and 25 there were no inferences on
+385 and 386 mixed rows respectively. Do not infer scope from row order.

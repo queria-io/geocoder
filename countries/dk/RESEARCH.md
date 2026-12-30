@@ -254,3 +254,11 @@ The [CPR road register](https://www.cpr.dk/kunder/gratis-download/vejregister)
 offers a nationwide download and history. The [customer conditions](https://www.cpr.dk/Media/639171960402317815/vk30-vejregistret_pr_20260616-.pdf)
 restrict redistribution in sections 3–4. We could not establish a separate
 open grant for the downloadable copy and did not import it.
+
+### Historical farm photography
+
+The [Bornholm rural address study](https://cst.dk/DHN2019Pro/papers/32_ReconstructinghistoricalruraladdressesFINAL.pdf)
+reports about 5,000 distinct locations but fewer than 100 photographs
+with street addresses. Volunteer coordinates can refer to the farm or
+the camera position. Neither property names nor the photographs enter
+the residential benchmark.
