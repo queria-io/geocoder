@@ -532,3 +532,30 @@ and the registered pairs provided four interpolations. No previously
 answered input lost its answer or changed coordinates, level or group.
 Distances did not change on the separate 6,871 development inputs.
 The national index grew by 264 bytes to 127,638,048 bytes.
+
+### Empty-group read avoidance
+
+Rebuild the index with both municipal supplements. Use the empty postal
+section commands above with control a0ccd09. The 3f849bb audit found
+804 groups without point blocks and 804 corresponding hints, with no
+mismatches across aliases or postal targets. The paired runs showed no
+change in distances on 6,871 development inputs or in answer availability,
+position, level or group on 96,372 unlocated sites. The new build adds
+6,671 bytes. Old indexes still follow the old read path.
+
+The private development-labels.csv produced by bench/no_points.py counts
+site groups by selected French street-name prefixes. It identifies possible
+leads for further source research. The labels do not establish administrative
+status, building type or occupancy.
+
+On the same 203-input cross-postcode workload above, run each version with
+its own matching index. On 100 warm local singles, mean reads fell from
+2.79 to 1.01 and mean bytes from 48,674 to 18,499. With zero added delay,
+p50/p95/p99 went from 22/36/82 to 10/22/27 ms. With 100 ms per storage
+read the updated version measured 116/125/167 ms. These numbers apply
+only to the selected missing-position workload.
+
+On eight batches, p95 rose from 143 to 395 ms. With SINGLES=5 and
+BATCHES=8, repeat four rounds alternating which version runs first.
+Across 32 batches per version, median latency fell from 162 to 100 ms
+and p95 was 263 versus 262 ms. The first p95 regression did not recur.

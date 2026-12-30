@@ -93,3 +93,14 @@ The [BeSt working document, section 4](https://www.belgif.be/downloads/best/2024
 describes single-letter extensions following a principal number.
 A shared principal number suggests a possible street reference.
 It does not imply a shared entrance or identify the requested building.
+
+### Residential development boundaries
+
+The Walloon [Plan Habitat Permanent](https://metawal.wallonie.be/geonetwork/srv/api/records/c0d28bbb-d396-44ec-86a9-37bd53af2573/formatters/xml)
+maps designated sites using cadastral and sector plans. The
+[subdivision and urban planning permits](https://metawal.wallonie.be/geonetwork/srv/api/records/4572f901-7d5e-4fe6-931e-ac19c8fc04fe/formatters/xml)
+describe a different administrative process. Both metadata records specify
+CC BY 4.0. The geometry downloads returned HTTP 503 during this review.
+Neither a planning polygon nor a suggestive street name proves that an
+individual dwelling occupies a particular point. Do not use those names
+to infer residency or assign an estate centroid to individual numbers.

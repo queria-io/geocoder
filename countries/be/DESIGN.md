@@ -12,7 +12,7 @@ The n keys hold street aliases. Each p key resolves a street, municipality and p
 
 The g keys group points into 0.005 degree cells. A 3 by 3 neighborhood covers the 300 m reverse search radius throughout Belgium. Rank with a local equirectangular approximation. Resolve the resulting street IDs through s keys. Reverse is proximity only and does not test containment. The a keys store normalized names by four-character prefix. Return up to the requested number of distinct streets, with no fabricated number or point. No other search structure is used.
 
-One manifest and SDB directory are needed on a cold lookup. Warm forward requires two sequential key reads in the measured case. The build with postal pairs occupies 127,638,048 bytes locally. Four concurrent forward operations per batch window bound request fanout. High-ambiguity batches still need production load tests.
+One manifest and SDB directory are needed on a cold lookup. Warm forward requires two sequential key reads in the measured case. The build with postal pairs and empty-group hints occupies 127,644,719 bytes locally. Four concurrent forward operations per batch window bound request fanout. High-ambiguity batches still need production load tests.
 
 A street group may contain different postal locality labels. Preserve all alias records for filtering, then deduplicate qualified groups by ID. Use a total order on metadata and a sorted single-threaded final Parquet write so parallel execution does not change tied rows. Keep the civic number strings unchanged for lookup. Strip an explicit unit marker only as a suffix, prefer the last standalone four-digit postcode, and use commas to distinguish reversed civic numbers from numeric street names.
 
@@ -144,3 +144,14 @@ Unit markers following a civic token can introduce a box. Preserve those
 words in street names. Keep accented letters attached to civic numbers,
 including a slash followed by a unit label. Do not silently reduce such
 a registered compound to the first integer.
+
+### Avoiding negative lookups
+
+When a group has no point block after municipal supplementation, the SDB
+name row stores `pair_targets`, the list of civic numbers with a postal
+pair key for this group. An empty list rules out both point and pair reads.
+It does not rule out municipal road estimates. A nonempty list permits a
+pair lookup only for listed numbers, subject to the ordinary interpolation
+checks. Missing fields retain the old lookup path. This keeps older clients
+and older indexes usable. Build the list and all point and pair blocks from
+one snapshot. The audit checks every name alias against the emitted blocks.
