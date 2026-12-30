@@ -156,3 +156,21 @@ and postcode, in addition to the 12 points. The latter two review categories
 should not be counted as recovered sites. All aggregate metrics and read
 counts on the original 6871 development inputs were unchanged. Confirmation
 results above apply to their respective frozen commits only.
+
+### Empty street groups and compound numbers (795699e)
+
+Rebuild with the current SQL before running the unlocated audit. On the same
+96372 groups, different street IDs fell from 48 to zero. Of the earlier 48,
+41 had looked like house matches. Street representatives increased from
+80064 to 80221, midpoints remained at 11579 and the 12 address points were
+unchanged in count. Unanswered fell from 4669 to 4560, including 4549 with
+no located point in the street and postcode. This checks returned identifiers
+only. There is no reference distance. All aggregate development scores on
+6871 inputs remained unchanged, with 3395 reads and 78650951 bytes.
+The national index is 126498552 bytes. No confirmation reuse.
+
+Run `python bench/postal.py` with BE_DATA set for a cross-postcode diagnostic.
+Of 805 empty Walloon street and postcode groups, only 51 (203 sites) have
+a located point for the same street ID in a different postal zone. Among
+1502 directed numeric neighbor pairs across zones, 62 exceed 1 km.
+This diagnostic counts both directions and uses approximate metric distances.

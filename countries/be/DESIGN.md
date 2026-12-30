@@ -28,3 +28,16 @@ With a postcode, retain text between the number and the postcode for the full
 civic lookup after stripping explicit unit markers. Discarding a detached
 letter can falsely identify the unsuffixed property. Without a postcode the
 trailing words may identify the locality, so retain the locality interpretation.
+
+## Street identity when points are missing
+
+Preserve official names for unlocated groups in the SDB street catalog.
+Their point lookup remains empty. When several localized candidates fold to
+the same key, prefer literal spellings within each municipality and postcode.
+Do not borrow a nearby postal zone's coordinates. Autocomplete may suggest
+a registered street with no forward position.
+
+Allow dots in civic tokens. If a street ending in a number has no candidate
+and the input includes a postcode, retry the preceding street with the numeric
+tail included in the civic string. Retain the full string for exact matching.
+This adds at most one dependent name lookup. A valid numeric street wins.
