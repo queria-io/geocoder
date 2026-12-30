@@ -1,0 +1,54 @@
+# Italy | 2026-12-30 UTC
+
+Frozen service a98472e. SDB 0.22.0 revision d395e1b7c40e0cb55ad103538f875a26eded919c1c6b6909dcde77706eeaa02c. Inputs are pinned in sources.json and reference.json. See [protocol and commands](bench/README.md). No individual inputs or returned private addresses are included.
+
+## Independent access locations
+
+Regione Piemonte BDTRE, CC BY 4.0. Of 50,000 WFS features, 22,667 identified an orthophoto survey. Retain only unique numbered labels whose original locality agrees with the containing current municipality. All selected development points are mapped at 1:10,000. The service has no civic layer in this region. These are no-CAP inputs with strong municipality evidence. The selection favours explicit, current municipal names. It does not establish national, general residential or urban/rural performance.
+
+Rates are percentages of all queries except that distance percentiles use answers only. An unanswered request does not count as a distant answer. Distance is great-circle distance to the observed access.
+
+|Panel|N|Answer|Municipality|Civic|Median m|P90 m|P95 m|≤100 m|>1 km|
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+|Development|15672|100.00|100.00|0.00|606.78|2293.80|2990.46|5.98|32.96|
+|Check|3850|100.00|100.00|0.00|537.11|1706.67|2206.78|7.79|28.42|
+
+An area response supplies a coarse proxy. A correct municipality does not imply a useful position. Municipality-centred answers can be far from peripheral settlements. A single public street and access source with verified reuse rights is needed in the missing regions. Direct comparisons against leading Italy-wide engines remain unverified.
+
+## Retrieval controls
+
+|Panel|N|Answer|Municipality|Civic|Median m|P90 m|P95 m|≤100 m|>1 km|
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+|Matching|10000|100.00|99.99|98.61|0.00|0.01|0.01|97.72|0.77|
+|Practical|30480|100.00|99.99|98.63|0.00|0.01|0.01|97.76|0.76|
+|Omission|10000|100.00|99.84|0.00|1449.68|4833.43|6164.86|2.40|61.32|
+|Residential retrieval|2362|100.00|100.00|94.79|0.00|0.00|281.74|92.42|2.03|
+
+All 7,896 official municipality queries returned the expected code.
+
+The municipality control queries every current official name with its province code. Its score is identifier recovery only. The matching panel takes 2,500 rows per point source, including records with incomplete roads. The practical panel uses order, case, unit and abbreviation changes. The omission test physically rebuilds a separate SDB with only cities and localities. The residential subset uses the Sicilian source use label. These controls share source data with the build. A zero median error in self-retrieval is expected.
+
+## Coverage audit
+
+|Region|Source observations|Indexed observations|Municipalities with observations|
+|---|---:|---:|---:|
+|Friuli Venezia Giulia|372,811|371,389|195|
+|Emilia-Romagna (Bologna only)|77,611|77,611|1|
+|Toscana|1,522,752|1,406,349|273|
+|Sicilia|2,013,596|1,556,460|371|
+|Total|3,986,770|3,411,809|840|
+
+The 2026 ISTAT directory contains 7,896 municipalities. Census data include 69,003 locality records from 2021. Index filters require a current code, usable road label and nonzero civic. Observations are not unique addresses. No range interpolation is enabled.
+
+## Local measurements
+
+Run bench/check.sh and bench/profile.sh after preparing the panels. The harness uses workerd, a loopback service simulating R2 range reads, 50 singles in deterministic order, a separate cold request and one 25-address batch. The first measured single repeats the cold input. The comparison worker reads one small Japanese town fixture only. No production speed comparison is possible from that fixture.
+
+|Added delay per read|Cold / second ms|p50 / p95 / p99 ms|Mean reads / bytes / waves|Mean process CPU ms|Batch process CPU ms|
+|---|---|---|---|---:|---:|
+|0 ms|115 / 52|34 / 87 / 136|3.38 / 84,668 / 2|26.8|290|
+|100 ms|548 / 258|240 / 335 / 348|3.38 / 84,668 / 2|26.4|240|
+
+These observations cover the comma-scoped lookup before the extra country and province guard. No HTTP errors occurred in these profiles. Process CPU is sampled at Linux scheduler tick resolution. The highest sampled JS heap was 20,587,832 bytes and process high-water RSS reached 171,328 KiB including the runtime and inspector. This does not verify a production isolate memory ceiling. A 128,788,670-byte index took 167.902 seconds from retained verified downloads through SDB, including transformation with regional caches. No network time is included.
+
+The comparison with a municipality-only directory cannot establish a lead over major geocoders. Reverse and autocomplete have route checks only. Data drift, stale codes, multiple accesses on one street, and the use of generalized boundaries still require validation.

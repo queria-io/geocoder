@@ -1,0 +1,50 @@
+# Italian geocoder
+
+**Experimental.** All 20 regions have municipality coverage. Only 840 municipalities in four regions have indexed civic observations. Check match_level before treating an answer as an address. A municipality response can be kilometres away. There is no national residential accuracy claim.
+
+See [design](DESIGN.md), [source review](RESEARCH.md), [measurements](BENCHMARK.md) and the [evaluation protocol](bench/README.md).
+
+## Local build
+
+Use Node 24, npm, Python 3.12, GDAL 3.10 with ogr2ogr, and Linux flock. Run in countries/it. The shared Worker also needs its locked dependencies.
+
+~~~sh
+(cd ../../worker && pnpm install --frozen-lockfile)
+python -m venv .venv
+. .venv/bin/activate
+python -m pip install -r requirements.txt
+npm ci
+scripts/build.sh
+bench/check.sh
+SERVE=1 node bench/local.mjs it 0
+~~~
+
+The build verifies SHA-256 against sources.json. Mutable daily files may no longer match. Use retained snapshots in .cache or review a new release. Never substitute a new hash without checking the source terms, field meanings, coordinates, coverage and tests. For a refresh in a separate checkout run python scripts/sources.py --review. Compare .cache/sources.json with sources.json, update the lock and corresponding source versions in src/match.ts, and rebuild. A stopped host requires an access review. Leave at least 5 GB free. Use the same approach with --reference only for a new evaluation cohort.
+
+The build writes the national tables .cache/cities.parquet, .cache/localita.parquet and .cache/points.parquet and two CSV audits before SDB compilation. The dataset projections consume those same files. Each downloaded file is a restart checkpoint. ZIP members and regional CSV pages are verified via their pinned container or page. The point file retains missing civic attributes for analysis. Code joins and index filters further restrict the search set. No reference file participates in compilation.
+
+For a standalone deployment bundle src/index.ts for Workers. Mount the contents of .cache/index under an R2 root with the INDEX binding and keep the Worker and manifest in sync. Do not expose the local no-key test configuration as an authenticated production service. The optional work checkpoint helper uses boto3, probes a random object under geocoder-work/it/ and saves content-addressed snapshots only with --save. The checkpoint layout is separate from the serving root. No deployment is part of the build.
+
+## Local API
+
+~~~sh
+curl -G http://127.0.0.1:8799/v1/forward --data-urlencode 'address=Piazza Maggiore 6, Bologna BO' -d include=codes -d limit=5
+curl http://127.0.0.1:8799/v1/forward/batch -H 'Content-Type: application/json' -d '{"addresses":["Roma RM","Bologna BO"]}'
+curl 'http://127.0.0.1:8799/v1/reverse?latitude=44.4944&longitude=11.3426'
+curl 'http://127.0.0.1:8799/v1/autocomplete?address=bolo'
+~~~
+
+Forward and autocomplete take address. Batch accepts 1–25 addresses by POST or repeated address parameters by GET. Options are limit (1–20, default 1) and include=codes. Batch returns a results array in input order. Each search has results and ambiguous, evaluated before truncation. Each candidate includes formatted_address, latitude, longitude, match_level, coordinates_level and source. Optional codes include municipality, province, region and cap. Only Bologna supplies CAP. Reverse returns distance_m to nearby records. Autocomplete accepts municipality prefixes or street prefixes with a comma and municipality.
+
+## Reuse and attribution
+
+Retain source attribution, the applicable terms, date and notice of transformations with published results. The underlying data have their own terms independent of the software. Coordinates were transformed to WGS84 where necessary, fields selected and names normalized for lookup.
+
+|Credit|Version and record|Terms|
+|---|---|---|
+|[ISTAT](https://www.istat.it/note-legali/)|2026 statistical boundaries, PRO_COM_T, derived representative point. 2021 Località, LOC_ID.|[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)|
+|[Comune di Bologna SIT](https://opendata.comune.bologna.it/explore/dataset/rifter_civici_pt/)|2026-12-30, id_civ|[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)|
+|[Regione Friuli Venezia Giulia, IRDAT](https://www.dati.friuliveneziagiulia.it/d/fcre-uegn)|Numeri Civici ASCOT 2024, ID|[IODL 2.0](https://www.dati.gov.it/iodl/2.0/)|
+|[Regione Toscana](https://www502.regione.toscana.it/geoscopio/download/grafo_stradale/)|ITER.NET 4.48, cod_civ|[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)|
+|[Regione Siciliana](https://dati.regione.sicilia.it/dataset/carta-tecnica-numerica-scala-1-2-000-numeri-civici)|CTN urban areas, 2017 ZIP members, municipality code and one-based GeoJSON line|[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)|
+|[Regione Piemonte, BDTRE](https://www.geoportale.piemonte.it/geonetwork/srv/api/records/r_piemon:294c64e5-5888-43c4-9bb7-e3636721230e/formatters/xml)|acc_pc UUID, orthophoto reference only|[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)|
