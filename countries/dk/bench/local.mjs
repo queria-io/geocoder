@@ -277,6 +277,35 @@ try {
         }),
     );
   }
+  if (!jp && process.env.ALIAS_TEST) {
+    const sample = JSON.parse(readFileSync(".cache/geofa-dev.json"))
+      .filter((row) => /^(skt|sct|nr|gl|sdr|ll)\.?\s/i.test(row.address))
+      .slice(0, 25);
+    await probe(
+      "forward/batch",
+      {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          addresses: sample.map((row) => row.address),
+          include: "codes",
+          limit: 1,
+        }),
+      },
+      (b) =>
+        b.results.length === 25 &&
+        b.results.some((row) => row.results[0]?.street_expanded) &&
+        b.results.every((row, i) => {
+          const hit = row.results[0];
+          return (
+            !hit?.street_expanded ||
+            (hit.match_level === "house_number" &&
+              hit.house_number === sample[i].house_number &&
+              hit.codes.postal_code === sample[i].postal_code)
+          );
+        }),
+    );
+  }
   console.log(JSON.stringify(output));
 } finally {
   profiling?.close();

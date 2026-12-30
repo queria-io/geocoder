@@ -148,3 +148,13 @@ Credit [@geodanmark](https://www.geodanmark.dk/home/vejledninger/vilkaar-for-dat
 under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 The projection selects fields and rounds EPSG 25832 geometry to two
 decimals. No GeoFA data is required at request time.
+
+### Postal street abbreviations
+
+A result with `street_expanded=true` uses a registered street name
+after expanding a leading abbreviation. This fallback requires a
+postcode and an exact number (including any house letter). No direct
+match or registered postal street may already exist for the input name.
+The expansion must identify a single local candidate. Review its street
+name before use. Expanding an abbreviation can change the intended
+street. Unqualified addresses do not use this fallback.

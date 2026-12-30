@@ -820,3 +820,61 @@ the street in a different postcode, seven had a suffix conflict and
 four lacked that number. Of the 94,096 exact keys all were unique and
 11 were over 100 m from the assessment point. The audit counts closest
 exact keys separately from Worker responses.
+
+## Postal abbreviations after the geometry check
+
+The investigation of missing development keys led to a new method
+at 0730354. The original confirmation run above remains the frozen
+comparison. Subsequent use of those rows is regression testing.
+
+~~~sh
+git show aba2edb:countries/dk/src/index.ts > .cache/without-alias.ts
+cp src/sdb.generated.ts .cache/sdb.generated.ts
+node_modules/.bin/tsx bench/alias_delta.ts geofa-dev geofa-test geofa-test-paired save-check save-bare lists-test units-test dk2-test check
+for panel in geofa-test-paired geofa-dev geofa-test; do
+  node_modules/.bin/tsx bench/run.ts "$panel"
+done
+python bench/alias_controls.py
+node_modules/.bin/tsx bench/alias_delta.ts expanded-stress
+node_modules/.bin/tsx bench/run.ts expanded-stress
+~~~
+
+The paired diagnostic selects every row with a nonempty expansion
+key list. It fails if any previous candidate set changes or if a new
+answer lacks the expansion flag. The 1,448 eligible development inputs
+gained 121 answers and the 1,508 eligible confirmation inputs gained
+117. All additions were in the correct municipality within 100 m.
+None increased the strict top-k count because the source strings
+retain the abbreviated spelling. There were no changes on the 386
+paired properties, the previous SAVE, register list, unit, dk2-test
+or initial check panels. The matched GSearch and Photon gaps above
+therefore remain.
+
+|Reused postal panel|Inputs|Answered|House level|Within 100 m|Over 1 km|Reads|Bytes|
+|---|---:|---:|---:|---:|---:|---:|---:|
+|Development|94,833|94,227|94,217|94,216|1|94,050|1,991,244,650|
+|Confirmation|94,638|94,014|94,007|93,999|1|93,813|1,986,649,761|
+
+The two full rescoring runs took 121.70 and 121.94 seconds. The
+confirmation regression had 624 unanswered rows and 99.325% within
+100 m over all inputs. Median error remained 3 m and p95 remained
+10 m over answers. The original SDB is unchanged.
+
+Add ALIAS_TEST=1 to the unit workerd invocation. Both 42-probe runs
+passed, including the first 25 eligible GeoFA development inputs.
+Without simulated delay the first and second requests took 181.99
+and 28.48 ms. Warm p50/p95/p99 were 11.68/22.98/28.48 ms and mean
+process CPU was 7.67 ms over 30 requests. At 100 ms delay per read
+the corresponding warm percentiles were 113.69/124.83/148.18 ms.
+The abbreviation batch used 14 reads, 458,588 bytes and 110 ms
+process CPU without delay. RSS peaked at 166.25 and 166.93 MiB.
+These local results cannot demonstrate production isolate compliance.
+
+The separate spelling control shortened the initial word of registered
+streets with one of six full forms, retained the postal code and house
+number, and deduplicated by postal street and house. Of 20,139 inputs
+in 94 municipalities, 20,138 returned the correct registered site and
+one remained unanswered. The unresolved Gammel case has an existing
+postal street under the shortened key. This control deliberately
+uses labels from the same index and does not test arbitrary misspellings
+or abbreviations with different meanings.

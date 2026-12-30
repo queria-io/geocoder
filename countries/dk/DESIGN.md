@@ -107,3 +107,17 @@ token is treated as a door. An explicit postal marker or a distinct
 trailing postal group avoids that ambiguity. Unsupported labels retain
 ordinary ranking. Switch the index with the Worker to enable the new
 evidence. Old values have no unit list.
+
+## Postal abbreviation recovery
+
+When an exact lookup fails with a supplied postcode, the existing
+second lookup requests the direct postal street. In that same lookup
+also request h/ keys for a standalone initial Skt or Sct (Sankt), Nr
+(Nørre), Gl (Gammel), Ll (Lille) or Sdr (Sønder or Søndre). Preserve
+the entire remaining street and house number. Do not expand a substring
+or guess a postcode. If the direct r/ street exists, keep its original
+behavior even if the nearby-number guard withholds the result.
+Otherwise accept only one expanded entrance within the original postal
+district after any explicit municipal filter. At most two additional
+keys are read per eligible miss. No index or serial round is added.
+The strict benchmark still compares the registered spelling literally.
