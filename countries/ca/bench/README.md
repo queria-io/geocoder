@@ -325,3 +325,13 @@ python bench/paired.py vFresh vFresh photon-vFresh
 ```
 
 SHA-256 for the two files, in order, is 49dde4bd7139b90e463bf8a4fe1d8b38d67d856528627e4fb941449873fae3c7 and 5574b0bd5b75e997c6228f27f5f032b8e8a568962d638768cf6ebd6d1c70d762. Both are development samples. Keep the raw files private.
+
+For the city-label audit, generate the two register runs in the same order and compare changed labels on existing answers. The script replays both methods with codes included and prints only totals.
+
+```sh
+regions=AB,BC,MB,NB,NL,NS,NT,NU,ON,PE,QC,SK,YT
+RECOVERY=23 $run bench/local.ts register 7800 "$regions" locNational
+$run bench/local.ts register 7800 "$regions" vNational
+$run bench/label_changes.ts register locNational vNational
+$run bench/label_changes.ts test safeRepeat variantRepeat
+```
