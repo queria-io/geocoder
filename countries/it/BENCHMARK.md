@@ -375,3 +375,24 @@ The strict regression comparison flagged one ordered-list change on the
 10,000 existing matching controls. A Tuscany input changed from a street
 to its original access. There were no other changes across both Parma
 panels, Piemonte development, Romagna abbreviations and matching controls.
+
+### Palermo district names
+
+Of 165,027 accesses, 929 carry a LOCALITA in one of 22 recorded
+localities. Test the explicit district between the civic and town, using
+commas. In 422 of these inputs the same street and civic would identify
+several accesses without the locality. On the 929 district-qualified
+inputs, the first source ID match count rose from 0 to 929. Median error
+fell from 1,732.82 m to 0 m at report precision. Distances improved in
+905 cases and stayed the same in 24. The SDB size increased by 7,496
+bytes to 152,934,345 bytes. There is no district-based improvement claim
+for inputs without the district or for independent residential data.
+
+Compared with 9719088, all returned candidate lists and their ordering
+were unchanged on 246,951 requests across six existing panels. These
+include the unqualified Palermo records, both Parma forms, matching
+controls, abbreviated locality controls and Piemonte development data.
+Local workerd on 50 explicit district inputs gave warm p50 / p95 / p99
+of 23 / 44 / 79 ms and 225 / 253 / 331 ms with 100 ms added to each
+read. Mean process CPU was 14.8 and 16.8 ms, respectively, with four
+reads and 23,323 bytes per request on average.
