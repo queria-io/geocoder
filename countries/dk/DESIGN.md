@@ -19,3 +19,10 @@ is 261 MB before secondary keys and compression. Target one batched search
 per forward request after manifest and directory reads, 256 KiB per range,
 bounded result lists and no cross-request addresses. Measure workerd before
 drawing conclusions about CPU or the 128 MiB isolate limit.
+
+Use the last postal token to avoid reading a four-digit door as the
+district. When the compact form has lost separators, test each split of
+the trailing digit run after the road. If the supplied code has no hit,
+accept only an exact folded town match and flag postal_code_relaxed.
+The registry row breaks residual ties deterministically, without evidence
+of higher probability. Consumers should inspect ambiguous before use.

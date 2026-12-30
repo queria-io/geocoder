@@ -1,0 +1,125 @@
+// Adapted from the US local workerd fixture harness (geocoder PR 362).
+import {Miniflare,convertV4MiniflareOptions} from "miniflare";
+import {build} from "esbuild";
+import {readFileSync,statSync,openSync,readSync,closeSync} from "node:fs";
+import {execFileSync} from "node:child_process";
+import {join} from "node:path";
+import {setTimeout as delay} from "node:timers/promises";
+const jp=process.argv[2]==="jp";
+const lag=Number(process.argv[3]??0);
+const root=jp?"../../worker/test/fixture-index":"public/sdb";
+const bundle = await build({
+  nodePaths: ["../../worker/node_modules"],
+  stdin: {
+    resolveDir: process.cwd(),
+    contents: `
+import worker from "./${jp ? "bench/japan.ts" : "src/index.ts"}"
+let bucket
+export default {fetch(req,env,ctx){
+ bucket??={get:async(path,options)=>{
+ const range=options?.range
+ const res=await env.STORE.fetch("https://local/"+path,{headers:range?{offset:String(range.offset),length:String(range.length)}:{}})
+ return res.status===404?null:res
+ }}
+ return worker.fetch(req,{INDEX:bucket},ctx)
+}}`,
+  },
+  conditions: ["workerd", "worker"],
+  external: ["cloudflare:*", "node:*"],
+  bundle: true,
+  format: "esm",
+  write: false,
+});
+let reads = 0,
+  bytes = 0;
+const mf = new Miniflare(
+  convertV4MiniflareOptions({
+    inspectorPort: process.env.PROFILE ? 0 : undefined,
+    port: 0,
+    workers: [
+      {
+        name: "local",
+        modules: true,
+        script: bundle.outputFiles[0].text,
+        compatibilityDate: "2026-10-01",
+        compatibilityFlags: ["nodejs_compat"],
+        serviceBindings: {
+          STORE: async (req) => {
+            const path = new URL(req.url).pathname;
+            if (path.includes("..") || path.includes("\\"))
+              return new Response(null, { status: 400 });
+            let buf;
+            if (jp && path.includes("/current/")) {
+              const { revision, sourceVersion } = JSON.parse(
+                readFileSync(root + "/data/manifest.json"),
+              );
+              buf = Buffer.from(
+                JSON.stringify({
+                  format: 1,
+                  versions: [{ revision, sourceVersion, preload: {}, percent: 100 }],
+                }),
+              );
+            } else {
+              const file = join(
+                root,
+                jp ? path.replace(/^.*\/builds\/[^/]+\//, "") : path,
+              );
+              let size;
+              try {
+                size = statSync(file).size;
+              } catch {
+                return new Response(null, { status: 404 });
+              }
+              const offset = Number(req.headers.get("offset") ?? 0);
+              buf = Buffer.alloc(Number(req.headers.get("length") ?? size));
+              const fd = openSync(file, "r");
+              try {
+                if (readSync(fd, buf, 0, buf.length, offset) !== buf.length)
+                  throw Error("Short read");
+              } finally {
+                closeSync(fd);
+              }
+            }
+            reads++;times.push(performance.now());
+            bytes += buf.length;
+            if(lag)await delay(lag);
+            return new Response(buf);
+          },
+        },
+      },
+    ],
+  }),
+);
+await mf.ready;
+let times=[];
+const inputs=JSON.parse(readFileSync(".cache/dev.json")).filter(x=>x.pattern==="standard");
+const ticks=Number(execFileSync("getconf",["CLK_TCK"]));
+const pid=execFileSync("ps",["--ppid",String(process.pid),"-o","pid=,comm="],{encoding:"utf8"}).match(/(\d+)\s+workerd\b/)?.[1];
+function counters(){
+ if(!pid)return {};
+ const stat=readFileSync("/proc/"+pid+"/stat","utf8").split(" ");
+ return {cpu:(Number(stat[13])+Number(stat[14]))*1000/ticks,hwm_kib:Number(readFileSync("/proc/"+pid+"/status","utf8").match(/VmHWM:\s+(\d+)/)?.[1])};
+}
+const output=[];
+async function probe(path,init,check){
+ reads=bytes=0;times=[];
+ const before=counters(),start=performance.now();
+ const response=await mf.dispatchFetch("http://localhost/v1/"+path,init);
+ const body=await response.json();
+ const ms=performance.now()-start,after=counters();
+ const valid=response.ok&&(jp?body.n===2:check(body));
+ output.push({ms,reads,bytes,cpu:pid?after.cpu-before.cpu:null,hwm_kib:after.hwm_kib,status:response.status,valid,starts:times.map(t=>Math.round(t-start))});
+ if(!valid)throw Error("Probe failed "+response.status+" at "+output.length);
+}
+try{
+ const one=x=>probe("forward?"+new URLSearchParams({address:x.address,include:"codes"}),undefined,b=>b.results.length>0);
+ await one(inputs[0]);
+ for(const x of inputs.slice(0,Number(process.env.COUNT??30)))await one(x);
+ if(!jp&&!process.env.SINGLE){
+ await probe("forward/batch",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({addresses:inputs.slice(0,25).map(x=>x.address)})},b=>b.results.length===25&&b.results.every(x=>x.results.length));
+ const a=inputs[0];
+ await probe("reverse?latitude="+a.latitude+"&longitude="+a.longitude,undefined,b=>b.results[0].distance===0);
+ await probe("autocomplete?address="+encodeURIComponent(a.street),undefined,b=>b.results.length>0);
+ }
+ console.log(JSON.stringify(output));
+}finally{await mf.dispose()}

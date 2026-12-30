@@ -18,11 +18,18 @@ const literal=(s:string)=>s.normalize("NFC").toLowerCase().replace(/[^\p{L}\d]/g
 const fold=(s:string)=>literal(s).replaceAll("æ","ae").replaceAll("ø","oe").replaceAll("å","aa").normalize("NFD").replace(/[^a-z0-9]/g,"");
 export function parse(address:string){
  const s=address.trim().replace(/[,\s]+(?:danmark|denmark)$/i,"");
- const zip=/(?:^|[\s,])(?:dk[- ]?)?(\d{4})(?=\s|,|$)/i.exec(s);
- const head=s.slice(0,zip?.index).split(/[,\n]/)[0].trim();
- const m=/^(.+?)\s+(\d{1,3})\s*([a-zæøå]?)$/i.exec(head);
+ const zip=[...s.matchAll(/(?:^|[\s,])(?:dk[- ]?)?(\d{4})(?=\s|,|$)/gi)].at(-1);
+ const head=s.slice(0,zip?.index).split(/[,\n]/)[0].trim()
+  .replace(/\s+(?:st(?:ueplan)?|kl[d1-9]?|\d{1,2}\.)\.?\s*(?:sal\.?\s*)?(?:th|tv|mf|\d{1,4})\.?$/i,"");
+ const m=/^(.+?)\s+(\d{1,3})\s*([a-zæøå]?)$/i.exec(head) ??
+   /^(.+?[^\d\s])(\d{1,3})([a-zæøå]?)$/i.exec(head);
  if(!m)return null;
- return {key:"h/"+fold(m[1])+"/"+(m[2]+m[3]).toLowerCase(),street:m[1],zip:zip?.[1],context:fold(s.slice(head.length))};
+ const keys=["h/"+fold(m[1])+"/"+(m[2]+m[3]).toLowerCase()];
+ // The last digits can belong to a numbered street when all spaces are lost.
+ if(!/\s/.test(head)&&zip)for(let i=1;i<m[2].length;i++){
+  keys.push("h/"+fold(m[1])+m[2].slice(0,i)+"/"+(m[2].slice(i)+m[3]).toLowerCase());
+ }
+ return {keys,street:m[1],zip:zip?.[1],town:zip?fold(s.slice(zip.index+zip[0].length)):"",context:fold(s.slice(head.length))};
 }
 type Site=[string,string,string,string,string|null,string|null,number,number,number];
 function decode(v:string):Site{return JSON.parse(v)}
@@ -34,13 +41,17 @@ function result([street,house_number,postal_code,town,district,code,latitude,lon
 }
 export async function forward(bucket:Bucket,addresses:string[],codes:boolean,limit=5){
  const queries=addresses.map(parse);
- const keys=[...new Set(queries.flatMap(q=>q?[q.key]:[]))];
+ const keys=[...new Set(queries.flatMap(q=>q?q.keys:[]))];
  const rows=keys.length?await (await open(bucket)).entries.lookup.many(keys):[];
  return queries.map(q=>{
-  const hits=q?rows.filter(r=>r.k===q.key).map(r=>decode(r.v)).filter(x=>!q.zip||x[2]===q.zip)
+  const sites=q?rows.filter(r=>q.keys.includes(r.k)).map(r=>decode(r.v)):[];
+  const postal=sites.filter(x=>!q?.zip||x[2]===q.zip);
+  // Relax a conflicting code only when the supplied postal town confirms the site.
+  const eligible=postal.length?postal:sites.filter(x=>q?.town&&fold(x[3])===q.town);
+  const hits=q?eligible
    .map(x=>({x,score:Number(literal(x[0])===literal(q.street))*4+Number(q.context.includes(fold(x[3])))*2+Number(!!x[4]&&q.context.includes(fold(x[4])))}))
    .sort((a,b)=>b.score-a.score||a.x[8]-b.x[8]):[];
-  return {candidate_count:hits.length,ambiguous:hits.length>1&&hits[0].score===hits[1].score,results:hits.slice(0,limit).map(h=>result(h.x,codes))};
+  return {postal_code_relaxed:!!hits.length&&!postal.length,candidate_count:hits.length,ambiguous:hits.length>1&&hits[0].score===hits[1].score,results:hits.slice(0,limit).map(h=>result(h.x,codes))};
  });
 }
 const bad=()=>Response.json({error:{code:"invalid_request",message:"Invalid request"}},{status:400});
