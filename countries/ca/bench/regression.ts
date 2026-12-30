@@ -222,6 +222,8 @@ import {
   civicVariation,
   localLabels,
   bilingualForms,
+  roadForms,
+  joinedName,
 } from "../src/alternatives";
 assert.deepEqual(numberedForms("12nd st", ordinal), []);
 assert.deepEqual(numberedForms("01 ave", ordinal), []);
@@ -553,5 +555,45 @@ assert.equal(
 assert.equal(
   (await forward(labelLookup, "100 Baie Exemple S, Example, ON")).results
     .length,
+  0,
+);
+
+assert.equal(
+  roadForms("govt rd allow w").get("government allowance rd w"),
+  "road_allowance",
+);
+assert.equal(
+  roadForms("government allowance rd s").has("government rd"),
+  false,
+);
+assert.equal(
+  roadForms("government allowance rd s").has("government rd n"),
+  false,
+);
+assert.equal(roadForms("23 pth").get("provincial trunk 23 hwy"), "highway");
+assert.equal(roadForms("23a pth").size, 0);
+assert.equal(joinedName("ex ample st w"), "example st w");
+assert.equal(joinedName("n example st"), undefined);
+assert.equal(joinedName("1 example st"), undefined);
+
+const otherBand: typeof labelLookup = async (region, keys) => [
+  ...(await labelLookup(region, keys)),
+  ...keys
+    .filter((k) => k === "p|example|example ave|1")
+    .map((key) => ({
+      key,
+      data: [1, "Example Avenue", "Example", "180", ...site.slice(4)],
+    })),
+];
+assert.equal(
+  (await forward(otherBand, "100 Example Ave, Example, MB")).results[0].alias,
+  "direction",
+);
+assert.equal(
+  (await forward(otherBand, "180 Example Ave, Example, MB")).results[0].alias,
+  undefined,
+);
+assert.equal(
+  (await forward(otherBand, "101 Example Ave, Example, MB")).results.length,
   0,
 );

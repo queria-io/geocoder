@@ -192,3 +192,48 @@ export function bilingualForms(street: string) {
     add(base.slice(2), "direction_omitted");
   return forms;
 }
+
+// Assessment labels may abbreviate a surveyed road allowance or put a
+// provincial route number before its class. Preserve any supplied bearing.
+export function roadForms(street: string) {
+  const out = new Map<string, string>();
+  const bearing = street.match(directions)?.[0] ?? "";
+  const base = street.replace(directions, "");
+  if (
+    /^(government|govt|gov t) (rd allow(ance)?|rd allwce|rd allnce|allowance rd)( rd)?$/.test(
+      base,
+    )
+  ) {
+    for (const name of [
+      "government allowance rd",
+      "government rd allowance",
+      "government rd",
+    ]) {
+      out.set(name + bearing, "road_allowance");
+    }
+  }
+  const highway = base.match(/^(\d+) (hwy|pth|pr|rd)$/);
+  if (highway) {
+    const [, n, type] = highway;
+    if (type === "hwy") out.set("hwy " + n + bearing, "highway");
+    if (type === "pth")
+      out.set("provincial trunk " + n + " hwy" + bearing, "highway");
+    if (type === "pr" || type === "rd")
+      out.set("provincial " + n + " rd" + bearing, "highway");
+  }
+  out.delete(street);
+  return out;
+}
+
+// Recover a split first word (including a tokenized apostrophe). Do not
+// combine numbers, leading directions, or a street name with its type.
+export function joinedName(street: string) {
+  const parts = street.match(/^([a-z]{2,}) ([a-z]{2,}) (.+)$/);
+  if (
+    !parts ||
+    leading.test(street) ||
+    !types.test(street.replace(directions, ""))
+  )
+    return;
+  return parts[1] + parts[2] + " " + parts[3];
+}

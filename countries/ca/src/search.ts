@@ -7,6 +7,8 @@ import {
   localLabels,
   withDirection,
   bilingualForms,
+  roadForms,
+  joinedName,
 } from "./alternatives";
 import { createClient } from "static-db-builder/client";
 import { search, type Database } from "./sdb.generated";
@@ -321,7 +323,7 @@ export async function forward(
   limit = 5,
   codes = false,
   allowOrdinal = true,
-  recovery = 25,
+  recovery = 28,
 ) {
   const q = parse(address);
   if (!q?.number) return { address, results: [], ambiguous: false };
@@ -493,11 +495,18 @@ export async function forward(
           fallback.set("b" + key.slice(1) + "|" + q.number, why);
     }
     const head = q.pairs[0]?.[0].split(" ")[0] ?? "";
+    // A point band may contain only other numbers. Keep these for the
+    // nearby-street estimate, but let unresolved queries reach the tail lookup.
+    const otherNumbers =
+      recovery >= 27 &&
+      q.region === "MB" &&
+      q.pairs.length === 1 &&
+      hits.every((h) => h.key.startsWith("p|"));
     const tail =
       recovery >= 22 &&
       q.region === "MB" &&
       q.pairs.length === 1 &&
-      !hits.length &&
+      (!hits.length || otherNumbers) &&
       /^[a-z]{5,}$/.test(head);
     if (tail) auxKeys.push("t|" + q.pairs[0][1] + "|" + head.slice(-3));
     const aux = await read(q.region, [...auxKeys, ...fallback.keys()]);
@@ -685,6 +694,7 @@ export async function forward(
         };
       }
     }
+    if (otherNumbers) hits = [];
     // A single Manitoba municipality can have several qualified census subdivisions.
     if (
       recovery >= 19 &&
@@ -730,7 +740,12 @@ export async function forward(
     ) {
       const [street, town] = q.pairs[0];
       const keys: string[] = [];
-      for (const [s, reason] of bilingualForms(street)) {
+      const forms = bilingualForms(street);
+      const joined = joinedName(street);
+      if (recovery >= 28 && joined) forms.set(joined, "spacing");
+      if (recovery >= 26)
+        for (const [s, reason] of roadForms(street)) forms.set(s, reason);
+      for (const [s, reason] of forms) {
         const k = "p|" + town + "|" + s + "|" + Math.floor(n / 100);
         keys.push(k);
         reasons.set(k, reason);

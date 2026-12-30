@@ -76,12 +76,30 @@ def report(assessments, stage, sample, before, comparator, after):
         qualify row_number() over(partition by i order by h,id)=1
     """).fetchall()
     categories = Counter()
+    differences = Counter()
     for _, street, town, source, csd, mail in records:
         locality = "same" if town in (norm(csd), norm(mail)) else "different"
         label = "same" if street == norm(source) else "different"
+        if locality == "same" and label == "different":
+            target = norm(source)
+            if re.match(r"^(government|govt|gov t) ", street):
+                kind = "government_road"
+            elif re.fullmatch(r"[0-9]+ (pth|pr|hwy|rd)", street):
+                kind = "numbered_road"
+            elif street.replace(" ", "") == target.replace(" ", ""):
+                kind = "spacing"
+            elif re.sub(r" (n|s|e|w|ne|nw|se|sw)$", "", target) == street:
+                kind = "direction_missing"
+            else:
+                kind = "other"
+            differences[kind] += 1
         categories[f"locality_{locality}/street_{label}"] += 1
     categories["no_nearby_number"] = len(cases) - len(records)
-    return {"transitions": changes, "nearest_register": categories}
+    return {
+        "transitions": changes,
+        "nearest_register": categories,
+        "same_locality_street_differences": differences,
+    }
 
 
 if __name__ == "__main__":
