@@ -382,3 +382,17 @@ eligible road side. Statistical labels never generate place coordinates.
 The response identifies supporting rows through `evidence.postal_source`
 and `evidence.postal_id`. Retain the Census Bureau credit and release
 year. The default area build remains unchanged.
+
+#### Wisconsin parcel interpolation trial
+
+Add `PARCEL_PAIRS=1` to the Wisconsin trunk and city build above to
+include adjacent parcel numbers, centers and IDs on eligible road sides.
+The build pairs unique numbers of the same parity on a normalized street
+within a county. Known parcel ZIPs must agree with the road side.
+
+For a number strictly between the two neighbors, the reader uses linear
+interpolation between their centers only when both are farther from the
+road estimate than from each other. The chosen road ID remains in
+`evidence.id`. Both parcel IDs appear in `evidence.support.ids` and
+`coordinates_level` remains `interpolated`. Large parcels and disconnected
+street segments can make this estimate worse. The option is off by default.

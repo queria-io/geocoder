@@ -34,6 +34,16 @@ export type Row = {
   b: number;
   parity: string;
   line: [number, number][];
+  bounds?: {
+    lo: number;
+    hi: number;
+    x: number;
+    y: number;
+    u: number;
+    v: number;
+    first_id: string;
+    last_id: string;
+  }[];
   roofs?: [number, number, number, string][];
 };
 export function interpolate(row: Row, n: number, setback: number | "roof" = 0) {
@@ -65,9 +75,32 @@ export function interpolate(row: Row, n: number, setback: number | "roof" = 0) {
   }
   return { lng: line.at(-1)![0], lat: line.at(-1)![1] };
 }
-// A nearby dwelling is supporting evidence only. Keep the estimate within
-// 100 m of both inputs and never claim an address match to the dwelling.
 function refine(r: Row) {
+  if (r.kind === "range" && r.bounds?.length && r.house) {
+    const n = Number(r.house);
+    const p = r.bounds.find(({ lo, hi }) => lo < n && n < hi && (n - lo) % 2 === 0);
+    if (p) {
+      const span = distanceM(p.y, p.x, p.v, p.u);
+      // Both neighbors must be closer to each other than to the road estimate.
+      if (
+        span > 0 &&
+        distanceM(r.lat, r.lng, p.y, p.x) > span &&
+        distanceM(r.lat, r.lng, p.v, p.u) > span
+      ) {
+        const t = (n - p.lo) / (p.hi - p.lo);
+        return {
+          latitude: p.y + t * (p.v - p.y),
+          longitude: p.x + t * (p.u - p.x),
+          support: {
+            source: "WLIP V12, Wisconsin DOA and SCO (2026)",
+            ids: [p.first_id, p.last_id],
+            method: "interpolation_between_parcel_centers",
+          },
+        };
+      }
+    }
+  }
+  // A nearby dwelling is supporting evidence only.
   if (r.kind !== "range" || !r.roofs?.length || !["E", "O"].includes(r.parity)) return;
   let best = 200;
   let roof;

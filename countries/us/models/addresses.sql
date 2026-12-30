@@ -56,14 +56,25 @@ with {{ 'source_locations' if road_cities_enabled else 'locations' }} as (
  {% endif %}
  )
 {% endif %}
-), sides as (
+ )
+{% set pair_trial = env_var('PARCEL_PAIRS','') == '1' and env_var('LOCAL_SITES','') and env_var('REGION') == 'WI' %}
+{% if pair_trial %}
+{{ parcel_pairs() }}
+{% endif %}
+, sides as (
  select 'R:'||name_key k,to_json({kind:'range',id:id,street:street,zip:zip,a:a::bigint,b:b::bigint,
  parity:parity,line:line::json,geoid:geoid
+ {% if pair_trial %}
+ ,bounds:bounds
+ {% endif %}
  {% if env_var('RURAL_COUNTIES','') %}
  ,roofs:roofs::json
  {% endif %}
  })::varchar v
  from '.cache/roads.parquet' join {{ref('streets')}} using(street)
+ {% if pair_trial %}
+ left join supports using(id)
+ {% endif %}
  {% if env_var('RURAL_COUNTIES','') %}
  left join '.cache/dwellings.parquet' using(id)
  {% endif %}
