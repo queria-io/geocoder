@@ -39,6 +39,7 @@ export function reader(bucket: Bucket, prefix: "" | "aux/" | "places/" = "") {
 }
 export type Read = ReturnType<typeof reader>;
 export function norm(s: string) {
+  if (/^[a-z0-9]+(?: [a-z0-9]+)*$/.test(s)) return s;
   return s
     .toLowerCase()
     .normalize("NFD")
@@ -121,6 +122,27 @@ function suffixGroup(s: Street, requested?: string) {
   if (group.some((p) => distanceM(lat, lon, +p[1], +p[2]) > 50)) return;
   return { lat, lon, rows: group.map((p) => +p[4]) };
 }
+// When same-side interpolation is unavailable, two tightly clustered
+// neighbours can still locate a short stretch of road. Retain street precision.
+function adjacent(s: Street, requested?: string) {
+  if (!requested || !/^[1-9]\d{0,3}$/.test(requested) || +requested >= 5000)
+    return;
+  const n = +requested;
+  const nearby = s.pts.filter((p) => {
+    const m = Number(p[0]);
+    return m > 0 && m < 5000 && Math.abs(m - n) <= 4;
+  });
+  if (nearby.length < 2 || nearby.length > 8) return;
+  const numbers = new Set(nearby.map((p) => +p[0]));
+  if (numbers.size !== nearby.length || numbers.has(n)) return;
+  if (!nearby.some((p) => Math.abs(+p[0] - n) <= 2)) return;
+  const mean = (i: number) =>
+    nearby.reduce((sum, p) => sum + +p[i], 0) / nearby.length;
+  const lat = mean(1),
+    lon = mean(2);
+  if (nearby.some((p) => distanceM(lat, lon, +p[1], +p[2]) > 60)) return;
+  return { lat, lon, rows: nearby.map((p) => +p[4]) };
+}
 export function result(
   s: Street,
   p: string[] | undefined,
@@ -129,6 +151,7 @@ export function result(
 ) {
   const group = p ? undefined : suffixGroup(s, requested);
   const estimate = p || group ? undefined : bracket(s, requested);
+  const segment = p || group || estimate ? undefined : adjacent(s, requested);
   const level = p ? "address" : "street";
   // Pull the street mean halfway toward the coordinate medians.
   // If the centers disagree by over 250 m, retain the original estimate.
@@ -153,7 +176,7 @@ export function result(
   }
   const position = p
     ? { lat: +p[1], lon: +p[2] }
-    : (group ?? estimate ?? streetCenter());
+    : (group ?? estimate ?? segment ?? streetCenter());
   return {
     ...(requested && p && requested.includes(" ") && !norm(p[0]).includes(" ")
       ? { unmatched_suffix: requested.split(" ")[1] }
@@ -171,6 +194,7 @@ export function result(
       attribution: "Communes, IGN, Base Adresse Nationale, " + s.stamp,
       department: s.dep,
       id: p?.[3],
+      ...(segment ? { adjacent_rows: segment.rows } : {}),
       ...(group ? { suffix_rows: group.rows } : {}),
       ...(estimate ? { interpolation_rows: estimate.rows } : {}),
       row: p ? +p[4] : undefined,
@@ -184,7 +208,7 @@ export function result(
 export function parse(input: string) {
   const q = norm(
     input.replace(/^(?:appt|appartement|batiment|etage)\s+[\w-]+[,\n]\s*/i, ""),
-  ).replace(/ france$/, "");
+  ).replace(/(?<!\bde|\ben) france$/, "");
   if (/\b(bp|cedex|boite postale)\b/.test(q)) return null;
   const m = q.match(/^(\d{1,4})(?: ?(bis|ter|quater|[a-z]))? (.+)$/);
   const rest = m?.[3] ?? q;
@@ -379,7 +403,12 @@ export async function forward(
   }
   if (!candidates.length) {
     // Resolve recent same-code renames only when the current town is absent.
-    const localityKeys = ["l/" + q.zip + "/" + q.way, "m/" + q.zip];
+    const localityKey = "l/" + q.zip + "/" + q.way;
+    const localityKeys = [localityKey, "m/" + q.zip];
+    // Keep the original label first. Only expand a named housing complex
+    // when we can verify its municipality, in the same lookup.
+    const complex = q.city && /^(?:lot|res) /.test(q.way);
+    if (complex) localityKeys.push("l/" + q.zip + "/" + expand(q.way));
     const unknownTown = q.city && !names.size;
     let records =
       places && unknownTown
@@ -450,6 +479,13 @@ export async function forward(
           retryResult.results[0]?.match_level !== "address"))
     )
       records = await places(localityKeys);
+    if (
+      complex &&
+      records.some((r) => r.key === localityKey && names.has(r.value.c))
+    )
+      records = records.filter(
+        (r) => !r.key.startsWith("l/") || r.key === localityKey,
+      );
     const preferLocality =
       Number(q.number.split(" ")[0]) >= 5000 &&
       retryResult.results[0]?.match_level !== "address" &&
@@ -641,102 +677,118 @@ function sameCity(a: string, b: string) {
   );
 }
 const streetTypes = new Set(Object.values(types));
-function similarity(a: string, b: string) {
-  const body = (s: string) =>
-    s.replace(/^\w+ /, (t) => (streetTypes.has(t.trim()) ? "" : t));
-  const x = body(a),
-    y = body(b);
-  if (x.length >= 5 && (y === "a " + x || y === "u " + x)) return 0.91;
-  // Civil dates can omit the year. Never override an explicit conflicting year.
-  const date =
-    /^([0-9]{1,2} (?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)) (?:18|19|20)?[0-9]{2}$/;
-  if (y.match(date)?.[1] === x) return 0.94;
-  // A subdivision label can follow an internal lane or building designation.
-  let partial = 0;
-  if (
-    x &&
-    y &&
-    x !== y &&
-    !/\d/.test(y) &&
-    !/\b(?:rue|route|avenue|boulevard) \d/.test(a)
-  ) {
-    const parts = x.split(" "),
-      words = y.split(" ");
+function similarityFor(a: string) {
+  const body = (s: string) => {
+    const gap = s.indexOf(" ");
+    return gap > 0 && streetTypes.has(s.slice(0, gap)) ? s.slice(gap + 1) : s;
+  };
+  const x = body(a);
+  const parts = x.split(" ");
+  const last = parts.at(-1)!;
+  const digits = x.replace(/\D/g, "");
+  const numbered = /\b(?:rue|route|avenue|boulevard) \d/.test(a);
+  // Signatures contain only spaces, decimal digits and lowercase ASCII.
+  // Count distinct bigrams without allocating a set per directory row.
+  const symbol = (c: number) => (c === 32 ? 0 : c <= 57 ? c - 47 : c - 86);
+  const pair = (s: string, i: number) =>
+    37 * symbol(s.charCodeAt(i)) + symbol(s.charCodeAt(i + 1));
+  const target = new Uint8Array(37 * 37);
+  const seen = new Uint32Array(target.length);
+  let size = 0,
+    generation = 0;
+  for (let i = 0; i + 1 < x.length; i++) {
+    const key = pair(x, i);
+    if (!target[key]) {
+      target[key] = 1;
+      size++;
+    }
+  }
+  return (b: string) => {
+    const y = body(b);
+    if (x.length >= 5 && (y === "a " + x || y === "u " + x)) return 0.91;
+    // Civil dates can omit the year. Never override an explicit conflicting year.
+    const date =
+      /^([0-9]{1,2} (?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)) (?:18|19|20)?[0-9]{2}$/;
+    if (y.match(date)?.[1] === x) return 0.94;
+    // A subdivision label can follow an internal lane or building designation.
+    let partial = 0;
+    const words = y.split(" ");
+    if (x && y && x !== y && !/\d/.test(y) && !numbered) {
+      if (
+        parts.length >= 2 &&
+        words.length === 1 &&
+        y.length >= 6 &&
+        parts.includes(y)
+      )
+        partial = 0.521;
+      if (
+        words.length >= 2 &&
+        parts.length === 1 &&
+        x.length >= 6 &&
+        words.includes(x)
+      )
+        partial = 0.521;
+      if (
+        words.length >= 2 &&
+        y.length >= 8 &&
+        (" " + x + " ").includes(" " + y + " ")
+      )
+        partial = 0.521;
+    }
+    if (!x || !y || digits !== y.replace(/\D/g, "")) return partial;
+    if (x === y) return 0.97;
+    if (x.length >= 4 && y.startsWith(x + " ")) return 0.84;
+    if (y.length >= 4 && x.startsWith(y + " ")) return 0.84;
+    if (a.length >= 9 && y.endsWith(" " + a)) return 0.93;
+
     if (
-      parts.length >= 2 &&
-      words.length === 1 &&
-      y.length >= 6 &&
-      parts.includes(y)
+      last.length >= 5 &&
+      last === words.at(-1) &&
+      (x.endsWith(" " + y) || y.endsWith(" " + x))
     )
-      partial = 0.521;
+      return 0.8;
     if (
+      parts.length === words.length &&
       words.length >= 2 &&
-      parts.length === 1 &&
-      x.length >= 6 &&
-      words.includes(x)
+      parts.every((part, i) => words[i].startsWith(part))
     )
-      partial = 0.521;
+      return 0.95;
+    generation++;
+    let count = 0,
+      common = 0;
+    for (let i = 0; i + 1 < y.length; i++) {
+      const key = pair(y, i);
+      if (seen[key] === generation) continue;
+      seen[key] = generation;
+      count++;
+      common += target[key];
+    }
+    // A distinctive shared word can survive the omission of a given name
+    // or the addition of a former municipality to a road name.
     if (
-      words.length >= 2 &&
-      y.length >= 8 &&
-      (" " + x + " ").includes(" " + y + " ")
-    )
-      partial = 0.521;
-  }
-  if (!x || !y || x.replace(/\D/g, "") !== y.replace(/\D/g, "")) return partial;
-  if (x === y) return 0.97;
-  if (x.length >= 4 && y.startsWith(x + " ")) return 0.84;
-  if (y.length >= 4 && x.startsWith(y + " ")) return 0.84;
-  if (a.length >= 9 && y.endsWith(" " + a)) return 0.93;
-  const last = x.split(" ").at(-1)!;
-  if (
-    last.length >= 5 &&
-    last === y.split(" ").at(-1) &&
-    (x.endsWith(" " + y) || y.endsWith(" " + x))
-  )
-    return 0.8;
-  const parts = x.split(" "),
-    words = y.split(" ");
-  if (
-    parts.length === words.length &&
-    words.length >= 2 &&
-    parts.every((part, i) => words[i].startsWith(part))
-  )
-    return 0.95;
-  function grams(t: string) {
-    const items = new Set<string>();
-    for (let i = 0; i < t.length - 1; i++) items.add(t.slice(i, i + 2));
-    return items;
-  }
-  const aa = grams(x),
-    bb = grams(y);
-  let common = 0;
-  for (const v of aa) if (bb.has(v)) common++;
-  // A distinctive shared word can survive the omission of a given name
-  // or the addition of a former municipality to a road name.
-  if (
-    parts.some(
-      (t) =>
-        t.length >= 5 &&
-        words.includes(t) &&
-        !streetTypes.has(t) &&
-        ![
-          "saint",
-          "sainte",
-          "notre",
-          "place",
-          "grand",
-          "grande",
-          "ancien",
-          "ancienne",
-          "general",
-          "docteur",
-        ].includes(t),
-    )
-  ) {
-    partial = Math.max(partial, 0.53);
-  }
-  return Math.max(partial, (2 * common) / (aa.size + bb.size || 1));
+      parts.some(
+        (t) =>
+          t.length >= 5 &&
+          words.includes(t) &&
+          !streetTypes.has(t) &&
+          ![
+            "saint",
+            "sainte",
+            "notre",
+            "place",
+            "grand",
+            "grande",
+            "ancien",
+            "ancienne",
+            "general",
+            "docteur",
+          ].includes(t),
+      )
+    ) {
+      partial = Math.max(partial, 0.53);
+    }
+    return Math.max(partial, (2 * common) / (size + count || 1));
+  };
 }
 const numerals: Record<string, string> = {
   un: "1",
@@ -769,7 +821,7 @@ const honorifics: Record<string, string> = {
   pres: "president",
 };
 function signature(label: string) {
-  return expand(norm(label))
+  return expand(label)
     .replace(
       /^(?:chem|dom|hab|cd|cr) /,
       (key) =>
@@ -822,7 +874,7 @@ async function retry(
   limit: number,
 ) {
   const zip = q.zip!;
-  const target = signature(q.way);
+  const target = signature(norm(q.way));
   const keys = new Set<string>();
   const alternatives = new Map<string, number>();
   const towns = new Map<string, string[][]>();
@@ -840,10 +892,17 @@ async function retry(
       if (!towns.has(code)) towns.set(code, []);
       towns.get(code)!.push(value);
     }
-    const labels = [signature(street)];
-    if (afnor && afnor !== street) labels.push(signature(afnor));
+    const normalized = norm(street);
+    const labels = [signature(normalized)];
+    if (afnor && afnor !== street) {
+      const normalizedAlt = norm(afnor);
+      if (normalizedAlt !== normalized) {
+        const alt = signature(normalizedAlt);
+        if (alt !== labels[0]) labels.push(alt);
+      }
+    }
     if (old) {
-      if (!former.has(old)) former.set(old, signature(old));
+      if (!former.has(old)) former.set(old, signature(norm(old)));
       const suffix = " " + former.get(old);
       if (
         target.endsWith(suffix) &&
@@ -857,14 +916,15 @@ async function retry(
       keys.add("s/" + zip + "/" + norm(street));
     else if (q.city && !keys.size) compareLater.push([street, labels]);
   }
-  if (!keys.size)
+  if (!keys.size && compareLater.length) {
+    const similarity = similarityFor(target);
     for (const [street, labels] of compareLater) {
       let score = 0;
-      for (const name of labels)
-        score = Math.max(score, similarity(target, name));
+      for (const name of labels) score = Math.max(score, similarity(name));
       if (score >= 0.52)
         alternatives.set("s/" + zip + "/" + norm(street), score);
     }
+  }
   if (!keys.size)
     for (const [key] of [...alternatives]
       .sort((a, b) => b[1] - a[1])

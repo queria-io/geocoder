@@ -6,7 +6,7 @@ import time
 from urllib.error import HTTPError
 from urllib.request import urlopen
 
-from earth_sources import replication, root
+from earth_sources import replication, root, rural
 
 tiles = [(-62, 14), (-54, 4), (-52, 4), (-56, 4), (-52, 2), (-54, 2), (-56, 2)] + [
     (x, y) for x in [-2, 0, 2, 4] for y in [42, 44, 46]
@@ -15,6 +15,8 @@ if replication:
     tiles = [(-62, 14), (-62, 16), (-64, 16), (54, -22)] + [
         (x, y) for x in [-2, 0, 2] for y in [42, 44, 46]
     ]
+if rural:
+    tiles = [(-2, 46), (-2, 48), (0, 48), (2, 48), (4, 48), (4, 50)]
 for x, y in tiles:
     name = f"WSF2019_v1_{x}_{y}.tif"
     path = root / name

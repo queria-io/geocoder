@@ -13,7 +13,7 @@ import duckdb
 import numpy as np
 import rasterio
 import shapely
-from earth_sources import areas, replication, root
+from earth_sources import areas, replication, root, rural
 from pyproj import Transformer
 from scipy.ndimage import label
 
@@ -73,9 +73,22 @@ files = [
         "../dvf.csv.gz",
     ]
 ]
-for year, path in enumerate(files, 2022):
+reserve = "--footprints" in sys.argv
+older = "--older" in sys.argv
+if reserve and not older:
+    raise ValueError("Footprint reserve requires --older")
+if older:
+    if rural:
+        raise ValueError("Use the original and replication caches")
+    files.insert(0, Path(".cache/islands/sales.gz"))
+for year, path in enumerate(files, 2021 if older else 2022):
     with path.open("rb") as f:
         digest = hashlib.file_digest(f, "sha256").hexdigest()
+    if (
+        year == 2021
+        and digest != "e9d5b80087e3c58718d5d32ff4e6d7d193117f1d13da50dc61180c94d87b262a"
+    ):
+        raise ValueError("Unexpected 2021 archive")
     out = root / f"{digest}.parquet"
     if not out.exists():
         db.execute(f"""copy (select code_commune city,id_parcelle parcel,type_local kind,
@@ -89,19 +102,23 @@ for year, path in enumerate(files, 2022):
     db.execute(f"create view y{year} as from '{out}'")
 # The earlier regional panel used 2024-25 and excluded 2022-23.
 years = "from y2022 union all from y2023"
-if replication:
+excluded = "from y2026"
+if older:
+    years = "from y2021 where left(city,2)='97'"
+    excluded = " union all ".join(f"from y{i}" for i in range(2022, 2027))
+elif replication:
     years += " union all from y2024 where left(city,2) != '97' union all from y2025 where left(city,2) != '97'"
-else:
+elif not rural:
     years += " union all from y2024 union all from y2025"
 homes = {
     p: (c, k, a)
     for c, p, k, a in db.execute(f"""
-with sales as ({years}),
+with sales as ({years}), excluded as ({excluded}),
 clean as (select distinct * from sales
 qualify min(address) over(partition by parcel)=max(address) over(partition by parcel)
 and min(kind) over(partition by parcel)=max(kind) over(partition by parcel)
 and min(parcel) over(partition by city,address)=max(parcel) over(partition by city,address))
-from clean anti join y2026 using(parcel) anti join y2026 e using(city,address)""").fetchall()
+from clean anti join excluded using(parcel) anti join excluded e using(city,address)""").fetchall()
 }
 print("unique", len(homes), flush=True)
 with Path(".cache/research/flight.csv").open() as flight:
@@ -125,8 +142,15 @@ def footprints(dep):
     return shapely.STRtree(polys[valid]), np.array(dates)[valid]
 
 
-for dep in sys.argv[1:] or areas:
-    target = root / f"test-{dep}.json"
+output = Path(".cache/islands") if older else root
+if reserve:
+    output = Path(".cache/footprints")
+    output.mkdir(exist_ok=True)
+selected = [arg for arg in sys.argv[1:] if not arg.startswith("--")]
+for dep in selected or areas:
+    if older and not dep.startswith("97"):
+        continue
+    target = output / f"test-{dep}.json"
     tree, old = footprints(dep)
     transform = Transformer.from_crs(
         4326,
@@ -163,12 +187,21 @@ for dep in sys.argv[1:] or areas:
                 continue
             i = matches[0]
             roof = tree.geometries[i]
-            if not old[i] or not plot.covers(roof) or not 40 <= area(roof) <= 1000:
+            if (
+                (not old[i] and not reserve)
+                or not plot.covers(roof)
+                or not 40 <= area(roof) <= 1000
+            ):
                 continue
-            pos = locate(dep, plot, roof)
-            if not pos:
+            pos = locate(dep, plot, roof) if old[i] else None
+            if reserve:
+                if pos or not roof.contains(roof.centroid):
+                    continue
+                lon, lat, method = roof.centroid.x, roof.centroid.y, "footprint"
+            elif pos:
+                lon, lat, method = pos
+            else:
                 continue
-            lon, lat, method = pos
             if i in seen:
                 raise ValueError("Repeated building")
             seen.add(i)

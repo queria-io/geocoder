@@ -415,3 +415,91 @@ test("French title and road abbreviations expand only in the retry directory", a
   );
   assert.equal(hit.results[0]?.source.id, "test");
 });
+test("a compact numbered cluster estimates only a street segment", async () => {
+  const pts = [
+    ["11", "48", "2", "a", "1"],
+    ["13", "48", "2.001", "b", "2"],
+    ["71", "48", "2.02", "c", "3"],
+  ];
+  async function lookup(n: string, points = pts) {
+    const ways = async () => [
+      { key: "s/00000/rue du test", value: { ...street, pts: points } },
+    ];
+    return (await forward(ways, n + " rue du test 00000 Exemple", false, 1))
+      .results[0];
+  }
+  const x = await lookup("12");
+  assert.equal(x.coordinates_level, "street");
+  assert.equal(x.source.id, undefined);
+  assert.ok("adjacent_rows" in x.source);
+  assert.deepEqual(x.source.adjacent_rows, [1, 2]);
+  assert.ok(Math.abs(x.longitude - 2.0005) < 1e-8);
+  for (const other of [
+    await lookup("12 bis"),
+    await lookup("12", [...pts, pts[0]]),
+    await lookup("12", [pts[0], ["13", "48", "2.1", "b", "2"]]),
+    await lookup("5012", [
+      ["5011", "48", "2", "a", "1"],
+      ["5013", "48", "2.001", "b", "2"],
+    ]),
+  ])
+    assert.equal("adjacent_rows" in other.source, false);
+});
+test("a housing complex may be indexed as a locality under its long name", async () => {
+  const place = {
+    place: "Résidence du Test",
+    town: "Exemple",
+    c: "00001",
+    z: "00000",
+    dep: "00",
+    stamp: street.stamp,
+    n: 2,
+    a: 48,
+    b: 2,
+  };
+  const directory = async () => [
+    {
+      key: "p/00000",
+      value: ["Rue du Parc", "00001", "Exemple", "00", street.stamp, "48", "2"],
+    },
+  ];
+  const empty = async () => [];
+  for (const exact of [true, false]) {
+    const places = async (keys: string[]) =>
+      keys.flatMap((key) =>
+        key === "l/00000/residence du test"
+          ? [{ key, value: place }]
+          : exact && key === "l/00000/res du test"
+            ? [{ key, value: { ...place, a: 49 } }]
+            : [],
+      );
+    const x = await forward(
+      empty,
+      "5008 res du test 00000 Exemple",
+      true,
+      1,
+      directory,
+      places,
+    );
+    assert.equal(x.results[0]?.coordinates_level, "locality");
+    assert.equal(x.results[0]?.latitude, exact ? 49 : 48);
+  }
+});
+test("country removal preserves municipality names ending in France", () => {
+  for (const city of [
+    "Fort-de-France",
+    "Roissy-en-France",
+    "Puiseux en France",
+  ]) {
+    for (const country of ["", ", France"]) {
+      const q = parse("Rue du Test 00000 " + city + country);
+      assert.equal(q?.city, norm(city));
+    }
+  }
+  assert.equal(parse("Rue du Test 00000 Exemple, France")?.city, "exemple");
+  assert.equal(parse("Rue du Test 00000 Bordeaux France")?.city, "bordeaux");
+  assert.equal(
+    parse("Rue du Test Fort-de-France")?.way,
+    "rue du test fort de france",
+  );
+});

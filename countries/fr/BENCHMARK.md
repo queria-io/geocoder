@@ -309,3 +309,51 @@ After both panels finish, run `python bench/earth_pool.py SUMMARY_FOLDER`
 for descriptive pooled municipality intervals. The "other" group excludes
 Dordogne as a post-hoc sensitivity test after the first run. Report the
 second panel on its own, even if it disagrees with the first.
+
+### Transfer to additional municipalities and earlier sales
+
+Keep the check addresses out of parameter selection. The reference reader
+is revision 5640a74. Run the following from the country directory with
+the existing source caches, Addok environment, Redis and Git history.
+Use separate report directories. Keep all intermediate answers local.
+The 100 m denominator includes unanswered requests. Report differences
+with paired municipality bootstrap intervals. Report the whole component
+subset separately from cadastral proxies.
+
+* Set `FR_RURAL=1` for earth_sources.py, settlement.py and earth_panel.py
+  with FR_REPLICATION unset. This selects 2022–23 in 08, 53 and 61. Prior
+  regional experiments excluded these sales by parcel and address.
+  Unset FR_RURAL and use `python bench/transfer.py rural REPORTS` with the
+  regional June 2023 BAN index. This comparison uses the prebuilt regional
+  index and checks the previous regional dev and check files.
+* Run `python bench/transfer.py overseas REPORTS` with the national index
+  and the original panel.py split. Skip the first 100 check cases per
+  department used by the initial benchmark. Treat the remaining 2026
+  DVF coordinates as a parcel diagnostic only.
+* For the older overseas sample, download
+  [DVF 2021 H2](https://static.data.gouv.fr/resources/demandes-de-valeurs-foncieres-geolocalisees/20261020-113024/full-2021-s2.csv.gz)
+  (DGFiP, Licence Ouverte 2.0) to `.cache/islands/sales.gz`. Run
+  `python bench/earth_panel.py --older` with FR_REPLICATION first set
+  to 0, then 1. Use the original satellite, plot and building caches.
+  Exclude every parcel or municipality/address pair present in eligible
+  2022–26 sales. Run `python bench/transfer.py islands REPORTS` with
+  the national index. The folder name includes French Guiana.
+* Use a clean cache for different input releases. The optional
+  `--reference-only` flag prepares department-local Addok results ahead
+  of reader scoring. The complete run verifies their input order.
+
+A missing number without a suffix group or a same-side interpolation
+may use the mean of two to eight distinct nearby numbers within four
+of the request. At least one must be within two, and all must be within
+60 m of their mean. The response retains street precision and reports
+the contributing rows. Only plain numbers below 5000 are eligible.
+
+The overseas and older samples revealed a country suffix parsing error.
+Treat both subsequent runs as diagnostic replays. For a separate check,
+repeat the two older extractions with `--older --footprints` and run
+`python bench/transfer.py footprints REPORTS`. This selects the unscored
+remainder with a single qualifying building and an interior footprint
+centroid. It allows later cadastral records and excludes every home
+accepted by the satellite procedure. A cadastral centroid is a proxy,
+and the building may postdate the sale. The script rejects previous
+queries. Report this group separately from independent observations.
