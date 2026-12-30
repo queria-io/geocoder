@@ -1,0 +1,21 @@
+# New Zealand address evidence (2026-12-30)
+
+[LINZ NZ Addresses](https://www.arcgis.com/home/item.html?id=3632c8130f034ff8bbfb122a50533550) is the national physical register. Territorial authorities notify the Surveyor-General under s319 of the Local Government Act 1974. LINZ maintains AIMS and publishes weekly on LDS. Check the service revision separately. Keep address_id for provenance. Road ID links to [addressing lines](https://www.arcgis.com/home/item.html?id=09ff3b0ab03f498f96170a8ee7d3ab5f). These lines can exist without addresses and do not supply left/right ranges. [Roof outlines](https://www.arcgis.com/home/item.html?id=ef40ae8beaff4b6eb43f3c6971b34d1b) come from aerial imagery. A nearest roof could be a shed. A facility boundary can span parcels. Neither establishes the street number.
+
+Scope follows the NZ register including Chatham Islands across the antimeridian. Do not infer coverage of Cook Islands, Niue or Tokelau (CK, NU, TK). Retain Māori spelling. Compare without macrons and punctuation but preserve alternative candidates. Do not translate place names, expand an initial St as Street, drop directions or turn numbered highways into house numbers.
+
+[NZ Post addressing guidance](https://www.nzpost.co.nz/personal/sending-in-nz/how-to-address-mail) distinguishes delivery from geography. A unit may precede a slash, the civic number may have a letter suffix or upper endpoint, followed by road, suburb/locality, town and four-digit postcode. A rural delivery route replaces the suburb and its mail town may differ from the physical town. Never infer the territorial authority from the mail town. A box, private bag, floor, building name or intersection alone does not establish an allocated address. Retired names need dated alias evidence. No postcode rights or boundaries inferred from AIMS.
+
+## Code reviewed
+
+|Source snapshot|Mechanism and transfer limits|
+|---|---|
+|[Nominatim](https://github.com/osm-search/Nominatim/blob/d871eb6/src/nominatim_api/search/db_search_builder.py) GPL, PostgreSQL/PostGIS|Token assignments build alternative searches with additive penalties, optional postcode and near constraints. Distinguish explicit and omitted evidence. Interpolation requires mapped ranges.|
+|[Photon](https://github.com/komoot/photon/blob/1b102de/src/main/java/de/komoot/photon/searcher/QueryReranker.java) Apache 2.0|OpenSearch candidate retrieval followed by normalized prefix and alternate-name scoring. Accent-sensitive reranking can distinguish folded collisions. Use a separate local NZ dump for comparison only.|
+|[Pelias API](https://github.com/pelias/api/blob/48f7c88/middleware/confidenceScore.js) MIT|Combines hit score distribution, parsed name and component checks. Relative confidence depends on which hits are returned. Prefer reporting ties. Separate interpolation service needs source geometry.|
+|[libpostal](https://github.com/openvenues/libpostal/blob/25099c5/src/address_parser.c) MIT|Sequence prediction uses token features and label history. A parser does not supply coordinates. Avoid runtime model and training data dependencies.|
+|[OpenAddresses](https://github.com/openaddresses/openaddresses) and [Overture](https://docs.overturemaps.org/guides/addresses/)|Discovery only. Importing another copy of LINZ would not create independent observations.|
+
+These global search services require separate data imports. No hosted endpoint or third-party prediction feeds the register. No verified open national bulk locator emerged from searches for NZ geocoder, LINZ geocode, wāhitau and Aotearoa ingoa wāhi. Several apparent council services are restricted locator views. Search results are not evidence of permission to run bulk requests.
+
+[Potential biases due to geocoding error](https://doi.org/10.1016/j.healthplace.2008.09.002) motivates stratifying by place. [Emergency dispatch geolocation](https://doi.org/10.1186/s12942-023-00347-2) motivates distinguishing location definitions. Neither supplies an NZ baseline here.
