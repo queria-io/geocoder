@@ -70,3 +70,19 @@ const exact = (
 ).results[0];
 assert.equal(exact.coordinates_level, "address_point");
 assert.equal(exact.source.address_id, "registered");
+const split = "Rue Fictive 2 A, 9999 Testville";
+assert.equal((await test(split)).results[0].coordinates_level, "street");
+const complete = await test(split, [
+  ...points,
+  { h: "2 A", a: "suffix", x: 400010, y: 5000000 },
+]);
+assert.equal(complete.results[0].source.address_id, "suffix");
+assert.equal(
+  (await test("Rue Fictive 2 bus 3, 9999 Testville")).results[0].source
+    .address_id,
+  "left",
+);
+assert.equal(
+  (await test("Rue Fictive 2 Testville")).results[0].source.address_id,
+  "left",
+);

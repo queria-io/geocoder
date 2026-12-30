@@ -98,7 +98,11 @@ export async function forward(
   const city = fold(
     postal ? text.slice(postal.index + postal[0].length) : (match?.[3] ?? ""),
   );
-  const house = match?.[2]?.toLowerCase();
+  // Before a postcode, keep unmatched suffixes as part of the civic number.
+  // Only an explicit box marker above can discard unit text.
+  const house = (
+    postal && match?.[3] ? match[2] + " " + match[3] : match?.[2]
+  )?.toLowerCase();
   const streets = (await lookup<Street>(["n" + fold(street)])).filter(
     (s) =>
       (!postal || s.z === postal[1]) &&
