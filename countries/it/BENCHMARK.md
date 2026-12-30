@@ -129,3 +129,12 @@ Two builds with floating-point sums disagreed on one street and its suggestion. 
 Switching the aggregation changed the representative access for 2,160 streets relative to the first northern build. Of those, 2,143 had just two observations. The endpoints can be equally close to the street center. The change exceeded 100 m for 250 streets and 1 km for 13, with a maximum of 9,429.08 m. This measures displacement of a street fallback, not error against a known location. A street answer is unsuitable for identifying an entrance.
 
 The fixed-point national index (fd5c3b2) is 133,141,562 bytes at SDB revision 41d563e75779ddc08bc9c0dcb52bbf349d8ef8c680797ad9b04ef4189bd3922b. The SDB build alone took 128.854 s. Generating the input from the prepared Parquet files took 33.566 s and 30.317 s on two runs.
+
+The final SDB run reproduced all returned candidates for the 58,540 northern controls and 10,000 historical matching controls from the preceding qualifier fix. Type checks, nine matching tests and the workerd API smoke checks passed. For a local northern profile run PROFILE=.cache/north.json SINGLES=50 node bench/local.mjs it 0 and repeat with 100 as the simulated per-read delay. These queries are concentrated in two municipalities.
+
+|Delay ms|Cold / second ms|p50 / p95 / p99 ms|Mean reads / bytes / waves|Mean CPU ms|Batch CPU ms|
+|---|---|---|---|---:|---:|
+|0|280 / 55|33 / 58 / 120|3.02 / 73,830 / 2|22.2|170|
+|100|761 / 256|238 / 299 / 325|3.02 / 73,830 / 2|27.4|130|
+
+No HTTP errors. Peak process memory was 155,168 KiB and peak sampled heap was 15,704,004 bytes. CPU remains above target and the isolate memory limit remains unverified. Different input populations preclude a speedup claim.
