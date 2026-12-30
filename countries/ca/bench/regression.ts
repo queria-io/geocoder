@@ -216,3 +216,27 @@ const highway = await gridLookup(
   true,
 );
 assert.equal(highway[0].evidence.grid_key, "h|55|10");
+
+import { numberedForms, civicVariation } from "../src/alternatives";
+assert.deepEqual(numberedForms("12nd st", ordinal), []);
+assert.deepEqual(numberedForms("01 ave", ordinal), []);
+assert.deepEqual(numberedForms("21st ave", ordinal), []);
+assert.ok(numberedForms("2nd ave n", ordinal).includes("second ave n"));
+assert.ok(!numberedForms("2nd ave n", ordinal).includes("second ave s"));
+assert.equal(civicVariation("example st n", "exampel st n"), "transposition");
+assert.equal(civicVariation("example st n", "exampel st s"), undefined);
+assert.equal(civicVariation("example st", "exampel rd"), undefined);
+assert.equal(civicVariation("road 21", "road 12"), undefined);
+const wordsOnly = async (_: string, keys: string[]) =>
+  keys
+    .filter((k) => k === "p|example|second ave|1")
+    .map((key) => ({ key, data: [1, "Second Avenue", ...site.slice(2)] }));
+const recovered = await forward(wordsOnly, "100 2nd Ave, Example, MB");
+assert.equal(
+  recovered.results[0].matched_address,
+  "100 Second Avenue, Example, MB",
+);
+assert.equal(
+  (await forward(wordsOnly, "100 2nd Ave, Example, ON")).results.length,
+  0,
+);

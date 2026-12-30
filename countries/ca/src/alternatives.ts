@@ -65,3 +65,53 @@ export function similarity(query: string, candidate: string) {
   )
     return "spelling";
 }
+
+// Use the same validated ordinal suffixes in both spelling directions.
+export function numberedForms(
+  street: string,
+  ordinal: (s: string) => string | undefined,
+) {
+  const [head, ...tail] = street.split(" ");
+  if (!tail.length) return [];
+  const plain = ordinal(street);
+  const index = words.indexOf(head);
+  const n = index >= 0 ? index + 1 : plain ? parseInt(head, 10) : NaN;
+  if (!(n >= 1 && n <= words.length) || head.startsWith("0")) return [];
+  const number = [String(n), ...tail].join(" ");
+  const labels = new Set([
+    number,
+    ordinal(number)!,
+    [words[n - 1], ...tail].join(" "),
+  ]);
+  for (const label of labels)
+    if (directions.test(label)) labels.add(label.replace(directions, ""));
+  labels.delete(street);
+  return [...labels];
+}
+
+// Variant street names retain the suffix and cannot reverse a bearing.
+export function civicVariation(a: string, b: string) {
+  if (digits(a) !== digits(b)) return;
+  const dirA = a.match(directions)?.[0],
+    dirB = b.match(directions)?.[0];
+  if (dirA && dirB && dirA !== dirB) return;
+  const x = a.replace(directions, ""),
+    y = b.replace(directions, "");
+  if (compact(x) === compact(y)) return "spacing";
+  const stemA = compact(x.replace(types, "")),
+    stemB = compact(y.replace(types, ""));
+  if (stemA.length < 5 || dirA !== dirB) return;
+  if (
+    stemA.length !== stemB.length ||
+    x.match(types)?.[0] !== y.match(types)?.[0]
+  )
+    return;
+  const i = [...stemA].findIndex((c, j) => c !== stemB[j]);
+  if (
+    i >= 0 &&
+    stemA[i] === stemB[i + 1] &&
+    stemA[i + 1] === stemB[i] &&
+    stemA.slice(i + 2) === stemB.slice(i + 2)
+  )
+    return "transposition";
+}

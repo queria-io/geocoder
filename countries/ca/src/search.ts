@@ -1,5 +1,10 @@
 import { gridLookup } from "./grid";
-import { alternatives, similarity } from "./alternatives";
+import {
+  alternatives,
+  similarity,
+  numberedForms,
+  civicVariation,
+} from "./alternatives";
 import { createClient } from "static-db-builder/client";
 import { search, type Database } from "./sdb.generated";
 import notices from "../.cache/notices.json";
@@ -291,7 +296,7 @@ export async function forward(
   limit = 5,
   codes = false,
   allowOrdinal = true,
-  recovery = 9,
+  recovery = 11,
 ) {
   const q = parse(address);
   if (!q?.number) return { address, results: [], ambiguous: false };
@@ -360,12 +365,23 @@ export async function forward(
         }
       }
     }
+    if (recovery >= 11 && q.region === "MB") {
+      for (const label of numberedForms(street, ordinal)) {
+        if (!choices.has(label)) choices.set(label, "ordinal");
+      }
+      if (/\bcenter\b/.test(street))
+        choices.set(street.replace(/\bcenter\b/, "centre"), "spelling");
+    }
     if (recovery >= 2 && street.length >= 3) {
       const near = await read(q.region, [
         "a|" + town + "|" + street.slice(0, 3),
       ]);
       for (const { data } of near) {
-        const why = similarity(street, data[0]);
+        const why =
+          similarity(street, data[0]) ??
+          (recovery >= 11 && q.region === "MB"
+            ? civicVariation(street, data[0])
+            : undefined);
         if (why && !choices.has(data[0])) choices.set(data[0], why);
       }
     }
