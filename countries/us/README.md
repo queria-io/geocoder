@@ -195,3 +195,22 @@ retains the road ID and interpolation level. The supplemental NAD evidence
 is in postal_source and postal_id. No production catalog is switched by
 this command. Do not release the trial without independent validation and
 source clearance.
+
+### Michigan parcel-only comparison
+
+Run `bash scripts/parcels.sh` after staging the full Michigan road snapshot.
+It uses the Oakland County site-address projection and writes two isolated
+SDB indexes under `public/withheld`. Neither uses dwelling footprints.
+The standard MI and RMI snapshots are untouched. Use the same road inputs
+for both builds. The projection receipt is checked before adding any points.
+
+For a private panel named PANEL, compare both all-county snapshots:
+
+```sh
+RURAL_REGION=MI RURAL_ROOT=public/withheld/baseline node_modules/.bin/tsx bench/direct.ts baseline dev PANEL
+RURAL_REGION=MI RURAL_ROOT=public/withheld node_modules/.bin/tsx bench/direct.ts parcels dev PANEL
+```
+
+The override excludes RMI because each trial already covers all Michigan
+roads. A parcel match identifies a civic number with a parcel-center
+coordinate. It does not identify a unit, entrance or rooftop.

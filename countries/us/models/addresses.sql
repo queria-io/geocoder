@@ -7,7 +7,7 @@ with locations as (
  select 'P:'||{{clean('house')}}||' '||name_key k,
  to_json({kind:'address',id:id,house:house,street:street,zip:zip,city:city,postal:postal,urb:urb,county:county,
  lat:lat,lng:lng,provider:provider,placement:placement
- {% if env_var('OAKLAND_PARCELS','') == '1' and env_var('RURAL_COUNTIES','') %}
+ {% if env_var('OAKLAND_PARCELS','') == '1' %}
  ,pointLevel:if(starts_with(id,'OC:'),'parcel',null),
  pointSource:if(starts_with(id,'OC:'),provider,null)
  {% endif %}

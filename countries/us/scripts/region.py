@@ -19,10 +19,24 @@ if "ROAD_CODES" in os.environ:
 points = list((root / "points" / ("st=" + st)).glob("*.parquet"))
 if st == "CA" and (root / "la.parquet").exists():
     points.append(root / "la.parquet")
-if os.getenv("RURAL_COUNTIES") and os.getenv("OAKLAND_PARCELS") == "1":
-    if st != "MI" or "26125" not in os.environ["RURAL_COUNTIES"].split(","):
+if os.getenv("OAKLAND_PARCELS") == "1":
+    counties = os.getenv("RURAL_COUNTIES")
+    isolated = not counties and os.getenv("HOLDOUT") == "parcel"
+    if (
+        st != "MI"
+        or (root / "roads" / "26125.parquet") not in files
+        or not (isolated or (counties and "26125" in counties.split(",")))
+        or os.getenv("OMIT_POINTS")
+    ):
         raise ValueError("Oakland parcels require a Michigan pilot including county 26125")
-    points.append(root / "oakland.parquet")
+    import hashlib
+    import json
+
+    parcel = root / "oakland.parquet"
+    receipt = json.loads(parcel.with_suffix(".json").read_text())
+    if hashlib.sha256(parcel.read_bytes()).hexdigest() != receipt["sha256"]:
+        raise ValueError("Parcel snapshot mismatch")
+    points.append(parcel)
 if os.getenv("HOLDOUT") == st or os.getenv("OMIT_POINTS"):
     points = []
 for table, paths, schema in [

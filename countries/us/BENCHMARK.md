@@ -506,3 +506,46 @@ Do not pool these observations with the shorter run above.
 All response digests agreed. Both options together reduced CPU relative
 to the baseline in seven of eight rounds. Their observed CPU ranged from
 540 to 1,130 ms. Treat these small, local results as directional only.
+
+### Michigan parcel centers without dwelling hints, December 30, 2026 JST
+
+Copyright © 2024 SEMCOG. All Rights Reserved. Reproduction or Use Without Permission is Prohibited.
+
+Use `bash scripts/parcels.sh` and the two local runs in the README for
+both splits. The receipt for 559,808 Oakland County parcel centers has
+SHA-256 `949a1275d43ce278472c2635edff9cc79029631dd6d317b0d168d94f862cc78a`
+for the projected Parquet file. There are 408,978 distinct coordinates.
+The complete Michigan SDB grew from 43,313,906 to 64,385,806 bytes. With
+cached source pages, projection and both builds took 88.756 seconds.
+
+The reference uses [SEMCOG Buildings 2024](https://www.arcgis.com/home/item.html?id=c9bd1139cb15497084c328315a2c0c84).
+Draw 6,000 object IDs from 1 through 1,742,760 with Python Random seed
+2026123020. Keep one-unit, single-family polygons with imagery sources
+NEARMAP, SANBORN or SEMCOG, a valid street address and five-digit ZIP.
+Use the centroid or an interior point for a polygon whose centroid falls
+outside. Remove prior and duplicate keys, check county containment and
+split by request page (12 development, 18 confirmation). Omit the city.
+The geometry is separate from the county parcel centers. Address labels
+may have common upstream records. A parcel center can be far from a home.
+
+| Area and split | Inputs | Within 100 m before | After | Median before | After | Over 1 km before | After |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Oakland development | 530 | 464 | 514 | 31 m | 6 m | 0 | 0 |
+| Oakland confirmation | 731 | 641 | 714 | 32 m | 6 m | 2 | 0 |
+| Other six counties, confirmation | 2,202 | 1,958 | 1,958 | 32 m | 32 m | 7 | 7 |
+| Seven counties, confirmation | 2,933 | 2,599 | 2,672 | 32 m | 23 m | 9 | 7 |
+
+On Oakland confirmation inputs, 79 moved within 100 m and six moved out.
+Distance increased for 72 records. Across the other six counties, candidate
+outputs agreed on all 3,605 inputs including development. These trials
+leave the default regional build unchanged.
+
+For the first 25 Oakland development inputs, compare both roots with
+`RURAL_REGION=MI SINGLES=1 PROFILE=... ONCE=1 node bench/local.mjs us 100`.
+Alternate the order over four pairs with static-db-builder 0.19.0. Each
+process runs a single input twice before the batch. Median batch reads
+rose from 33 to 54 and bytes from 608,260 to 890,468. Elapsed time went
+from 1,002 to 889.5 ms, while local workerd process CPU went from 405 to
+605 ms. All 24 parcel hits in each enriched batch reported a house number,
+parcel coordinates and the county provider. These small local trials
+with 100 ms per read do not estimate production latency or billing.
