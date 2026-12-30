@@ -62,6 +62,19 @@ function candidates(rows: string[][]) {
   };
 }
 
+export function stripFloor(address: string) {
+  // Only discard a labelled floor immediately before a supplied postcode.
+  return address.replace(
+    /[,\s]+\d{1,2}\.?\s+(?:krs\.?|kerros|vån\.?|våning)(?=[,\s]+(?:FI-|AX-)?\d{5}(?:[,\s]|$))/i,
+    "",
+  );
+}
+export function canRetryUnit(address: string) {
+  if (stripFloor(address) !== address) return true;
+  const q = parse(address);
+  return Boolean(q?.pc && q.pc !== "00000" && q.city && q.staircase);
+}
+
 export async function forward(
   read: Read,
   address: string,
@@ -69,14 +82,7 @@ export async function forward(
   limit: number,
   fallback: boolean | "locality" | "unit" = false,
 ) {
-  // Only discard a labelled floor immediately before a supplied postcode.
-  const line =
-    fallback === "unit"
-      ? address.replace(
-          /[,\s]+\d{1,2}\.?\s+(?:krs\.?|kerros|vån\.?|våning)(?=[,\s]+(?:FI-|AX-)?\d{5}(?:[,\s]|$))/i,
-          "",
-        )
-      : address;
+  const line = fallback === "unit" ? stripFloor(address) : address;
   const q = parse(line);
   // Fetch both interpretations together, keeping the exact subdivision first.
   const probe =

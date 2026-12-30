@@ -35,6 +35,11 @@ export function store(bucket: Bucket) {
       (r) => JSON.parse(r.v) as string[],
     );
   return Object.assign(read, {
+    async directoryVersion() {
+      return /^directories-(\d{4}-\d{2}-\d{2})-[a-f0-9]{64}$/.exec(
+        (await manifest).sourceVersion,
+      )?.[1];
+    },
     async version() {
       const { sourceVersion } = await manifest;
       if (/^[a-f0-9]{64}$/.test(sourceVersion)) return "2026-09-30";

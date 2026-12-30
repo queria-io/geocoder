@@ -6,9 +6,11 @@ import {
 } from "../../../worker/src/api/app";
 import { rejectUnknown } from "../../../worker/src/api/parameters";
 import { store, type Bucket } from "./store";
-import { forward } from "./forward";
+import { directory } from "./directory";
+import { forward, canRetryUnit } from "./forward";
 type Env = ApiBindings & {
   INDEX: Bucket;
+  DIRECTORIES?: Bucket;
 };
 const batch = "/v1/forward/batch";
 const app = apiApp<{ Bindings: Env }>("geocoder", undefined, {
@@ -37,15 +39,54 @@ function options(p: Record<string, unknown>) {
 }
 function fallbackMode(
   p: Record<string, unknown>,
-): boolean | "locality" | "unit" {
+  env: Env,
+): boolean | "locality" | "unit" | "directory" | "directory_unit" {
+  if (
+    (p.fallback === "directory" || p.fallback === "directory_unit") &&
+    env.DIRECTORIES
+  )
+    return p.fallback;
   if (p.fallback === "unit") return "unit";
   if (p.fallback === "locality") return "locality";
   if (p.fallback !== undefined && p.fallback !== "street")
-    reject(
-      "invalid_request",
-      "Use fallback=street, fallback=locality or fallback=unit",
-    );
+    reject("invalid_request", "Unsupported or unavailable fallback");
   return p.fallback === "street";
+}
+function lookup(
+  env: Env,
+  read: ReturnType<typeof store>,
+  mode: ReturnType<typeof fallbackMode>,
+  codes: boolean,
+  limit: number,
+) {
+  let cityRead: ReturnType<typeof store> | undefined;
+  return async (address: string) => {
+    const useCities = mode === "directory" || mode === "directory_unit";
+    const primary = await forward(
+      read,
+      address,
+      codes,
+      limit,
+      useCities ? false : mode,
+    );
+    if (!useCities || primary.results.length) return primary;
+    return (
+      (await directory(
+        async (keys) => {
+          cityRead ??= store(env.DIRECTORIES!);
+          if ((await cityRead.directoryVersion()) !== "2026-12-30")
+            throw Error("Unexpected directory version");
+          return cityRead(keys);
+        },
+        address,
+        codes,
+        limit,
+      )) ??
+      (mode === "directory_unit" && canRetryUnit(address)
+        ? forward(read, address, codes, limit, "unit")
+        : primary)
+    );
+  };
 }
 function validate(s: unknown) {
   if (typeof s !== "string" || !s.trim() || s.length > 250)
@@ -57,11 +98,14 @@ app.get("/v1/forward", async (c) => {
   rejectUnknown(query, ["address", "limit", "include", "fallback"]);
   const { codes, limit } = options(c.req.query());
   const address = validate(query.get("address"));
-  const mode = fallbackMode(c.req.query());
+  const mode = fallbackMode(c.req.query(), c.env);
   const read = store(c.env.INDEX);
+  const response = await lookup(c.env, read, mode, codes, limit)(address);
+  const first = response.results[0];
   return c.json({
-    ...(await forward(read, address, codes, limit, mode)),
-    source: source(await read.version()),
+    ...response,
+    source:
+      first && "source" in first ? first.source : source(await read.version()),
   });
 });
 import { mapLimit } from "../../../worker/src/limit";
@@ -79,10 +123,12 @@ app.on(["GET", "POST"], batch, async (c) => {
   if (!Array.isArray(list) || !rows(list, 25))
     return reject("invalid_request", "Pass 1 to 25 addresses");
   const { limit, codes } = options(data);
-  const estimate = fallbackMode(data);
+  const estimate = fallbackMode(data, c.env);
   const read = store(c.env.INDEX);
-  const results = await mapLimit(list.map(validate), 4, (address) =>
-    forward(read, address, codes, limit, estimate),
+  const results = await mapLimit(
+    list.map(validate),
+    4,
+    lookup(c.env, read, estimate, codes, limit),
   );
   return c.json({ results, source: source(await read.version()) });
 });

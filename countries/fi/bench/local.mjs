@@ -17,14 +17,16 @@ const bundle = await build({
     resolveDir: process.cwd(),
     contents: `
 import worker from "./${jp ? "bench/japan.ts" : "src/index.ts"}"
-let bucket
-export default {fetch(req,env,ctx){
- bucket??={get:async(path,options)=>{
+let bucket, cities
+function binding(env,prefix){return {get:async(path,options)=>{
  const range=options?.range
- const res=await env.STORE.fetch("https://local/"+path,{headers:range?{offset:String(range.offset),length:String(range.length)}:{}})
+ const res=await env.STORE.fetch("https://local/"+prefix+path,{headers:range?{offset:String(range.offset),length:String(range.length)}:{}})
  return res.status===404?null:res
- }}
- return worker.fetch(req,{INDEX:bucket},ctx)
+ }}}
+export default {fetch(req,env,ctx){
+ bucket??=binding(env,"")
+ if (${!jp && process.env.FI_DIRECTORIES === "1"}) cities??=binding(env,"city/")
+ return worker.fetch(req,{INDEX:bucket,DIRECTORIES:cities},ctx)
 }}`,
   },
   conditions: ["workerd", "worker"],
@@ -51,7 +53,9 @@ const mf = new Miniflare(
         compatibilityFlags: ["nodejs_compat"],
         serviceBindings: {
           STORE: async (req) => {
-            const path = new URL(req.url).pathname;
+            let path = new URL(req.url).pathname;
+            const city = !jp && path.startsWith("/city/");
+            if (city) path = path.slice(5);
             if (path.includes("..") || path.includes("\\"))
               return new Response(null, { status: 400 });
             let buf;
@@ -69,7 +73,7 @@ const mf = new Miniflare(
               );
             } else {
               const file = join(
-                root,
+                city ? "public/directories" : root,
                 jp ? path.replace(/^.*\/builds\/[^/]+\//, "") : path,
               );
               let size;
@@ -255,6 +259,104 @@ if (process.env.SERVE) {
     )
       throw Error("Incorrect labelled floor handling");
     await check("forward", { address: inputs[0], fallback: "unknown" }, 400);
+    if (process.env.FI_DIRECTORIES === "1") {
+      await check("forward", { address: floor, fallback: "directory_unit" });
+      const panel = readFileSync(".cache/entrances.jsonl", "utf8")
+        .trim()
+        .split("\n")
+        .map((line) => JSON.parse(line));
+      if (process.env.PROFILE_DIRECTORIES === "1") {
+        const samples = [];
+        for (let i = 0; i < panel.length; i += 25) {
+          last = -Infinity;
+          stages = reads = bytes = 0;
+          const addresses = panel
+            .slice(i, i + 25)
+            .map((t) => [t.street, t.postal, t.locality].join(" "));
+          const before = counters(),
+            start = performance.now();
+          const res = await mf.dispatchFetch(
+            "http://localhost/v1/forward/batch",
+            {
+              method: "POST",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({
+                addresses,
+                fallback: "directory_unit",
+                limit: 5,
+              }),
+            },
+          );
+          const { results } = await res.json();
+          const after = counters();
+          if (!res.ok || results.length !== addresses.length)
+            throw Error("Failed directory batch");
+          samples.push({
+            ms: Math.round(performance.now() - start),
+            reads,
+            stages,
+            bytes,
+            workerdCpuMs: child ? after.cpu - before.cpu : null,
+            processHwmKiB: after.processHwmKiB,
+            answered: results.filter((r) => r.results.length).length,
+            city: results.filter((r) => r.results[0]?.source).length,
+            ...(await heap()),
+          });
+        }
+        console.error(JSON.stringify(samples));
+      }
+      let verified = false;
+      for (const { street, locality } of panel
+        .filter((x) => /^(espoo|vantaa)$/i.test(x.locality))
+        .slice(0, 25)) {
+        const address = [street, "99998", locality].join(" ");
+        const r = await mf.dispatchFetch(
+          "http://localhost/v1/forward?" +
+            new URLSearchParams({
+              address,
+              include: "codes",
+              fallback: "directory",
+            }),
+        );
+        if (!r.ok) throw Error("Directory HTTP " + r.status);
+        const data = await r.json();
+        const hit = data.results[0];
+        if (!hit) continue;
+        if (
+          hit.coordinates_level !== "address_point" ||
+          hit.postal_code_match !== null ||
+          !hit.codes.municipality ||
+          hit.source.url !== data.source.url
+        )
+          throw Error("Incorrect city provenance");
+        const batch = await mf.dispatchFetch(
+          "http://localhost/v1/forward/batch",
+          {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+              addresses: [inputs[0], address],
+              fallback: "directory_unit",
+            }),
+          },
+        );
+        const pair = (await batch.json()).results;
+        if (
+          !pair[0].results.length ||
+          pair[1].results[0].source_id !== hit.source_id ||
+          pair[1].results[0].source.url !== hit.source.url
+        )
+          throw Error("Incorrect mixed response");
+        verified = true;
+        break;
+      }
+      if (!verified) throw Error("No tested city address");
+    } else
+      await check(
+        "forward",
+        { address: inputs[0], fallback: "directory" },
+        400,
+      );
     const altered = [t.street, t.house, "99998", t.locality].join(" ");
     const retried = await mf.dispatchFetch(
       "http://localhost/v1/forward/batch",

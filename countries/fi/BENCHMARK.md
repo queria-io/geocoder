@@ -113,3 +113,9 @@ The directory is read whole at startup. A range can cover adjacent blocks, so ma
 |16 KiB|100|129 / 264 / 326|22.3|90|125424|
 
 The 16 KiB tests ran separately, once per delay. Each run used 100 warm singles. No HTTP errors occurred. The 8 KiB layout saved about 76% of warm forward bytes, with a larger directory and higher process memory. The observed process peak exceeded 128 MiB in those runs. The process includes the inspector and runtime, and sampled V8 heap stayed below 11 MB. Production isolate memory is unverified. The reference remains the default.
+
+### Directory checks
+
+On 2026-12-30 the city extracts contained 37,595 Espoo and 43,972 Vantaa rows. The number and street filters yielded 162,603 language entries. Of the resulting distinct municipality/street/number keys, 19,807 in Espoo and 35,936 in Vantaa had no counterpart in the December national address index. Multiple language keys can refer to one location. This counts supply only.
+
+Run `node_modules/.bin/tsx bench/test.ts` for synthetic cases. With the December indexes and local dev and entrance panels, use `FI_DIRECTORIES=1 RYHTI_DIRECT=1 PROFILE_DIRECTORIES=1 SINGLES=25 node bench/local.mjs fi 0`. The panel batch timings go to stderr and default timings to stdout. Use 100 as the last argument for simulated 100 ms storage latency. The local entrance panel is a diagnostic sample with unverified independence. It does not establish residential or nationwide accuracy.

@@ -188,3 +188,33 @@ assert.equal(
   ).candidate_count,
   0,
 );
+
+import { directory } from "../src/directory";
+const testCity = async (keys: string[]) => {
+  assert.deepEqual(keys, ["d:049:åäöväg:10b"]);
+  return ["1", "2"].map((id) => [
+    "espoo",
+    id,
+    "ÅÄÖväg",
+    "10b",
+    "049",
+    "60.21",
+    "24.7",
+  ]);
+};
+const cityHit = await directory(testCity, "ÅÄÖväg 10b 99998 Esbo", true, 1);
+assert.equal(cityHit?.candidate_count, 2);
+assert.equal(cityHit?.ambiguous, true);
+assert.equal(cityHit?.results.length, 1);
+assert.equal(cityHit?.results[0].postal_code_match, null);
+assert.equal(cityHit?.results[0].codes?.municipality, "049");
+assert.equal(await directory(testCity, "ÅÄÖväg 10b 99998", true, 1), undefined);
+await assert.rejects(
+  directory(
+    async () => testCity(["d:049:åäöväg:10b"]),
+    "ÅÄÖväg 10b 99998 Vanda",
+    true,
+    1,
+  ),
+  /Inconsistent directory source/,
+);

@@ -87,3 +87,16 @@ Lähde: Syke Ryhti, open_address, retrieved 2026-12-30. Selected fields, convert
 ### Floor and staircase hints
 
 Use fallback=unit on forward or batch for address lists containing floors and staircase letters. A numeric floor marked krs, kerros, vån or våning immediately before the postcode can be omitted. The result then includes ignored_floor. With both a nonzero postcode and a locality, a detached uppercase letter can be interpreted as a staircase. An exact subdivision in the postcode always takes priority. Only if no such subdivision exists can the base number be returned, with ignored_staircase set to the letter. The candidates must agree on the municipality. An attached letter is retained. The result describes a building, with no guarantee about the door or floor. This option is separate from street estimation and postcode relaxation.
+
+### Optional city directories
+
+Run `bash scripts/directories.sh` from this directory with the Python and npm dependencies installed. This validates two pinned source files, produces separate Parquet deliveries in `.cache/directories` and builds a second SDB under `public/directories/data`. Keep this data tree separate from the national one. An optional Worker binding named `DIRECTORIES` must resolve its own `data/` paths. No bucket is provisioned by this build. Without the binding, requests for either directory mode return HTTP 400.
+
+Use `fallback=directory` on forward or batch to try numbered municipal addresses after a strict miss. Use `fallback=directory_unit` to also try the unit interpretation last. Each mode leaves ordinary strict hits intact. A city record includes its own `source`, overriding the batch default. It has `match_level=house_number`, `coordinates_level=address_point` and `postal_code_match=null`. The supplied postcode can be wrong. Do not infer occupancy, a building entrance or a validated postal address. For `include=codes` the directory supplies only the municipality.
+
+Sources retrieved 2026-12-30 under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+
+- [Espoon kaupunki, Espoon osoitteet](https://avoindata.suomi.fi/data/fi/dataset/espoon-osoitteet)
+- [Vantaan kaupunki, Vantaan osoiteluettelo](https://avoindata.suomi.fi/data/fi/dataset/vantaan-osoiteluettelo)
+
+We select fields, transform EPSG:3879 to WGS84, round to seven decimal places and normalize keys. Preserve attribution, licence and change notices. Keep the original XML and ZIP outside Git as `.cache/m-espoo.xml` and `.cache/m-vantaa.zip`. A live WFS timestamp alone can change the hash. On mismatch the download stays in a .part file. Review schema, CRS, counts, licence and hashes before replacing a pin and changing the release date in the SDB config and Worker. Espoo IDs refer to the feature order within that snapshot only.

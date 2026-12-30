@@ -31,3 +31,9 @@ Only EPSG:3067 point geometries are accepted. Project eastings and northings in 
 For direct builds the SDB source plugin prefixes the Parquet version hash with the Ryhti delivery date. The client loads a manifest through SDB and supplies that manifest to createClient. This keeps attribution and lookup on one version without another object read. Old untagged SHA-256 versions identify the September archive in this Worker. Use a separate binding for each staged snapshot.
 
 The optional unit mode requests both a detached uppercase letter and the base identifier in the same SDB many() call when postcode and locality are supplied. Partition results by normalized number before locality filtering. A conflicting locality for an existing letter must not unlock another building. Reject a base-number interpretation spanning multiple municipalities. Keep floor and staircase evidence distinct. The original index and default interpretation stay in use.
+
+### Municipal address points
+
+The optional directory maps `d:<municipality>:<normalized street>:<number>` to the provider, source key, spelling, number, municipality and coordinates. Both Finnish and Swedish names can produce keys. Accept explicit Espoo/Esbo or Vantaa/Vanda only. A postal locality elsewhere cannot select a directory. Require a complete number including any subdivision, preserve multiple points and report the spread before applying the result limit. No postcode is inferred. The two sources cover some sites without a building in the national index.
+
+The second SDB has 160,245 keys and occupies 3,019,375 bytes for the December delivery. It opens lazily on a qualifying miss. A warm directory miss path adds one exact query after the national lookup. Cold requests also load the separate manifest and index. Batch items share this client. The combined mode retries the national unit rule only when the input can change. Default, reverse and autocomplete routes use the national index alone.
