@@ -4,3 +4,4 @@ __pycache__/
 .wrangler/
 .tmp/
 .sdb/
+src/*.generated.ts.tmp

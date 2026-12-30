@@ -31,3 +31,61 @@ python bench/score.py .cache/omitted.json .cache/omitted-output.json >.cache/omi
 The small index omits the 50 other province groups. The omission panel draws ten development records each from those 50, without replacement. This severe test also removes the corresponding street evidence. For the reserved replay use check instead of dev in the run and score commands after freezing the code. The runner caches complete local files for scoring only. Do not use its process size or timing as an estimate of the Worker.
 
 For a local profile use `PROFILE=.cache/dev.json SINGLES=100 node bench/local.mjs es 100 >.cache/profile.json` followed by `python bench/perf.py .cache/profile.json`. Substitute 0 for the final argument for the baseline. The harness picks evenly spaced development inputs, repeats the cold request and issues one POST of 25. Reported waves count non-overlapping groups of active reads. They are a proxy for serial waits. Process CPU counters are coarse and include runtime work. Sampled heap and backing storage omit native overhead. Process high-water RSS includes the entire test runtime. None is a billed CPU or peak isolate measurement.
+
+## National build and local timing, 2026-12-30 UTC
+
+Code 34504e5. DuckDB 2.0.1, SDB 0.22.0 and workerd 2026-12-17. Source SHA-256 8c4f6121c4493faa0d56a3f5363b372191fb97b88f7ac4d1a1d3717092742d82. All 52 province equivalents are present. Forward groups include 15,662,297 records. Reverse groups include 15,471,330 portals. 190,967 distance markers were excluded from reverse. Source counts do not imply that every dwelling is represented.
+
+|Index|Files|Bytes|SDB build from prepared inputs|
+|---|---:|---:|---:|
+|Forward and completion|3|243,582,563|182.865 s|
+|Reverse|3|280,551,809|182.986 s|
+
+The following are the last local profiles. Each used 100 warm calls, one cold call and one batch. No HTTP errors occurred. Times are milliseconds. The reported CPU includes the workerd process. These are not production timings.
+
+|Added delay per read|Cold|Second|p50|p95|p99|Mean CPU|Batch of 25 CPU|Process RSS high water (KiB)|
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+|0|259|35|21|56|190|14.9|110|167,016|
+|100|532|142|118|207|395|17.1|390|163,804|
+
+The first lookup used 339,784 bytes and three reads. Warm means were 14,608 bytes and 1.47 reads, with 1.02 and 1.00 groups of overlapping requests. The second lookup used one read of 15,839 bytes. A batch used 38 reads totalling 381,605 bytes. Sampled heap plus backing storage reached 14.3 MB. Isolate peak memory has not been verified. Timings varied between runs. The previous 12 KiB run gave p95 of 36 and 510 ms with 0 and 100 ms delay respectively. A 64 KiB target used 44,623 warm bytes and 129,330 cold bytes, with p95 of 97 and 170 ms. The smaller target trades cold bytes for lower steady-state traffic. There is no demonstrated tail latency advantage under delay.
+
+## Stress and omission
+
+Using development inputs only, 520 per transformation, response rates were 519/520 with an inserted building label, 519/520 without municipality, 343/520 with two characters appended to the municipality, 510/520 without the address separator and 0/520 with invalid postal code 00000. Of the 519 answers without municipality, two had the wrong municipality. Omitting all local street and point data gave 0/500 answers. There is no independent road fallback. These are generated variants, not a sample of real customer inputs.
+
+## Frozen replay, not independent accuracy
+
+The 2026-12-30 run fixed matching at 34504e5 before opening the check split. Development included 25,287 variants. The check split included 1,942 source points across 50 province equivalents and 5,826 variants. Each source point is present in the index. Neither panel measures national residential accuracy or entrance survey error. Repeated variants are correlated. Excluding missing postcodes and irregular numbers from source selection favours cleaner data.
+
+|Measure|All check inputs|Answered only|
+|---|---:|---:|
+|Response, reported number, portal and same municipality|99.846%|100%|
+|Within 10, 25, 50, 100 or 250 m (same count)|98.919%|99.072%|
+|Over 1 km|0.858%|0.860%|
+|Wrong province or interpolation|0%|0%|
+|Top 1 / 3 / 5|98.919 / 99.657 / 99.760%|99.072 / 99.811 / 99.914%|
+
+There were 5,817 answers, nine abstentions and 50 errors over 1 km. The latter concentrated in León (13), Soria (8), Guadalajara (7) and Navarra (6). Without the postcode, 98.507% were within 100 m and 1.236% beyond 1 km. Both canonical and unit variants had 99.125% within 100 m and 0.669% beyond 1 km. Median, p90 and p95 were 0.038, 0.056 and 0.061 m. These tiny values mostly measure coordinate rounding. Multiple settlements can share an identical street and number within a municipality. Do not assume the first candidate is correct.
+
+SHA-256 of generated JSON with the pinned dependencies:
+
+* Development: c2e6b3ac10541d92d0ecfa5c5a8458fdf229e3e8cdd2f206ac9372595694ce22
+* Check: 65df66779f689f7b7cac5c379cac405bf7e830b47a211e3dc7fd5fb9c8eda6f8
+
+An independent comparison is still blocked by reference provenance. Catastro and several regional and local registers contribute to the index. Certificate coordinates with undocumented acquisition were also excluded. Public service responses are not ground truth.
+
+Among the 50 check errors beyond 1 km, all 50 had multiple retrieved candidates and 45 had a point within 100 m in the top five. Debugging those addresses would consume this holdout. Use a new independent source for external validation.
+
+## External reference intake
+
+No source has yet cleared the external residential review. The following interface is tested with synthetic group identifiers only. Do not call this a measured benchmark until real inputs clear review.
+
+1. Obtain the coordinates directly from an independent producer. Check the acquisition process, upstream relationships, redistribution terms, privacy, vintage and reference target. Exclude geocoder-produced coordinates. A metadata flag cannot prove independence.
+2. Supply a local CSV with id, address, ine_mun, form, latitude, longitude, address_group, building and parcel. Use stable group identifiers across spelling variants, including at least one physical grouping per row. Remove contact and ownership fields before import. Keep the CSV outside source control.
+3. Prepare a local JSON review containing sha256 of that CSV, HTTPS method_url, licence_url and source_url, attribution, upstream_review, method (survey, field_visit, orthophoto or building_footprint), target, crs (EPSG:4326), independence_reviewed and reuse_reviewed. Both review flags must be true. Retain review evidence with the digest.
+4. Run `python bench/testsplit.py` and `python bench/independent.py REVIEW.json INPUT.csv`. Record the printed hashes. The es-sites-1 seed assigns connected components to one of five buckets. Reserve bucket zero. Keep the same snapshot and grouping for every system. Use `node_modules/.bin/tsx bench/run.ts external-dev` and score the corresponding local input and output. After freezing, repeat once with external-check. Do not give either file to the index builder.
+
+## Build verification
+
+A second national build on 2026-12-30 took 311.748 seconds using cached Parquet and intermediate checkpoints. Both SDB revisions and the SHA-256 digests of the SST and compressed index files matched the original build. This does not test a fresh download. Run `python scripts/audit.py` after each build and compare the resulting `.cache/receipt.json` files outside the cache.

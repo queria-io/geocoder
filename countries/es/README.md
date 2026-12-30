@@ -1,0 +1,41 @@
+# Spain (ES)
+
+Experimental Spanish address search using static files. [Sources](RESEARCH.md) · [Design](DESIGN.md) · [Evaluation](BENCHMARK.md)
+
+## Build locally
+
+Use a Linux shell with Node 24, npm, curl, Python 3.12 and at least 12 GiB free. Run from countries/es in a clean checkout with a fresh Python virtual environment. All generated data stay in .cache and .sdb.
+
+```sh
+python -m pip install -r requirements.txt
+npm ci
+./scripts/build.sh
+python scripts/audit.py
+node_modules/.bin/tsc
+node_modules/.bin/tsx --test bench/match.test.ts
+python bench/testscore.py
+node bench/local.mjs es 0
+```
+
+The build downloads the pinned single-source CartoCiudad CSV export, verifies SHA-256, partitions it into Parquet with DuckDB, checks coverage and creates two SDB directories. No external geocoder or database server is used at runtime. The table can be read independently of SDB. Use read_parquet on the SHA-256 directory's province=*/*.parquet files. Keep INE and postal codes as strings. The prefix partition is an implementation detail, including 53 for shared areas. Use the original provincia when grouping by province. Source columns include id_porpk, fuente_datos, fecha_modificacion and archive_sha256.
+
+Interruption before extraction finishes requires repeating the single archive pass. Later runs resume by partition. Keep one archive version per workspace. To check upstream metadata run `python scripts/check_update.py`. Before changing versions, review the source definition and terms, pin the archive URL, digest, member length, expected counts and source label, then rebuild in a **fresh** cache. Verify the source counts and SDB receipts, inspect per-province deltas, rerun replay and local smoke tests. Never mix manifests from different builds.
+
+## Try it
+
+`SERVE=1 node bench/local.mjs es 0` starts the local test harness on loopback (port 8799). The last argument is simulated object latency in milliseconds. This harness does not authenticate users.
+
+```sh
+curl -G http://127.0.0.1:8799/v1/forward --data-urlencode 'address=Plaza de Cibeles 1, 28014 Madrid' -d include=codes
+curl http://127.0.0.1:8799/v1/forward/batch -H 'Content-Type: application/json' -d '{"addresses":["Plaza de Cibeles 1, 28014 Madrid"]}'
+curl 'http://127.0.0.1:8799/v1/reverse?latitude=40.4193&longitude=-3.6931'
+curl -G http://127.0.0.1:8799/v1/autocomplete --data-urlencode 'address=Plaza Cib 28014'
+```
+
+The contract is available at /openapi.json. Use a postcode or comma-separated municipality. Pass limit=1 through 20 and include=codes for postal and INE codes. POST batches accept 1 to 25 addresses in order. A request can return an empty results array. Check ambiguous and the two evidence fields before accepting an answer. Street samples do not prove a number. Autocomplete uses a prefix of at least three characters. Reverse searches only nearby portals within 150 m.
+
+## Storage and attribution
+
+Bundle src/index.ts for workerd with the dependencies in this directory available to the shared Worker imports. Bind INDEX at the root of .cache/index (data/ and reverse/data/). Use a fresh immutable root and isolate for each revision. A public installation needs the shared KEYS service and an approved dataset version. No deployment is included. Optional scripts/stage.py requires boto3 and the R2 environment variables. It stages only the source Parquet in the Spain work prefix after a small read/write/delete probe.
+
+**Obra derivada de CartoCiudad 2026 CC-BY 4.0 [scne.es](https://www.scne.es/)**. [Licence](https://creativecommons.org/licenses/by/4.0/) · [IGN terms](https://www.ign.es/resources/licencia/Condiciones_licenciaUso_IGN.pdf). The provincial files were combined and exported to CSV via OpenAddresses. This project converts them to Parquet, rounds coordinates to microdegrees for search, normalizes names and ranks results. Retain the credit visibly with redistributed results, link the licence and indicate further modifications.
