@@ -38,7 +38,13 @@ const ids = [];
 const close: number[] = [];
 const near = [0, 0, 0];
 const system = process.env.COMPARE;
-const replay = panel === "roofs-ni" && system === "nominatim";
+const school = panel === "schools-ni" || panel === "roofs-ni";
+let cityOnly = 0,
+  knownState = 0;
+const replay =
+  school &&
+  (panel === "roofs-ni" || process.env.REPLAY === "1") &&
+  system === "nominatim";
 const cacheFile = ".cache/schools-ni-" + mode + "-nominatim.local";
 const saved = new Map<string, any>(
   replay ? JSON.parse(readFileSync(cacheFile, "utf8")) : [],
@@ -51,7 +57,7 @@ async function compare(row: any) {
     return saved.get(address);
   }
   const result = await other!(row, address);
-  if (panel === "schools-ni" && system === "nominatim")
+  if (!replay && panel === "schools-ni" && system === "nominatim")
     saved.set(address, result);
   return result;
 }
@@ -112,6 +118,12 @@ for (const group of chunks<any>(data, 25)) {
         !!hit.codes.state &&
         hit.codes.state !== r.state,
     );
+    if (school) {
+      cityOnly += Number(
+        hit.municipality?.replace(/, Landeshauptstadt$/, "") === r.municipality,
+      );
+      knownState += Number(Boolean(hit.codes.state));
+    }
     municipality += Number(
       hit.municipality === r.municipality && hit.codes.state === r.state,
     );
@@ -123,7 +135,7 @@ for (const group of chunks<any>(data, 25)) {
       );
   }
 }
-if (panel === "schools-ni" && system === "nominatim")
+if (!replay && panel === "schools-ni" && system === "nominatim")
   writeFileSync(cacheFile, JSON.stringify([...saved]), { mode: 0o600 });
 if (panel.startsWith("front-")) {
   writeFileSync(
@@ -154,6 +166,9 @@ console.log(
     building: system === "nominatim" ? null : rate(point),
     interpolation: system === "nominatim" ? null : (levels.interpolated ?? 0),
     municipalityLabel: rate(municipality),
+    ...(school
+      ? { cityOnly: rate(cityOnly), knownState: rate(knownState) }
+      : {}),
     wrongState: rate(wrong),
     stateAmbiguous: rate(stateAmbiguous),
     wrongFlagged: rate(wrongFlagged),
