@@ -7,7 +7,10 @@ export type Bucket = {
     options?: { range: { offset: number; length: number } },
   ): Promise<{ arrayBuffer(): Promise<ArrayBuffer> } | null>;
 };
+const memories = new WeakMap<Bucket, Map<string, unknown>>();
 export function open(bucket: Bucket) {
+  const memory = memories.get(bucket) ?? new Map<string, unknown>();
+  memories.set(bucket, memory);
   return createClient(search, {
     files: async (path) => (await bucket.get(path))?.arrayBuffer() ?? null,
     range: async (path, offset, length) => {
@@ -15,7 +18,7 @@ export function open(bucket: Bucket) {
       if (!data) throw Error("Missing index block");
       return data.arrayBuffer();
     },
-    memory: new Map(),
+    memory,
   });
 }
 type DB = Awaited<ReturnType<typeof open>>;

@@ -1,6 +1,6 @@
-import {mapLimit} from "../../../worker/src/limit"
-import {distanceM} from "../../../worker/src/nearby"
-import {postal,norm} from "./search"
+import { mapLimit } from "../../../worker/src/limit";
+import { distanceM } from "../../../worker/src/nearby";
+import { postal, norm } from "./search";
 import { apiApp, reject, rows, type ApiBindings } from "../../../worker/src/api/app";
 import { rejectUnknown } from "../../../worker/src/api/parameters";
 import { forward, open, type Bucket } from "./search";
@@ -42,43 +42,69 @@ app.get("/v1/forward", async (c) => {
   const address = validate(c.req.query("address"));
   return c.json({ ...(await forward(await open(c.env.INDEX), address, codes, limit)), source });
 });
-app.on(["POST","GET"],batch,async c=>{
- const post=c.req.method==="POST"
- const query=new URL(c.req.url).searchParams
- rejectUnknown(query,post?[]:["address","limit","include"])
- const data=post?await c.req.json().catch(()=>null):c.req.query()
- if(!data||typeof data!=="object"||Array.isArray(data))return reject("invalid_request","Expected an object")
- if(post)rejectUnknown(data,["addresses","limit","include"])
- const list=post?data.addresses:query.getAll("address")
- if(!Array.isArray(list)||!rows(list,25))return reject("invalid_request","Pass 1 to 25 addresses")
- const {codes,limit}=options(data)
- const inputs=list.map(validate)
- const db=await open(c.env.INDEX)
- return c.json({results:await mapLimit(inputs,4,a=>forward(db,a,codes,limit)),source})
-})
-app.get("/v1/reverse",async c=>{
- rejectUnknown(new URL(c.req.url).searchParams,["latitude","longitude","include","limit"])
- const p=c.req.query(),{codes,limit}=options(p)
- const lat=Number(p.latitude),lng=Number(p.longitude)
- if(!p.latitude?.trim()||!p.longitude?.trim()||!(Math.abs(lat)<=90&&Math.abs(lng)<=180))return reject("invalid_request","Expected valid coordinates")
- const keys=[]
- for(let y=-1;y<=1;y++)for(let x=-1;x<=1;x++)keys.push("g:"+(Math.floor(lat*2)+y)+":"+(Math.floor(lng*2)+x))
- const db=await open(c.env.INDEX)
- const hits=(await db.entries.lookup.many(keys)).map(({v})=>{
- const point=postal(v,codes)
- return {...point,distance:distanceM(lat,lng,point.latitude,point.longitude),match_level:"nearest_postal_place"}
- }).filter(p=>p.distance<=40000).sort((a,b)=>a.distance-b.distance)
- return c.json({latitude:lat,longitude:lng,results:hits.slice(0,limit),ambiguous:hits.length>1&&hits[0].distance===hits[1].distance,source})
-})
-app.get("/v1/autocomplete",async c=>{
- rejectUnknown(new URL(c.req.url).searchParams,["address","include","limit"])
- const {codes,limit}=options({limit:10,...c.req.query()})
- const address=validate(c.req.query("address"))
- const prefix=norm(address)
- if(prefix.length<3)return reject("invalid_request","Type at least three characters")
- const db=await open(c.env.INDEX)
- const hits=(await db.entries.lookup.many(["p:"+prefix])).map(({v})=>({...postal(v,codes),match_level:"place_prefix"}))
- hits.sort((a,b)=>a.formatted_address.localeCompare(b.formatted_address,"pt"))
- return c.json({address,results:hits.slice(0,limit),ambiguous:hits.length>1,source})
-})
-export default app
+app.on(["POST", "GET"], batch, async (c) => {
+  const post = c.req.method === "POST";
+  const query = new URL(c.req.url).searchParams;
+  rejectUnknown(query, post ? [] : ["address", "limit", "include"]);
+  const data = post ? await c.req.json().catch(() => null) : c.req.query();
+  if (!data || typeof data !== "object" || Array.isArray(data))
+    return reject("invalid_request", "Expected an object");
+  if (post) rejectUnknown(data, ["addresses", "limit", "include"]);
+  const list = post ? data.addresses : query.getAll("address");
+  if (!Array.isArray(list) || !rows(list, 25))
+    return reject("invalid_request", "Pass 1 to 25 addresses");
+  const { codes, limit } = options(data);
+  const inputs = list.map(validate);
+  const db = await open(c.env.INDEX);
+  return c.json({
+    results: await mapLimit(inputs, 4, (a) => forward(db, a, codes, limit)),
+    source,
+  });
+});
+app.get("/v1/reverse", async (c) => {
+  rejectUnknown(new URL(c.req.url).searchParams, ["latitude", "longitude", "include", "limit"]);
+  const p = c.req.query(),
+    { codes, limit } = options(p);
+  const lat = Number(p.latitude),
+    lng = Number(p.longitude);
+  if (!p.latitude?.trim() || !p.longitude?.trim() || !(Math.abs(lat) <= 90 && Math.abs(lng) <= 180))
+    return reject("invalid_request", "Expected valid coordinates");
+  const keys = [];
+  for (let y = -1; y <= 1; y++)
+    for (let x = -1; x <= 1; x++)
+      keys.push("g:" + (Math.floor(lat * 2) + y) + ":" + (Math.floor(lng * 2) + x));
+  const db = await open(c.env.INDEX);
+  const hits = (await db.entries.lookup.many(keys))
+    .map(({ v }) => {
+      const point = postal(v, codes);
+      return {
+        ...point,
+        distance: distanceM(lat, lng, point.latitude, point.longitude),
+        match_level: "nearest_postal_place",
+      };
+    })
+    .filter((p) => p.distance <= 40000)
+    .sort((a, b) => a.distance - b.distance);
+  return c.json({
+    latitude: lat,
+    longitude: lng,
+    results: hits.slice(0, limit),
+    ambiguous: hits.length > 1 && hits[0].distance === hits[1].distance,
+    source,
+  });
+});
+app.get("/v1/autocomplete", async (c) => {
+  rejectUnknown(new URL(c.req.url).searchParams, ["address", "include", "limit"]);
+  const { codes, limit } = options({ limit: 10, ...c.req.query() });
+  const address = validate(c.req.query("address"));
+  const prefix = norm(address);
+  if (prefix.length < 3) return reject("invalid_request", "Type at least three characters");
+  const db = await open(c.env.INDEX);
+  const hits = (await db.entries.lookup.many(["p:" + prefix])).map(({ v }) => ({
+    ...postal(v, codes),
+    match_level: "place_prefix",
+  }));
+  hits.sort((a, b) => a.formatted_address.localeCompare(b.formatted_address, "pt"));
+  return c.json({ address, results: hits.slice(0, limit), ambiguous: hits.length > 1, source });
+});
+export default app;

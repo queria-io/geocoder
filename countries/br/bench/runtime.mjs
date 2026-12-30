@@ -1,54 +1,138 @@
-import {Miniflare,convertV4MiniflareOptions} from "miniflare"
-import {build} from "esbuild"
-import {readFileSync} from "node:fs"
-import {execFileSync} from "node:child_process"
-import {setTimeout as wait} from "node:timers/promises"
-const mode=process.argv[2],jp=mode==="jp",lag=Number(process.argv[3]),n=Number(process.argv[4]??30)
-const root=jp?"../../worker/test/fixture-index":"public"
-const bundle=await build({nodePaths:["../../worker/node_modules"],stdin:{resolveDir:process.cwd(),contents:`
-import app from "./${jp?"bench/japan.ts":"src/index.ts"}"
+import { Miniflare, convertV4MiniflareOptions } from "miniflare";
+import { build } from "esbuild";
+import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { setTimeout as wait } from "node:timers/promises";
+const mode = process.argv[2],
+  jp = mode === "jp",
+  lag = Number(process.argv[3]),
+  n = Number(process.argv[4] ?? 30);
+const root = jp ? "../../worker/test/fixture-index" : "public";
+const bundle = await build({
+  nodePaths: ["../../worker/node_modules"],
+  stdin: {
+    resolveDir: process.cwd(),
+    contents: `
+import app from "./${jp ? "bench/japan.ts" : "src/index.ts"}"
 let bucket
 export default {fetch(req,env,ctx){
  bucket??={get:(file,options)=>env.STORE.fetch("https://local/"+file,{headers:options?.range?{start:String(options.range.offset),size:String(options.range.length)}:{}})}
  return app.fetch(req,{INDEX:bucket},ctx)
-}}`},conditions:["workerd","worker"],external:["cloudflare:*","node:*"],bundle:true,format:"esm",write:false})
-let reads=0,bytes=0,active=0,waves=0
-const mf=new Miniflare(convertV4MiniflareOptions({port:0,workers:[{name:"local",modules:true,script:bundle.outputFiles[0].text,compatibilityDate:"2026-10-01",compatibilityFlags:["nodejs_compat"],serviceBindings:{STORE:async req=>{
- const path=new URL(req.url).pathname
- let buf
- if(jp&&path.includes("/current/")){
- const {revision,sourceVersion}=JSON.parse(readFileSync(root+"/data/manifest.json"))
- buf=Buffer.from(JSON.stringify({format:1,versions:[{revision,sourceVersion,preload:{},percent:100}]}))
- }else{
- const file=jp?path.replace(/^.*\/builds\/[^/]+\//,"/").replace(/^\/v2\//,"/"):path
- const start=Number(req.headers.get("start"))
- const raw=readFileSync(root+file)
- buf=raw.subarray(start,start+Number(req.headers.get("size")??raw.length))
- }
- reads++;bytes+=buf.length
- if(!active++)waves++
- if(lag)await wait(lag)
- active--
- return new Response(buf)
-}}}]}))
-try{
- await mf.ready
- const pid=execFileSync("ps",["--ppid",String(process.pid),"-o","pid=,comm="],{encoding:"utf8"}).match(/(\d+)\s+workerd\b/)?.[1]
- const ticks=Number(execFileSync("getconf",["CLK_TCK"]))
- function cpu(){if(!pid)return NaN
- const stat=readFileSync("/proc/"+pid+"/stat","utf8").split(" ")
- return (Number(stat[13])+Number(stat[14]))*1000/ticks}
- const before=cpu(),times=[]
- let errors=0
- const inputs=readFileSync(".cache/dev.jsonl","utf8").trim().split("\n").map(x=>JSON.parse(x).address)
- for(let i=0;i<n;i++){
- const start=performance.now(),j=i<2?0:i*37%inputs.length
- const resp=mode==="batch"?await mf.dispatchFetch("http://local/v1/forward/batch",{method:"POST",body:JSON.stringify({addresses:Array.from({length:25},(_,k)=>inputs[(j+k)%inputs.length])})}):await mf.dispatchFetch("http://local/v1/forward?address="+encodeURIComponent(inputs[j]))
- const body=await resp.json()
- if(!resp.ok||!(jp?body.n:body.results?.length))errors++
- times.push(performance.now()-start)
- }
- const ms=(cpu()-before)/n
- const sorted=times.toSorted((a,b)=>a-b),q=x=>sorted[Math.ceil(n*x)-1]
- console.log(JSON.stringify({mode,n,lag,errors,first:times[0],second:times[1],p50:q(.5),p95:q(.95),p99:q(.99),reads:reads/n,bytes:bytes/n,waves:waves/n,process_cpu_ms:ms,process_hwm_kib:pid?Number(readFileSync("/proc/"+pid+"/status","utf8").match(/VmHWM:\s+(\d+)/)[1]):null}))
-}finally{await mf.dispose()}
+}}`,
+  },
+  conditions: ["workerd", "worker"],
+  external: ["cloudflare:*", "node:*"],
+  bundle: true,
+  format: "esm",
+  write: false,
+});
+let reads = 0,
+  bytes = 0,
+  active = 0,
+  waves = 0;
+const mf = new Miniflare(
+  convertV4MiniflareOptions({
+    port: 0,
+    workers: [
+      {
+        name: "local",
+        modules: true,
+        script: bundle.outputFiles[0].text,
+        compatibilityDate: "2026-10-01",
+        compatibilityFlags: ["nodejs_compat"],
+        serviceBindings: {
+          STORE: async (req) => {
+            const path = new URL(req.url).pathname;
+            let buf;
+            if (jp && path.includes("/current/")) {
+              const { revision, sourceVersion } = JSON.parse(
+                readFileSync(root + "/data/manifest.json"),
+              );
+              buf = Buffer.from(
+                JSON.stringify({
+                  format: 1,
+                  versions: [{ revision, sourceVersion, preload: {}, percent: 100 }],
+                }),
+              );
+            } else {
+              const file = jp
+                ? path.replace(/^.*\/builds\/[^/]+\//, "/").replace(/^\/v2\//, "/")
+                : path;
+              const start = Number(req.headers.get("start"));
+              const raw = readFileSync(root + file);
+              buf = raw.subarray(start, start + Number(req.headers.get("size") ?? raw.length));
+            }
+            reads++;
+            bytes += buf.length;
+            if (!active++) waves++;
+            if (lag) await wait(lag);
+            active--;
+            return new Response(buf);
+          },
+        },
+      },
+    ],
+  }),
+);
+try {
+  await mf.ready;
+  const pid = execFileSync("ps", ["--ppid", String(process.pid), "-o", "pid=,comm="], {
+    encoding: "utf8",
+  }).match(/(\d+)\s+workerd\b/)?.[1];
+  const ticks = Number(execFileSync("getconf", ["CLK_TCK"]));
+  function cpu() {
+    if (!pid) return NaN;
+    const stat = readFileSync("/proc/" + pid + "/stat", "utf8").split(" ");
+    return ((Number(stat[13]) + Number(stat[14])) * 1000) / ticks;
+  }
+  const before = cpu(),
+    times = [];
+  let errors = 0;
+  const inputs = readFileSync(".cache/dev.jsonl", "utf8")
+    .trim()
+    .split("\n")
+    .map((x) => JSON.parse(x).address);
+  for (let i = 0; i < n; i++) {
+    const start = performance.now(),
+      j = i < 2 ? 0 : (i * 37) % inputs.length;
+    const resp =
+      mode === "batch"
+        ? await mf.dispatchFetch("http://local/v1/forward/batch", {
+            method: "POST",
+            body: JSON.stringify({
+              addresses: Array.from({ length: 25 }, (_, k) => inputs[(j + k) % inputs.length]),
+            }),
+          })
+        : await mf.dispatchFetch(
+            "http://local/v1/forward?address=" + encodeURIComponent(inputs[j]),
+          );
+    const body = await resp.json();
+    if (!resp.ok || !(jp ? body.n : body.results?.length)) errors++;
+    times.push(performance.now() - start);
+  }
+  const ms = (cpu() - before) / n;
+  const sorted = times.toSorted((a, b) => a - b),
+    q = (x) => sorted[Math.ceil(n * x) - 1];
+  console.log(
+    JSON.stringify({
+      mode,
+      n,
+      lag,
+      errors,
+      first: times[0],
+      second: times[1],
+      p50: q(0.5),
+      p95: q(0.95),
+      p99: q(0.99),
+      reads: reads / n,
+      bytes: bytes / n,
+      waves: waves / n,
+      process_cpu_ms: ms,
+      process_hwm_kib: pid
+        ? Number(readFileSync("/proc/" + pid + "/status", "utf8").match(/VmHWM:\s+(\d+)/)[1])
+        : null,
+    }),
+  );
+} finally {
+  await mf.dispose();
+}
