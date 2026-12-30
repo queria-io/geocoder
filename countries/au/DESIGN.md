@@ -61,3 +61,7 @@ If the regular vicinity window finds sites in just one direction and has only on
 ## Local large-parcel experiment
 
 The injected object has manifest and receipt digests and records keyed by address detail PID. The trusted preparation step checks single non-strata parcel and address, unique contained residential footprint with an interior centroid, and a property point inside the plot within 10 m of its centroid. Sheds are allowed. Reject other uses, overlapping homes and uncertain shapes. Require at least one hectare and a shift of at least 50 m. The Worker checks the release, PID, original [latitude, longitude], exact primary label, input key, state and postcode. Only an unambiguous property centroid can move. The source geometry comes from theLIST © State of Tasmania (Land Tasmania), CC BY 3.0 AU. Keep the source receipt and transformation record with each local build.
+
+## Street separator fallback
+
+After all existing answers, split a two-part alphabetic street token before a recognised road type. The token can follow MT, ST or OLD. For MT also try MOUNT. Allow OLD MT to expand before a name and road type, and join PARK WAY after a one-word name. Read distinct primary prefixes in one batch, require a single direct principal across all forms and retain the exact locality, state, postcode, civic number and unit comparisons. Reject skipped prefixes. Never split a number range or change the road type based on edit distance.

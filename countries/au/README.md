@@ -63,3 +63,7 @@ With an explicit state and no postcode, the national forward API can recover a u
 A local TAS experiment can refine a property centroid on a large parcel with one identified home. Forward and batch responses report `coordinates_level: building` and `evidence.residential_centroid` with the original point, parcel and building identifiers, displacement and attribution. The G-NAF code PC describes the original point. This location represents the footprint centre. Entrances and delivery points can differ.
 
 Default builds contain no supplement. For local evaluation with an authorised, release-matched `.cache/residences.json`, run `npm run bundle -- --inject:./scripts/inject-residences.mjs` and likewise for `npm run bench:bundle`. Keep injected bundles private. Autocomplete and reverse retain the original index.
+
+### Street name separators
+
+After a national forward miss with state and postcode, the Worker can recognise a hyphenated street name recorded with a space, selected MT expansions and PARK WAY recorded as PARKWAY. Check `evidence.street_form_normalized` and the returned source label. These forms require a unique primary point and preserve the number and any supplied unit. Autocomplete and inputs without postcodes retain their previous behaviour.

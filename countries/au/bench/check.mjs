@@ -283,3 +283,24 @@ for(const patch of [{ambiguous:true},{address:labelTAS.slice(0,-5)},{address:"1/
 }
 for(const data of [null,{...homeData,manifest:"other"},{...homeData,records:{}}])
   assert.equal(residentialPoint(homeQuery,data),homeQuery);
+
+for (const [from,to] of [["NORTH-EAST ROAD","NORTH EAST ROAD"],
+    ["MT NORTH-EAST ROAD","MOUNT NORTH EAST ROAD"],
+    ["OLD MT SAMPLE ROAD","OLD MOUNT SAMPLE ROAD"],["TEST PARK WAY","TEST PARKWAY"]]) {
+  const q="10 "+from+" TEST NT 0800";
+  const row=house(10,1,{address:"10 "+to+" TEST NT 0800"});
+  const normalized=await estimate([row],q);
+  assert.equal(normalized.results[0].evidence.street_form_normalized,true);
+  assert.equal(normalized.results[0].address,row.address);
+  const literal=await estimate([row,house(10,0,{address:q,id:"literal"})],q);
+  assert.equal(literal.results[0].evidence.address_detail_pid,"literal");
+  for (const invalid of [omit(q),q.replace("0800","0801"),q.replace("NT","WA")])
+    assert.equal((await estimate([row],invalid)).results.length,0);
+  assert.equal((await estimate([row],q,true)).results.length,0);
+  for (const group of [[row,{...row,id:"second"}],[{...row,type:"LOC"}]])
+    assert.equal((await estimate(group,q)).results.length,0);
+}
+for (const [q,label] of [["10-12 EAST ROAD TEST","10 12 EAST ROAD TEST"],
+    ["10 EAST ROAD TWO-TOWNS","10 EAST ROAD TWO TOWNS"],
+    ["10 NORTH-EAST ROAD TEST","10 NORTH EAST STREET TEST"]])
+  assert.equal((await estimate([house(10,1,{address:label+" NT 0800"})],q+" NT 0800")).results.length,0);

@@ -1,6 +1,27 @@
 import names from "./types.json" with {type:"json"};
 const types=new Map(Object.entries(names));
 
+const roadTypes=new Set(Object.values(names));
+
+// Only split a hyphen in the leading street name before a known type.
+// Keep the number, unit and locality intact. Never repair spelling by distance.
+function streetForms(key) {
+  const [number, ...words]=key.split(" ");
+  const forms=new Set();
+  const i=["MT","ST","OLD"].includes(words[0]) ? 1 : 0;
+  if (/^[A-Z]+-[A-Z]+$/.test(words[i]) && roadTypes.has(words[i+1]) && words[i+2]) {
+    const split=words.slice();
+    split[i]=split[i].replace("-"," ");
+    forms.add(split.join(" "));
+    if (words[0]==="MT") forms.add("MOUNT "+split.slice(1).join(" "));
+  }
+  if (words[0]==="OLD" && words[1]==="MT" && roadTypes.has(words[3]) && words[4])
+    forms.add("OLD MOUNT "+words.slice(2).join(" "));
+  if (words[1]==="PARK" && words[2]==="WAY" && words[3])
+    forms.add(words[0]+" PARKWAY "+words.slice(3).join(" "));
+  return [...forms].map(s=>number+" "+s);
+}
+
 function clean(value) {
   return value.normalize("NFC").toUpperCase().replace(/[.,]/g, " ")
     .replace(/[’']/g, "").replace(/\s*([/-])\s*/g, "$1")
@@ -279,6 +300,18 @@ export async function forward(read, address, limit=5, codes=false, suggest=false
       }
       if (!candidates.length && estimate) return {address,ambiguous:true,
         ...(p.unit ? {unmatched_unit:p.unit} : {}),results:[estimate]};
+    }
+  }
+  if (!hits.length && !suggest && aliases && !skipped && p.state && p.postcode) {
+    const forms=streetForms(p.key);
+    if (forms.length) {
+      const keys=[...new Set(forms.map(k=>"P:"+k.slice(0,12)))];
+      const candidates=(await read(keys)).filter(r=>r.principal && forms.some(k=>matches(r,k)));
+      if (candidates.length===1 && directSite(candidates[0])) {
+        const hit=result(candidates[0],codes,p.unit ? "unit" : "number");
+        return {address,ambiguous:false,results:[{...hit,
+          evidence:{...hit.evidence,street_form_normalized:true}}]};
+      }
     }
   }
   hits.sort((a,b) => Number(b.principal)-Number(a.principal) || a.id.localeCompare(b.id));
