@@ -13,6 +13,7 @@ const paired = {
   gained1km: 0,
   lost1km: 0,
 };
+const locality = {};
 const baseline = [];
 const scores = [],
   failures = {};
@@ -40,6 +41,27 @@ for (const r of JSON.parse(readFileSync(process.argv[2]))) {
   };
   const response = await forward(read, r.address);
   const record = score(r, response.results);
+  if (r.cluster && r.street_id && r.locality) {
+    const stats = (locality[r.kind] ??= {
+      viaAlias: 0,
+      ambiguous: 0,
+      wrongGroup: 0,
+      missing: 0,
+      exactGroup: 0,
+    });
+    const hit = response.results[0];
+    if (response.ambiguous) stats.ambiguous++;
+    if (hit?.locality_source) stats.viaAlias++;
+    if (!hit) stats.missing++;
+    else if (
+      hit.codes.street_id !== r.street_id ||
+      hit.codes.municipality_id !== r.municipality ||
+      hit.codes.postcode !== r.postcode ||
+      hit.codes.region_code !== r.region
+    )
+      stats.wrongGroup++;
+    else if (hit.match_level === "house_number") stats.exactGroup++;
+  }
   if (control) {
     const old = score(r, (await control(read, r.address)).results);
     baseline.push(old);
@@ -60,6 +82,7 @@ console.log(
       reads,
       bytes,
       failures,
+      ...(Object.keys(locality).length ? { locality } : {}),
       ...(control ? { paired, baseline: report(baseline) } : {}),
       ...report(scores),
     },

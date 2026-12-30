@@ -149,3 +149,42 @@ for (const fallback of [true, false]) {
     0,
   );
 }
+const alternative = { ...street, aliases: ["quartierfictif"], sr: 123 };
+for (const place of ["Quartier Fictif", "9999 Quartier Fictif"]) {
+  const hit = (await test("Rue Fictive 2, " + place, points, [alternative]))
+    .results[0];
+  assert.equal(hit.match_level, "house_number");
+  assert.equal(hit.locality_source.kind, "city_part");
+  assert.equal(hit.locality_source.source_row, 123);
+}
+assert.equal(
+  (await test("Rue Fictive 2, 8888 Quartier Fictif", points, [alternative]))
+    .results.length,
+  0,
+);
+assert.equal(
+  (await test("Rue Fictive 2, 9999 Testville", points, [alternative]))
+    .results[0].locality_source,
+  undefined,
+);
+const fourDigits = [{ ...points[0], h: "1234" }];
+assert.equal(
+  (await test("Rue Fictive 1234, Testville", fourDigits)).results[0]
+    .match_level,
+  "house_number",
+);
+assert.equal(
+  (await test("Rue Fictive 1234, Testville", points)).results.length,
+  0,
+);
+assert.equal(
+  (await test("Rue Fictive B-1234, Testville", fourDigits)).results.length,
+  0,
+);
+const yearStreet = { ...street, sf: "Rue du 1 Mai 1900" };
+const yearHit = await forward(
+  async ([key]) =>
+    key === "nruedu1mai1900" ? [yearStreet] : key[0] === "p" ? points : [],
+  "Rue du 1 Mai 1900 2, Testville",
+);
+assert.equal(yearHit.results[0].match_level, "house_number");

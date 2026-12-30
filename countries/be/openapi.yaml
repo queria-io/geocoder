@@ -99,6 +99,14 @@ components:
               longitude: {type: number}
               distance: {type: number, description: Approximate reverse distance in metres}
               match_level: {enum: [house_number, street]}
+              locality_source:
+                type: object
+                required: [name, table, kind, source_row]
+                properties:
+                  name: {const: BeSt}
+                  table: {const: postalstreets}
+                  kind: {enum: [postal_name, city_part]}
+                  source_row: {type: integer, minimum: 1}
               coordinates_level: {enum: [address_point, interpolation, street, null]}
               source:
                 type: object

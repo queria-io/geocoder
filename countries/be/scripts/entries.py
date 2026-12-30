@@ -8,6 +8,12 @@ regions = sys.argv[1:] or ["bru", "wal", "vlg"]
 db.read_parquet(
     [str(Path(os.environ["BE_DATA"]) / (r + ".parquet")) for r in regions]
 ).create_view("raw")
+db.read_parquet(
+    [
+        str(Path(os.environ["BE_DATA"]) / f"postal-BE-{r.upper()}.parquet")
+        for r in regions
+    ]
+).create_view("postal")
 sql = Path("models/entries.sql").read_text()
 if os.getenv("VERVIERS_DATA") and "wal" in regions:
     db.read_parquet(

@@ -4,7 +4,7 @@ await build({
   stdin: {
     contents: execFileSync(
       "git",
-      ["show", "d47cb4b:countries/be/src/index.ts"],
+      ["show", (process.argv[2] ?? "d47cb4b") + ":countries/be/src/index.ts"],
       { encoding: "utf8" },
     ),
     resolveDir: process.cwd() + "/src",

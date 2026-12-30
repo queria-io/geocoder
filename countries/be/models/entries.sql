@@ -22,11 +22,25 @@ region_code,municipality_id,postcode,streetname_fr,streetname_nl,streetname_de,
 municipality_name_fr,municipality_name_nl,municipality_name_de,postname_fr,postname_nl
 from raw where status='current' and street_id is not null and postcode is not null
 and municipality_id is not null and not coalesce(latitude between 49 and 52 and longitude between 2 and 7,false);
+-- Keep alternatives local to their official street and postal assignment.
+create temp table locality as
+with labels as (
+ select region_code||':'||city_no||':'||street_no||':'||postal_id id, source_row,
+ unnest(case when region_code='BE-VLG' and contains(postal_nl,'/')
+             then string_split(postal_nl,'/')
+             when region_code='BE-WAL' then [citypart_fr,citypart_de]
+             else [] end) as label
+ from postal where not without_addresses
+)
+select id,source_row as sr,list(distinct fold(label) order by fold(label)) as aliases
+from labels join catalog using(id)
+where fold(label)!='' and not list_contains([fold(cf),fold(cn),fold(cd),fold(pn),fold(pf)],fold(label))
+group by id,source_row;
 create temp table names as
 select distinct unnest([fold(sf),fold(sn),fold(sd)]) as s, *,
- id in (select id from estimates) as road from catalog;
+ id in (select id from estimates) as road from catalog left join locality using(id);
 copy (
-select 'n'||s as k, to_json(list(struct_pack(id,r,m,z,sf,sn,sd,cf,cn,cd,pf,pn,road) order by id,sf,sn,sd,cf,cn,cd,pf,pn))::varchar as v
+select 'n'||s as k, to_json(list(struct_pack(id,r,m,z,sf,sn,sd,cf,cn,cd,pf,pn,road,aliases,sr) order by id,sf,sn,sd,cf,cn,cd,pf,pn))::varchar as v
 from names where s!='' group by s
 union all
 select 'r'||id, to_json(list(struct_pack(h,a,y,x,source_row,source_sha256,side,fallback) order by h,a))::varchar
