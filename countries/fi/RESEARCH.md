@@ -15,3 +15,5 @@ Read street before house number. Preserve compound names, ordinals, directions, 
 * [Deriving Spelling Variants from User Queries](https://doi.org/10.5220/0007685700530059) is a lead for evaluating aliases. No Finnish accuracy estimate inferred from it.
 
 The [Turku and Kaarina map layer](https://avoindata.suomi.fi/data/fi/dataset/turun-ja-kaarinan-osoitepisteet) has no independent measurement method specified in the catalogue. Exclude from truth. Check geometry lineage as well as municipal identifiers before accepting a local layer. Postal statistics are useful denominators only. Road ranges, cadastral data and footprints are not part of this release.
+
+[Posti](https://www.posti.fi/lahettaminen/kirjeet-ja-postikortit/kirjeen-postitusohjeet) specifies katuosoite ja talonnumero followed by optional rappu, asunto- tai ovinumero. The [UPU sheet](https://www.upu.int/UPU/media/upu/PostalEntitiesFiles/addressingUnit/finEn.pdf) distinguishes home delivery, boxes and poste restante. Large customers make the last digit an unreliable exclusion rule.

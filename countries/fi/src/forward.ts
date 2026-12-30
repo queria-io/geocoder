@@ -24,7 +24,9 @@ export function parse(address: string) {
     .trim()
     .replace(/[–—]/g, "-")
     .replace(/[,\s]+/g, " ")
-    .replace(/ (?:suomi|finland)$/i, "");
+    .replace(/ (?:suomi|finland)$/i, "")
+    // A staircase followed by a unit is separate from a subdivision.
+    .replace(/(\d[a-z]?) [a-z] ?\d{1,4}(?= |$)/i, "$1");
   const m = s.match(
     /^(.+?)\s+(\d+[a-z]?(?:-\d+[a-z]?)?)(?:\s+([a-z]))?(?:\s+(?:FI-|AX-)?(\d{5}))?(?:\s+(.+))?$/i,
   );
@@ -50,6 +52,21 @@ export async function forward(
       )
     : [];
   rows.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+  // A repeated house identifier can cover a group of buildings.
+  // Return the actual point nearest the group mean, never a synthetic point.
+  if (
+    rows.length > 2 &&
+    rows.every((r) => r[3] === rows[0][3] && r[6] === rows[0][6])
+  ) {
+    const mean = (i: number) =>
+      rows.reduce((sum, r) => sum + Number(r[i]), 0) / rows.length;
+    const lat = mean(7),
+      lng = mean(8),
+      scale = Math.cos((lat * Math.PI) / 180);
+    const d = (r: string[]) =>
+      (Number(r[7]) - lat) ** 2 + ((Number(r[8]) - lng) * scale) ** 2;
+    rows.sort((a, b) => d(a) - d(b));
+  }
   return {
     address,
     ambiguous: rows.length > 1,
