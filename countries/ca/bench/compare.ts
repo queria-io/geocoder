@@ -9,6 +9,7 @@ const inputs = readFileSync(".cache/" + dataset + ".jsonl", "utf8")
   .slice(0, Number(count));
 const rows = [];
 for (const t of inputs) {
+  if (rows.length && rows.length % 1000 === 0) console.error(rows.length);
   const url = new URL("http://127.0.0.1:2322/api/");
   url.searchParams.set("q", t.address);
   url.searchParams.set("limit", "5");
@@ -37,6 +38,11 @@ for (const t of inputs) {
     ),
   );
 }
+const tag = process.argv[4] ?? dataset;
+writeFileSync(
+  ".cache/photon-" + tag + ".rows",
+  rows.map((r) => JSON.stringify(r)).join("\n"),
+);
 const summary = report(rows);
 writeFileSync(
   ".cache/photon-" + (process.argv[4] ?? dataset) + ".json",

@@ -85,3 +85,42 @@ Drop duplicate normalized addresses, repeated source identifiers and repeated co
 Run `python bench/ontario.py "$P"` before splitting to include the separate Ontario mixed-use control. [Niagara Falls](https://www.arcgis.com/home/item.html?id=6a75d3ef19754dbf8ee23ff53fff04b0) maintains parcel polygons from tax parcels, land registration and plans. Contains information licensed under the [Open Government Licence – Niagara Falls](https://open.niagarafalls.ca/pages/terms-of-use). Use polygon interior points and the same cell split as Vancouver. This is a mixed parcel control with no occupancy flag. Niagara Region contributes address points to ODA. The municipality and region may share inputs. The digest includes the final empty page.
 
 To reproduce the blockface comparison add both `--register --blockface` to the Photon exporter. Reimport into a fresh directory. This compares the available address, blockface and range candidates. Photon does not have the theoretical Manitoba grid decoder or a separate short-street document. Use `bench/compare.ts dev 5000 blocks-full` and the matching first 5,000 development rows in `bench/local.ts`. The requestedNumber field checks the civic token on simple number-first queries. Report that diagnostic separately from distance and candidate granularity.
+
+For the Manitoba extension at revision 5debdb2, select lines 5001 through 7000 inclusive of dev.jsonl, retaining their line endings, in .cache/extension.jsonl. This is a new slice of development municipalities. Earlier municipality separation still applies to test.jsonl. The extension can share a municipality with development cases. It does not constitute a new geographic holdout.
+
+```sh
+run=node_modules/.bin/tsx
+sed -n '5001,7000p' .cache/dev.jsonl > .cache/extension.jsonl
+for version in 0 1 2 4 5 6 7 8 9; do
+  RECOVERY=$version $run bench/local.ts dev 5000 MB alt$version
+done
+python bench/deltas.py alt0 alt1 alt2 alt4 alt5 alt6 alt7 alt8 alt9
+$run bench/local.ts extension 2000 MB ruralFresh
+$run bench/compare.ts extension 2000 fresh
+$run bench/local.ts test 500 MB ruralCheck500
+$run bench/compare.ts test 500 blocks-test
+$run bench/local.ts test 35918 MB localityRepeat
+for region in QC AB BC ON; do
+  $run bench/local.ts "$region-dev" 3000 "$region" "$region-finaldev"
+  $run bench/local.ts "$region-check" 10000 "$region" "$region-final"
+done
+```
+
+## Isolated OSM comparator
+
+[GraphHopper Canada distribution](https://download1.graphhopper.com/public/north-america/canada/index.html), © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Keep the source, derived extract, imported database and comparison results outside the serving and evaluation-data pipelines. Use only the downloaded release for this comparator. Never infer reference coordinates from it. The filter keeps Place objects explicitly assigned to the state Manitoba. It omits documents with no state, including many administrative features, and removes cross-border competition. Results characterize this regional extract.
+
+```sh
+cd "$P"
+name=photon-dump-canada-release-261227.jsonl.zst
+curl --fail --output "$name" "https://download1.graphhopper.com/public/north-america/canada/$name"
+echo "ac062c2c36b1da28ba9a86341bad67d1  $name" | md5sum -c -
+cd -
+zstd -dc "$P/$name" | python bench/photon_distribution.py > "$P/osmmb.jsonl"
+test ! -e "$P/osmmb" && java -Xmx3g -jar "$P/photon-1.3.0.jar" import -j 3 -data-dir "$P/osmmb" -import-file "$P/osmmb.jsonl"
+java -Xmx3g -jar "$P/photon-1.3.0.jar" serve -data-dir "$P/osmmb" -listen-ip 127.0.0.1
+```
+
+Run the same compare.ts commands with a separate output suffix. The adapter only infers coordinate types for the custom import. Do not interpret a zero point count for the OSM control as evidence of a particular coordinate type.
+
+With both local .rows files from the same ordered queries run `python bench/paired.py test localityRepeat photon-blocks-repeat`. The inputs must be the full test split in identical order. The code checks cohort metadata, which cannot detect a permutation inside a cohort. Pairs 10 and 01 count hits by only the first and only the second system respectively. The common-answer summaries restrict both systems to their shared answer population. The percentile interval resamples whole assessment municipalities with replacement 2,000 times (Python Random seed 122) and recomputes the percentage-point difference. It describes sensitivity to municipality mix within the observed sample. It does not account for data lineage or national sampling bias.

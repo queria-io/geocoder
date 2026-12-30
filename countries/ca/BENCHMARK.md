@@ -1,6 +1,6 @@
 # Canadian evaluation, 2026-12-30 UTC
 
-The index spans all 13 provinces and territories. **No national accuracy estimate is available.** The [supplement results](#assessment-and-comparator-repeat) cover the current build. The initial residential check covers part of Manitoba. It compares road estimates with interior points of assessment polygons. The second test measures spelling recovery against records already in the index.
+The index spans all 13 provinces and territories. **No national accuracy estimate is available.** The [locality results](#locality-and-survey-evaluation) cover the current build. The initial residential check covers part of Manitoba. It compares road estimates with interior points of assessment polygons. The second test measures spelling recovery against records already in the index.
 
 ## Reproduction
 
@@ -165,3 +165,48 @@ On b20b0d6, the 18,957 synthetic variations in bench/practical.py gave the follo
 The unit fix changed four register scores and no scores among the 6,000 ODA or 5,000 development queries. The prefix and negative tests are synthetic. They do not measure the frequency of these conditions in production.
 
 On the 5,000 development records, `node_modules/.bin/tsx bench/diagnose.ts 5000` found 1,239 misses without a suggestion prefix in the requested locality, 619 with a prefix but no matching name key and 407 with a candidate key but no usable number. A missing suggestion prefix does not prove that the street is absent. Suggestions use the primary locality. Moving direction tokens (491 trials), changing ordinal forms (159) and testing alternate street types (46) recovered no further cases. No extra rules from these probes were enabled.
+
+## Locality and survey evaluation
+
+Revisions 47c6315 (locality) and 5debdb2 (Manitoba extensions), 2026-12-30 UTC. Follow [the evaluation instructions](bench/README.md). Source and split checksums for the original Manitoba files are above. The additional 2,000 rows have SHA-256 3ee9977ced6e90431e2599767dae448602a17636a0eb8924cdb7d071a4a8bb73. Development municipalities overlap with this slice. The first 500 test rows were previously scored. Repeated measurements on them have limited evidential value.
+
+Local Photon 1.3.0 uses a custom regional import of 235,245 ODA, 984,238 expanded NRN, 357,569 NAR building and 32,488 NAR blockface documents. Candidate generation, aliases, street-level fallbacks and survey estimates differ. This is an end-to-end comparison. Counts use all inputs. Percentiles in metres use only answered rows. Requested checks the returned number against a simple leading civic token. Some unit and hyphen forms cannot be assessed by this diagnostic.
+
+|Run|N|Answers|City|Number|Requested|p50|p90|p95|≤100 m|>1 km|
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+|Development|5000|4301|4297|4255|4214|31|427|536|3045|59|
+|Photon development|5000|3990|3847|3990|3876|29|1007|17445|2835|401|
+|Additional slice|2000|1720|1716|1700|1686|31|420|505|1243|30|
+|Photon additional slice|2000|1575|1530|1575|1547|29|620|8430|1158|113|
+|Repeated test|500|426|407|416|415|35|435|543|295|4|
+|Photon repeated test|500|421|381|421|418|36|645|4787|291|36|
+
+The additional slice has 775 versus 734 hits within 25 m. The answer populations differ. The median among answers is 2 m higher and the proportion within 100 m among answers is 72.27% versus 73.52%. Of 5,000 development rows, 910 use a survey estimate. Only 140 of these are within 100 m of the parcel reference. A rural access estimate is a poor substitute for a building survey. The numbered result count trails the comparator by five on the 500 test queries.
+
+### External parcel controls
+
+These controls were first scored after fixing the applicable logic. Upstream reuse is possible. Keep them separate from independent ground truth. A parcel or zoning record does not verify occupancy. Very small medians can indicate shared geometry. City names come from input data. Do not aggregate the following cohorts into a national estimate.
+
+|Area and reference|N|Answers|City|Number|p50|p90|p95|≤100 m|>1 km|
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+|Québec assessment centres|10000|8829|8822|8791|5|46|122|8327|37|
+|Calgary residential assessment|10000|9616|9616|9616|14|19|24|9552|22|
+|Vancouver residential zoning|10000|9794|9794|9792|2|4|6|9790|0|
+|Niagara Falls mixed parcels|3065|2481|2480|2481|1|11|27|2439|0|
+
+The circular national register check returned 7,800 answers, 7,752 within 100 m and six beyond 1 km. This measures recovery of indexed addresses only.
+
+### Local Worker checks
+
+Run `node_modules/.bin/tsx bench/workerd.ts 50 0 MB dev` and repeat with 100 ms per read, then repeat for QC with QC-dev. Each row includes cold start, a repeat and a separate warm batch of 25. All 204 HTTP responses were successful. Seven MB and four QC singles returned no match in each latency condition. The local process includes runtime overhead. Its RSS is not an isolate limit measurement.
+
+|Region / delay|First / second ms|p50 / p95 / p99 ms|Mean CPU ms|Mean reads / bytes / stages|Peak sampled heap + backing MiB|Peak process MiB|Batch CPU ms|
+|---|---:|---:|---:|---:|---:|---:|---:|
+|MB / 0|270 / 110|38 / 110 / 270|41.0|2.46 / 62531 / 2.46|31.70|203.69|400|
+|MB / 100|1203 / 69|132 / 469 / 1203|31.6|2.46 / 62531 / 1.72|29.39|193.48|270|
+|QC / 0|243 / 33|25 / 91 / 243|28.8|2.62 / 62383 / 2.62|33.03|178.77|340|
+|QC / 100|408 / 23|125 / 397 / 575|28.0|2.62 / 62383 / 1.24|23.30|179.60|270|
+
+No live R2 or production request was made. The MB cold miss has 17 reads in ten stages in the simulated-latency run. This remains a constraint for uncached workloads.
+
+The complete repeated Manitoba test has 35,918 rows across 33 municipality labels. At revision 5debdb2 it produced 30,627 answers, 28,625 city agreements, 30,145 numbered results and 21,265 hits within 100 m. The answered p50 / p90 / p95 were 39 / 427 / 541 m. Relative to the register build there were 4,241 gains and five losses inside 100 m. Errors beyond 1 km rose from 261 to 520. Survey grid estimates account for 4,517 answers, 598 within 100 m and 116 beyond 1 km. The active index inventory has 40 manifests, 120 objects and 1,600,515,721 bytes.
