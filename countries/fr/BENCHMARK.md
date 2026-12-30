@@ -650,3 +650,31 @@ that copy to both engines. Preserve the original coordinates. A directory
 retry is allowed only after a direct miss with a number and exactly one
 town/postcode plan. It must return one house, including any requested
 suffix. This does not resolve ambiguous town names.
+
+### High fiscal numbers and Puy-de-Dôme
+
+Use the same DVF vintages, CRAIG catalogue and parcel filters as Loire.
+Store the June 2026 Licence Ouverte 2.0
+[Etalab parcels for Puy-de-Dôme](https://cadastre.data.gouv.fr/data/etalab-cadastre/2026-06-01/geojson/departements/63/cadastre-63-parcelles.json.gz)
+in `.cache/puy/cad.gz`. Exclude department 63 from parameter selection.
+Freeze the 24 tiles with the most numbers of at least 5000, resolving
+ties by the Loire criteria. Keep all eligible plots on those tiles.
+This overrepresents high fiscal numbers and detached homes. It does
+not estimate population accuracy. The optional Rayon setting below
+limits parallel point decoding to three threads within one tile.
+
+```sh
+python bench/lidar_plots.py --puy
+python bench/lidar.py 24 --puy --stage
+RAYON_NUM_THREADS=3 python bench/lidar.py 24 --puy
+OUTPUT=.cache/puy/reference.json PANEL_SIZE=99999 python bench/compare.py 63 .cache/puy/check.json
+OUT=.cache/puy/reader.json node_modules/.bin/tsx bench/score.ts .cache/puy/check.json run 99999
+python bench/paired_report.py .cache/puy/reference.json .cache/puy/reader.json 99999
+```
+
+Use `python bench/street_audit.py OLD NEW` with paired numbered DVF
+files from score.ts and the matching local BAN point snapshot. The tool
+checks the first street match on inputs starting at 5000. It groups
+streets by maximum distance from their previous representative point
+(up to 100 m, up to 250 m, or farther). A nearby BAN point indicates
+spatial coverage only. Its number may differ from the requested one.

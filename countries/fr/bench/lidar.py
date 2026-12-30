@@ -3,6 +3,7 @@
 import base64
 import hashlib
 import json
+import os
 import re
 import shutil
 import sys
@@ -18,22 +19,11 @@ import laspy
 import numpy as np
 import scipy.ndimage as ndi
 import shapely
+from lidar_area import area, craig
+from lidar_area import flags as area_flags
+from lidar_area import folder as root
 from pyproj import Transformer
 
-loire = "--loire" in sys.argv
-allier = "--allier" in sys.argv
-if len({"--loire", "--allier", "--ain"}.intersection(sys.argv)) > 1:
-    raise SystemExit("Select one department")
-craig = loire or allier or "--ain" in sys.argv
-root = Path(
-    ".cache/loire"
-    if loire
-    else ".cache/allier"
-    if allier
-    else ".cache/ain"
-    if craig
-    else ".cache/lidar"
-)
 plan = json.loads((root / "plan.json").read_text())
 world = Transformer.from_crs(2154 if craig else 3946, 4326, always_xy=True)
 
@@ -97,7 +87,13 @@ def load(tile):
             digest = hashlib.file_digest(f, "sha256").hexdigest()
         cells = np.zeros((1000, 1000), dtype=np.int32)
         n = 0
-        with laspy.open(temp, laz_backend=laspy.LazBackend.Lazrs) as file:
+        # Opt in to parallel decoding within one tile on a bounded Rayon pool.
+        backend = (
+            laspy.LazBackend.LazrsParallel
+            if os.environ.get("RAYON_NUM_THREADS") in {"2", "3", "4"}
+            else laspy.LazBackend.Lazrs
+        )
+        with laspy.open(temp, laz_backend=backend) as file:
             if craig:
                 for axis, key in enumerate(["x_min", "y_min"]):
                     if (
@@ -182,12 +178,10 @@ if craig:
     flags = set(sys.argv[2:])
     fresh = "--fresh" in flags
     diagnostic = "--diagnostic" in flags
-    if (loire or allier) and flags - {"--loire", "--allier", "--stage"}:
+    if area != "ain" and flags - (area_flags | {"--stage"}):
         raise SystemExit("Invalid department options")
     if flags - {
-        "--loire",
-        "--allier",
-        "--ain",
+        *area_flags,
         "--fresh",
         "--stage",
         "--diagnostic",
