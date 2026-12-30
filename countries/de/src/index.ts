@@ -134,12 +134,18 @@ export function parse(input: string) {
     .replace(/,?\s+(?:Deutschland|Germany)$/i, "")
     .replace(/,\s*(?:Wohnung|Whg\.|Etage)\s+.*$/i, "");
   if (/\bpostfach\b/i.test(s)) return null;
+  // Split only a complete number at a street boundary. Leave grid labels,
+  // numbered routes and dates intact until the regular parser handles them.
+  s = s.replace(
+    /^([^,]*?(?:\sNr\.?|\sHausnummer|straße|strasse|str\.?|weg|platz|allee|gasse|ring|damm|ufer|stieg|chaussee|markt|wall|graben|pfad|höhe|kamp|deich|steig|promenade|kai|berg|grund|garten|park|brücke|feld|hain|hof|anger|hang|rain|tor|gang|winkel|twiete|koppel|reihe|gründe))(\d{1,4}(?:\s?[a-z])?(?:[-/]\d+[a-z]?)?)(?=,|\s+(?:DE?-)?\d{5}\s)/iu,
+    "$1 $2",
+  );
   // Inverted order requires a comma boundary. Keep numbered street names intact.
   const inverted = s.match(/^(\d{1,4}[a-z]?)\s+([\p{L}][^,]*?),\s*(.+)$/iu);
   if (inverted && !/\s\d+[a-z]?$/i.test(inverted[2])) {
     s = inverted[2] + " " + inverted[1] + ", " + inverted[3];
   }
-  const zip = s.match(/(?:^|[\s,])(?:D-)?(\d{5})(?:\s+|$)/i);
+  const zip = s.match(/(?:^|[\s,])(?:DE?-)?(\d{5})(?:\s+|$)/i);
   const tail = zip ? s.slice((zip.index ?? 0) + zip[0].length) : "";
   const line = zip ? s.slice(0, zip.index).replace(/,\s*$/, "") : s;
   const house = line.match(
@@ -148,6 +154,7 @@ export function parse(input: string) {
   const end = zip
     ? line.match(/^(.+)\s+(\d+(?:\s?[a-z])?(?:[-/]\d+[a-z]?)?)$/i)
     : house;
+  const marker = end?.[1].match(/^(.+?)\s+(?:Nr\.?|Hausnummer)$/iu);
   const place = zip ? tail : (house?.[3] ?? s);
   const city = norm(
     place.replace(
@@ -158,6 +165,9 @@ export function parse(input: string) {
   return {
     city,
     zip: zip?.[1],
+    markerStreet: marker
+      ? norm(marker[1]).replace(/str$/, "strasse")
+      : undefined,
     street: end ? norm(end[1]).replace(/str$/, "strasse") : null,
     number: end?.[2].replace(/\s/g, "").toLowerCase(),
     hasLine: zip ? !!line : !!house,
@@ -197,10 +207,18 @@ function engine(env: Env, p: Record<string, unknown>) {
       const q = parse(address);
       if (!q) return result([]);
       if (q.street && q.city) {
-        const [matches, names] = await Promise.all([
+        const [literal, names] = await Promise.all([
           read(["h:" + q.city + ":" + q.street + ":" + q.number]),
           q.zip ? Promise.resolve([]) : byPlace("c:" + q.city),
         ]);
+        // Some official street names end in "Nr.". A literal candidate
+        // (even with a conflicting postcode) blocks reinterpretation.
+        const street =
+          !literal.length && q.markerStreet ? q.markerStreet : q.street;
+        const matches =
+          street === q.street
+            ? literal
+            : await read(["h:" + q.city + ":" + street + ":" + q.number]);
         let points = matches.filter(
           (x) =>
             x[7]?.replace(/\s/g, "").toLowerCase() === q.number &&
@@ -220,7 +238,7 @@ function engine(env: Env, p: Record<string, unknown>) {
           q.city.startsWith("hamburg")
         ) {
           points = (
-            await read(["i:" + q.city + ":" + q.street + ":" + q.number])
+            await read(["i:" + q.city + ":" + street + ":" + q.number])
           ).filter((x) => !q.zip || x[3] === q.zip);
         }
         if (points.length) {

@@ -154,3 +154,26 @@ test("number-first address needs an explicit street boundary", () => {
   assert.equal(parse("01234 Beispiel, Deutschland")?.zip, "01234");
   assert.equal(parse("12 Straßen 4, Beispiel")?.number, "4");
 });
+test("compact numbers need a road ending and an address boundary", () => {
+  for (const [a, b] of [
+    ["Musterstr.12 a, DE-01234 Beispiel", "Musterstraße 12a, 01234 Beispiel"],
+    ["Am Beispielweg12, Beispiel", "Am Beispielweg 12, Beispiel"],
+    ["Hauptstraße5-7 01234 Beispiel", "Hauptstraße 5-7, 01234 Beispiel"],
+    ["Hauptweg3/5, Beispiel", "Hauptweg 3/5, Beispiel"],
+  ])
+    assert.deepEqual(parse(a), parse(b));
+  assert.equal(parse("Q7, Mannheim")?.street, null);
+  assert.equal(parse("B42, Beispiel")?.street, null);
+  assert.equal(parse("Musterweg12 Beispiel")?.street, null);
+  assert.equal(parse("Musterweg12345, Beispiel")?.street, null);
+  assert.equal(parse("17. Juni 4, Beispiel")?.number, "4");
+});
+test("official marker spellings remain the primary key", () => {
+  for (const marker of ["Nr. 5b", "Nr.5b", "Nr 5b", "Hausnummer 5b"]) {
+    const q = parse("Musterstr. " + marker + ", Beispiel");
+    assert.ok(q?.street?.endsWith("nr") || q?.street?.endsWith("hausnummer"));
+    assert.equal(q?.markerStreet, "musterstrasse");
+    assert.equal(q?.number, "5b");
+  }
+  assert.equal(parse("Musterweg 5b, Beispiel")?.markerStreet, undefined);
+});
