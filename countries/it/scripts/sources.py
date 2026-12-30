@@ -6,6 +6,8 @@ cache = Path(".cache")
 cache.mkdir(exist_ok=True)
 lombardy = json.loads(Path("lombardy.json").read_text())
 sources = {
+    "trento.geojson":"https://gis.comune.trento.it/dbexport?db=base&sc=toponomastica&ly=civici_web&fr=geojson",
+    "messina.csv":"https://dati.comune.messina.it/dataset/08f64302-54e3-4d77-be2b-e9f2abaa1194/resource/fce8cc08-6654-4c00-bf94-e3157d5da534/download/indirizzario.csv",
     "reggio.csv":"https://geoserver.comune.re.it/geoserver/geo_re/ows?service=WFS&version=1.0.0&request=GetFeature&typeName=geo_re:SIT_CIVICI&outputFormat=shape-zip&srsName=EPSG:4326",
     "genova.csv":"https://dati.comune.genova.it/dataset/5c2ec9cd-834c-45b2-a465-10a55bb75289/resource/2961ec3d-e8a3-42ef-b5d8-bd6e83e692ee/download/stradario_cittadino.csv",
     "padova.zip":"https://dati.veneto.it/sites/default/files/metadata_updfile/civici_padova.zip",
@@ -56,6 +58,9 @@ def fetch(key,url,expected):
         except urllib.error.HTTPError as e:
             if e.code in (403,429): stop.touch()
             raise
+        if key=="trento.geojson":
+            from entrances import unpack_trento
+            unpack_trento(tmp)
         if key=="reggio.csv":
             from registers import project_reggio
             project_reggio(tmp)

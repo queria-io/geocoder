@@ -19,7 +19,7 @@ cities = {"028060":"padova","035033":"reggio","099014":"rimini"}
 cache = Path(".cache")
 
 
-def areas(path):
+def areas(path,selected=cities):
     with ZipFile(path) as archive:
         stem, = [n[:-4] for n in archive.namelist()
                  if n.lower().startswith("com") and n.lower().endswith(".shp")]
@@ -29,18 +29,21 @@ def areas(path):
             ext:io.BytesIO(archive.read(stem+"."+ext)) for ext in ("dbf","shp","shx")
         }) as layer:
             return {r.PRO_COM_T:shapely.geometry.shape(layer.shape(r.oid).__geo_interface__)
-                    for r in layer.iterRecords() if r.PRO_COM_T in cities}
+                    for r in layer.iterRecords() if r.PRO_COM_T in selected}
 
 
 def main():
+    selected = dict(cities)
+    if "--entrances" in sys.argv:
+        selected = {"022205":"trento","083048":"messina"}
     fetch("istat-detail.zip",URL,LOCK)
-    general = areas(cache/"lim")
-    detail = areas(cache/"istat-detail.zip")
+    general = areas(cache/"lim",selected)
+    detail = areas(cache/"istat-detail.zip",selected)
     db = duckdb.connect(config={"memory_limit":"1GB","threads":1})
     project = Transformer.from_crs(4326,32632,always_xy=True).transform
     report = {}
-    for code,name in cities.items():
-        x,y = db.execute("select lon,lat from '.cache/registers.parquet' where code=?",[code]).fetchnumpy().values()
+    for code,name in selected.items():
+        x,y = db.execute("select lon,lat from '.cache/points.parquet' where code=? and source=?",[code,name]).fetchnumpy().values()
         points = shapely.points(*project(x,y))
         a,b = general[code],detail[code]
         shapely.prepare(a)

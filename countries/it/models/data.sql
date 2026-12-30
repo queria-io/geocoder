@@ -3,6 +3,11 @@ create table localita as select * exclude(point_x,point_y),
 replace(point_x,',','.')::double point_x,replace(point_y,',','.')::double point_y
 from read_csv('.cache/loc.tsv',delim='\t',quote='',types={'point_x':'VARCHAR','point_y':'VARCHAR','pro_com':'VARCHAR','loc_id':'VARCHAR'});
 create table points as
+select source,id,code,street,num,suffix,cap,lon,lat from '.cache/trento.parquet'
+where tipo_num='principale'
+union all
+select source,id,code,street,num,suffix,null as cap,lon,lat from '.cache/messina.parquet'
+union all
 select source,id,code,street,num,suffix,cap,lon,lat from '.cache/registers.parquet'
 union all
 select source,id,code,street,num,suffix,null as cap,lon,lat from '.cache/parma.parquet'
@@ -41,7 +46,7 @@ select if(count(*)=count(distinct (source,id)) and countif(id is null or lon is 
 copy (with totals as (
 select cod_reg,sum(pop21) population,sum(abi21) dwellings,sum(edi21) buildings from localita group by all
 ), evidence as (
-select case source when 'padova' then 5 when 'reggio' then 8 when 'rimini' then 8 when 'parma' then 8 when 'palermo' then 19 when 'uvs' then 8 when 'faentina' then 8 when 'lombardy' then 3 when 'verona' then 5 when 'ascot' then 6 when 'iternet' then 9 when 'ctn' then 19 when 'bologna' then 8 when 'ferrara' then 8 else error('Unknown source') end region,count(*) points,count(distinct (code,street,num,suffix)) addresses from points group by 1
+select case source when 'trento' then 4 when 'messina' then 19 when 'padova' then 5 when 'reggio' then 8 when 'rimini' then 8 when 'parma' then 8 when 'palermo' then 19 when 'uvs' then 8 when 'faentina' then 8 when 'lombardy' then 3 when 'verona' then 5 when 'ascot' then 6 when 'iternet' then 9 when 'ctn' then 19 when 'bologna' then 8 when 'ferrara' then 8 else error('Unknown source') end region,count(*) points,count(distinct (code,street,num,suffix)) addresses from points group by 1
 )
 select totals.*,coalesce(points,0) points,coalesce(addresses,0) addresses,0 as indexed_road_ranges,
 coalesce(points,0)/dwellings per_dwelling,coalesce(points,0)/buildings per_building

@@ -107,6 +107,16 @@ const sources: Record<string, string[]> = {
     "2026-12-30",
     "Comune di Rimini, CC BY 4.0, extracted civic point",
   ],
+  trento: [
+    "Numeri civici (Open data)",
+    "2026-12-30",
+    "Comune di Trento, CC0 1.0, transformed main entrance by GeoJSON record",
+  ],
+  messina: [
+    "Indirizzario del Comune di Messina",
+    "2026-12-30",
+    "Comune di Messina, CC BY 4.0, extracted survey point",
+  ],
   parma: [
     "Livello cartografico dei numeri civici di Parma",
     "2025-12",

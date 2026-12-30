@@ -177,3 +177,15 @@ Genova street keys collapse the range table to unique street identifiers before 
 With an explicit multiword municipality field after a numbered access, a two-letter ending alone cannot identify a town. The same letters are still eligible as a stand-alone town or with their own province. This prevents a failed town lookup from silently promoting a province abbreviation to a distant municipality.
 
 An ordinal sign or a compound number can be part of a commemorative street name. For those forms, send the complete street key in the existing request and preserve the token boundaries of a slash-separated date. An exact civic match still comes first.
+
+## Entrance selection
+
+Preserve the original Trento entrance role in the shared table. Verify
+the civic label against its separate number and qualifier, and require
+exactly one main door per street and civic label. The main door alone
+enters forward, reverse and street calculations. This keeps a property
+with many side doors from dominating street positions or candidate lists.
+The source feature ordinal is meaningful only within the locked payload.
+Messina supplies survey UUIDs without an entrance hierarchy, so preserve
+every ID even for repeated labels. The API limit can exclude a candidate
+in groups larger than five.

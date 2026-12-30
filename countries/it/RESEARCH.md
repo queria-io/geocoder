@@ -187,3 +187,26 @@ The [source table](README.md#reuse-and-attribution) links to the city resources.
 * Reggio Emilia supplies WGS84 access points, street IDs and four postal codes. Keep numeric subnumbers after the slash. The municipal publisher uses the short form Reggio Emilia alongside the statistical name Reggio nell'Emilia.
 * Rimini links directly to its cartographic GeoJSON export on ArcGIS Open Data. The resource contains municipal features with ID_CIVICO. No geocoding service is involved in extraction. The measurement methods for these three registers are insufficiently documented for independent evaluation.
 * Genova has 10,515 range records for 4,002 street codes. The colour flag distinguishes red numbering in 3,634 records. Even and odd series have their own bounds and qualifiers. Without a georeferenced segment or access, the range cannot locate the entrance. Keep these records for analysis and use only the street identity in search.
+
+## Main and secondary entrances
+
+[Comune di Trento](https://dati.trentino.it/it/dataset/numeri-civici-open-data)
+defines a single main entrance per civic number and potentially several
+secondary entrances. The CC0 resource is a ZIP containing GeoJSON in
+ETRS89 UTM 32N. Two downloads on 30 December 2026 had different ZIP
+digests but identical GeoJSON bytes. Pin the uncompressed payload,
+including feature order. The source provides three CAP codes and 16
+district names. It does not supply independent position accuracy for this
+evaluation.
+
+[Comune di Messina](https://opendata.comune.messina.it/dataset/08f64302-54e3-4d77-be2b-e9f2abaa1194)
+publishes a CC BY 4.0 survey validated by its toponymy service. Its
+metadata explicitly warns that some civic numbers were reassigned and
+may differ temporarily from those in civil registers. A licensing addendum
+permits reuse by OpenStreetMap. This extraction uses the city's direct
+CSV and no third-party mapping database. Do not extrapolate the 168
+observed street names to citywide coverage.
+
+The Asti GIS viewer and Moncalieri's ANNCSU project documentation did
+not establish a separately licensed bulk source independent of the
+Piemonte reference. The benchmark files remain separate from compilation.

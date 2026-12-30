@@ -249,3 +249,51 @@ pinned [ISTAT detailed boundaries](https://www.istat.it/storage/cartografia/conf
 (1 January 2026, CC BY 4.0). It compares the same access points with
 both editions in UTM zone 32N and reports counts only. The detailed
 file is an audit input and is excluded from the Worker index.
+
+### Entrance panels
+
+Run the following from the country directory after the national build.
+
+```sh
+python bench/entrances.py
+node_modules/.bin/tsx bench/run.ts messina trento trento_cap trento_district
+python bench/municipal.py messina trento trento_cap trento_district
+python bench/municipal_failures.py messina trento trento_cap trento_district
+python bench/entrance_offsets.py
+python bench/municipal_audit.py messina trento
+python bench/detail.py --entrances
+```
+
+All forward inputs are same-register controls. Trento uses main doors
+only. The CAP form omits the town, and the district form places a
+noncentral sobborgo before the town. They reuse the same main doors.
+The offset report compares side entrances with main entrances and
+enumerates unordered pairs of survey records with the same label.
+A large offset is not evidence of a positioning error.
+
+### Two-city Addok control
+
+Use the isolated Addok 1.3.2 environment described above for the second
+command only. Redirect logs to a private directory. The generated files
+under .cache contain record-level data.
+
+```sh
+python bench/entrance_control.py
+python bench/offline.py entrance_control
+node_modules/.bin/tsx bench/run.ts entrance_control
+python bench/entrance_control.py --score
+```
+
+The Addok run includes all Italian municipalities and street documents
+from the two municipal point projections. Group by town, street and CAP.
+Repeat documents as needed for identical number strings. Use mean point
+coordinates as the street fallback. Let Addok tokenize, rank and match
+house numbers with its defaults. The Italian Worker retains its national
+SDB and uses a representative observed point for street fallback.
+The two indexes differ in distractors and fallback positions.
+
+For each panel take the first 1,000 records by SHA256 of
+`it-entrances-1/` plus input ID. Both Trento variants use identical IDs.
+The paired comparison checks every input field, uses five candidates and
+the same distance scorer. The before column is Addok and after is the
+Worker algorithm with local SDB reads. No API is contacted.

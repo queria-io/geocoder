@@ -13,13 +13,16 @@ from data import boundaries
 db = duckdb.connect(config={"threads":2,"memory_limit":"2GB"})
 cache = Path(".cache")
 project = Transformer.from_crs(4326,32632,always_xy=True).transform
-towns = {"parma":"034027","palermo":"082053","padova":"028060","reggio":"035033","rimini":"099014"}
+towns = {"parma":"034027","palermo":"082053","padova":"028060","reggio":"035033","rimini":"099014",
+         "trento":"022205","messina":"083048"}
 selected = sys.argv[1:] or list(towns)
 areas = {code:g for code,_,_,_,g in boundaries() if code in {towns[t] for t in selected}}
 report = {}
 for name in selected:
     code = towns[name]
     table = f"'.cache/{name}.parquet'"
+    if name=="trento":
+        table = f"(from {table} where tipo_num='principale')"
     if name in ("padova","reggio","rimini"):
         table = f"(from '.cache/registers.parquet' where source='{name}')"
     if db.sql(f"select count(*) from {table} where code<>'{code}'").fetchall()[0][0]:

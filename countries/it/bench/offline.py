@@ -14,13 +14,21 @@ with tempfile.TemporaryDirectory() as tmp:
         with open(tmp+'/it.ndjson','w') as f:
             for r in csv.DictReader(open('.cache/cities.csv')):
                 print(json.dumps(dict(type='municipality',citycode=r['code'],city=r['city'],name=r['city'],context=r['province'],lat=float(r['lat']),lon=float(r['lon']),importance=.5)),file=f)
+            if panel=="entrance_control":
+                with open('.cache/entrance-streets.ndjson') as streets:
+                    f.writelines(streets)
         for cmd in [['batch',tmp+'/it.ndjson'],['ngrams']]:
             subprocess.run(['addok',*cmd],check=True)
         from addok.config import config
         config.load()
         from addok.core import search
         for r in rows:
-            r['answers']=[dict(latitude=float(x.lat),longitude=float(x.lon),codes=dict(municipality=x.citycode),coordinates_level='municipality',match_level='municipality') for x in search(r['address'],limit=5)]
+            r["answers"]=[]
+            for x in search(r["address"],limit=5):
+                level = "address" if x.type=="housenumber" else x.type
+                r["answers"].append(dict(latitude=float(x.lat),longitude=float(x.lon),
+                                         codes=dict(municipality=x.citycode),
+                                         coordinates_level=level,match_level=level))
         Path('.cache/addok-'+panel+'.json').write_text(json.dumps(rows))
     finally:
         redis.terminate()
