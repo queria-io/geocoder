@@ -8,4 +8,5 @@ python scripts/registers.py
 python scripts/grid.py
 python scripts/planning.py
 python scripts/housing.py
+python scripts/estates.py
 node_modules/.bin/sdb build

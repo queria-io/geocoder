@@ -13,6 +13,7 @@ export default defineConfig({
     homes: ".cache/homes.parquet",
     ranges: ".cache/ranges.parquet",
     components: ".cache/components.parquet",
+    estates: ".cache/estates.parquet",
   }),
   indexes: {
     entries: { lookup: exact("k") },
@@ -23,6 +24,7 @@ export default defineConfig({
     homes: { lookup: exact("k") },
     ranges: { lookup: exact("k") },
     components: { lookup: exact("k") },
+    estates: { lookup: exact("k") },
   },
   host: { ...local("./public/data"), range: true, maxFile: 1073741824 },
   limits: { buildMemoryBytes: 1800000000, maxReadBytes: 262144 },

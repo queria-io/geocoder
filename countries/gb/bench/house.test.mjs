@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { house, designation, compound, twoPlaces, streetInput, unitVariant, homeLabels } from "../src/house.mjs";
+import { estateKey, house, designation, compound, twoPlaces, streetInput, unitVariant, homeLabels } from "../src/house.mjs";
 import { parseUnit } from "../src/postal.mjs";
 
 test("preserve number suffix, saint and directions", () => {
@@ -114,4 +114,13 @@ test("unit spelling never swaps primary and secondary numbers", () => {
 test("keep full housing label through punctuation and abbreviation cleanup", () => {
   assert.deepEqual(homeLabels("12A Example Rd, Sampleton"), ["12A EXAMPLE RD SAMPLETON", "12A EXAMPLE ROAD SAMPLETON"]);
   assert.deepEqual(homeLabels("7/3 St Example, Sampleton"), ["7/3 ST EXAMPLE SAMPLETON"]);
+});
+
+test("council labels preserve district, unit and postal context", () => {
+  assert.equal(estateKey("12a Test Lane, Sample Park, Bristol"), "12A TEST LANE, SAMPLE PARK, BRISTOL");
+  assert.equal(estateKey("Flat 4, Test House, Bristol"), "FLAT 4, TEST HOUSE, BRISTOL");
+  assert.equal(estateKey("7 Fiction Road", "BS11AA"), "7 FICTION ROAD, BRISTOL");
+  assert.equal(estateKey("7 Fiction Road, Bristol", "NG11AA"), null);
+  assert.equal(estateKey("7 Fiction Road"), null);
+  assert.equal(estateKey("7-9 Fiction Road, Bristol"), null);
 });

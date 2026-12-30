@@ -1,0 +1,130 @@
+{
+  "ownership-0.json": [
+    "https://maps2.bristol.gov.uk/server2/rest/services/ext/ll_housing_and_property/MapServer/2/query?where=PROPERTY_TYPE+IN+%28%27HRA+House%2FBungalow%27%2C%27House%2FHouses%27%2C%27HRA+Housing+Flat%2FFlats%27%2C%27Flat%2FFlats%27%2C%27House+Service+Occupancy%27%2C%27Block%2FBlocks+Of+Flats%27%29&outFields=OBJECTID%2CPROPERTY_TYPE%2CADDRESS&returnGeometry=true&outSR=27700&orderByFields=OBJECTID&resultOffset=0&resultRecordCount=1000&f=json",
+    "e35c6fdc75972b3eff846781c1afd3f8b5cd7ba8465aebebd910052d6967c315"
+  ],
+  "ownership-1000.json": [
+    "https://maps2.bristol.gov.uk/server2/rest/services/ext/ll_housing_and_property/MapServer/2/query?where=PROPERTY_TYPE+IN+%28%27HRA+House%2FBungalow%27%2C%27House%2FHouses%27%2C%27HRA+Housing+Flat%2FFlats%27%2C%27Flat%2FFlats%27%2C%27House+Service+Occupancy%27%2C%27Block%2FBlocks+Of+Flats%27%29&outFields=OBJECTID%2CPROPERTY_TYPE%2CADDRESS&returnGeometry=true&outSR=27700&orderByFields=OBJECTID&resultOffset=1000&resultRecordCount=1000&f=json",
+    "a477847be4427557bdbd21c33dfb05a6ef22e5455a8a079de402660d4c34c123"
+  ],
+  "ownership-2000.json": [
+    "https://maps2.bristol.gov.uk/server2/rest/services/ext/ll_housing_and_property/MapServer/2/query?where=PROPERTY_TYPE+IN+%28%27HRA+House%2FBungalow%27%2C%27House%2FHouses%27%2C%27HRA+Housing+Flat%2FFlats%27%2C%27Flat%2FFlats%27%2C%27House+Service+Occupancy%27%2C%27Block%2FBlocks+Of+Flats%27%29&outFields=OBJECTID%2CPROPERTY_TYPE%2CADDRESS&returnGeometry=true&outSR=27700&orderByFields=OBJECTID&resultOffset=2000&resultRecordCount=1000&f=json",
+    "65e11990a93736e6601891dca6c2698a3654a453c3a6a5d0112c6aa33ebcad6a"
+  ],
+  "ownership-3000.json": [
+    "https://maps2.bristol.gov.uk/server2/rest/services/ext/ll_housing_and_property/MapServer/2/query?where=PROPERTY_TYPE+IN+%28%27HRA+House%2FBungalow%27%2C%27House%2FHouses%27%2C%27HRA+Housing+Flat%2FFlats%27%2C%27Flat%2FFlats%27%2C%27House+Service+Occupancy%27%2C%27Block%2FBlocks+Of+Flats%27%29&outFields=OBJECTID%2CPROPERTY_TYPE%2CADDRESS&returnGeometry=true&outSR=27700&orderByFields=OBJECTID&resultOffset=3000&resultRecordCount=1000&f=json",
+    "68acfb9f1bdc35566c2e76911b76506115a88ee289c56cd0943a5ff7bb541053"
+  ],
+  "ownership-4000.json": [
+    "https://maps2.bristol.gov.uk/server2/rest/services/ext/ll_housing_and_property/MapServer/2/query?where=PROPERTY_TYPE+IN+%28%27HRA+House%2FBungalow%27%2C%27House%2FHouses%27%2C%27HRA+Housing+Flat%2FFlats%27%2C%27Flat%2FFlats%27%2C%27House+Service+Occupancy%27%2C%27Block%2FBlocks+Of+Flats%27%29&outFields=OBJECTID%2CPROPERTY_TYPE%2CADDRESS&returnGeometry=true&outSR=27700&orderByFields=OBJECTID&resultOffset=4000&resultRecordCount=1000&f=json",
+    "327c82a13234beccc920adebcd637d6dc0cdc862ec5f0620358eb2d50c88b931"
+  ],
+  "ownership-5000.json": [
+    "https://maps2.bristol.gov.uk/server2/rest/services/ext/ll_housing_and_property/MapServer/2/query?where=PROPERTY_TYPE+IN+%28%27HRA+House%2FBungalow%27%2C%27House%2FHouses%27%2C%27HRA+Housing+Flat%2FFlats%27%2C%27Flat%2FFlats%27%2C%27House+Service+Occupancy%27%2C%27Block%2FBlocks+Of+Flats%27%29&outFields=OBJECTID%2CPROPERTY_TYPE%2CADDRESS&returnGeometry=true&outSR=27700&orderByFields=OBJECTID&resultOffset=5000&resultRecordCount=1000&f=json",
+    "7b68861cb2a04f785545c7b8372bf9526039be512603f52b5c04760c07045021"
+  ],
+  "ownership-6000.json": [
+    "https://maps2.bristol.gov.uk/server2/rest/services/ext/ll_housing_and_property/MapServer/2/query?where=PROPERTY_TYPE+IN+%28%27HRA+House%2FBungalow%27%2C%27House%2FHouses%27%2C%27HRA+Housing+Flat%2FFlats%27%2C%27Flat%2FFlats%27%2C%27House+Service+Occupancy%27%2C%27Block%2FBlocks+Of+Flats%27%29&outFields=OBJECTID%2CPROPERTY_TYPE%2CADDRESS&returnGeometry=true&outSR=27700&orderByFields=OBJECTID&resultOffset=6000&resultRecordCount=1000&f=json",
+    "5465fc7b50ed6b41c0707b7afc1098fe83533683a0b7242bd7e9b300a08c32ea"
+  ],
+  "ownership-7000.json": [
+    "https://maps2.bristol.gov.uk/server2/rest/services/ext/ll_housing_and_property/MapServer/2/query?where=PROPERTY_TYPE+IN+%28%27HRA+House%2FBungalow%27%2C%27House%2FHouses%27%2C%27HRA+Housing+Flat%2FFlats%27%2C%27Flat%2FFlats%27%2C%27House+Service+Occupancy%27%2C%27Block%2FBlocks+Of+Flats%27%29&outFields=OBJECTID%2CPROPERTY_TYPE%2CADDRESS&returnGeometry=true&outSR=27700&orderByFields=OBJECTID&resultOffset=7000&resultRecordCount=1000&f=json",
+    "7123fb8bfdab3559cf474c2fb9db7724c257bdd095556306b623858f2891e600"
+  ],
+  "ownership-8000.json": [
+    "https://maps2.bristol.gov.uk/server2/rest/services/ext/ll_housing_and_property/MapServer/2/query?where=PROPERTY_TYPE+IN+%28%27HRA+House%2FBungalow%27%2C%27House%2FHouses%27%2C%27HRA+Housing+Flat%2FFlats%27%2C%27Flat%2FFlats%27%2C%27House+Service+Occupancy%27%2C%27Block%2FBlocks+Of+Flats%27%29&outFields=OBJECTID%2CPROPERTY_TYPE%2CADDRESS&returnGeometry=true&outSR=27700&orderByFields=OBJECTID&resultOffset=8000&resultRecordCount=1000&f=json",
+    "a9f13c06cedb5853a271d602ec23d9138d2e249673a59598699a7d872bcfe9e1"
+  ],
+  "ownership-9000.json": [
+    "https://maps2.bristol.gov.uk/server2/rest/services/ext/ll_housing_and_property/MapServer/2/query?where=PROPERTY_TYPE+IN+%28%27HRA+House%2FBungalow%27%2C%27House%2FHouses%27%2C%27HRA+Housing+Flat%2FFlats%27%2C%27Flat%2FFlats%27%2C%27House+Service+Occupancy%27%2C%27Block%2FBlocks+Of+Flats%27%29&outFields=OBJECTID%2CPROPERTY_TYPE%2CADDRESS&returnGeometry=true&outSR=27700&orderByFields=OBJECTID&resultOffset=9000&resultRecordCount=1000&f=json",
+    "8bbda2b09ff60e80c129ed3fbeaf54e2f3a44cb1a23951f8e48a6790698f5b55"
+  ],
+  "ownership-10000.json": [
+    "https://maps2.bristol.gov.uk/server2/rest/services/ext/ll_housing_and_property/MapServer/2/query?where=PROPERTY_TYPE+IN+%28%27HRA+House%2FBungalow%27%2C%27House%2FHouses%27%2C%27HRA+Housing+Flat%2FFlats%27%2C%27Flat%2FFlats%27%2C%27House+Service+Occupancy%27%2C%27Block%2FBlocks+Of+Flats%27%29&outFields=OBJECTID%2CPROPERTY_TYPE%2CADDRESS&returnGeometry=true&outSR=27700&orderByFields=OBJECTID&resultOffset=10000&resultRecordCount=1000&f=json",
+    "13dfbeee2122f9e41f16261069db6fb6f932f961deb708ce40c3cb3670d2547a"
+  ],
+  "ownership-11000.json": [
+    "https://maps2.bristol.gov.uk/server2/rest/services/ext/ll_housing_and_property/MapServer/2/query?where=PROPERTY_TYPE+IN+%28%27HRA+House%2FBungalow%27%2C%27House%2FHouses%27%2C%27HRA+Housing+Flat%2FFlats%27%2C%27Flat%2FFlats%27%2C%27House+Service+Occupancy%27%2C%27Block%2FBlocks+Of+Flats%27%29&outFields=OBJECTID%2CPROPERTY_TYPE%2CADDRESS&returnGeometry=true&outSR=27700&orderByFields=OBJECTID&resultOffset=11000&resultRecordCount=1000&f=json",
+    "443cbc6a7c556baa0f652bb132505589b2b1de319d88150b69fedcb1158feb71"
+  ],
+  "ownership-12000.json": [
+    "https://maps2.bristol.gov.uk/server2/rest/services/ext/ll_housing_and_property/MapServer/2/query?where=PROPERTY_TYPE+IN+%28%27HRA+House%2FBungalow%27%2C%27House%2FHouses%27%2C%27HRA+Housing+Flat%2FFlats%27%2C%27Flat%2FFlats%27%2C%27House+Service+Occupancy%27%2C%27Block%2FBlocks+Of+Flats%27%29&outFields=OBJECTID%2CPROPERTY_TYPE%2CADDRESS&returnGeometry=true&outSR=27700&orderByFields=OBJECTID&resultOffset=12000&resultRecordCount=1000&f=json",
+    "49328bae724860dd358e624c2d3488430198aa59bad587a0947cde21f82990b4"
+  ],
+  "ownership-13000.json": [
+    "https://maps2.bristol.gov.uk/server2/rest/services/ext/ll_housing_and_property/MapServer/2/query?where=PROPERTY_TYPE+IN+%28%27HRA+House%2FBungalow%27%2C%27House%2FHouses%27%2C%27HRA+Housing+Flat%2FFlats%27%2C%27Flat%2FFlats%27%2C%27House+Service+Occupancy%27%2C%27Block%2FBlocks+Of+Flats%27%29&outFields=OBJECTID%2CPROPERTY_TYPE%2CADDRESS&returnGeometry=true&outSR=27700&orderByFields=OBJECTID&resultOffset=13000&resultRecordCount=1000&f=json",
+    "52f9d3bc85795d178fac121797c9bd0c2c13808defbfe4f2a40b1509374d8006"
+  ],
+  "ownership-14000.json": [
+    "https://maps2.bristol.gov.uk/server2/rest/services/ext/ll_housing_and_property/MapServer/2/query?where=PROPERTY_TYPE+IN+%28%27HRA+House%2FBungalow%27%2C%27House%2FHouses%27%2C%27HRA+Housing+Flat%2FFlats%27%2C%27Flat%2FFlats%27%2C%27House+Service+Occupancy%27%2C%27Block%2FBlocks+Of+Flats%27%29&outFields=OBJECTID%2CPROPERTY_TYPE%2CADDRESS&returnGeometry=true&outSR=27700&orderByFields=OBJECTID&resultOffset=14000&resultRecordCount=1000&f=json",
+    "9f39462e0d35dc5cbe7e90dde2fd0f41220301e97a7a589bb48406b9a3c6ae46"
+  ],
+  "ownership-15000.json": [
+    "https://maps2.bristol.gov.uk/server2/rest/services/ext/ll_housing_and_property/MapServer/2/query?where=PROPERTY_TYPE+IN+%28%27HRA+House%2FBungalow%27%2C%27House%2FHouses%27%2C%27HRA+Housing+Flat%2FFlats%27%2C%27Flat%2FFlats%27%2C%27House+Service+Occupancy%27%2C%27Block%2FBlocks+Of+Flats%27%29&outFields=OBJECTID%2CPROPERTY_TYPE%2CADDRESS&returnGeometry=true&outSR=27700&orderByFields=OBJECTID&resultOffset=15000&resultRecordCount=1000&f=json",
+    "4a447fa960fc925b13e054736f4187a05948737aa73562ef4c9757e0f4f07138"
+  ],
+  "ownership-16000.json": [
+    "https://maps2.bristol.gov.uk/server2/rest/services/ext/ll_housing_and_property/MapServer/2/query?where=PROPERTY_TYPE+IN+%28%27HRA+House%2FBungalow%27%2C%27House%2FHouses%27%2C%27HRA+Housing+Flat%2FFlats%27%2C%27Flat%2FFlats%27%2C%27House+Service+Occupancy%27%2C%27Block%2FBlocks+Of+Flats%27%29&outFields=OBJECTID%2CPROPERTY_TYPE%2CADDRESS&returnGeometry=true&outSR=27700&orderByFields=OBJECTID&resultOffset=16000&resultRecordCount=1000&f=json",
+    "56e22a0f1924059c05d533d9be7b2fc4e35d7c591f72a903c8cf37562057e881"
+  ],
+  "ownership-17000.json": [
+    "https://maps2.bristol.gov.uk/server2/rest/services/ext/ll_housing_and_property/MapServer/2/query?where=PROPERTY_TYPE+IN+%28%27HRA+House%2FBungalow%27%2C%27House%2FHouses%27%2C%27HRA+Housing+Flat%2FFlats%27%2C%27Flat%2FFlats%27%2C%27House+Service+Occupancy%27%2C%27Block%2FBlocks+Of+Flats%27%29&outFields=OBJECTID%2CPROPERTY_TYPE%2CADDRESS&returnGeometry=true&outSR=27700&orderByFields=OBJECTID&resultOffset=17000&resultRecordCount=1000&f=json",
+    "6faec73b06d503d9932c097b6ce1369317d4d69e998a30542fad1fabb408d9dd"
+  ],
+  "ownership-18000.json": [
+    "https://maps2.bristol.gov.uk/server2/rest/services/ext/ll_housing_and_property/MapServer/2/query?where=PROPERTY_TYPE+IN+%28%27HRA+House%2FBungalow%27%2C%27House%2FHouses%27%2C%27HRA+Housing+Flat%2FFlats%27%2C%27Flat%2FFlats%27%2C%27House+Service+Occupancy%27%2C%27Block%2FBlocks+Of+Flats%27%29&outFields=OBJECTID%2CPROPERTY_TYPE%2CADDRESS&returnGeometry=true&outSR=27700&orderByFields=OBJECTID&resultOffset=18000&resultRecordCount=1000&f=json",
+    "0fda246b17d973c32d21d58846882b805e8fd1cbd04407b7bc5ff1d0fbd39a73"
+  ],
+  "ownership-19000.json": [
+    "https://maps2.bristol.gov.uk/server2/rest/services/ext/ll_housing_and_property/MapServer/2/query?where=PROPERTY_TYPE+IN+%28%27HRA+House%2FBungalow%27%2C%27House%2FHouses%27%2C%27HRA+Housing+Flat%2FFlats%27%2C%27Flat%2FFlats%27%2C%27House+Service+Occupancy%27%2C%27Block%2FBlocks+Of+Flats%27%29&outFields=OBJECTID%2CPROPERTY_TYPE%2CADDRESS&returnGeometry=true&outSR=27700&orderByFields=OBJECTID&resultOffset=19000&resultRecordCount=1000&f=json",
+    "2a0d26520c887e2d739d16bac7a5bd491852f5a44504429b3a354538914f7a86"
+  ],
+  "ownership-20000.json": [
+    "https://maps2.bristol.gov.uk/server2/rest/services/ext/ll_housing_and_property/MapServer/2/query?where=PROPERTY_TYPE+IN+%28%27HRA+House%2FBungalow%27%2C%27House%2FHouses%27%2C%27HRA+Housing+Flat%2FFlats%27%2C%27Flat%2FFlats%27%2C%27House+Service+Occupancy%27%2C%27Block%2FBlocks+Of+Flats%27%29&outFields=OBJECTID%2CPROPERTY_TYPE%2CADDRESS&returnGeometry=true&outSR=27700&orderByFields=OBJECTID&resultOffset=20000&resultRecordCount=1000&f=json",
+    "5a86ac0a25ad5d2a98d8de144e4e595f94a6531ace484b7aacc60abd9d3f23bd"
+  ],
+  "ownership-21000.json": [
+    "https://maps2.bristol.gov.uk/server2/rest/services/ext/ll_housing_and_property/MapServer/2/query?where=PROPERTY_TYPE+IN+%28%27HRA+House%2FBungalow%27%2C%27House%2FHouses%27%2C%27HRA+Housing+Flat%2FFlats%27%2C%27Flat%2FFlats%27%2C%27House+Service+Occupancy%27%2C%27Block%2FBlocks+Of+Flats%27%29&outFields=OBJECTID%2CPROPERTY_TYPE%2CADDRESS&returnGeometry=true&outSR=27700&orderByFields=OBJECTID&resultOffset=21000&resultRecordCount=1000&f=json",
+    "277f73be4d76a709bc66b174c50b1c64407eef6abf994a7a5c9f0d9b86a37564"
+  ],
+  "ownership-22000.json": [
+    "https://maps2.bristol.gov.uk/server2/rest/services/ext/ll_housing_and_property/MapServer/2/query?where=PROPERTY_TYPE+IN+%28%27HRA+House%2FBungalow%27%2C%27House%2FHouses%27%2C%27HRA+Housing+Flat%2FFlats%27%2C%27Flat%2FFlats%27%2C%27House+Service+Occupancy%27%2C%27Block%2FBlocks+Of+Flats%27%29&outFields=OBJECTID%2CPROPERTY_TYPE%2CADDRESS&returnGeometry=true&outSR=27700&orderByFields=OBJECTID&resultOffset=22000&resultRecordCount=1000&f=json",
+    "6912cdc3e8cb126228f3868a73eaf22cd37b6d0acc69a223b603adaa9d3b347c"
+  ],
+  "ownership-23000.json": [
+    "https://maps2.bristol.gov.uk/server2/rest/services/ext/ll_housing_and_property/MapServer/2/query?where=PROPERTY_TYPE+IN+%28%27HRA+House%2FBungalow%27%2C%27House%2FHouses%27%2C%27HRA+Housing+Flat%2FFlats%27%2C%27Flat%2FFlats%27%2C%27House+Service+Occupancy%27%2C%27Block%2FBlocks+Of+Flats%27%29&outFields=OBJECTID%2CPROPERTY_TYPE%2CADDRESS&returnGeometry=true&outSR=27700&orderByFields=OBJECTID&resultOffset=23000&resultRecordCount=1000&f=json",
+    "993946c057620a8456cbdd7187c4f901dc8898d42a10954b46643a8efe45b724"
+  ],
+  "ownership-24000.json": [
+    "https://maps2.bristol.gov.uk/server2/rest/services/ext/ll_housing_and_property/MapServer/2/query?where=PROPERTY_TYPE+IN+%28%27HRA+House%2FBungalow%27%2C%27House%2FHouses%27%2C%27HRA+Housing+Flat%2FFlats%27%2C%27Flat%2FFlats%27%2C%27House+Service+Occupancy%27%2C%27Block%2FBlocks+Of+Flats%27%29&outFields=OBJECTID%2CPROPERTY_TYPE%2CADDRESS&returnGeometry=true&outSR=27700&orderByFields=OBJECTID&resultOffset=24000&resultRecordCount=1000&f=json",
+    "e69cefcc971f1c93f6f48915060f1a4cb4fa7de28e785aef2f9261e941f392c9"
+  ],
+  "ownership-25000.json": [
+    "https://maps2.bristol.gov.uk/server2/rest/services/ext/ll_housing_and_property/MapServer/2/query?where=PROPERTY_TYPE+IN+%28%27HRA+House%2FBungalow%27%2C%27House%2FHouses%27%2C%27HRA+Housing+Flat%2FFlats%27%2C%27Flat%2FFlats%27%2C%27House+Service+Occupancy%27%2C%27Block%2FBlocks+Of+Flats%27%29&outFields=OBJECTID%2CPROPERTY_TYPE%2CADDRESS&returnGeometry=true&outSR=27700&orderByFields=OBJECTID&resultOffset=25000&resultRecordCount=1000&f=json",
+    "96075a4cca8a29b6aadfc35d7064fb17aff4edeefac630111992fd53b26df6ec"
+  ],
+  "ownership-26000.json": [
+    "https://maps2.bristol.gov.uk/server2/rest/services/ext/ll_housing_and_property/MapServer/2/query?where=PROPERTY_TYPE+IN+%28%27HRA+House%2FBungalow%27%2C%27House%2FHouses%27%2C%27HRA+Housing+Flat%2FFlats%27%2C%27Flat%2FFlats%27%2C%27House+Service+Occupancy%27%2C%27Block%2FBlocks+Of+Flats%27%29&outFields=OBJECTID%2CPROPERTY_TYPE%2CADDRESS&returnGeometry=true&outSR=27700&orderByFields=OBJECTID&resultOffset=26000&resultRecordCount=1000&f=json",
+    "794a9ee935b7e3a92f04df7b4b47569a47196a18cb28a613e050e6f328d1d5dc"
+  ],
+  "ownership-27000.json": [
+    "https://maps2.bristol.gov.uk/server2/rest/services/ext/ll_housing_and_property/MapServer/2/query?where=PROPERTY_TYPE+IN+%28%27HRA+House%2FBungalow%27%2C%27House%2FHouses%27%2C%27HRA+Housing+Flat%2FFlats%27%2C%27Flat%2FFlats%27%2C%27House+Service+Occupancy%27%2C%27Block%2FBlocks+Of+Flats%27%29&outFields=OBJECTID%2CPROPERTY_TYPE%2CADDRESS&returnGeometry=true&outSR=27700&orderByFields=OBJECTID&resultOffset=27000&resultRecordCount=1000&f=json",
+    "9970773d67b9eab1a2631654cb455454eef5aad0e0bda21840fc39e501972594"
+  ],
+  "ownership-28000.json": [
+    "https://maps2.bristol.gov.uk/server2/rest/services/ext/ll_housing_and_property/MapServer/2/query?where=PROPERTY_TYPE+IN+%28%27HRA+House%2FBungalow%27%2C%27House%2FHouses%27%2C%27HRA+Housing+Flat%2FFlats%27%2C%27Flat%2FFlats%27%2C%27House+Service+Occupancy%27%2C%27Block%2FBlocks+Of+Flats%27%29&outFields=OBJECTID%2CPROPERTY_TYPE%2CADDRESS&returnGeometry=true&outSR=27700&orderByFields=OBJECTID&resultOffset=28000&resultRecordCount=1000&f=json",
+    "ce81e71023abee04b0f7748a94558504e886c81f1a5f16dac3c944142acd04e0"
+  ],
+  "ownership-29000.json": [
+    "https://maps2.bristol.gov.uk/server2/rest/services/ext/ll_housing_and_property/MapServer/2/query?where=PROPERTY_TYPE+IN+%28%27HRA+House%2FBungalow%27%2C%27House%2FHouses%27%2C%27HRA+Housing+Flat%2FFlats%27%2C%27Flat%2FFlats%27%2C%27House+Service+Occupancy%27%2C%27Block%2FBlocks+Of+Flats%27%29&outFields=OBJECTID%2CPROPERTY_TYPE%2CADDRESS&returnGeometry=true&outSR=27700&orderByFields=OBJECTID&resultOffset=29000&resultRecordCount=1000&f=json",
+    "d5857e649764fa65889748394d0fba7f17f44637f0e731e701ff245ee7903964"
+  ],
+  "assets.xlsx": [
+    "https://www.nottinghamcity.gov.uk/media/grigywq1/asset-register-2026.xlsx",
+    "47da401b28d0db584f326ad4852bf66685c92bd83f174d648f6251e353fb06a7"
+  ],
+  "east-0.json": [
+    "https://services5.arcgis.com/1xHocsPj1MaXXW5b/arcgis/rest/services/Housing_Completions_Net_additional_dwellings/FeatureServer/0/query?where=Total_Units_Permitted+%3D+1+AND+Gross_Completions_in_period+%3D+1&outFields=FID%2CAddress%2CParish%2CTotal_Units_Permitted%2CGross_Completions_in_period&returnGeometry=true&outSR=27700&orderByFields=FID&resultOffset=0&resultRecordCount=1000&f=json",
+    "ced03ff25a29702548a82fbbcc6167303f7ca97252ecca4527d916d18d4c5378"
+  ]
+}

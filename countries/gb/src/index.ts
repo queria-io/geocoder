@@ -10,7 +10,8 @@ import { registerKey, registered } from "./registers";
 import { selectStreet } from "./streets";
 import { building } from "./designations";
 import { completedHome, componentKey, estimated, homeKeys, rangeKey } from "./housing";
-import { unitVariant, house, compound, twoPlaces, streetInput } from "./house.mjs";
+import { estate, completionKey } from "./estates";
+import { estateKey, unitVariant, house, compound, twoPlaces, streetInput } from "./house.mjs";
 import { parseUnit, agrees } from "./postal.mjs";
 
 type Env = ApiBindings & { INDEX: R2Bucket };
@@ -38,6 +39,7 @@ function reader(bucket: R2Bucket) {
   });
   return {
     units: async (keys: string[]): Promise<Unit[]> => (await db).entries.lookup.many(keys),
+    estates: async (key: string) => (await db).estates.lookup(key),
     homes: async (keys: string[]) => (await db).homes.lookup.many(keys),
     components: async (key: string) => (await db).components.lookup(key),
     ranges: async (key: string) => (await db).ranges.lookup(key),
@@ -95,10 +97,11 @@ function forward(env: Env, codes: boolean) {
     const label = parsed ? parsed.before.replace(/[, ]+$/, "") : address;
     const key = registerKey(label);
     const planning = planningKey(label);
+    const asset = estateKey(label, parsed?.code) ?? completionKey(label, parsed?.code);
     const homes = homeKeys(label, parsed?.code);
     const compact = !parsed && componentKey(label);
     const variant = !parsed && unitVariant(label);
-    if (!parsed && !query && !road && !key && !planning && !homes.length && !variant && !compact) return { address, results: [] };
+    if (!parsed && !query && !road && !key && !planning && !homes.length && !variant && !compact && !asset) return { address, results: [] };
     const store = (read ??= reader(env.INDEX));
     let lookup: Promise<Unit[]> | undefined;
     if (parsed) {
@@ -108,12 +111,13 @@ function forward(env: Env, codes: boolean) {
         pending.set(parsed.code, lookup);
       }
     }
-    const [units, points, hits, plans, completions] = await Promise.all([
+    const [units, points, hits, plans, completions, assets] = await Promise.all([
       lookup ?? [],
       query ? store.buildings(query.k) : [],
       key ? store.register(key) : [],
       planning ? store.planning(planning) : [],
       homes.length ? store.homes(homes) : [],
+      asset ? store.estates(asset) : [],
     ]);
     const unit = units.find(
       (u) => parsed && agrees(parsed, snapshot.dataset === "Open Postcode Geo" ? u.district : null),
@@ -171,6 +175,8 @@ function forward(env: Env, codes: boolean) {
         }
       }
     }
+    if (assets.length === 1 && (!parsed || (unit && assets[0].pc === parsed.code && assets[0].file !== "assets.xlsx")))
+      return { address, results: [estate(assets[0], codes)] };
     if (!parsed && plan) return { address, results: [planned(plan, codes)] };
     if (!parsed && hit) return { address, results: [registered(hit, codes)] };
     if (compact) {

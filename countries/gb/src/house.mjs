@@ -152,3 +152,15 @@ export function homeLabels(label) {
   }
   return [...new Set(variants.map(x => x.replace(/, */g, " ").trim()))];
 }
+
+// Asset records include the city. Do not drop a supplied district or unit.
+export function estateKey(label, postcode) {
+  const value = clean(label).replace(/\s*,\s*/g, ", ");
+  if (!/^(?:\d+[A-Z]? |FLAT [A-Z0-9]+(?: |,))/.test(value)) return null;
+  const parts = value.split(", ");
+  if (parts.length === 1 && postcode?.startsWith("BS")) parts.push("BRISTOL");
+  const city = parts.at(-1);
+  if (city !== "BRISTOL" && city !== "NOTTINGHAM") return null;
+  if (postcode && !postcode.startsWith(city === "BRISTOL" ? "BS" : "NG")) return null;
+  return parts.join(", ");
+}
