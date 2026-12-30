@@ -341,3 +341,21 @@ and 41 to terraced houses. This sample overrepresents dense areas and
 does not establish national residential or apartment accuracy. The
 additional EDIFC files are evaluation-only. See bench/README.md for the
 selection procedure and the independent access provenance requirements.
+
+### Municipal civic controls, 2026-12-30
+
+The Palermo and Parma additions raise the national index to 3,960,705
+civic observations in 945 municipalities. The cached build took 282.619 s
+and increased the SDB size from 145,390,384 to 152,926,849 bytes.
+No ordered candidate list changed on the 15,672 Piemonte development,
+10,000 existing matching or 4,873 Romagna abbreviation controls.
+
+All 35,742 Parma primary inputs and all 15,637 overlapping municipal
+word-order variants recovered the exact first source identifier. Before
+adding these records neither panel reached civic precision. Reverse
+checks found one grid record per source access in both cities.
+
+Of the new Parma and Palermo points, 52 and 615 respectively were outside
+the generalized municipality polygon. Five and 117 respectively were
+more than 100 m beyond it. The source municipality is retained. A polygon
+discrepancy alone cannot establish a point error.

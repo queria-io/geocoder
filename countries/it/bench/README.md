@@ -201,3 +201,9 @@ followed by city and province. No CAP is supplied. The order panel uses
 only the Parma records with a second spelling differing beyond case.
 It overlaps the primary panel. The audit compares reverse IDs as multisets
 and measures boundary offsets against generalized ISTAT polygons.
+
+After scoring, run `python bench/municipal_failures.py` to group first
+candidate misses by result level and repeated labels. Repeated labels
+are counted within each input panel. The diagnostics emit only counts.
+For storage regression, preserve the first .cache/entries.parquet, run
+`python scripts/entries.py` again and pass both files to bench/rebuild.py.

@@ -17,7 +17,7 @@ areas = {code:g for code,_,_,_,g in boundaries() if code in ("034027","082053")}
 report = {}
 for name,code in [("parma","034027"),("palermo","082053")]:
     table = f"'.cache/{name}.parquet'"
-    if db.sql(f"select count(*) from {table} where code<>'{code}'").fetchone()[0]:
+    if db.sql(f"select count(*) from {table} where code<>'{code}'").fetchall()[0][0]:
         raise ValueError("Unexpected municipality")
     x,y = db.sql(f"select lon,lat from {table}").fetchnumpy().values()
     distances = shapely.distance(shapely.points(*project(x,y)),areas[code])
@@ -26,7 +26,7 @@ for name,code in [("parma","034027"),("palermo","082053")]:
     info["distinct_positions"],info["distinct_labels"],info["streets"] = db.sql(f"""
         select count(distinct (lon,lat)),count(distinct (street,num,suffix)),count(distinct street)
         from {table}
-    """).fetchone()
+    """).fetchall()[0]
     # The reverse grid must contain exactly one row per access, irrespective of aliases.
     ids = db.sql(f"""
         with indexed as (
@@ -37,7 +37,7 @@ for name,code in [("parma","034027"),("palermo","082053")]:
             (from indexed except all select id from {table})
             union all (select id from {table} except all from indexed)
         )
-    """).fetchone()[0]
+    """).fetchall()[0][0]
     if ids:
         raise ValueError("Reverse access identifiers do not match the source")
     info["reverse_id_differences"] = ids
