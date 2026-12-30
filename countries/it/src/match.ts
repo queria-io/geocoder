@@ -286,6 +286,16 @@ export async function forward(
         : parts && prefix.test(rest)
           ? rest.replace(prefix, "")
           : "";
+    // Require a distinct, explicit district between the access and municipality.
+    const district =
+      scoped && filtered.indexOf(",") !== filtered.lastIndexOf(",")
+        ? norm(filtered.split(",").at(-2) ?? "")
+        : "";
+    const access =
+      district && rest.endsWith(" " + district)
+        ? rest.slice(0, -district.length - 1)
+        : "";
+    const qualified = /\d/.test(access) ? access + ":" + district : "";
     const keys = best.flatMap(({ row }) => {
       // Older SDB builds lack municipality hints. Retain their regional probes.
       const scope = row[13];
@@ -295,6 +305,7 @@ export async function forward(
           ? streets.filter((_, i) => (i === 0 ? scope.literal : scope.expanded))
           : streets;
       return [
+        ...(qualified && roads.length ? ["d:" + row[1] + ":" + qualified] : []),
         ...roads.map((s) => "s:" + row[1] + ":" + s),
         ...(fullPlace && scope?.numbered !== false
           ? ["l:" + row[1] + ":" + fullPlace]

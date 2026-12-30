@@ -97,6 +97,12 @@ union all select 't:'||substr(k,3,7)||substr(k,10,6),v from streets
 -- A final numeric token may belong to the official street name.
 union all select 'a:'||substr(k,3),v from streets where regexp_matches(k,' [0-9]+$')
 union all select k,v from civic
+-- Only the publisher can associate an access with a named district.
+union all
+select 'd:'||u.code||':'||u.road||' '||norm(u.civic)||':'||norm(p.localita),
+       rowdata('address',source,id,lon,lat,street,civic,cap)
+from usable u join (select source,id,localita from '.cache/palermo.parquet'
+                    where length(norm(localita))>0) p using(source,id)
 union all select 'a:'||code||':'||road||' '||replace(norm(civic),' ',''),
 rowdata('address',source,id,lon,lat,street,civic,cap) from alternate
 union all select 'p:'||substr(k,3,3),v from directory where starts_with(k,'c:')

@@ -207,3 +207,15 @@ candidate misses by result level and repeated labels. Repeated labels
 are counted within each input panel. The diagnostics emit only counts.
 For storage regression, preserve the first .cache/entries.parquet, run
 `python scripts/entries.py` again and pass both files to bench/rebuild.py.
+
+### Explicit locality controls
+
+`python bench/district.py` creates one input per Palermo access with a
+nonempty LOCALITA. Use the original source CSV after SHA-256 verification.
+The repeated group has more than one access under the unqualified label.
+It is selected before filtering out missing locality values. Run
+`node_modules/.bin/tsx bench/run.ts district` against both builds and
+save the first result file in .cache/before-district. Compare using
+`python bench/compare.py .cache/{before-district/,}it-district.json`
+and `python bench/municipal.py district`. These rows are a subset of the
+Palermo retrieval panel. They do not constitute new independent references.

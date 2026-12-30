@@ -475,3 +475,49 @@ test("a five-digit civic before the town separator can coexist with a CAP", asyn
     assert.ok(!seen.includes("a:000000:via esempio 12345"));
   }
 });
+
+test("distinguish a supplied district from words inside a street", async () => {
+  const seen: string[] = [];
+  const read: typeof lookup = async (keys) => {
+    seen.push(...keys);
+    const rows = await lookup(keys);
+    if (keys.includes("d:000000:via esempio 4 b:zona fittizia"))
+      rows.push([
+        "address",
+        "000000",
+        "Città Fittizia",
+        "ZZ",
+        9,
+        "iternet",
+        "district-demo",
+        11,
+        43,
+        "Via Esempio",
+        "4/B",
+        null,
+      ]);
+    return rows;
+  };
+  const hit = await forward(
+    read,
+    "Via Esempio 4/B, Zona Fittizia, Città Fittizia ZZ",
+    true,
+    5,
+  );
+  assert.equal(hit.results[0].source.id, "district-demo");
+  seen.length = 0;
+  await forward(
+    read,
+    "Via Esempio Zona Fittizia 4/B, Città Fittizia ZZ",
+    true,
+    5,
+  );
+  assert.ok(!seen.some((key) => key.startsWith("d:")));
+  const miss = await forward(
+    read,
+    "Via Esempio 4/B, Altra Zona, Città Fittizia ZZ",
+    true,
+    5,
+  );
+  assert.equal(miss.results[0].match_level, "municipality");
+});

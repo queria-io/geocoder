@@ -3,7 +3,7 @@ select 'palermo' as source, progressivo_accesso as id, codice_istat as code,
        odonimo as street, civico as num, esponente as suffix,
        replace(coord_x_comune, ',', '.')::double as lon,
        replace(coord_y_comune, ',', '.')::double as lat,
-       metodo, progressivo_nazionale, codice_comunale
+       metodo, progressivo_nazionale, codice_comunale, localita
 from read_csv('.cache/palermo.csv', delim=';', all_varchar=true);
 
 create temp table parma as

@@ -156,3 +156,14 @@ number in the initial component, follows a word and immediately precedes
 a comma. A separate five-digit CAP can still scope the municipality.
 Without the separator, prefer the postal reading. Inputs with a missing
 civic and a postal code placed before the comma remain ambiguous.
+
+### Explicit locality on an access
+
+When the publisher provides a locality for an access, store an additional
+SDB key `d:<municipality>:<road and civic>:<locality>`. Preserve the
+boundary between civic and locality. Only probe this key for an explicit
+intermediate comma component after a numbered access and before a town.
+The ordinary address and reverse rows remain unchanged. The district
+key retains the same source ID, coordinates and level as the base civic.
+A caller omitting the locality can still receive several possible accesses.
+Do not infer a missing district or pick one from the street name.
