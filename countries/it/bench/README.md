@@ -231,3 +231,15 @@ python bench/street_identity.py .cache/it-genova.json
 ```
 
 The five point panels are same-source lookups. The three Reggio panels reuse the same records with the statistical name, municipal name and postal code alone. Never sum them for coverage. Genova has no independent coordinates. Score ordered street IDs and verify the coordinate level instead of computing distances.
+
+Run `python bench/province.py` and `node_modules/.bin/tsx bench/run.ts province`
+to check province ambiguity. Run `python bench/province.py .cache/it-province.json`
+to summarize. This synthetic panel uses a fictitious street, adds one final
+letter to each municipality in a province whose abbreviation is also a
+municipality name, and keeps two-letter towns as controls. A miss and an
+incorrect municipality are separate outcomes.
+
+Run `python bench/municipal_audit.py padova rimini reggio` to compare point
+IDs with the reverse-key input and measure distance outside ISTAT polygons.
+Use `python bench/municipal_failures.py padova rimini reggio` after forward
+evaluation to count mismatches by cause.

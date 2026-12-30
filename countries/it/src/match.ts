@@ -177,7 +177,9 @@ function result(row: Row, codes: boolean) {
     longitude,
     match_level: level,
     coordinates_level:
-      src === "localita" || src === "brescia" || src === "genova" ? "locality" : level,
+      src === "localita" || src === "brescia" || src === "genova"
+        ? "locality"
+        : level,
     source: { dataset, version, attribution, id },
     ...(codes ? { codes: { municipality: code, province, region, cap } } : {}),
   };
@@ -263,6 +265,8 @@ export async function forward(
         const text = clean.endsWith(" " + row[3].toLowerCase())
           ? clean.slice(0, -3)
           : clean;
+        // In a multiword town field, an unqualified two-letter tail can be a province.
+        if (scoped && name.length === 2 && text === clean) return [];
         if (text === name || text.endsWith(" " + name))
           return [{ row, name, rest: text.slice(0, -name.length).trim() }];
         if (name === first && text.startsWith(name + " "))
@@ -316,6 +320,13 @@ export async function forward(
         ? rest.slice(0, -district.length - 1)
         : "";
     const qualified = /\d/.test(access) ? access + ":" + district : "";
+    // Ordinals and dates in commemorative names can resemble qualified civics.
+    const fullStreet =
+      parts && (compound || /[°º]/.test(q))
+        ? compound
+          ? street + " " + compound
+          : rest
+        : "";
     const keys = best.flatMap(({ row }) => {
       // Older SDB builds lack municipality hints. Retain their regional probes.
       const scope = row[13];
@@ -326,6 +337,9 @@ export async function forward(
           : streets;
       return [
         ...(qualified && roads.length ? ["d:" + row[1] + ":" + qualified] : []),
+        ...(fullStreet && roads.length
+          ? ["s:" + row[1] + ":" + fullStreet]
+          : []),
         ...roads.map((s) => "s:" + row[1] + ":" + s),
         ...(fullPlace && scope?.numbered !== false
           ? ["l:" + row[1] + ":" + fullPlace]
@@ -346,14 +360,18 @@ export async function forward(
       const hits = found.filter((r) => {
         if (r[0] !== level) return false;
         if (level === "street" && parts)
-          return streets.includes(norm(r[9])) || norm(r[9]) === rest;
+          return (
+            streets.includes(norm(r[9])) ||
+            norm(r[9]) === rest ||
+            norm(r[9]) === fullStreet
+          );
         if (level !== "address" || !parts) return true;
         if (compound && norm(r[10]) !== compound) return false;
         // A numeric subcivic (12/3) and a separate civic (123) share the compact key.
         return r[10].split("/")[0].match(/^\d+/)?.[0] === parts[2];
       });
       if (level === "street" && parts && best[0].name) {
-        const exact = hits.filter((r) => norm(r[9]) === rest);
+        const exact = hits.filter((r) => norm(r[9]) === (fullStreet || rest));
         if (exact.length) return pack(exact, codes, limit);
       }
       if (level === "locality" && fullPlace && best[0].name) {

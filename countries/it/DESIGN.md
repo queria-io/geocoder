@@ -173,3 +173,7 @@ Do not infer a missing district or pick one from the street name.
 The three point registers share a projection and feed the existing civic, street and reverse keys. Only Reggio supplies CAP in this group. Its civic display splits at the first slash before indexing. A city-name key for the municipality's own short spelling points to the same ISTAT code and coverage flags. No runtime expansion of other city names is implied.
 
 Genova street keys collapse the range table to unique street identifiers before joining the ISTAT seat. The source ID contains CODVIA followed by the locality ID. A street match returns locality coordinates. Range endpoints never generate a civic key with address precision, a reverse point or an interpolated position.
+
+With an explicit multiword municipality field after a numbered access, a two-letter ending alone cannot identify a town. The same letters are still eligible as a stand-alone town or with their own province. This prevents a failed town lookup from silently promoting a province abbreviation to a distant municipality.
+
+An ordinal sign or a compound number can be part of a commemorative street name. For those forms, send the complete street key in the existing request and preserve the token boundaries of a slash-separated date. An exact civic match still comes first.

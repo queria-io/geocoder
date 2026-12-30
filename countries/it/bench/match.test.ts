@@ -521,3 +521,48 @@ test("distinguish a supplied district from words inside a street", async () => {
   );
   assert.equal(miss.results[0].match_level, "municipality");
 });
+
+test("an unmatched municipality cannot leave a two-letter province as the town", async () => {
+  const read: typeof lookup = async (keys) =>
+    keys.includes("c:xy")
+      ? ([[city[0], city[1], "Xy", ...city.slice(3)]] as Awaited<
+          ReturnType<typeof lookup>
+        >)
+      : [];
+  for (const place of ["Xy", "Xy ZZ"])
+    assert.equal(
+      (await forward(read, "Via Fittizia 1, " + place, true, 1)).results.length,
+      1,
+    );
+  assert.deepEqual(
+    (await forward(read, "Via Fittizia 1, Fittizia XY", true, 1)).results,
+    [],
+  );
+});
+
+test("an ordinal or date can complete the street name", async () => {
+  for (const label of ["Giardini 2° Gruppo", "Giardini del 1/2/03"]) {
+    const read: typeof lookup = async (keys) => {
+      const rows = await lookup(keys);
+      if (keys.includes("s:000000:" + norm(label)))
+        rows.push([
+          "street",
+          "000000",
+          "Città Fittizia",
+          "ZZ",
+          9,
+          "genova",
+          "1:2",
+          11,
+          43,
+          label,
+          "",
+          null,
+        ]);
+      return rows;
+    };
+    const result = await forward(read, label + ", Città Fittizia ZZ", true, 1);
+    assert.equal(result.results[0]?.match_level, "street");
+    assert.equal(result.results[0]?.coordinates_level, "locality");
+  }
+});
