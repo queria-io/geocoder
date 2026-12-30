@@ -252,3 +252,36 @@ for (const rows of [sparse, [...sparse].reverse()]) {
     "left",
   );
 }
+
+// A missing extension must not silently identify its principal address.
+for (const house of ["2A", "2 a"]) {
+  const q = "Rue Fictive " + house + ", 9999 Testville";
+  const hit = (await test(q)).results[0];
+  assert.equal(hit.match_level, "street");
+  assert.equal(hit.coordinates_level, "street");
+  assert.equal(hit.source.address_id, "left");
+  assert.equal(hit.formatted_address.includes(" 2"), false);
+  const registered = (
+    await test(q, [...points, { ...points[0], h: house, a: "extension" }])
+  ).results[0];
+  assert.equal(registered.source.address_id, "extension");
+  assert.equal(registered.match_level, "house_number");
+}
+
+const letters = [
+  { ...points[0], h: "2 A", a: "a" },
+  { ...points[1], h: "2c", a: "c" },
+  { ...points[0], h: "20d", a: "other" },
+  { ...points[1], h: "2dd", a: "long" },
+  { ...points[0], h: "4", a: "adjacent" },
+];
+const extended = "Rue Fictive 2D, 9999 Testville";
+assert.equal((await test(extended, letters)).results[0].source.address_id, "c");
+assert.equal(
+  (await test(extended, [...letters, points[0]])).results[0].source.address_id,
+  "left",
+);
+assert.equal(
+  (await test(extended, letters.slice(2))).results[0].source.address_id,
+  "adjacent",
+);

@@ -81,3 +81,15 @@ No service comparison is inferred from this source review.
 [2025 addressing guide](https://www.bpost.be/sites/default/files/commercial/masspost/2025/Masspost_EN_1_Addressing_and_franking_2025_01.pdf#page=17)
 document street-type abbreviations. The operator recommends full forms
 when space permits. Test shortened spellings separately from locality typos.
+
+### Walloon roads and civic extensions
+
+The regional [road markers](https://geoportail.wallonie.be/catalogue/b1882436-3016-421e-9dfd-0326cca998f2.html)
+use distance along a numbered road. These measures cannot serve as house
+numbers. The [Namur WFS](https://www.odwb.be/explore/dataset/wfs-filaire-de-voiries-par-sections/information/)
+covers the same city as the existing municipal source.
+
+The [BeSt working document, section 4](https://www.belgif.be/downloads/best/20240318_BEST_Address_WG_werkdocument.pdf#page=9)
+describes single-letter extensions following a principal number.
+A shared principal number suggests a possible street reference.
+It does not imply a shared entrance or identify the requested building.

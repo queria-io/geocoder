@@ -14,13 +14,19 @@ const paired = {
   lost1km: 0,
 };
 const locality = {};
+const references = {};
 const baseline = [];
 const scores = [],
   failures = {};
 for (const r of JSON.parse(readFileSync(process.argv[2]))) {
+  const labels = new Map();
   // The Worker sees no position for this number in any candidate street.
   const masked = async (keys) => {
     const points = await lookup(keys);
+    if (r.kind === "letter" && keys[0].startsWith("p")) {
+      for (const p of points)
+        labels.set(p.a.replace(/^verviers:[0-9]+:[a-f0-9]{64}:/, ""), p.h);
+    }
     return keys.every((k) => k.startsWith("p"))
       ? points.filter(
           (p) =>
@@ -65,6 +71,44 @@ for (const r of JSON.parse(readFileSync(process.argv[2]))) {
   if (control) {
     const old = score(r, (await control(read, r.address)).results);
     baseline.push(old);
+    if (r.kind === "letter" && process.argv.includes("--mask")) {
+      const hit = response.results[0];
+      const ref = labels.get(hit?.source.address_id);
+      const base = r.house.match(/^\d+/)[0];
+      const type = !hit
+        ? "none"
+        : !ref
+          ? "other"
+          : ref === base
+            ? "principal"
+            : ref.match(/^\d+/)?.[0] === base
+              ? "same_number"
+              : /^\d+$/.test(ref)
+                ? "other_integer"
+                : "other";
+      const stats = (references[type] ??= {
+        n: 0,
+        within100: 0,
+        gained100: 0,
+        lost100: 0,
+        over1000: 0,
+        newOver1000: 0,
+        wrongGroup: 0,
+      });
+      stats.n++;
+      if (record.m <= 100) stats.within100++;
+      if (record.m <= 100 && old.m > 100) stats.gained100++;
+      if (record.m > 100 && old.m <= 100) stats.lost100++;
+      if (record.m > 1000) stats.over1000++;
+      if (record.m > 1000 && old.m <= 1000) stats.newOver1000++;
+      if (
+        hit &&
+        (hit.codes.street_id !== r.street_id ||
+          hit.codes.postcode !== r.postcode ||
+          !record.municipality)
+      )
+        stats.wrongGroup++;
+    }
     if (record.m < old.m) paired.closer++;
     if (record.m > old.m) paired.farther++;
     if (record.m <= 100 && old.m > 100) paired.gained100++;
@@ -82,6 +126,7 @@ console.log(
       reads,
       bytes,
       failures,
+      ...(Object.keys(references).length ? { references } : {}),
       ...(Object.keys(locality).length ? { locality } : {}),
       ...(control
         ? {

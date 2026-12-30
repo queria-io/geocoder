@@ -10,6 +10,8 @@ ln -s "$root/node_modules" "$control/node_modules"
 ln -s "$root/public" "$control/public"
 if [[ ${2:-variants} == unlocated ]]; then
   node -e 'console.log(JSON.stringify(require("./.cache/unlocated.json").filter((r,i)=>i%181===0 && r.address).slice(0,500)))' >"$control/sample.json"
+elif [[ ${2:-variants} == letter ]]; then
+  node -e 'console.log(JSON.stringify(require("./.cache/unlocated.json").filter(r=>r.address && /^[1-9]\d{0,5} ?[a-z]$/i.test(r.house_number)).filter((r,i)=>i%69===0).slice(0,500)))' >"$control/sample.json"
 elif [[ ${2:-variants} == variants ]]; then
   node -e 'console.log(JSON.stringify(require("./.cache/variants-dev.json").filter((r,i)=>i%23===0).slice(0,500)))' >"$control/sample.json"
 else

@@ -106,3 +106,17 @@ when a later parsing attempt would normally ignore a number. Neither
 correction may introduce a missing-house estimate. Shared postcodes can
 still yield an unintended registered site. Return the correction flags
 and retain the ordinary ambiguity signal. There is no new index.
+
+### Street references for missing letter extensions
+
+After exact matching, a single localized group can supply a street point
+for an unlocated civic number with a single Latin letter. Accept one
+optional space before the letter. First try its unsuffixed principal number.
+Then take the closest letter on that number in alphabetic order, breaking
+ties by index order. Otherwise apply the ordinary integer street-reference
+rule to the principal number. Keep the source ID of the selected point and
+street level for both match and coordinates. Never use the principal number
+to claim a house match or to interpolate an extension. A neighboring letter
+may refer to a different building. This adds at most one scan before the
+ordinary numeric fallback and no SDB reads. Literal extensions, boxes and
+ambiguous streets retain their existing handling.
