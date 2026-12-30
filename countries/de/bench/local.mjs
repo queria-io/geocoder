@@ -142,11 +142,25 @@ if (+runs) {
       : process.env.VARIANT === "joined"
         ? ""
         : " ";
+  const registry = !jp && process.env.VARIANT === "registry";
+  const recover = registry && process.env.LOCALITY === "1";
+  const selected = registry && process.env.RECOVERED === "1";
+  const baseline =
+    selected && JSON.parse(readFileSync(".cache/registry-dev-base.ids"));
+  const found =
+    selected && JSON.parse(readFileSync(".cache/registry-dev-final.ids"));
   const sample = jp
     ? []
-    : JSON.parse(readFileSync(".cache/dev.json")).map(
-        (r) => r.street + separator + r.number + ", " + r.municipality,
-      );
+    : registry
+      ? JSON.parse(readFileSync(".cache/registry-dev.json"))
+          .filter((_, i) => !selected || (!baseline[i] && found[i]))
+          .map(
+            ([, city, zip, street, n]) =>
+              street + " " + n + ", " + zip + " " + city,
+          )
+      : JSON.parse(readFileSync(".cache/dev.json")).map(
+          (r) => r.street + separator + r.number + ", " + r.municipality,
+        );
   const batch = process.env.BATCH;
   const start = cpu(),
     times = [];
@@ -160,12 +174,14 @@ if (+runs) {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({
+            ...(recover ? { fallback: "locality" } : {}),
             addresses: sample.slice(i * 25, i * 25 + 25),
           }),
         })
       : await mf.dispatchFetch(
           "http://localhost/v1/forward?address=" +
-            encodeURIComponent(sample[Math.max(0, i - 1)] ?? "Berlin"),
+            encodeURIComponent(sample[Math.max(0, i - 1)] ?? "Berlin") +
+            (recover ? "&fallback=locality" : ""),
         );
     const body = await r.json();
     if (!r.ok || (jp ? body.n !== 2 : !body.results?.length)) failed++;
