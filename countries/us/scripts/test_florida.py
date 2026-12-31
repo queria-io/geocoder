@@ -1,7 +1,9 @@
 """Offline checks for the direct parcel trial and legacy source separation."""
 
 import io
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 import florida
@@ -29,7 +31,12 @@ class FloridaTest(unittest.TestCase):
         self.assertEqual(florida.version("12095"), florida.revision)
 
     def test_changed_archive_is_rejected_before_projection(self):
-        with patch("urllib.request.build_opener") as opener, patch("time.sleep"):
+        with (
+            tempfile.TemporaryDirectory() as d,
+            patch.object(florida, "root", Path(d)),
+            patch("urllib.request.build_opener") as opener,
+            patch("time.sleep"),
+        ):
             opener.return_value.open.return_value = io.BytesIO(b"changed")
             with self.assertRaisesRegex(ValueError, "changed PTO"):
                 list(florida.parcel_rows("12121", []))
@@ -37,6 +44,7 @@ class FloridaTest(unittest.TestCase):
     def test_empty_shape_does_not_shift_later_records(self):
         from types import SimpleNamespace
         from unittest.mock import Mock, call
+
         import shapefile
 
         reader = Mock()
@@ -47,7 +55,9 @@ class FloridaTest(unittest.TestCase):
         shape = SimpleNamespace(shapeType=shapefile.POLYGON)
         reader.shape.side_effect = [
             shape,
-            shapefile.ShapefileException("requires non-empty points or non-empty lines"),
+            shapefile.ShapefileException(
+                "requires non-empty points or non-empty lines"
+            ),
             shape,
         ]
         receipt = {}

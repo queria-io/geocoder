@@ -99,11 +99,8 @@ def parcel_shapes(reader, receipt):
 
 def parcel_rows(code, receipts):
     import io
-    import zipfile
     import urllib.request
-    import pyproj
-    import shapefile
-    import shapely
+
     from download import SlowRedirect
 
     _, url, digest = portal[code]
@@ -120,7 +117,20 @@ def parcel_rows(code, receipts):
         raise
     if hashlib.sha256(raw).hexdigest() != digest:
         raise ValueError("Review changed PTO parcel release")
-    with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+    receipt = {"url": url, "sha256": digest, "bytes": len(raw)}
+    receipts.append(receipt)
+    yield from read_parcels(io.BytesIO(raw), counties[code][0], receipt)
+
+
+def read_parcels(source, number, receipt):
+    import io
+    import zipfile
+
+    import pyproj
+    import shapefile
+    import shapely
+
+    with zipfile.ZipFile(source) as archive:
 
         def part(ext):
             (name,) = [x for x in archive.namelist() if x.lower().endswith("." + ext)]
@@ -135,12 +145,10 @@ def parcel_rows(code, receipts):
             shx=io.BytesIO(part("shx")),
             encoding="latin1",
         ) as reader:
-            receipts.append(
-                dict(url=url, sha256=digest, bytes=len(raw), rows=len(reader))
-            )
-            for record, shape in parcel_shapes(reader, receipts[-1]):
+            receipt["rows"] = len(reader)
+            for record, shape in parcel_shapes(reader, receipt):
                 a = record.as_dict()
-                if int(a["CO_NO"]) != counties[code][0]:
+                if int(a["CO_NO"]) != number:
                     raise ValueError("Unexpected county")
                 geom = shapely.geometry.shape(shape.__geo_interface__)
                 if geom.geom_type != "Polygon" or not geom.is_valid or geom.is_empty:
@@ -150,7 +158,7 @@ def parcel_rows(code, receipts):
                     pt = geom.representative_point()
                 x, y = project_xy.transform(pt.x, pt.y)
                 a["OBJECTID"] = record.oid
-                yield a, dict(x=x, y=y)
+                yield a, {"x": x, "y": y}
 
 
 def download(name, url):
@@ -255,13 +263,18 @@ def project(code, a, point):
 
 
 def verified(code, files):
-    if code not in counties or root / "roads" / (code + ".parquet") not in files:
+    from pto import catalog, verify_release
+
+    if code not in catalog or root / "roads" / (code + ".parquet") not in files:
         raise ValueError("Missing Florida county roads")
     dest = root / f"florida-{code}.parquet"
     receipt = json.loads(dest.with_suffix(".json").read_bytes())
+    if receipt["revision"] == "2026Ppar":
+        verify_release(code, receipt)
+    elif code not in counties or receipt["revision"] != version(code):
+        raise ValueError("Unsupported Florida release")
     if (
         receipt["county"] != code
-        or receipt["revision"] != version(code)
         or receipt["sha256"] != hashlib.sha256(dest.read_bytes()).hexdigest()
     ):
         raise ValueError("Invalid Florida projection")

@@ -684,3 +684,37 @@ The second is the trial under `public/withheld/FL`. Each county archive
 has a pinned digest. Review changed releases before replacing the digest.
 The trial uses the existing parcel lookup and does not change Worker
 ranking or the default index.
+
+#### Florida PTO catalog
+
+`scripts/pto.json` lists all 67 Florida counties. Each entry records the
+state tax code, county name, archive name, byte count and reviewed SHA-256
+digest. A null digest excludes a release. The catalog uses the 2026F PAR
+directory, excluding the separate condominium supplements.
+
+With Florida roads and point partitions staged as above, use a clean
+trial directory with GDAL 3.10 (ogr2ogr with SQLite and spatial functions)
+and the Python dependencies installed. Keep the source pause marker in
+effect after a publisher denial. Reuse verified projections offline.
+
+```sh
+bash scripts/pto.sh pinned
+PYTHONPATH=scripts python -m unittest scripts/test_florida.py scripts/test_pto.py
+```
+
+The build processes one archive at a time. It reads only the site fields,
+feature index and geometry. It records the source archive hash and the
+projected Parquet hash for each county. Existing files must have matching
+receipts. A changed or unreviewed release fails closed. The default
+`pinned` selection includes only reviewed counties. Pass comma-separated
+county GEOIDs to restrict the selection. The `all` selection requires
+67 digests before downloading anything. Output stays in
+`public/withheld/FL`. Do not describe the pinned trial as statewide parcel
+coverage.
+
+For numeric addresses, group by number, street and ZIP within a county
+and exclude groups with multiple locations. A site uses the centroid of
+a valid single polygon if inside it, otherwise an interior point. The
+point is transformed to WGS84. This is a parcel-level approximation.
+Source credits and disclosure considerations are the same as for the
+direct Suwannee release above.
