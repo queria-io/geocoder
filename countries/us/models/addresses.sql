@@ -50,7 +50,7 @@ with {{ 'source_locations' if road_cities_enabled else 'locations' }} as (
  ,pointLevel:if(starts_with(id,'METRO:'),'parcel',null),
  pointSource:if(starts_with(id,'METRO:'),provider,null)
  {% elif env_var('LOCAL_SITES','') %}
- ,pointLevel:if(starts_with(id,'LOCAL:') and placement in ('Parcel center','Parcel interior address point'),'parcel',null),
+ ,pointLevel:if(starts_with(id,'LOCAL:') and placement in ('Parcel center','Parcel interior address point','Interior footprint (inferred)'),'parcel',null),
  pointSource:if(starts_with(id,'LOCAL:'),provider,null)
  {% elif env_var('OAKLAND_PARCELS','') == '1' or env_var('FL_PARCELS','') %}
  ,pointLevel:if(starts_with(id,'OC:') or starts_with(id,'FLDOR:'),'parcel',null),

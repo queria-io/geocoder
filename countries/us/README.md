@@ -743,3 +743,34 @@ Zanaga et al. (2022), [ESA WorldCover 10 m 2021 v200](https://doi.org/10.5281/ze
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 Changes include cropping, connected-component extraction, and point assignment.
 Preserve these credits when sharing derived data.
+
+#### Wisconsin parcel and footprint experiment
+
+Use a separate trial directory with the Florence, Jackson and Monroe
+TIGER/Line road partitions, the usual gazetteer inputs and no Wisconsin
+NAD points. Run `bash scripts/footprint_trial.sh` with the US build
+dependencies, including Shapely 2.1 or later and pyproj. The script
+verifies the county releases and footprint pages and builds
+`public/withheld/WI`. Reuse verified local inputs after a source pause.
+The normal Worker and its lookup keys are unchanged.
+
+The join is computed in the parcel layer's projected CRS. A parcel is
+eligible only if all intersecting footprints are valid individual polygons
+strictly inside it. A sole candidate supplies an interior point. With
+several candidates, move to the one nearest the original parcel point
+only if the move reduces the distance to every candidate's interior
+point. Reject buildings selected by multiple parcel records. Retain the
+original parcel estimate otherwise. This is an inference at parcel
+precision. An unrecorded dwelling or detached garage can make it wrong.
+
+Keep the parcel source ID, building ID, placement and attribution together.
+Do not use the same structures as reference labels in this experiment.
+
+- [Wisconsin Land Information Program V12](https://www.sco.wisc.edu/parcels/data-county/),
+  Wisconsin Department of Administration and Wisconsin State Cartographer's
+  Office, 2026. Public domain. Selected address fields and parcel geometry.
+- [USA Structures](https://www.arcgis.com/home/item.html?id=0ec8512ad21e4bb987d7e848d14e7e24),
+  Oak Ridge National Laboratory and FEMA Geospatial Response Office,
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changes include
+  county filtering, reprojection, extraction of interior points and
+  assignment to parcels. Preserve attribution on redistribution.

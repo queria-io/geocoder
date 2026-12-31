@@ -59,6 +59,21 @@ if os.getenv("MN_PARCELS"):
     ):
         raise ValueError("Use an isolated Minnesota parcel build")
     points.append(verified(files))
+footprints = os.getenv("WI_FOOTPRINTS")
+if footprints:
+    from footprint import CODES
+    codes = os.getenv("ROAD_CODES", "").split(",")
+    if (
+        footprints not in ("single", "group")
+        or st != "WI"
+        or points
+        or os.getenv("SITE_ALIASES")
+        or not set(codes).issubset(CODES)
+        or sorted(codes) != sorted(p.stem for p in files)
+        or len(set(codes)) != len(codes)
+        or os.getenv("LOCAL_SITES") != ",".join("wi12-" + c for c in codes)
+    ):
+        raise ValueError("Use pinned Wisconsin counties without NAD or aliases")
 if os.getenv("LOCAL_SITES"):
     from open_points import verified
 
@@ -139,6 +154,10 @@ for table, paths, schema in [
             + ",".join("null::varchar as " + col for col in schema.split())
             + " where false"
         )
+    if table == "points" and footprints:
+        from footprint import stage
+        stage(db, root, codes, footprints == "group")
+        continue
     alias_mode = os.getenv("SITE_ALIASES")
     if table == "points" and os.getenv("LOCAL_SITES") and alias_mode in ("1", "city"):
         from site_aliases import augment, city_pairs

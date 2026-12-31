@@ -11,12 +11,18 @@ import shapefile
 from open_points import build, sources
 
 COUNTIES = {
+    "55081": "Monroe",
+    "55037": "Florence",
+    "55053": "Jackson",
     "55079": "Milwaukee",
     "55025": "Dane",
     "55123": "Vernon",
     "55023": "Crawford",
 }
 RELEASES = {
+    "55081": "c641126c556862e48e86886ec70afa743efe0f920c07786f9762ae2b672e6bbd",
+    "55037": "124e19685298afd65f1bc2b505a1ee94740577d0393ce52727433c616aab3b47",
+    "55053": "3aae460c4205f132d1723cd26b19808828a2d306984ad236689f0cd404cb1902",
     "55023": "451e6810f6f681667e4517f6c99ef6d1f49b6b89560ef7607dde23de587e2ba8",
     "55025": "35e57a85d63f9899b3eaaccca2277b475cbf06f6f192d42d66097fb030fe8f4a",
     "55079": "a1d683b80a4e33bc1b9614ba6ebdcbf44b16ac3f62239b44965c05f329a1271e",
@@ -89,7 +95,7 @@ def records(p, key, receipts):
                 yield {"attributes": a}
 
 
-def fetch(key, receipts):
+def fetch(key, receipts, *, polygons=False):
     # Keep the raw DBF, including non-site fields, out of persistent storage.
     root = download.root
     stop = root / "stop-web.s3.wisc.edu"
@@ -100,6 +106,11 @@ def fetch(key, receipts):
             download.root = Path(td)
             path = download.get(key + ".zip", sources[key]["url"])
             yield from records(path, key, receipts)
+            if polygons:
+                with zipfile.ZipFile(path) as archive:
+                    for ext in ("shp", "shx", "prj"):
+                        (member,) = [n for n in archive.namelist() if n.lower().endswith("." + ext)]
+                        (root / (key + "." + ext)).write_bytes(archive.read(member))
         finally:
             download.root = root
             for marker in Path(td).glob("stop-*"):
@@ -107,5 +118,5 @@ def fetch(key, receipts):
 
 
 if __name__ == "__main__":
-    for code in COUNTIES:
+    for code in ("55079", "55025", "55123", "55023"):
         build(register(code), fetch)
