@@ -25,6 +25,14 @@ if os.getenv("USGS_PR_TRIAL") == "1":
     points.append(stage(db))
 if st == "CA" and (root / "la.parquet").exists():
     points.append(root / "la.parquet")
+if os.getenv("MN_PARCELS"):
+    from metro import verified
+
+    if st != "MN" or os.getenv("HOLDOUT") != "parcel" or any(
+        os.getenv(k) for k in ("OUTPUT_REGION", "OMIT_POINTS", "RURAL_COUNTIES", "LOCAL_SITES")
+    ):
+        raise ValueError("Use an isolated Minnesota parcel build")
+    points.append(verified(files))
 if os.getenv("LOCAL_SITES"):
     from open_points import verified
 

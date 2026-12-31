@@ -3,7 +3,7 @@ with {{ 'source_locations' if road_cities_enabled else 'locations' }} as (
  select house,street,zip,city,postal,urb,county,lat::double lat,lng::double lng,provider,placement,id
  from '.cache/points.parquet'
  where coalesce(upper(lifecycle),'') not in ('RETIRED','INACTIVE','DELETED')
- qualify row_number() over(partition by house,street,zip,lat,lng,city,urb order by id)=1
+ qualify row_number() over(partition by house,street,zip,lat,lng,city,urb order by {% if env_var('MN_PARCELS','') %}starts_with(id,'METRO:'),{% endif %}id)=1
 {% if env_var('FL_PARCELS','') and env_var('FL_CITY_HINTS','') == '1' %}
 ), hints as (
  select zip, city as hint
@@ -40,6 +40,9 @@ with {{ 'source_locations' if road_cities_enabled else 'locations' }} as (
  {% if env_var('USGS_PR_TRIAL','') == '1' and env_var('REGION') == 'PR' %}
  ,pointLevel:if(starts_with(id,'USGS-NSD-'),'facility',null),
  pointSource:if(starts_with(id,'USGS-NSD-'),provider,null)
+ {% elif env_var('MN_PARCELS','') %}
+ ,pointLevel:if(starts_with(id,'METRO:'),'parcel',null),
+ pointSource:if(starts_with(id,'METRO:'),provider,null)
  {% elif env_var('LOCAL_SITES','') %}
  ,pointLevel:if(starts_with(id,'LOCAL:') and placement='Parcel center','parcel',null),
  pointSource:if(starts_with(id,'LOCAL:'),provider,null)
@@ -50,6 +53,11 @@ with {{ 'source_locations' if road_cities_enabled else 'locations' }} as (
  })::varchar v
  from {% if env_var('FL_PARCELS','') and env_var('FL_CITY_HINTS','') == '1' %}candidates{% else %}locations{% endif %}
  join {{ref('streets')}} using(street)
+ {% if env_var('MN_PARCELS','') %}
+ -- Only fill an unoccupied normalized address with a unique parcel.
+ qualify not starts_with(id,'METRO:') or
+   count(*) over(partition by {{clean('house')}},name_key,zip)=1
+ {% endif %}
 {% if parcel_keys_enabled %}
  union all select 'P:'||house||' '||name_key,
  to_json({kind:'address',id:id,house:house,street:street,zip:zip,city:city,postal:postal,urb:urb,county:county,
