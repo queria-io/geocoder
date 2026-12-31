@@ -33,10 +33,29 @@ export function io(bucket: Bucket, region: string) {
   };
   return { files, range, memory };
 }
+type Entry = { k: string; v: string };
+function decode({ k, v }: Entry, region: string) {
+  return { ...payload(v), key: k, region };
+}
+export type PendingRoads = { decode?: () => ReturnType<typeof decode>[] };
+
+// SDB returns one sorted range of R: keys after the point keys. Keep the
+// fetched values in this request until the caller knows it needs geometry.
+export function decodeEntries(rows: Entry[], region: string, pending?: PendingRoads) {
+  if (pending) {
+    const start = rows.findIndex((r) => r.k.startsWith("R:"));
+    if (start >= 0 && rows.slice(start).every((r) => r.k.startsWith("R:"))) {
+      pending.decode = () => rows.slice(start).map((r) => decode(r, region));
+      return rows.slice(0, start).map((r) => decode(r, region));
+    }
+  }
+  return rows.map((r) => decode(r, region));
+}
+
 export function store(bucket: Bucket, regions?: string) {
   const clients = new Map<string, Promise<Database>>();
   const active = regions ? new Set(regions.split(",")) : null;
-  const lookup = async (region: string, keys: string[]) => {
+  const lookup = async (region: string, keys: string[], pending?: PendingRoads) => {
     if (!keys.length || (region !== "US" && active && !active.has(region))) return [];
     if (!/^[RB]?[A-Z]{2}$/.test(region)) throw Error("Invalid region");
     let client = clients.get(region);
@@ -44,16 +63,13 @@ export function store(bucket: Bucket, regions?: string) {
       client = createClient(search, io(bucket, region));
       clients.set(region, client);
     }
-    return (await (await client).entries.lookup.many([...new Set(keys)])).map(({ k, v }) => ({
-      ...payload(v),
-      key: k,
-      region,
-    }));
+    const rows = await (await client).entries.lookup.many([...new Set(keys)]);
+    return decodeEntries(rows, region, pending);
   };
   // Catalog rows are read-only. Share identical lookups within this request
   // only. Road rows cannot be shared because interpolation changes them.
   const catalog = new Map<string, ReturnType<typeof lookup>>();
-  return async (region: string, keys: string[], house?: string) => {
+  return async (region: string, keys: string[], house?: string, deferred?: PendingRoads) => {
     if (region === "US") {
       const key = JSON.stringify(keys);
       const found = catalog.get(key);
@@ -73,7 +89,7 @@ export function store(bucket: Bucket, regions?: string) {
       }))];
     }
     const extra = "R" + region;
-    if (!active?.has(extra)) return lookup(region, keys);
+    if (!active?.has(extra)) return lookup(region, keys, deferred);
     const [base, more] = await Promise.all([
       lookup(region, keys),
       lookup(

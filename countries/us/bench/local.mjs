@@ -47,7 +47,7 @@ export default {fetch(req,env,ctx){
  const res=await env.STORE.fetch("https://local/"+path,{headers:range?{offset:String(range.offset),length:String(range.length)}:{}})
  return res.status===404?null:res
  }}
- return worker.fetch(req,{INDEX:bucket,REGIONS:${JSON.stringify(regions)}},ctx)
+ return worker.fetch(req,{INDEX:bucket,REGIONS:${JSON.stringify(regions)},DEFER_ROAD_JSON:${JSON.stringify(!jp && process.env.DEFER_ROAD_JSON === "1" ? "1" : undefined)}},ctx)
 }}`,
   },
   conditions: ["workerd", "worker"],

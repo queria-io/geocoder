@@ -2,7 +2,7 @@ import { directionNames, expand, missingTypes } from "./relax";
 import { crossings } from "./intersection";
 import { distanceM } from "../../../worker/src/nearby";
 import { clean, parse, civicVariants, fractionalStreet, routeNames, routePointNames, street } from "./parse";
-import type { store } from "./store";
+import type { PendingRoads, store } from "./store";
 export type Read = ReturnType<typeof store>;
 export type Row = {
   kind: string;
@@ -185,6 +185,7 @@ export async function forward(
     codes?: { place_geoid?: string };
   }>,
   coarse = false,
+  deferRoadJson = false,
 ) {
   const q = parse(address);
   if (!q.postal && q.line && (!q.house || /\s(AND|&|@)\s/.test(q.line))) {
@@ -228,11 +229,11 @@ export async function forward(
       );
   }
   const grid = q.house.match(/^([A-Z0-9-]*[A-Z-])([0-9]+)$/);
-  const fetchRegion = async (st: string, keys: string[]) => {
+  const fetchRegion = async (st: string, keys: string[], pending?: PendingRoads) => {
     if (!grid) {
       // A ZIP can select an entire street even when no number fits.
       const band = q.st && !q.zip && /^\d+$/.test(q.house) ? q.house : undefined;
-      return read(st, keys, band);
+      return read(st, keys, band, pending);
     }
     const prefix = "G:" + st + ":" + grid[1] + ":";
     const [points, ranges] = await Promise.all([
@@ -251,10 +252,11 @@ export async function forward(
       })),
     ];
   };
+  const pending: PendingRoads | undefined = deferRoadJson && q.house && !coarse ? {} : undefined;
   const [areas, local]: [Row[], Row[]] = await Promise.all([
     // Only state inference, ZIP-less verification and area fallback need the catalog.
     !q.st || (!q.zip && areaAt) || allowArea ? read("US", areaKeys) : [],
-    q.st ? fetchRegion(q.st, keys) : [],
+    q.st ? fetchRegion(q.st, keys, pending) : [],
   ]);
   if (coarse && q.st === "PR") {
     const measure = local.find((r) => r.strategy === "route_measure");
@@ -327,6 +329,15 @@ export async function forward(
     }
   };
   rank(candidates);
+  if (pending?.decode) {
+    // Only a point can beat the sum of the literal, ZIP and city bonuses.
+    const ceiling = 8 + (q.zip ? 4 : 0) + (ways.some((w) => w.city) ? 2 : 0);
+    if (!scored.some((x) => x.score > ceiling)) {
+      const roads = pending.decode();
+      rank(roads);
+      for (const r of roads) candidates.push(r);
+    }
+  }
   // A city-only range can score at most eight. Avoid a spatial lookup
   // for every unrelated side if a stronger match already exists.
   if (areaAt && !scored.some((x) => x.score > 8)) {

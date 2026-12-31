@@ -562,3 +562,18 @@ For an isolated build, set `US_SDB_MAX_READ_BYTES=16384` before running
 This setting affects block splitting at build time. Adjacent blocks can
 still share one range read and a single large row can exceed the setting.
 Compare the directory size and cold reads as well as warm batches.
+
+### Defer road JSON decoding
+
+Set the US Worker variable `DEFER_ROAD_JSON=1` to try decoding fewer road
+values. The default is off. For local comparisons the same environment
+variable works with `bench/direct.ts` and `bench/local.mjs`. Leave
+`PROFILE_KEYS` unset because that diagnostic splits the lookup.
+
+The Worker still fetches points and roads together. For an ordinary
+numbered lookup in a known state it can skip decoding the returned road
+values when a point strictly beats every possible road score. Otherwise
+it decodes all sides, including neighbors outside the requested number
+range. Review the score ceiling when changing the ranking rules.
+This option changes neither the SDB format nor the bytes required by a
+lookup. It needs no index rebuild.

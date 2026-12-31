@@ -82,6 +82,7 @@ for (const panel of panels) {
       20,
       (x, y) => locate(db, x, y),
       process.env.ALLOW_AREA === "1",
+      process.env.DEFER_ROAD_JSON === "1",
     );
     if (withhold && res.results.some((r) => ["address", "parcel"].includes(r.coordinates_level)))
       throw Error("Point leakage");

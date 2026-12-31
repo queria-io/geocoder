@@ -5,7 +5,7 @@ import { store, type Bucket } from "./store";
 import { forward } from "./forward";
 import { suggestions } from "./suggest";
 import { openAreas, locate } from "./geography";
-type Env = ApiBindings & { INDEX: Bucket; REGIONS?: string };
+type Env = ApiBindings & { INDEX: Bucket; REGIONS?: string; DEFER_ROAD_JSON?: string };
 function requestForward(env: Env, codes: boolean, limit: number, coarse: boolean) {
   const read = store(env.INDEX, env.REGIONS);
   let areas: ReturnType<typeof openAreas> | undefined;
@@ -20,6 +20,7 @@ function requestForward(env: Env, codes: boolean, limit: number, coarse: boolean
         return locate(await areas, lat, lng);
       },
       coarse,
+      env.DEFER_ROAD_JSON === "1",
     );
     if (codes && item.results.length) {
       areas ??= openAreas(env.INDEX);
