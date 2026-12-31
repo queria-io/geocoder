@@ -17,6 +17,12 @@ if "ROAD_CODES" in os.environ:
         if c and c.startswith(code)
     ]
 points = list((root / "points" / ("st=" + st)).glob("*.parquet"))
+if os.getenv("USGS_PR_TRIAL") == "1":
+    if st != "PR" or os.getenv("HOLDOUT") != "trial":
+        raise ValueError("Use an isolated Puerto Rico facility build")
+    from pr_structures import stage
+
+    points.append(stage(db))
 if st == "CA" and (root / "la.parquet").exists():
     points.append(root / "la.parquet")
 if os.getenv("LOCAL_SITES"):

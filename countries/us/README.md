@@ -130,6 +130,25 @@ The point is the internal point of the U.S. Census Bureau 2025 Gazetteer
 county subdivision. The evidence ID is its GEOID and the strategy is
 `barrio`. Municipio names come from TIGER/Line 2026 counties.
 
+### Puerto Rico facility centroids
+
+Run `USGS_PR_TRIAL=1 bash scripts/index.sh PR` for an isolated build in
+`public/withheld/PR`. Add `HPMS_TRIAL=1` to include the road measure and
+barrio trials in the same build. Both commands replace that trial snapshot.
+GDAL with OpenFileGDB is required. The pinned USGS National Structures
+Dataset [Puerto Rico release](https://prd-tnm.s3.amazonaws.com/StagedProducts/Struct/GDB/STRUCT_Puerto_Rico_State_GDB.xml)
+is dated 2026-02-27. Review the metadata and hash before changing releases.
+
+The projection keeps numbered civic addresses with a city and Puerto Rico
+ZIP. It excludes repeated number, street and ZIP combinations. For a
+matching facility, `match_level` is `house_number` and `coordinates_level`
+is `facility`. Coordinates represent the USGS centroid. They cannot identify
+an entrance or confirm mail delivery. The evidence ID combines the release
+and the permanent USGS feature identifier.
+
+Run `PYTHONPATH=scripts python -m unittest bench/pr_structures_test.py`
+to check the source filters.
+
 ### Reusing source projections
 
 Run from this directory with the same Python environment as the index build.

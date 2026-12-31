@@ -3,6 +3,10 @@ set -euo pipefail
 exec 9>.cache/build.lock
 flock 9
 export REGION=${1:?region}
+if [[ ${USGS_PR_TRIAL:-} == 1 ]]; then
+  [[ $REGION == PR && -z ${OUTPUT_REGION:-}${RURAL_COUNTIES:-}${LOCAL_SITES:-}${OMIT_POINTS:-}${HOLDOUT:-} ]] || exit 2
+  export HOLDOUT=trial
+fi
 if [[ ${HPMS_TRIAL:-} == 1 ]]; then
   [[ $REGION == PR ]] || exit 2
   export HOLDOUT=trial

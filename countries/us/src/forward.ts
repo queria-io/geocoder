@@ -24,7 +24,7 @@ export type Row = {
   house?: string;
   provider?: string;
   placement?: string;
-  pointLevel?: "parcel";
+  pointLevel?: "parcel" | "facility";
   pointSource?: string;
   strategy?: string;
   prefix?: string;

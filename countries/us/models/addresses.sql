@@ -37,7 +37,10 @@ with {{ 'source_locations' if road_cities_enabled else 'locations' }} as (
  to_json({kind:'address',id:id,house:house,street:street,zip:zip,city:city,postal:postal,urb:urb,county:county,
  lat:lat,lng:lng,provider:provider,placement:placement
  {% if road_cities_enabled and env_var('ZCTA_CITY_HINTS','') == '1' %},areaCity:area_city{% endif %}
- {% if env_var('LOCAL_SITES','') %}
+ {% if env_var('USGS_PR_TRIAL','') == '1' and env_var('REGION') == 'PR' %}
+ ,pointLevel:if(starts_with(id,'USGS-NSD-'),'facility',null),
+ pointSource:if(starts_with(id,'USGS-NSD-'),provider,null)
+ {% elif env_var('LOCAL_SITES','') %}
  ,pointLevel:if(starts_with(id,'LOCAL:') and placement='Parcel center','parcel',null),
  pointSource:if(starts_with(id,'LOCAL:'),provider,null)
  {% elif env_var('OAKLAND_PARCELS','') == '1' or env_var('FL_PARCELS','') %}
