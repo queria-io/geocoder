@@ -38,6 +38,16 @@ with roads as (
  and (r.parity='B' or r.parity=if(s.num%2=0,'E','O'))
  union all
  select id,house,hint,name_key,geoid,side,hint from numbered where hint is not null
+ union all
+ -- Join two words of the road name only when the address point spells
+ -- them together. ZIPs can span counties. The side supports the spelling
+ -- and number only, never the location of the building.
+ select p.id,p.house,p.zip,r.name_key,r.geoid,r.id,null::varchar
+ from sites p join roads r on p.zip=r.zip
+ and p.name_key=regexp_replace(r.name_key,' ','')
+ and p.num between r.lo and r.hi and (r.parity='B' or r.parity=if(p.num%2=0,'E','O'))
+ where regexp_full_match(r.name_key,'[A-Z]+ [A-Z]+ [A-Z]+')
+ and split_part(r.name_key,' ',1) not in ('N','S','E','W','NE','NW','SE','SW')
 )
 select a.id,a.target,a.hint,a.geoid||':'||a.side evidence
 from candidates a anti join sites p on a.zip=p.zip and a.house=p.house and a.target=p.name_key

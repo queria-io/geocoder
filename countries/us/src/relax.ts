@@ -20,6 +20,7 @@ const forms: Record<string, string> = {
   EXPRESSWAY: "EXPY",
   TURNPIKE: "TPKE",
   TRAIL: "TRL",
+  TRAILS: "TRL",
   CROSSING: "XING",
   MOUNT: "MT",
   SAINT: "ST",
@@ -130,6 +131,12 @@ export function expand(name: string, names: string[], state?: string, modifierOn
   for (const raw of names) {
     const key = street(raw);
     if (key === name) continue;
+    // A suffix can also be the final word of the proper name.
+    if (!modifierOnly && !parsed[0].route && parsed[0].type &&
+        key.startsWith(name + " ") && suffix.has(key.slice(name.length + 1))) {
+      candidates.set(key, 1);
+      continue;
+    }
     const b = split(key);
     // With an inferred ZIP allow only a missing modifier on the literal name.
     if (modifierOnly && parsed[0].body !== b.body) continue;

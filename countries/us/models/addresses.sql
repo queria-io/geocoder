@@ -65,7 +65,7 @@ with {{ 'source_locations' if road_cities_enabled else 'locations' }} as (
  select 'P:'||p.house||' '||h.target,
  to_json({kind:'address',id:p.id||'|TIGER2026:'||h.evidence,house:p.house,street:p.street,zip:p.zip,
  city:p.city,postal:p.postal,urb:p.urb,county:p.county,lat:p.lat,lng:p.lng,provider:p.provider,
- placement:p.placement,pointSource:'NAD + Census TIGER/Line 2026 (inferred shortened street)'})::varchar
+ placement:p.placement,pointSource:'NAD + Census TIGER/Line 2026 (inferred street alias)'})::varchar
  from locations p join {{ref('point_support')}} h using(id) where h.hint is null
  {% endif %}
  {% if gap_prefix %}

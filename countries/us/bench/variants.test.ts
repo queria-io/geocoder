@@ -116,3 +116,10 @@ test("a unique grid suffix keeps the source point without claiming a full number
   assert.deepEqual((await run(2)).results, []);
   assert.deepEqual((await run(1, "13-07")).results, []);
 });
+
+test("retain type words inside a longer street name only with explicit ZIP evidence", () => {
+  assert.deepEqual(expand("PARK RUN", ["Park Run Lane"]), [["PARK RUN LN", 1]]);
+  assert.deepEqual(expand("PARK RUN", ["Park Run Lane"], "VA", true), []);
+  assert.deepEqual(expand("PARK TRAILS", ["Park Trail"]), [["PARK TRL", 0]]);
+  assert.deepEqual(expand("US 1", ["US 10 Lane"]), []);
+});

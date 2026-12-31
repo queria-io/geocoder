@@ -56,3 +56,19 @@ class PointSupportTest(unittest.TestCase):
             self.assertEqual(keys(), expected)
             db.execute("update roads set geoid='00002'")
             self.assertEqual(keys(), [])
+
+            db.execute("""
+                insert into streets values ('Two words','TWO WORDS RD'),('Joined','TWOWORDS RD'),
+                    ('Direction','N WORDS RD'),('Joined direction','NWORDS RD');
+                insert into roads values ('00002','r','Two words','00000',14,2,'E'),
+                    ('00001','s','Direction','00000',14,2,'E');
+                insert into sites values ('j','4','Joined','00000','TOWN',null,null),
+                    ('k','5','Joined','00000','TOWN',null,null),
+                    ('l','6','Joined direction','00000','TOWN',null,null),
+                    ('m','16','Joined','00000','TOWN',null,null);
+            """)
+            self.assertEqual(keys(), [("j", "TWO WORDS RD", None)])
+            db.execute(
+                "insert into sites select * replace ('n' as id) from sites where id='j'"
+            )
+            self.assertEqual(keys(), [])
