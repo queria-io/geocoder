@@ -3,9 +3,9 @@
 // 使い方: PARQUET_DIR=<town・city・pref の Parquet のあるフォルダ> CITY=082201 pnpm vitest run -c bench/vitest.config.ts bench/cold-start.test.ts
 import { it } from "vitest";
 
-import { readRows } from "@queria-io/fdl";
+import { readRows } from "@queria-io/fdl-files";
 
-import { fileStore } from "@queria-io/fdl/node";
+import { fileStore } from "@queria-io/fdl-files/node";
 
 import { openFile, readWhere } from "../src/data/parquet";
 import { NewMatcher } from "../src/matching/matcher";

@@ -13,7 +13,7 @@ import {
   type Store,
   tableFiles,
   type Version,
-} from "@queria-io/fdl";
+} from "@queria-io/fdl-files";
 
 import tables from "./tables.json";
 
@@ -225,6 +225,7 @@ export const resolveTables = async (
         : store,
       (v) => fromVersion(source, v),
       pin || "latest",
+      Object.values(TABLES),
     );
     versions.set(key, followed);
   }

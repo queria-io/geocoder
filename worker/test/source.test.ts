@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { Store, Version } from "@queria-io/fdl";
+import type { Store, Version } from "@queria-io/fdl-files";
 
 import { cachedStore, filesFor, fromManifest, fromVersion, nameBucket } from "../src/data/source";
 

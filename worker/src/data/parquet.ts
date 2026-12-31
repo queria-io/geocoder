@@ -10,7 +10,7 @@ import {
   readWhere as readWhereFdl,
   rowRangesFor,
   type Store,
-} from "@queria-io/fdl";
+} from "@queria-io/fdl-files";
 
 /**
  * ファイルを開く (フッターを読む)。大きさが分からなければ store に問い合わせる。FDL の目録にあるファイル (DataFile) なら、

@@ -1,7 +1,5 @@
-import { join } from "node:path";
-
-import { open, tableFiles } from "@queria-io/fdl";
-import { fileStore } from "@queria-io/fdl/node";
+import { open, tableFiles } from "@queria-io/fdl-files";
+import { fileStore, parquetRelation } from "@queria-io/fdl-files/node";
 import { describeSource, type SourcePlugin, type SourceTable } from "static-db-builder/build";
 
 import { PARCEL_GROUPS } from "../src/data/parcel-groups.ts";
@@ -61,8 +59,6 @@ const VIEWS: Record<string, View> = {
   },
 };
 
-const quote = (text: string) => `'${text.replaceAll("'", "''")}'`;
-
 /**
  * scripts/mirror.mjs で folder に写したデータセットの、1 つのバージョンを開く。
  *
@@ -71,16 +67,18 @@ const quote = (text: string) => `'${text.replaceAll("'", "''")}'`;
  */
 export const geocoderDataset = (folder: string, version?: string): SourcePlugin => ({
   async snapshot({ db }) {
-    const found = await open(fileStore(folder), version);
+    const found = await open(
+      fileStore(folder),
+      version,
+      Object.values(VIEWS).map((v) => v.from),
+    );
     await db.run("attach ':memory:' as geocoder");
     for (const table of new Set(Object.values(VIEWS).map(({ from }) => from))) {
       const files = tableFiles(found, table);
       if (!files?.length) throw new Error(`${table} がありません`);
-      if (files.some((f) => f.deletes)) throw new Error(`${table} に削除ファイルがあります`);
-      const paths = files.map((f) => quote(join(folder, f.key))).join(", ");
       await db.run(`create schema if not exists geocoder.${table.split(".")[0]}`);
       await db.run(
-        `create view geocoder.${table} as select * from read_parquet([${paths}], hive_partitioning = false)`,
+        `create view geocoder.${table} as select * from ${parquetRelation(folder, files)}`,
       );
     }
     const relation = "geocoder.address.parcels";

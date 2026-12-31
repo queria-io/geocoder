@@ -4,7 +4,13 @@
 // 分かれていて、要るファイルだけを開く。開いたファイル (フッター)、読んだ行、静的アセットから取ったファイルの
 // 中身は問い合わせが終われば手放す (isolate には残さない)
 import { waitUntil } from "cloudflare:workers";
-import { type FooterCache, type ParquetFile, r2Store, readRows, type Store } from "@queria-io/fdl";
+import {
+  type FooterCache,
+  type ParquetFile,
+  r2Store,
+  readRows,
+  type Store,
+} from "@queria-io/fdl-files";
 import { englishAddress, type Roma } from "./english";
 
 import { boundedFooterCache, openFile, readWhere, valueOf } from "./data/parquet";

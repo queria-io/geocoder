@@ -1,5 +1,5 @@
 import { env } from "cloudflare:workers";
-import { type ParquetFile, r2Store, type Store } from "@queria-io/fdl";
+import { type ParquetFile, r2Store, type Store } from "@queria-io/fdl-files";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { boundedFooterCache, openFile, readWhere } from "../src/data/parquet";
