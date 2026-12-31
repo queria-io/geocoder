@@ -36,10 +36,12 @@ with {{ 'source_locations' if road_cities_enabled else 'locations' }} as (
 {% if env_var('TIGER_NAMES','') %}
 {{ tiger_names() }}
 {% endif %}
+{% set support = env_var('POINT_SUPPORT','') != '' %}
 , points as (
  select 'P:'||{{clean('house')}}||' '||name_key k,
  to_json({kind:'address',id:id,house:house,street:street,zip:zip,city:city,postal:postal,urb:urb,county:county,
  lat:lat,lng:lng,provider:provider,placement:placement
+ {% if support %},postalEvidence:if(h.hint is null,null,'ZBP23:'||h.hint||':'||h.evidence){% endif %}
  {% if road_cities_enabled and env_var('ZCTA_CITY_HINTS','') == '1' %},areaCity:area_city{% endif %}
  {% if env_var('USGS_PR_TRIAL','') == '1' and env_var('REGION') == 'PR' %}
  ,pointLevel:if(starts_with(id,'USGS-NSD-'),'facility',null),
@@ -57,6 +59,15 @@ with {{ 'source_locations' if road_cities_enabled else 'locations' }} as (
  })::varchar v
  from {% if env_var('FL_PARCELS','') and env_var('FL_CITY_HINTS','') == '1' %}candidates{% else %}locations{% endif %}
  join {{ref('streets')}} using(street)
+ {% if support %}
+ left join (select id,hint,evidence from {{ref('point_support')}} where hint is not null) h using(id)
+ union all
+ select 'P:'||p.house||' '||h.target,
+ to_json({kind:'address',id:p.id||'|TIGER2026:'||h.evidence,house:p.house,street:p.street,zip:p.zip,
+ city:p.city,postal:p.postal,urb:p.urb,county:p.county,lat:p.lat,lng:p.lng,provider:p.provider,
+ placement:p.placement,pointSource:'NAD + Census TIGER/Line 2026 (inferred shortened street)'})::varchar
+ from locations p join {{ref('point_support')}} h using(id) where h.hint is null
+ {% endif %}
  {% if gap_prefix %}
  -- Only fill an unoccupied normalized address with a unique parcel.
  qualify not starts_with(id,'{{gap_prefix}}') or

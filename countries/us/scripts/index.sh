@@ -23,7 +23,12 @@ if [[ $REGION == US ]]; then
   dbt run --profiles-dir . --no-partial-parse --select areas entries
 else
   python scripts/region.py "$REGION"
-  dbt run --profiles-dir . --no-partial-parse --select streets addresses entries
+  extra=()
+  if [[ -n ${POINT_SUPPORT:-} ]]; then
+    python scripts/site_aliases.py
+    extra+=(point_support)
+  fi
+  dbt run --profiles-dir . --no-partial-parse --select streets addresses entries "${extra[@]}"
 fi
 node_modules/.bin/sdb build
 # Raw inputs and projection receipts live outside this rebuildable snapshot.

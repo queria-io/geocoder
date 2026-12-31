@@ -303,6 +303,9 @@ export async function forward(
       const byZip = zip && zip === r.zip;
       if (way.alternate && !byZip) continue;
       const byCity = way.city && [r.city, r.postal].some((x) => x && clean(x) === way.city);
+      // A unique town ZIP backed by the numbered side is ranking evidence only.
+      const hintedZip = point && byCity && !r.zip && q.zip &&
+        r.postalEvidence?.startsWith("ZBP23:" + q.zip + ":");
       if (point && (q.zip || way.city) && !byZip && !byCity) continue;
       if (q.urb && r.urb && clean(r.urb) !== q.urb) continue;
       if (!point) {
@@ -332,7 +335,7 @@ export async function forward(
         r,
         score:
           (penalty ? -8 * (1 + (penalty.get(key) ?? 0)) : way.alternate ? 0 : 8) +
-          (byZip ? 4 : 0) -
+          (byZip || hintedZip ? 4 : 0) -
           Number(variant) +
           (byCity ? 2 : 0) +
           (point ? 1 : 0),

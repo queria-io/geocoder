@@ -17,10 +17,20 @@ if "ROAD_CODES" in os.environ:
         if c and c.startswith(code)
     ]
 points = list((root / "points" / ("st=" + st)).glob("*.parquet"))
+support = os.getenv("POINT_SUPPORT")
+if support and (
+    os.getenv("HOLDOUT") != "support"
+    or support not in {p.stem for p in files}
+    or any(os.getenv(k) for k in (
+        "LOCAL_SITES", "OMIT_POINTS", "RURAL_COUNTIES", "OUTPUT_REGION",
+        "FL_PARCELS", "COMPACT_ROWS", "ROAD_CODES",
+    ))
+):
+    raise ValueError("Select one county in a full-state, isolated NAD support build")
 if os.getenv("TIGER_NAMES"):
     from feature_names import stage
 
-    if os.getenv("HOLDOUT") != "names" or any(
+    if os.getenv("HOLDOUT") != ("support" if support else "names") or any(
         os.getenv(k) for k in ("LOCAL_SITES", "OMIT_POINTS", "RURAL_COUNTIES", "OUTPUT_REGION")
     ):
         raise ValueError("Select an isolated road name trial")

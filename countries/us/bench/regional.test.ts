@@ -481,3 +481,21 @@ test("a single matching range separates distant building sites in both decode mo
     assert.equal((await lookup(other, [road])).results[0].evidence.id, "a");
   assert.equal((await lookup({ ...far, placement: "Parcel - Centroid" }, [])).results[0].evidence.id, "b");
 });
+
+test("a supported city can rank an unzipped point without reporting an inferred ZIP", async () => {
+  const road = { ...side("range"), zip: "11201" };
+  const point: Row = {
+    ...side("site"), kind: "address", key: "P:10 … ST", house: "10",
+    city: "Brooklyn", postalEvidence: "ZBP23:11201:36047:side",
+  };
+  const lookup = (p: Row) =>
+    forward(reader([road, p]), "10 … ST, Brooklyn, NY 11201", true, 1);
+  const data = await lookup(point);
+  assert.equal(data.results[0].evidence.id, "site");
+  assert.equal(data.results[0].evidence.postal_id, point.postalEvidence);
+  assert.equal(data.results[0].codes?.zip_code, undefined);
+  for (const p of [
+    { ...point, city: "Other" }, { ...point, zip: "11202" },
+    { ...point, postalEvidence: "ZBP23:11202:36047:side" }, { ...point, postalEvidence: undefined },
+  ]) assert.equal((await lookup(p)).results[0].evidence.id, "range");
+});

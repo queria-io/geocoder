@@ -26,5 +26,5 @@ export default defineConfig({
     maxFile: 1073741824,
     range: true,
   },
-  limits: { buildMemoryBytes: 2_000_000_000, maxReadBytes },
+  limits: { buildMemoryBytes: Number(process.env.US_SDB_BUILD_MEMORY_BYTES ?? 2_000_000_000), maxReadBytes },
 });

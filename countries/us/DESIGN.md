@@ -91,3 +91,16 @@ The ordinary point key (`P:` + house + space + street key) already competes with
 The optional PR projection reads only the verified catalog, Puerto Rico member range and ZIP directory from the 2024 BTS National Transportation Atlas Database. Each continuous primary route section supplies a half-open interval in miles. Interpolate at multiples of 0.1 km within this interval. Keep points inside the reported Census municipio and discard ambiguous route/measure keys. Store the source route and section limits with each result. dbt writes these rows into the existing SDB as `M:<route>:<tenths of km>:<municipio>`. The lookup shares the regional read. Ordinary punctuation cleanup removes decimal points, so this optional key uses the original string.
 
 A road-only test must also isolate the spelling vocabulary. Dropping address point keys alone leaves their street names available through the mixed ZIP vocabulary. Build a separate LX from Census road sides for this comparison. Keep the state grid ranges since they also come from those roads.
+
+### Experimental US road evidence for existing points
+
+Build with `POINT_SUPPORT=<five-digit county GEOID> HOLDOUT=support bash scripts/index.sh <state>` after staging all roads and NAD inputs for the state. This builds a separate full-state SDB under `public/withheld`. Use the regular JSON payload. Do not combine this trial with compact payloads, partial state builds or local parcel feeds. The default build omits this model.
+
+The build joins active address points to sides in the selected county by normalized street, ZIP, numeric interval and parity. It checks competitors statewide in the affected ZIPs. Two forms of evidence are retained.
+
+- For a missing ZIP, the city must identify one ZIP in that state's 2023 Census ZIP Code Business Patterns totals and the road side must carry that ZIP. A matching input city and ZIP can then support the point against an interpolated range. The ZIP remains missing from the returned address and codes. The postal evidence identifies the ZBP vintage, ZIP, TIGER county and side. Business ZIPs are incomplete and do not establish postal delivery.
+- For an abbreviated street, drop one leading compass or one word used as a local or postal city in the state. Require same-parity numbers on both sides of the number on the original named road side and a matching numbered range for the shorter name in the ZIP. This checks number order only. A building can lie far from the matching road side. Keep the full source street and coordinates. The evidence ID retains the NAD point and the supporting TIGER side.
+
+Skip inferred keys with competing point IDs or an existing active point at that number, name and ZIP. A shortened key can still select another street when authoritative points are incomplete. The original point and the inferred spelling share one SDB lookup path. No geometry or vocabulary search is added at request time.
+
+SDB builds default to 2,000,000,000 bytes of DuckDB memory. For large states, set `US_SDB_BUILD_MEMORY_BYTES` to a positive integer within the build host's memory budget. This controls build memory only. The final entries Parquet and DuckDB spill files can coexist on disk, so check free space before starting the SDB build.
