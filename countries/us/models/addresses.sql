@@ -33,6 +33,9 @@ with {{ 'source_locations' if road_cities_enabled else 'locations' }} as (
 {{ trunk_keys() }}
 {% endif %}
 {% endif %}
+{% if env_var('TIGER_NAMES','') %}
+{{ tiger_names() }}
+{% endif %}
 , points as (
  select 'P:'||{{clean('house')}}||' '||name_key k,
  to_json({kind:'address',id:id,house:house,street:street,zip:zip,city:city,postal:postal,urb:urb,county:county,
@@ -68,6 +71,14 @@ with {{ 'source_locations' if road_cities_enabled else 'locations' }} as (
  union all by name select * from trunks
  {% endif %}
  )
+{% endif %}
+{% if env_var('TIGER_NAMES','') %}
+ union all
+ select 'P:'||house||' '||target,
+ to_json({kind:'address',id:id||'|'||evidence,house:house,street:street,zip:zip,
+ city:city,postal:postal,urb:urb,county:county,lat:lat,lng:lng,provider:provider,
+ placement:placement,pointSource:'NAD + Census TIGER/Line 2026 street names'})::varchar
+ from unique_keys
 {% endif %}
  )
 {% set pair_trial = env_var('PARCEL_PAIRS','') == '1' and env_var('LOCAL_SITES','') and env_var('REGION') == 'WI' %}

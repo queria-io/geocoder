@@ -17,6 +17,22 @@ if "ROAD_CODES" in os.environ:
         if c and c.startswith(code)
     ]
 points = list((root / "points" / ("st=" + st)).glob("*.parquet"))
+if os.getenv("TIGER_NAMES"):
+    from feature_names import stage
+
+    if os.getenv("HOLDOUT") != "names" or any(
+        os.getenv(k) for k in ("LOCAL_SITES", "OMIT_POINTS", "RURAL_COUNTIES", "OUTPUT_REGION")
+    ):
+        raise ValueError("Select an isolated road name trial")
+    selected = os.environ["TIGER_NAMES"]
+    if selected == "1":
+        stage(files)
+    else:
+        counties = set(selected.split(","))
+        chosen = [p for p in files if p.stem in counties]
+        if {p.stem for p in chosen} != counties:
+            raise ValueError("Missing or out-of-state feature names")
+        stage(chosen)
 if os.getenv("USGS_PR_TRIAL") == "1":
     if st != "PR" or os.getenv("HOLDOUT") != "trial":
         raise ValueError("Use an isolated Puerto Rico facility build")

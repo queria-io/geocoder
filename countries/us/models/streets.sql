@@ -8,6 +8,9 @@ with names as (
  {% else %}
  select street from '.cache/points.parquet'
  union select street from '.cache/roads.parquet'
+ {% if env_var('TIGER_NAMES','') %}
+ union select street from read_csv('.cache/names.csv',header=true,all_varchar=true)
+ {% endif %}
  {% endif %}
 ), routes as (
  select street,regexp_replace(regexp_replace(regexp_replace(regexp_replace({{clean('street')}},
