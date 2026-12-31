@@ -674,3 +674,34 @@ away. At 100 m there were 333 gains and nine losses. The remaining
 82 misses at this threshold include 55 parcel locations, 15 other
 locations and 12 unanswered inputs. A parcel interior does not identify
 a building entrance.
+
+### Florida county coverage check, 2026-12-31
+
+Query up to 120 ORNL single-family records per Florida county in ascending
+object ID order from USA Structures View (ORNL and FEMA Geospatial
+Response Office, CC BY 4.0). Use the footprint criteria above. Exclude
+previous panels and duplicate address, building and location keys.
+Order by salted building ID hash and take up to 25 check inputs and five
+development inputs per county. The source returned no eligible records
+in Martin. This produced 1,592 checks across 66 counties and 295 separate
+development inputs. Small samples and the ordering within counties limit
+generalization. This is not a population-weighted estimate.
+
+The trial adds 1,575,188 parcel sites in 14 counties to the Florida
+control. Seven counties were covered in earlier trials. Both arms use
+the same resolver. Use the paired commands above with panel `pto54` and
+tags `control54` and `parcel54` after staging the reviewed releases.
+
+| Group | Inputs | Answers | Within 100 m | Over 1 km |
+| --- | ---: | ---: | ---: | ---: |
+| Seven additional counties | 175 | 162 → 166 | 92 → 134 | 8 → 3 |
+| Seven earlier counties | 175 | 164 → 174 | 106 → 153 | 4 → 1 |
+| Counties without parcel additions | 1,242 | 1,158 → 1,158 | 805 → 805 | 17 → 17 |
+| All checks | 1,592 | 1,484 → 1,498 | 1,003 → 1,092 | 29 → 21 |
+
+Median error among answers fell from 55 to 43 m. House numbers rose from
+1,480 to 1,494 and correct Census places from 762 to 766 of 804 applicable
+inputs. At 100 m, 97 results improved across the threshold and eight
+regressed. Thirty-two distances increased. No new error exceeded 1 km.
+In the 14 trial counties, ten inputs remained unanswered. Of the 94
+unanswered inputs across the check panel, 84 were outside those counties.
