@@ -28,3 +28,26 @@ can still yield competing candidates.
 
 The trial writes public/withheld/WI. It includes the existing statewide points
 and roads and four bulk counties. Keep separate from local alias experiments.
+
+## ZIP city hints
+
+Set `SITE_ALIASES=city` on the index command to add a postal lookup name to
+local parcels. This option uses the [2023 ZIP Code Business Patterns totals](https://www2.census.gov/programs-surveys/cbp/datasets/2023/zbp23totals.zip)
+from the U.S. Census Bureau. Retain the pinned archive in the input cache.
+
+A parcel with an existing ZIP and no postal name receives a hint only if
+the state and ZIP identify a single distinct ZBP city different from its
+municipality. The original municipality is retained. The provider records
+the source of each added name. A ZBP label is a statistical city name,
+not proof of mail delivery or an official municipal boundary.
+
+This build keeps directional house numbers intact and adds no request-time
+lookups. To reproduce the comparison, build separately with and without
+`SITE_ALIASES=city` and preserve each withheld directory before rebuilding.
+
+For the optional road comparison, use the existing ZBP catalog alongside
+the Wisconsin index. With the national area inputs staged, run
+`bash scripts/zbp.sh` to generate `public/withheld/zbp/US`, then pass
+`CATALOG=public/withheld/zbp RURAL_REGION=WI RURAL_ROOT=public/withheld`
+to the local benchmark. This catalog also affects other states and should
+be evaluated separately before deployment.

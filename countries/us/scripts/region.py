@@ -44,7 +44,9 @@ if os.getenv("LOCAL_SITES"):
     if any(k.startswith("wi12-") for k in local_keys):
         from wibulk import register
 
-        if os.getenv("SITE_ALIASES") or not all(k.startswith("wi12-") for k in local_keys):
+        if os.getenv("SITE_ALIASES") not in (None, "", "city") or not all(
+            k.startswith("wi12-") for k in local_keys
+        ):
             raise ValueError("Use the Wisconsin bulk sources in a separate trial")
         for k in local_keys:
             register(k.removeprefix("wi12-"))
@@ -103,11 +105,12 @@ for table, paths, schema in [
             + ",".join("null::varchar as " + col for col in schema.split())
             + " where false"
         )
-    if table == "points" and os.getenv("LOCAL_SITES") and os.getenv("SITE_ALIASES") == "1":
+    alias_mode = os.getenv("SITE_ALIASES")
+    if table == "points" and os.getenv("LOCAL_SITES") and alias_mode in ("1", "city"):
         from site_aliases import augment, city_pairs
 
-        augment(db, city_pairs(st))
-        if os.getenv("PARCEL_LOCALITY") == "1":
+        augment(db, city_pairs(st), city_only=alias_mode == "city")
+        if alias_mode == "1" and os.getenv("PARCEL_LOCALITY") == "1":
             from open_points import town_rows
             from site_aliases import town_sites
 

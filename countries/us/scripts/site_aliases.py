@@ -31,7 +31,7 @@ def city_pairs(state):
     return [(z, name) for st, z, name in zip_cities() if st == state]
 
 
-def augment(db, pairs):
+def augment(db, pairs, *, city_only=False):
     db.execute("create temp table names(zip varchar, name varchar)")
     if pairs:
         db.executemany("insert into names values (?,?)", pairs)
@@ -49,12 +49,17 @@ def augment(db, pairs):
       ) n on n.zip=p.zip and upper(p.city) is distinct from n.hint
       where starts_with(p.id,'LOCAL:')
     """)
-    # Accept a missing compass suffix only if the unsuffixed key has one
-    # possible center and no original number already uses it.
-    db.execute("""
+    query = """
       create temp view augmented as
       select * from points where not starts_with(id,'LOCAL:')
       union all select * from sites
+    """
+    if city_only:
+        db.execute(query)
+        return
+    # Accept a missing compass suffix only if the unsuffixed key has one
+    # possible center and no original number already uses it.
+    db.execute(query + """
       union all
       select a.* exclude (base) replace (
           base as house,
