@@ -630,3 +630,47 @@ from 125 to 41 m and errors over 1 km fell from four to zero. There
 were 137 gains and ten losses at 100 m. Thirty prior answers moved
 farther away. A parcel interior can be far from a building. Keep this
 trial separate from the earlier three-county comparison.
+
+### Florida direct parcel expansion, 2026-12-31
+
+Use 210 previously unused single-family footprints in each of six counties
+with zero NAD points in the coverage snapshot. Select the three most
+populous counties in each of two population bands (10,000–49,999 and
+50,000 or more) with direct 2026Ppar archives under 32 MiB. Of 500 recent
+records per county from USA Structures View (ORNL and FEMA Geospatial
+Response Office, CC BY 4.0), filter as in the earlier residential check,
+remove duplicate and previously used buildings, and order by a salted
+building ID hash. The smallest pool had 210 eligible rows. Reserve the
+first 210 in each pool for checks and up to 100 remaining for development
+(500 total). This measures the selected samples, with equal county
+weights. It is not a statewide estimate. Shared address sources are
+possible even with independent footprint geometry.
+
+The trial adds 351,271 projected sites from 469,450 parcel records. The
+same resolver reads the earlier Florida control and the new SDB, with
+active parcel city hints. The published build instructions cover both
+indexes. For a fixed private panel, run the following from this directory.
+
+```sh
+RURAL_REGION=FL RURAL_ROOT=public/withheld/baseline node --import tsx bench/direct.ts control53 check pto53
+RURAL_REGION=FL RURAL_ROOT=public/withheld node --import tsx bench/direct.ts parcel53 check pto53
+BASE_TAG=control53 TRIAL_TAG=parcel53 python bench/regional_report.py check pto53
+```
+
+| County | Answers | Within 100 m | Median error (m) | Over 1 km |
+| --- | ---: | ---: | ---: | ---: |
+| Bay | 202 → 208 | 156 → 203 | 51 → 9 | 2 → 0 |
+| Gadsden | 192 → 205 | 140 → 189 | 57 → 12 | 1 → 0 |
+| Leon | 203 → 210 | 151 → 202 | 49 → 12 | 0 → 0 |
+| Levy | 200 → 206 | 129 → 191 | 71 → 22 | 3 → 1 |
+| Okeechobee | 194 → 209 | 115 → 183 | 67 → 18 | 15 → 1 |
+| Santa Rosa | 203 → 210 | 163 → 210 | 43 → 8 | 0 → 0 |
+| Total | 1,194 → 1,248 | 854 → 1,178 | 55 → 12 | 21 → 2 |
+
+House-number matches rose from 1,183 to 1,247 out of 1,260 inputs.
+Correct Census places rose from 717 to 734 of 746 applicable inputs.
+Medians use answered inputs. Of the original answers, 118 moved farther
+away. At 100 m there were 333 gains and nine losses. The remaining
+82 misses at this threshold include 55 parcel locations, 15 other
+locations and 12 unanswered inputs. A parcel interior does not identify
+a building entrance.
