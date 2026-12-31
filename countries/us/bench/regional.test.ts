@@ -159,7 +159,20 @@ test("Puerto Rico road measures require a municipality and explicit coarse fallb
   assert.equal(hit.evidence.source, "FHWA HPMS 2024");
   assert.equal(hit.codes?.county_geoid, "72127");
   assert.equal((await forward(read, input, true, 1)).results.length, 0);
+  for (const prefix of [
+    "Carr.", "Carretera", "Road", "State Road No.", "State Rd PR", "Road PR-", "Route", "Rte.",
+  ]) {
+    const address = prefix + " 3, KM. 1.2, San Juan, PR";
+    const alias = await forward(read, address, true, 1, undefined, true);
+    assert.deepEqual(alias.results, response.results);
+    assert.equal((await forward(read, address, true, 1)).results.length, 0);
+  }
   for (const address of [
+    "Road 3 KM 1.2, San Juan, TX",
+    "Carr 3 KM 1.2, Carolina, PR",
+    "Route 3 KM 1.2, PR",
+    "PR-2 & PR-3 KM 1.2, San Juan, PR",
+    "Road 3 KM 1.25, San Juan, PR",
     "PR-3 KM 12, San Juan, PR",
     "PR-3 KM 1.25, San Juan, PR",
     "PR-3 KM 1.2, PR",

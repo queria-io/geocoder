@@ -222,7 +222,10 @@ export async function forward(
   const keys = ways.flatMap((w) => ["P:" + q.house + " " + w.road, "R:" + w.road]);
   // Keep the decimal before ordinary address normalization removes periods.
   if (coarse && q.st === "PR" && q.city) {
-    const km = address.trim().match(/^PR[ -]*(\d+)\s*,?\s*KM\.?\s*(\d+)(?:\.(\d))?(?=\s|,|$)/i);
+    // A numbered carretera can use a Spanish or English road label in place of PR.
+    const km = address.trim().match(
+      /^(?:PR[ -]*|(?:STATE\s+)?(?:ROAD|RD|ROUTE|RTE|CARR(?:ETERA)?)\.?\s+(?:(?:PR|NO\.?)[ -]+)?)(\d+)\s*,?\s*KM\.?\s*(\d+)(?:\.(\d))?(?=\s|,|$)/i,
+    );
     if (km)
       keys.push(
         "M:PR-" + Number(km[1]) + ":" + (Number(km[2]) * 10 + Number(km[3] ?? 0)) + ":" + q.city,

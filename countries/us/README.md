@@ -121,7 +121,7 @@ HOLDOUT=PR node bench/local.mjs us 0
 
 For direct evaluation, `ROADS_ONLY=1` removes address point lookups and the mixed ZIP vocabulary. Add `ROAD_LEXICON=1` to load the road-only vocabulary. These switches apply to the benchmark reader.
 
-The Puerto Rico experiment requires the trial index and `fallback=area`. It accepts a numbered PR route, a kilometer measure in whole kilometers or tenths and a matching municipio. Results expose a street match, interpolated coordinates and `evidence.strategy = "route_measure"`. [FHWA HPMS 2024](https://www.arcgis.com/home/item.html?id=5e6a977c2d7c4ec1bdc82e684d3384f2) measures are distances on a road inventory. Physical markers can have a different origin. Do not use them to identify a building or entrance.
+The Puerto Rico experiment requires the trial index and `fallback=area`. It accepts a numbered PR route, a kilometer measure in whole kilometers or tenths and a matching municipio. The route number may also follow a Spanish or English road label such as Carr., Carretera, Road or Route. Results expose a street match, interpolated coordinates and `evidence.strategy = "route_measure"`. [FHWA HPMS 2024](https://www.arcgis.com/home/item.html?id=5e6a977c2d7c4ec1bdc82e684d3384f2) measures are distances on a road inventory. Physical markers can have a different origin. Do not use them to identify a building or entrance.
 
 ### Reusing source projections
 
