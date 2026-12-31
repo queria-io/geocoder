@@ -18,23 +18,59 @@ from storage import connect, save
 layer = "https://services9.arcgis.com/Gh9awoU677aKree0/arcgis/rest/services/Florida_Statewide_Parcel_Centroid_Version/FeatureServer/0"
 revision = 1794844431165
 counties = {
+    "12005": (13, "Bay"),
     "12027": (24, "DeSoto"),
     "12037": (29, "Franklin"),
+    "12039": (30, "Gadsden"),
+    "12073": (47, "Leon"),
+    "12075": (48, "Levy"),
+    "12093": (57, "Okeechobee"),
     "12095": (58, "Orange"),
     "12099": (60, "Palm Beach"),
+    "12113": (67, "Santa Rosa"),
     "12121": (71, "Suwannee"),
 }
 fields = "OBJECTID,CO_NO,PHY_ADDR1,PHY_CITY,PHY_ZIPCD"
 
 
 # Direct PTO releases have their own version and feature order.
-portal = {
+pto_url = (
+    "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/"
+    "Map%20Data/2026F/2026F%20PAR/"
+)
+pto_archives = {
+    "12005": (
+        "bay_2026Ppar.zip",
+        "e4ba8ff10a90a8bac80f42e4198789011befeb7011d30c6f1016e29c7738afef",
+    ),
+    "12039": (
+        "gadsden_2026Ppar.zip",
+        "d51199d426b3063e2b4b0520a65443a1bd91b2eb62aace35c3fbb675ba8f7066",
+    ),
+    "12073": (
+        "leon_2026Ppar.zip",
+        "a437c993e51b9bbf43b94b5906b57e087c1a88c3fb9fa6cb7df78faa8e6e66bb",
+    ),
+    "12075": (
+        "levy_2026Ppar.zip",
+        "4895bcda16d181ae99262ff878acf99f3f6c231b3bc46980826c52bc80becc56",
+    ),
+    "12093": (
+        "okeechobee_2026Ppar.zip",
+        "4b0c61cd54ddaa08e24d957277acb0c152e4a098934e2e72d1bd8ae24ddbe2bd",
+    ),
+    "12113": (
+        "santarosa_2026Ppar.zip",
+        "0fee938d72de6fb39cd7cb50e090a481dfe4f3be9746af9f182e9679de8a8aa5",
+    ),
     "12121": (
-        "2026Ppar",
-        "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/"
-        "Map%20Data/2026F/2026F%20PAR/suwannee_2026Ppar.zip",
+        "suwannee_2026Ppar.zip",
         "2514c1f5d819b60896591faa61b884d7c8fb368dca45ede4b5fc475b46f77a5c",
     ),
+}
+portal = {
+    code: ("2026Ppar", pto_url + filename, digest)
+    for code, (filename, digest) in pto_archives.items()
 }
 
 

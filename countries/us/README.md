@@ -669,3 +669,18 @@ Keep only physical address fields and single valid polygons. Use the
 centroid if inside, otherwise an interior point. This is a parcel
 location, not a surveyed entrance. A source ID combines FLDOR, release,
 county number and the zero-based record index in the archived DBF.
+
+The same direct release covers Bay, Gadsden, Leon, Levy, Okeechobee and
+Santa Rosa in the six-county evaluation. With Florida roads and point
+partitions staged, rebuild the paired indexes in a separate workspace:
+
+```sh
+bash scripts/florida.sh 12005,12039,12073,12075,12093,12113
+PYTHONPATH=scripts python -m unittest scripts/test_florida.py
+```
+
+The first index is the road control under `public/withheld/baseline/FL`.
+The second is the trial under `public/withheld/FL`. Each county archive
+has a pinned digest. Review changed releases before replacing the digest.
+The trial uses the existing parcel lookup and does not change Worker
+ranking or the default index.
