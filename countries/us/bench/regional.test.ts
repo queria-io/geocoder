@@ -421,3 +421,29 @@ test("a verified locality still outranks a building outside it", async () => {
   assert.equal(data.ambiguous, true);
   assert.deepEqual(data.results.map((r) => r.evidence.id), ["a", "b"]);
 });
+
+test("a single city-backed building can precede a conflicting ZIP range", async () => {
+  const road = { ...side("range"), zip: "11201" };
+  const roof: Row = {
+    ...road, kind: "address", key: "P:10 … ST", house: "10", zip: "11202",
+    postal: "Brooklyn", id: "roof", placement: "Structure - Rooftop",
+  };
+  const lookup = (points: Row[], limit = 2) =>
+    forward(reader([road, ...points]), "10 … ST, Brooklyn, NY 11201", true, limit);
+  const data = await lookup([roof]);
+  assert.deepEqual(data.results.map((r) => r.evidence.id), ["roof", "range"]);
+  assert.equal(data.results[0].evidence.strategy, "city_point_zip_conflict");
+  assert.equal(data.results[0].codes?.zip_code, "11202");
+  assert.equal(data.results[1].coordinates_level, "interpolated");
+  assert.equal((await lookup([roof], 1)).ambiguous, true);
+  for (const points of [
+    [roof, { ...roof, id: "second" }],
+    [{ ...roof, postal: "Other" }],
+    [{ ...roof, placement: "Property Access" }],
+    [{ ...roof, placement: "Unknown" }],
+  ]) {
+    assert.equal((await lookup(points)).results[0].evidence.id, "range");
+  }
+  const local = { ...roof, id: "postal", zip: road.zip, postal: "Other" };
+  assert.equal((await lookup([local, roof])).results[0].evidence.id, "postal");
+});

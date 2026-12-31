@@ -529,6 +529,15 @@ export async function forward(
     }
     best.sort((a, b) => Number(local.has(b)) - Number(local.has(a)));
   }
+  // Prefer one literal city-backed building to a ZIP-only range. Keep both visible.
+  if (q.st && q.zip && q.city && best.length && best.every((r) => r.kind === "range" && r.zip === q.zip)) {
+    const points = scored.filter(({ r }) =>
+      r.kind === "address" && r.zip && r.zip !== q.zip && r.placement?.startsWith("Structure - ") &&
+      r.key === "P:" + q.house + " " + q.ways[0]?.road &&
+      [r.city, r.postal].some((x) => x && clean(x) === q.city),
+    );
+    if (points.length === 1) best.unshift({ ...points[0].r, strategy: "city_point_zip_conflict" });
+  }
   // A single route type in the ZIP can identify a street even without a number.
   if (!best.length && !streets.length && new Set(alternatives.map((r) => r.key)).size === 1)
     streets.push(...alternatives);
