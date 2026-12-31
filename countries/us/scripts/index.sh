@@ -3,6 +3,9 @@ set -euo pipefail
 exec 9>.cache/build.lock
 flock 9
 export REGION=${1:?region}
+if [[ ${NBI_PR_TRIAL:-} == 1 ]]; then
+  [[ $REGION == PR && ${HPMS_TRIAL:-} == 1 && -z ${OUTPUT_REGION:-}${RURAL_COUNTIES:-}${LOCAL_SITES:-}${OMIT_POINTS:-}${HOLDOUT:-} ]] || exit 2
+fi
 if [[ ${USGS_PR_TRIAL:-} == 1 ]]; then
   [[ $REGION == PR && -z ${OUTPUT_REGION:-}${RURAL_COUNTIES:-}${LOCAL_SITES:-}${OMIT_POINTS:-}${HOLDOUT:-} ]] || exit 2
   export HOLDOUT=trial
@@ -11,6 +14,7 @@ if [[ ${HPMS_TRIAL:-} == 1 ]]; then
   [[ $REGION == PR ]] || exit 2
   export HOLDOUT=trial
   python scripts/hpms.py
+  if [[ ${NBI_PR_TRIAL:-} == 1 ]]; then python scripts/pr_bridges.py; fi
 fi
 export DBT_SEND_ANONYMOUS_USAGE_STATS=false
 if [[ $REGION == US ]]; then

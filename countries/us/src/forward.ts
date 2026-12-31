@@ -142,7 +142,7 @@ export function result(r: Row, codes: boolean) {
     coordinates_level: range || measured ? "interpolated" : (r.pointLevel ?? r.kind),
     evidence: {
       source: measured
-        ? "FHWA HPMS 2024"
+        ? (r.id.includes("|NBI2025:") ? "FHWA HPMS 2024 and NBI 2025" : "FHWA HPMS 2024")
         : point
           ? (r.pointSource ?? (r.id.startsWith("LA:") ? "LA County eGIS" : "NAD"))
           : range || r.kind === "street" || r.kind === "intersection"

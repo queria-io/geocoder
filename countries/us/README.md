@@ -123,6 +123,21 @@ For direct evaluation, `ROADS_ONLY=1` removes address point lookups and the mixe
 
 The Puerto Rico experiment requires the trial index and `fallback=area`. It accepts a numbered PR route, a kilometer measure in whole kilometers or tenths and a matching municipio. The route number may also follow a Spanish or English road label such as Carr., Carretera, Road or Route. Results expose a street match, interpolated coordinates and `evidence.strategy = "route_measure"`. [FHWA HPMS 2024](https://www.arcgis.com/home/item.html?id=5e6a977c2d7c4ec1bdc82e684d3384f2) measures are distances on a road inventory. Physical markers can have a different origin. Do not use them to identify a building or entrance.
 
+For a separate build with bridge references, run
+`HPMS_TRIAL=1 NBI_PR_TRIAL=1 bash scripts/index.sh PR`. This replaces the
+trial snapshot under `public/withheld/PR`. The build uses the [FHWA National
+Bridge Inventory, 2025 Puerto Rico file](https://www.fhwa.dot.gov/bridge/nbi/2025/delimited/PR25.txt)
+([public domain](https://data.transportation.gov/Roadways-and-Bridges/National-Bridge-Inventory-NBI-/uack-gist)).
+It compares kilometer labels on bridges with their nearest HPMS positions
+on the same route. Between two unique, ordered references, it moves the
+estimate by one 100 m grid step only if both offsets support that step in
+the same direction within the target municipio. Adjusted results retain
+both HPMS section identifiers and both NBI structure numbers in
+`evidence.id`. A bridge label may differ from a roadside sign. This
+experimental interpolation cannot establish a physical marker location.
+See the [FHWA data disclaimer](https://www.fhwa.dot.gov/bridge/nbi/disclaim.cfm?nbiYear=2025/delimited).
+
+
 With the same trial and explicit area fallback, a unique `Bo.` or `Barrio`
 name within the supplied municipio can resolve before a ZCTA or place
 when no more specific match exists. Both levels are `subdivision`.
