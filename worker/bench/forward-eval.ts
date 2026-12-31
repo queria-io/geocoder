@@ -80,7 +80,8 @@ const wait = (status: number | string, ms: number) => {
 };
 
 const post = async (addresses: string[], tries = 3): Promise<Answer[]> => {
-  // 答えが返らないまま止まる問い合わせもあるので、本文を読み終えるまでを 60 秒で切って送り直す
+  // 手元での精度チェックは海外のランナーから 1 バッチに 900 回以上 Range を読むことがある。
+  // 本文まで読み終えるのを待つ上限を、手元は 5 分、公開 API は 60 秒にする。
   // 名前を変える前の版 (/v1/batch) とも比較できるよう、404 なら以前の名前で送り直す
   const send = (path: string) =>
     fetch(`${BASE}${path}`, {
@@ -90,7 +91,7 @@ const post = async (addresses: string[], tries = 3): Promise<Answer[]> => {
         ...(KEY === undefined ? {} : { authorization: `Bearer ${KEY}` }),
       },
       body: JSON.stringify({ addresses }),
-      signal: AbortSignal.timeout(60_000),
+      signal: AbortSignal.timeout(new URL(BASE).hostname === "127.0.0.1" ? 300_000 : 60_000),
     });
   const res = await send("/v1/forward/batch")
     .then((r) => (r.status === 404 ? send("/v1/batch") : r))
