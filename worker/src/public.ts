@@ -1,5 +1,5 @@
 // Public names of the API. The matching code keeps the names of the tables it reads; the answers use the
-// names of the Queria vocabulary (https://github.com/queria-io/vocabulary), which follows the Government
+// names of the Queria vocabulary (https://github.com/queria-io/ontology), which follows the Government
 // Interoperability Framework (GIF) of the Digital Agency. format=geojson keeps the abr-geocoder names.
 import type { CoordinateLevel, IDs, MatchLevel, StructuredAddress } from "./address";
 import { isBaseMachiazaId } from "./address";
