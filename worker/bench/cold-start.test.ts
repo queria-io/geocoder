@@ -3,9 +3,17 @@
 // 使い方: PARQUET_DIR=<town・city・pref の Parquet のあるフォルダ> CITY=082201 pnpm vitest run -c bench/vitest.config.ts bench/cold-start.test.ts
 import { it } from "vitest";
 
-import { readRows } from "@queria-io/fdl-files";
+import { readRows } from "../src/data/parquet";
 
-import { fileStore } from "@queria-io/fdl-files/node";
+import { readFile, stat } from "node:fs/promises";
+import { join } from "node:path";
+import type { Store } from "../src/data/objects";
+const fileStore = (root: string): Store => ({
+  text: async (key) => readFile(join(root, key), "utf8"),
+  size: async (key) => (await stat(join(root, key))).size,
+  range: async (key, start, length) =>
+    Uint8Array.from((await readFile(join(root, key))).subarray(start, start + length)).buffer,
+});
 
 import { openFile, readWhere } from "../src/data/parquet";
 import { NewMatcher } from "../src/matching/matcher";

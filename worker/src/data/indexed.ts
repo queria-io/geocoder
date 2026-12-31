@@ -1,7 +1,7 @@
 // 住所の照合で行を絞って読む表 (町字・照合の区域・町名の索引と、番号を引く地番・住居表示・照合の索引の番号) を、
 // SDB の索引 (../../sdb.config.ts) から引く。データセットの Parquet から引くと、1 つのキーのために行グループ
 // (数千〜3 万行) を丸ごと展開する。索引はキーの順に並べた行を小さいブロックに分けてあり、引くキーのブロックだけを読んで展開する
-import { retryOnce, type Store } from "@queria-io/fdl-files";
+import { retryOnce, type Store } from "./objects";
 import { createClient, loadManifest, type Manifest } from "static-db-builder/client";
 
 import { search } from "../sdb.generated";

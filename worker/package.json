@@ -20,8 +20,11 @@
   "dependencies": {
     "@hono/zod-openapi": "^1.6.3",
     "@mapbox/vector-tile": "^3.0.0",
-    "@queria-io/fdl-files": "github:queria-io/fdl-js#b2f291fa18f61d5a624dfcd2745e4bf780774d04&path:/packages/files",
+    "@queria-io/fdl": "0.37.0",
     "hono": "^4.13.28",
+    "hyparquet": "1.35.4",
+    "hyparquet-compressors": "1.1.6",
+    "icebird": "0.10.10",
     "pbf": "^5.1.2",
     "pmtiles": "^4.5.0",
     "static-db-builder": "0.27.0",

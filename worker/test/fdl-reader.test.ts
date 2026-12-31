@@ -2,7 +2,9 @@
 // The old fixture has only the delete Parquet. The new one has only the Puffin vector.
 import { expect, it } from "vitest";
 import objects from "./fdl-objects.json";
-import { open, readRows, type Store } from "@queria-io/fdl-files";
+import { follow } from "../src/data/snapshot";
+import type { Store } from "../src/data/objects";
+import { readRows, readWhere } from "../src/data/parquet";
 import { fromVersion } from "../src/data/source";
 import { openFile } from "../src/data/parquet";
 it.each(["old", "new"] as const)(
@@ -23,12 +25,26 @@ it.each(["old", "new"] as const)(
         return bytes.slice(offset, offset + length).buffer;
       },
     };
-    const resolved = fromVersion("", await open(store, "latest", ["address.parcels"]));
+    const { value: resolved } = await follow(store, (v) => fromVersion("", v), "latest", [
+      "address.parcels",
+    ])(() => {});
     const key = resolved.tables.parcel[0];
-    const rows = await readRows<{ land_id: bigint }>(
-      await openFile(store, key, resolved.files[key]),
-    );
+    const file = await openFile(store, key, resolved.files[key]);
+    const rows = await readRows<{ land_id: bigint }>(file);
     expect(rows.map((r) => Number(r.land_id))).toEqual([1, 3]);
+    // フィルター後も、削除した行の位置は元の Parquet 上で参照する。
+    expect(await readWhere(file, "land_id", [2, 3], ["land_id"])).toEqual([{ land_id: 3n }]);
+    const changed = await openFile(store, key, {
+      ...resolved.files[key],
+      columns: [{ name: "renamed", id: 1, type: "long" }],
+    });
+    expect(await readWhere(changed, "renamed", [2, 3], ["renamed"])).toEqual([{ renamed: 3n }]);
+    const descriptor = [...files.keys()].find((k) => k.startsWith("datapackage-"));
+    if (!descriptor) throw Error("Fixture manifest missing");
+    files.set(descriptor, Uint8Array.of(123, 125));
+    await expect(follow(store, (v) => v, "latest", ["address.parcels"])(() => {})).rejects.toThrow(
+      /SHA-256/,
+    );
   },
   20000,
 );

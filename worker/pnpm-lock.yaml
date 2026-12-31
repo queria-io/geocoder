@@ -19,12 +19,21 @@ importers:
       '@mapbox/vector-tile':
         specifier: ^3.0.0
         version: 3.0.0
-      '@queria-io/fdl-files':
-        specifier: github:queria-io/fdl-js#b2f291fa18f61d5a624dfcd2745e4bf780774d04&path:/packages/files
-        version: https://codeload.github.com/queria-io/fdl-js/tar.gz/b2f291fa18f61d5a624dfcd2745e4bf780774d04#path:/packages/files
+      '@queria-io/fdl':
+        specifier: 0.37.0
+        version: 0.37.0
       hono:
         specifier: ^4.13.28
         version: 4.13.28
+      hyparquet:
+        specifier: 1.35.4
+        version: 1.35.4
+      hyparquet-compressors:
+        specifier: 1.1.6
+        version: 1.1.6(patch_hash=8fec9002f12a88d437e5292503c55a8b320b04d0f4f3ed68772a664443392d51)
+      icebird:
+        specifier: 0.10.10
+        version: 0.10.10
       pbf:
         specifier: ^5.1.2
         version: 5.1.2
@@ -766,10 +775,6 @@ packages:
 
   '@poppinss/exception@1.2.3':
     resolution: {integrity: sha512-dCED+QRChTVatE9ibtoaxc+WkdzOSjYTKi/+uacHWIsfodVfpsueo3+DKpgU5Px8qXjgmXkSvhXvSCz3fnP9lw==}
-
-  '@queria-io/fdl-files@https://codeload.github.com/queria-io/fdl-js/tar.gz/b2f291fa18f61d5a624dfcd2745e4bf780774d04#path:/packages/files':
-    resolution: {path: /packages/files, tarball: https://codeload.github.com/queria-io/fdl-js/tar.gz/b2f291fa18f61d5a624dfcd2745e4bf780774d04}
-    version: 0.0.0
 
   '@queria-io/fdl@0.37.0':
     resolution: {integrity: sha512-bH6ogZWOsgdXYAgu6BjMoawCVOhENkiQSn8gzHqNZgIi5njgRsWxu7gb+pcA5O5B0XtpHNiTLptPUOW88uhGyw==}
@@ -1879,15 +1884,6 @@ snapshots:
       supports-color: 10.2.2
 
   '@poppinss/exception@1.2.3': {}
-
-  '@queria-io/fdl-files@https://codeload.github.com/queria-io/fdl-js/tar.gz/b2f291fa18f61d5a624dfcd2745e4bf780774d04#path:/packages/files':
-    dependencies:
-      '@queria-io/fdl': 0.37.0
-      fzstd: 0.1.1
-      hyparquet: 1.35.4
-      icebird: 0.10.10
-    transitivePeerDependencies:
-      - '@aws-sdk/credential-providers'
 
   '@queria-io/fdl@0.37.0':
     dependencies:

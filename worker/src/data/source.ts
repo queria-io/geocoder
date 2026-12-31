@@ -4,16 +4,9 @@
 //   - 「…/」: FDL のデータセット。最新のバージョンの目録 (表ごとのファイル一覧) を fdl-js で引く。
 //     新しいバージョンが公開されれば、デプロイなしで読む先が切り替わる
 import { waitUntil as waitUntilNow } from "cloudflare:workers";
-import {
-  type DataFile,
-  type Followed,
-  follow,
-  r2Store,
-  retryOnce,
-  type Store,
-  tableFiles,
-  type Version,
-} from "@queria-io/fdl-files";
+import { r2Store, retryOnce, type Store } from "./objects";
+import { follow, tableFiles, type DataFile, type Version } from "./snapshot";
+type Followed<T> = ReturnType<typeof follow<T>>;
 
 import tables from "./tables.json";
 
