@@ -130,8 +130,10 @@ Bridge Inventory, 2025 Puerto Rico file](https://www.fhwa.dot.gov/bridge/nbi/202
 ([public domain](https://data.transportation.gov/Roadways-and-Bridges/National-Bridge-Inventory-NBI-/uack-gist)).
 It compares kilometer labels on bridges with their nearest HPMS positions
 on the same route. Between two unique, ordered references, it moves the
-estimate by one 100 m grid step only if both offsets support that step in
-the same direction within the target municipio. Adjusted results retain
+estimate up to two 100 m grid steps. Both offsets must support each
+step in the same direction. Stop at the first missing sample or change of
+municipio. The second step limits additional movement relative to the
+one-step trial to one sample, even for large offsets. Adjusted results retain
 both HPMS section identifiers and both NBI structure numbers in
 `evidence.id`. A bridge label may differ from a roadside sign. This
 experimental interpolation cannot establish a physical marker location.

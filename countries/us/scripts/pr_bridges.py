@@ -45,17 +45,20 @@ def corrected(points, anchors, ticks, target):
     b, last = anchors[hi][0]
     if a >= b or first == last:
         return
-    # Move one grid cell only when both bridges imply at least that shift.
-    if a - lo >= 1 and b - hi >= 1:
-        pos = target + 1
-    elif lo - a >= 1 and hi - b >= 1:
-        pos = target - 1
-    else:
-        return
-    if pos not in points:
-        return
-    current, new = points[target], points[pos]
-    if new["county"] != current["county"]:
+    # Extend the original correction by at most one more 100 m sample.
+    # Both bridges must support every step in the same direction.
+    current = points[target]
+    direction = 1 if a > lo else -1
+    agreed = min((a - lo) * direction, (b - hi) * direction)
+    new = current
+    for step in (1, 2):
+        if agreed < step:
+            break
+        candidate = points.get(target + direction * step)
+        if not candidate or candidate["county"] != current["county"]:
+            break
+        new = candidate
+    if new is current:
         return
     return dict(
         current,

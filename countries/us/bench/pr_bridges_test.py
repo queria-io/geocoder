@@ -19,10 +19,19 @@ class BridgeTest(unittest.TestCase):
     def test_bounded_step_and_lineage(self):
         self.assertEqual(
             self.project(6, 10),
-            dict(self.points[5], lat=6, lng=-6, section="s5|s6|NBI2025:a:b"),
+            dict(self.points[5], lat=7, lng=-7, section="s5|s7|NBI2025:a:b"),
         )
         self.assertEqual(self.project(2, 4)["lat"], 4)
         self.assertEqual(self.points[5]["lat"], 5)
+
+    def test_only_shared_steps_within_the_same_county(self):
+        self.assertEqual(self.project(1, 5)["lat"], 3)
+        self.assertEqual(self.project(4, 10)["lat"], 6)
+        self.assertEqual(self.project(4.9, 10)["lat"], 6)
+        self.points[7]["county"] = "B"
+        self.assertEqual(self.project(5, 9)["lat"], 6)
+        del self.points[7]
+        self.assertEqual(self.project(5, 9)["lat"], 6)
 
     def test_no_consensus(self):
         for pair in [(3, 9), (2, 9), (10, 9), (4, 7)]:
