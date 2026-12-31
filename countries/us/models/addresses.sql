@@ -17,7 +17,7 @@ with {{ 'source_locations' if road_cities_enabled else 'locations' }} as (
  select locations.* replace (
    if(starts_with(id,'FLDOR:') and city is null, hint, postal) as postal,
    if(starts_with(id,'FLDOR:') and city is null and hint is not null,
-      'Parcel center (city inferred from ZIP majority)', placement) as placement
+      placement||' (city inferred from ZIP majority)', placement) as placement
  )
  from locations left join hints using (zip)
 {% endif %}

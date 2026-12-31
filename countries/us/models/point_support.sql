@@ -5,7 +5,7 @@ with roads as (
  select r.geoid,r.id,r.zip,n.name_key,least(r.a::bigint,r.b::bigint) lo,
         greatest(r.a::bigint,r.b::bigint) hi,r.parity
  from '.cache/roads.parquet' r join {{ref('streets')}} n using(street)
- where zip in (select zip from '.cache/roads.parquet' where geoid='{{ env_var("POINT_SUPPORT") }}')
+ where zip in (select zip from '.cache/roads.parquet' where geoid='{{ env_var("POINT_SUPPORT","") }}')
 ), towns as (
  select upper(city) town,min(zip) hint
  from read_csv('.cache/zbp-cities.csv',header=true,all_varchar=true)
@@ -23,7 +23,7 @@ with roads as (
  select p.*,r.id side,r.geoid
  from sites p join roads r on coalesce(p.zip,p.hint)=r.zip and p.name_key=r.name_key
  and p.num between r.lo and r.hi and (r.parity='B' or r.parity=if(p.num%2=0,'E','O'))
- where r.geoid='{{ env_var("POINT_SUPPORT") }}'
+ where r.geoid='{{ env_var("POINT_SUPPORT","") }}'
 ), shortened as (
  select *,regexp_replace(name_key,'^[^ ]+ ','') target
  from numbered

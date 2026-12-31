@@ -718,3 +718,28 @@ a valid single polygon if inside it, otherwise an interior point. The
 point is transformed to WGS84. This is a parcel-level approximation.
 Source credits and disclosure considerations are the same as for the
 direct Suwannee release above.
+
+#### Experimental built-up proxy for Suwannee parcels
+
+With the same staged inputs as the pinned PTO trial, run
+`bash scripts/cover_trial.sh`. The build needs GDAL, NumPy and SciPy.
+Set `COVER_PYTHON` to a Python interpreter with NumPy and SciPy if those
+packages are installed separately. The two map tiles and their WGS84 crop
+are pinned by SHA-256. The output stays in `public/withheld/FL`.
+
+For each retained parcel point, search a disk with radius half the distance
+to its nearest neighboring point. These disks do not overlap. Use the
+centroid of a four-connected group of built-up pixels only if exactly one
+such centroid falls in the disk. Otherwise retain the original location.
+IDs remain tied to the parcel. The source includes the one-based component
+number in row-major order within the pinned crop. A proxy has parcel-level
+precision and an explicit unverified placement label. Class 50 includes
+roads and other artificial surfaces. The disk is not a property boundary.
+A proxy can fall outside the parcel or select an outbuilding.
+
+© ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data
+(2021) processed by ESA WorldCover consortium.
+Zanaga et al. (2022), [ESA WorldCover 10 m 2021 v200](https://doi.org/10.5281/zenodo.7254221),
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+Changes include cropping, connected-component extraction, and point assignment.
+Preserve these credits when sharing derived data.

@@ -78,6 +78,10 @@ if os.getenv("LOCAL_SITES"):
             register(k.removeprefix("wi12-"))
     for key in local_keys:
         points.append(verified(key, st, files))
+if os.getenv("FL_COVER") and (
+    os.environ["FL_COVER"] != "12121" or "12121" not in os.getenv("FL_PARCELS", "").split(",")
+):
+    raise ValueError("Land cover trial requires the pinned Suwannee parcel snapshot")
 if os.getenv("FL_PARCELS"):
     from florida import verified
 
@@ -90,7 +94,11 @@ if os.getenv("FL_PARCELS"):
     ):
         raise ValueError("Florida parcels require an isolated Florida build")
     for county in sorted(set(os.environ["FL_PARCELS"].split(","))):
-        points.append(verified(county, files))
+        source = verified(county, files)
+        if county == os.getenv("FL_COVER"):
+            from parcel_cover import stage
+            source = stage(db, source)
+        points.append(source)
 if os.getenv("OAKLAND_PARCELS") == "1":
     counties = os.getenv("RURAL_COUNTIES")
     isolated = not counties and os.getenv("HOLDOUT") == "parcel"
