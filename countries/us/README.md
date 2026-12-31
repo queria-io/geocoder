@@ -137,6 +137,25 @@ both HPMS section identifiers and both NBI structure numbers in
 experimental interpolation cannot establish a physical marker location.
 See the [FHWA data disclaimer](https://www.fhwa.dot.gov/bridge/nbi/disclaim.cfm?nbiYear=2025/delimited).
 
+With the standard Gazetteer inputs prepared, add `PR_ZONE_TRIAL=1` to the
+HPMS trial build to enable a coarser road fallback. For example, run
+`HPMS_TRIAL=1 NBI_PR_TRIAL=1 PR_ZONE_TRIAL=1 bash scripts/index.sh PR`.
+The build uses [2026 TIGER/Line ZCTA boundaries](https://www2.census.gov/geo/tiger/TIGER2026/ZCTA520/)
+and [2025 Gazetteer internal points](https://www2.census.gov/geo/docs/maps-data/data/gazetteer/2025_Gazetteer/)
+from the U.S. Census Bureau. It groups unadjusted HPMS samples by route,
+municipio and statistical ZIP area, retaining only a single consecutive run.
+The representative sample is the one nearest the Gazetteer point.
+
+For a numbered route with a kilometer value, municipio and ZIP, this
+candidate can replace a general area result when `fallback=area` is set.
+An existing route measure or explicit barrio takes priority. Both levels
+are `street`, with `evidence.strategy = "route_zcta"`. The requested
+kilometer value is unresolved. The sample's position on the HPMS grid is
+recorded in tenths of a kilometer before the ZCTA suffix in `evidence.id`.
+The statistical area is reported as `codes.zcta` with `include=codes`.
+It does not establish a postal delivery ZIP.
+
+
 
 With the same trial and explicit area fallback, a unique `Bo.` or `Barrio`
 name within the supplied municipio can resolve before a ZCTA or place

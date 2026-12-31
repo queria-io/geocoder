@@ -344,3 +344,28 @@ test("an inferred ZIP never opens a variant road range", async () => {
   );
   assert.equal(response.results.length, 0);
 });
+
+test("a PR route inside a ZCTA is a street fallback, never a kilometer match", async () => {
+  const road = {
+    ...side("HPMS2024:fixture|ZCTA:00926"), region: "PR", kind: "street",
+    key: "M:PR-3:Z00926:SAN JUAN", street: "PR-3", city: "San Juan",
+    strategy: "route_zcta", geoid: "72127",
+  };
+  const read = reader([road]);
+  const input = "PR-3 KM 1.2, San Juan, PR 00926";
+  const lookup = (s: string) => forward(read, s, true, 1, undefined, true);
+  const hit = (await lookup(input)).results[0];
+  assert.equal(hit.match_level, "street");
+  assert.equal(hit.coordinates_level, "street");
+  assert.equal(hit.evidence.strategy, "route_zcta");
+  assert.equal(hit.codes?.zcta, "00926");
+  assert.equal(hit.codes?.zip_code, undefined);
+  assert.equal((await forward(read, input, true, 1)).results.length, 0);
+  for (const s of [input.replace("00926", "00901"), input.replace("San Juan", "Carolina"),
+    input.replace(" 00926", ""), input.replace("PR-3", "PR-2 & PR-3")]) {
+    assert.equal((await lookup(s)).results.length, 0);
+  }
+  const measure = { ...road, key: "M:PR-3:12:SAN JUAN", strategy: "route_measure" };
+  const exact = await forward(reader([road, measure]), input, true, 1, undefined, true);
+  assert.equal(exact.results[0].evidence.strategy, "route_measure");
+});

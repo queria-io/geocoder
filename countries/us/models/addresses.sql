@@ -92,6 +92,23 @@ select 'M:'||route||':'||tenth||':'||{{ clean('city') }} as k,
     lat:lat::double,lng:lng::double})::varchar as v
 from read_csv('.cache/measures.csv',header=true,all_varchar=true)
 qualify count(*) over(partition by route,tenth)=1
+{% if env_var('PR_ZONE_TRIAL','') == '1' %}
+union all
+-- Represent a single run by its sample nearest the Gazetteer internal point.
+select 'M:'||route||':Z'||zcta||':'||{{ clean('city') }} as k,
+ to_json({kind:'street',strategy:'route_zcta',id:section||':'||tenth||'|ZCTA:'||zcta,
+   geoid:county,street:route,city:city,lat:lat,lng:lng})::varchar
+from (
+ select * replace (tenth::integer as tenth,lat::double as lat,lng::double as lng)
+ from read_csv('.cache/pr-zones.csv',header=true,all_varchar=true)
+ qualify count(*) over(partition by route,tenth)=1
+) p
+join read_csv('.cache/zcta.txt',delim='|',all_varchar=true) z on p.zcta=z.GEOID
+window segment as (partition by route,county,zcta)
+qualify count(*) over segment=max(tenth) over segment-min(tenth) over segment+1
+ and row_number() over (partition by route,county,zcta order by
+    (lat-z.INTPTLAT::double)^2 + ((lng-z.INTPTLONG::double)*cos(radians(z.INTPTLAT::double)))^2,tenth)=1
+{% endif %}
 union all
 -- Keep only unique barrio names within each municipio.
 select k,to_json({kind:'subdivision',strategy:'barrio',id:GEOID,geoid:county,

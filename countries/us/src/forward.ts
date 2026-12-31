@@ -129,6 +129,7 @@ function refine(r: Row) {
 }
 export function result(r: Row, codes: boolean) {
   const adjusted = refine(r);
+  const routeZone = r.strategy === "route_zcta";
   const measured = r.strategy === "route_measure";
   const range = r.kind === "range",
     point = r.kind === "address";
@@ -141,7 +142,7 @@ export function result(r: Row, codes: boolean) {
     match_level: point || range ? "house_number" : r.kind,
     coordinates_level: range || measured ? "interpolated" : (r.pointLevel ?? r.kind),
     evidence: {
-      source: measured
+      source: routeZone ? "FHWA HPMS 2024 and U.S. Census Bureau ZCTA" : measured
         ? (r.id.includes("|NBI2025:") ? "FHWA HPMS 2024 and NBI 2025" : "FHWA HPMS 2024")
         : point
           ? (r.pointSource ?? (r.id.startsWith("LA:") ? "LA County eGIS" : "NAD"))
@@ -165,7 +166,7 @@ export function result(r: Row, codes: boolean) {
             county_geoid: r.geoid,
             place_geoid: r.kind === "place" ? r.id : undefined,
             zip_code: r.zip,
-            zcta: r.kind === "zcta" ? r.id : undefined,
+            zcta: r.kind === "zcta" ? r.id : routeZone ? r.id.split("|ZCTA:")[1] : undefined,
           },
         }
       : {}),
@@ -228,6 +229,7 @@ export async function forward(
     const km = address.trim().match(
       /^(?:PR[ -]*|(?:STATE\s+)?(?:ROAD|RD|ROUTE|RTE|CARR(?:ETERA)?)\.?\s+(?:(?:PR|NO\.?)[ -]+)?)(\d+)\s*,?\s*KM\.?\s*(\d+)(?:\.(\d))?(?=\s|,|$)/i,
     );
+    if (km && q.zip) keys.push("M:PR-" + Number(km[1]) + ":Z" + q.zip + ":" + q.city);
     if (km)
       keys.push(
         "M:PR-" + Number(km[1]) + ":" + (Number(km[2]) * 10 + Number(km[3] ?? 0)) + ":" + q.city,
@@ -264,9 +266,11 @@ export async function forward(
     q.st ? fetchRegion(q.st, keys, pending) : [],
   ]);
   let subdivision: Row | undefined;
+  let routeArea: Row | undefined;
   if (coarse && q.st === "PR") {
     const measure = local.find((r) => r.strategy === "route_measure");
     if (measure) return { address, ambiguous: false, results: [result(measure, codes)] };
+    routeArea = local.find((r) => r.strategy === "route_zcta");
     subdivision = local.find((r) => r.strategy === "barrio");
   }
   const cities = areas.filter((r) => r.kind === "place" && (!q.st || r.st === q.st));
@@ -277,7 +281,7 @@ export async function forward(
     if (state && !regions.includes(state)) regions.push(state);
   }
   const candidates: Row[] = q.st
-    ? subdivision ? local.filter((r) => r !== subdivision) : local
+    ? subdivision || routeArea ? local.filter((r) => r !== subdivision && r !== routeArea) : local
     : (await Promise.all(regions.map((s) => fetchRegion(s, keys)))).flat();
   const streets: Row[] = [];
   const alternatives: Row[] = [];
@@ -575,8 +579,9 @@ export async function forward(
       if (hits.length === 1) best.push({ ...hits[0], strategy: "unique_city_direction" });
     }
   }
-  // An explicit barrio is more specific than a ZIP area, but never a street.
+  // Retain an explicit barrio before projecting an area onto an unlocated route.
   if (subdivision && !best.length) best.push(subdivision);
+  if (routeArea && !best.length) best.push(routeArea);
   const fallback = areas.filter((r) => r.kind === "zcta");
   const hits = best.length
     ? best
