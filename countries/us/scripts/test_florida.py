@@ -33,3 +33,28 @@ class FloridaTest(unittest.TestCase):
             opener.return_value.open.return_value = io.BytesIO(b"changed")
             with self.assertRaisesRegex(ValueError, "changed PTO"):
                 list(florida.parcel_rows("12121", []))
+
+    def test_empty_shape_does_not_shift_later_records(self):
+        from types import SimpleNamespace
+        from unittest.mock import Mock, call
+        import shapefile
+
+        reader = Mock()
+        reader.iterRecords.return_value = [
+            SimpleNamespace(oid=i, PHY_ADDR1="Example", PHY_ZIPCD=32000)
+            for i in (0, 2, 3)
+        ]
+        shape = SimpleNamespace(shapeType=shapefile.POLYGON)
+        reader.shape.side_effect = [
+            shape,
+            shapefile.ShapefileException("requires non-empty points or non-empty lines"),
+            shape,
+        ]
+        receipt = {}
+        rows = list(florida.parcel_shapes(reader, receipt))
+        self.assertEqual([r.oid for r, _ in rows], [0, 3])
+        self.assertEqual(receipt["empty_shapes"], 1)
+        self.assertEqual(reader.shape.call_args_list, [call(0), call(2), call(3)])
+        reader.shape.side_effect = shapefile.ShapefileException("invalid header")
+        with self.assertRaisesRegex(shapefile.ShapefileException, "invalid header"):
+            list(florida.parcel_shapes(reader, {}))

@@ -78,6 +78,25 @@ def version(code):
     return portal[code][0] if code in portal else revision
 
 
+def parcel_shapes(reader, receipt):
+    import shapefile
+
+    # Use the original record index so a deleted DBF row or empty polygon
+    # cannot shift the pairing between addresses and parcel geometries.
+    for record in reader.iterRecords(fields=fields.split(",")[1:]):
+        if not record.PHY_ADDR1 or not record.PHY_ZIPCD:
+            continue
+        try:
+            shape = reader.shape(record.oid)
+        except shapefile.ShapefileException as exc:
+            if "requires non-empty points or non-empty lines" not in str(exc):
+                raise
+            receipt["empty_shapes"] = receipt.get("empty_shapes", 0) + 1
+            continue
+        if shape.shapeType:
+            yield record, shape
+
+
 def parcel_rows(code, receipts):
     import io
     import zipfile
@@ -119,20 +138,18 @@ def parcel_rows(code, receipts):
             receipts.append(
                 dict(url=url, sha256=digest, bytes=len(raw), rows=len(reader))
             )
-            for item in reader.iterShapeRecords(fields=fields.split(",")[1:]):
-                a = item.record.as_dict()
-                if not a["PHY_ADDR1"] or not a["PHY_ZIPCD"] or not item.shape.shapeType:
-                    continue
+            for record, shape in parcel_shapes(reader, receipts[-1]):
+                a = record.as_dict()
                 if int(a["CO_NO"]) != counties[code][0]:
                     raise ValueError("Unexpected county")
-                geom = shapely.geometry.shape(item.shape.__geo_interface__)
+                geom = shapely.geometry.shape(shape.__geo_interface__)
                 if geom.geom_type != "Polygon" or not geom.is_valid or geom.is_empty:
                     continue
                 pt = geom.centroid
                 if not geom.contains(pt):
                     pt = geom.representative_point()
                 x, y = project_xy.transform(pt.x, pt.y)
-                a["OBJECTID"] = item.record.oid
+                a["OBJECTID"] = record.oid
                 yield a, dict(x=x, y=y)
 
 
