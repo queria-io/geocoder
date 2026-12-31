@@ -127,7 +127,7 @@ jobs:
           if [ "${REBUILT:-}" = true ]; then
             pnpm exec tsx bench/local/serve.ts ../.fdl/data 8788 &
           else
-            # 測定中に新版が出ても同じ版を読み続ける。表は本番と同じ Worker の読み取り経路で解決する。
+            # 測定中に更新があっても同じバージョンを読み続ける。表は本番と同じ Worker の読み取り経路で解決する。
             BENCH_COMMIT=$(node --input-type=module -e '
               import { httpStore, open } from "@queria-io/fdl-files";
               const store = httpStore("https://data.queria.io/datasets/queria/geocoder/");
