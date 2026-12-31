@@ -343,7 +343,10 @@ export async function forward(
   if (pending?.decode) {
     // Only a point can beat the sum of the literal, ZIP and city bonuses.
     const ceiling = 8 + (q.zip ? 4 : 0) + (ways.some((w) => w.city) ? 2 : 0);
-    if (!scored.some((x) => x.score > ceiling)) {
+    // Only a structure tie can use road evidence above this ceiling.
+    const decisive = scored.filter((x) => x.score > ceiling);
+    if (!decisive.length || (q.zip && decisive.length > 1 &&
+      decisive.every(({ r }) => r.placement?.startsWith("Structure - ")))) {
       const roads = pending.decode();
       rank(roads);
       for (const r of roads) candidates.push(r);
@@ -510,14 +513,29 @@ export async function forward(
       (a, b) => support.get(b)! - support.get(a)! || Math.abs(a.a - a.b) - Math.abs(b.a - b.b),
     );
   }
-  // For the same address prefer a building over property access, before locality checks.
+  // For the same address prefer a building over a parcel centroid or property access, before locality checks.
   if (best.length > 1 && best[0].zip && best.every((r) =>
     r.kind === "address" && r.region === best[0].region && r.key === best[0].key &&
     r.zip === best[0].zip && r.county === best[0].county &&
-    (r.placement === "Property Access" || r.placement === "Structure - Rooftop" ||
+    (r.placement === "Property Access" || r.placement === "Parcel - Centroid" ||
+      r.placement === "Structure - Rooftop" ||
       r.placement === "Structure - Interior" || r.placement === "Structure - Entrance")
   )) {
-    best.sort((a, b) => Number(a.placement === "Property Access") - Number(b.placement === "Property Access"));
+    best.sort((a, b) => Number(b.placement?.startsWith("Structure - ")) - Number(a.placement?.startsWith("Structure - ")));
+  }
+  // A unique literal range can separate distant sites, but cannot distinguish nearby buildings.
+  if (best.length > 1 && q.zip && best.every((r) =>
+    r.kind === "address" && r.zip === q.zip && r.county === best[0].county &&
+    r.key === "P:" + q.house + " " + q.ways[0]?.road && r.placement?.startsWith("Structure - ")
+  )) {
+    const sides = scored.filter(({ r }) =>
+      r.kind === "range" && r.zip === q.zip && r.key === "R:" + q.ways[0].road
+    );
+    if (sides.length === 1) {
+      const { lat, lng } = sides[0].r;
+      const local = best.filter((p) => distanceM(lat, lng, p.lat, p.lng) <= 1000);
+      if (local.length === 1) best.sort((a, b) => Number(b === local[0]) - Number(a === local[0]));
+    }
   }
   // Only spend a polygon lookup on a tie. A postal name can differ
   // from the place name, so keep candidates even if there is no hit.

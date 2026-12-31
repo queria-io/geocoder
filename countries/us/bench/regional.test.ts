@@ -447,3 +447,37 @@ test("a single city-backed building can precede a conflicting ZIP range", async 
   const local = { ...roof, id: "postal", zip: road.zip, postal: "Other" };
   assert.equal((await lookup([local, roof])).results[0].evidence.id, "postal");
 });
+
+test("a single matching range separates distant building sites in both decode modes", async () => {
+  const road: Row = {
+    ...side("road", 8, 12), zip: "11201", line: [[0, 0], [0.001, 0]],
+  };
+  const far: Row = {
+    ...road, kind: "address", key: "P:10 … ST", house: "10", lng: 0.03,
+    id: "a", county: "Kings", city: "Brooklyn", placement: "Structure - Rooftop",
+  };
+  const near = { ...far, id: "b", lng: 0.001 };
+  const lookup = (other: Row, roads: Row[], deferred = false) => {
+    const read: Read = async (region, keys, _, pending) => {
+      if (region !== "NY") return [];
+      const points = [other, near].filter((r) => keys.includes(r.key));
+      if (pending) {
+        pending.decode = () => roads;
+        return points;
+      }
+      return [...points, ...roads];
+    };
+    return forward(read, "10 … ST, Brooklyn, NY 11201", true, 2, undefined, false, deferred);
+  };
+  for (const deferred of [false, true]) {
+    const data = await lookup(far, [road], deferred);
+    assert.equal(data.ambiguous, true);
+    assert.deepEqual(data.results.map((r) => r.evidence.id), ["b", "a"]);
+    assert.equal(data.results[0].longitude, near.lng);
+  }
+  for (const roads of [[], [road, { ...road, id: "second" }], [{ ...road, zip: "11202" }]])
+    assert.equal((await lookup(far, roads)).results[0].evidence.id, "a");
+  for (const other of [{ ...far, lng: 0.002 }, { ...far, county: "Queens" }, { ...far, placement: "Unknown" }])
+    assert.equal((await lookup(other, [road])).results[0].evidence.id, "a");
+  assert.equal((await lookup({ ...far, placement: "Parcel - Centroid" }, [])).results[0].evidence.id, "b");
+});
