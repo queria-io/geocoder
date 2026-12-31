@@ -110,6 +110,13 @@ for table, paths, schema in [
         from site_aliases import augment, city_pairs
 
         augment(db, city_pairs(st), city_only=alias_mode == "city")
+        if os.getenv("WI_ANCHOR"):
+            from parcel_anchor import anchor
+
+            code = os.environ["WI_ANCHOR"]
+            if alias_mode != "city" or "wi12-" + code not in local_keys:
+                raise ValueError("Choose a staged Wisconsin bulk county in city mode")
+            anchor(db, code)
         if alias_mode == "1" and os.getenv("PARCEL_LOCALITY") == "1":
             from open_points import town_rows
             from site_aliases import town_sites

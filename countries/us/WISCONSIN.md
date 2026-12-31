@@ -51,3 +51,24 @@ the Wisconsin index. With the national area inputs staged, run
 `CATALOG=public/withheld/zbp RURAL_REGION=WI RURAL_ROOT=public/withheld`
 to the local benchmark. This catalog also affects other states and should
 be evaluated separately before deployment.
+
+## Experimental parcel representatives
+
+For a separate city-hint trial, set `WI_ANCHOR=55079` together with
+`SITE_ALIASES=city` on the Wisconsin index command above. The selected
+county must be among the staged WLIP V12 sources. Use the original NAD
+r24 input. The build reopens the pinned county archive to read the
+polygons corresponding to the DBF row numbers. Allow space for this
+temporary download on /dev/shm.
+
+When exactly one distinct active county NAD location lies strictly inside
+a valid single-part parcel, use it as the parcel representative. Keep the
+original representative otherwise. The temporary spatial tree is discarded
+during the build. The Worker uses the same static SDB lookup as before.
+
+The source identifier appends `|NAD24:<id>` to the WLIP identifier. When
+several NAD rows have identical coordinates, the lexicographically first
+ID represents that location. The result still reports parcel precision.
+Containment does not prove an address match, roof location or entrance.
+Assess new counties independently, particularly parcels containing
+several buildings or units.
