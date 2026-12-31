@@ -41,6 +41,13 @@ if os.getenv("LOCAL_SITES"):
     ):
         raise ValueError("Use a separate local site comparison")
     local_keys = sorted(set(os.environ["LOCAL_SITES"].split(",")))
+    if any(k.startswith("wi12-") for k in local_keys):
+        from wibulk import register
+
+        if os.getenv("SITE_ALIASES") or not all(k.startswith("wi12-") for k in local_keys):
+            raise ValueError("Use the Wisconsin bulk sources in a separate trial")
+        for k in local_keys:
+            register(k.removeprefix("wi12-"))
     for key in local_keys:
         points.append(verified(key, st, files))
 if os.getenv("FL_PARCELS"):

@@ -1,9 +1,10 @@
+{% set gap_prefix = 'METRO:' if env_var('MN_PARCELS','') else ('LOCAL:wi12-' if env_var('LOCAL_SITES','').startswith('wi12-') else '') %}
 {% set road_cities_enabled = env_var('ROAD_CITY_HINTS','') == '1' and env_var('LOCAL_SITES','') and env_var('SITE_ALIASES','') == '1' and env_var('PARCEL_LOCALITY','') == '1' %}
 with {{ 'source_locations' if road_cities_enabled else 'locations' }} as (
  select house,street,zip,city,postal,urb,county,lat::double lat,lng::double lng,provider,placement,id
  from '.cache/points.parquet'
  where coalesce(upper(lifecycle),'') not in ('RETIRED','INACTIVE','DELETED')
- qualify row_number() over(partition by house,street,zip,lat,lng,city,urb order by {% if env_var('MN_PARCELS','') %}starts_with(id,'METRO:'),{% endif %}id)=1
+ qualify row_number() over(partition by house,street,zip,lat,lng,city,urb order by {% if gap_prefix %}starts_with(id,'{{gap_prefix}}'),{% endif %}id)=1
 {% if env_var('FL_PARCELS','') and env_var('FL_CITY_HINTS','') == '1' %}
 ), hints as (
  select zip, city as hint
@@ -53,9 +54,9 @@ with {{ 'source_locations' if road_cities_enabled else 'locations' }} as (
  })::varchar v
  from {% if env_var('FL_PARCELS','') and env_var('FL_CITY_HINTS','') == '1' %}candidates{% else %}locations{% endif %}
  join {{ref('streets')}} using(street)
- {% if env_var('MN_PARCELS','') %}
+ {% if gap_prefix %}
  -- Only fill an unoccupied normalized address with a unique parcel.
- qualify not starts_with(id,'METRO:') or
+ qualify not starts_with(id,'{{gap_prefix}}') or
    count(*) over(partition by {{clean('house')}},name_key,zip)=1
  {% endif %}
 {% if parcel_keys_enabled %}

@@ -283,7 +283,7 @@ def project(key, row, *, town_only=False):
     )
 
 
-def build(key):
+def build(key, reader=pages):
     s = sources[key]
     receipts = []
     dest = root / f"sites-{key}.parquet"
@@ -304,7 +304,7 @@ def build(key):
                     "provider",
                 ]
             )
-            for item in pages(key, receipts):
+            for item in reader(key, receipts):
                 row = project(key, item)
                 if row:
                     writer.writerow(row)
