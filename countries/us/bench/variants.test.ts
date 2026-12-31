@@ -97,3 +97,22 @@ test("Keep grid separators distinct from fractions and highway initials", () => 
   assert.equal(parse("W 123N456 …").house, "W123N456");
   assert.equal(expand("U S 1", ["US Highway 1"])[0][0], "US 1");
 });
+
+test("a unique grid suffix keeps the source point without claiming a full number", async () => {
+  const run = (count: number, house = "7") => {
+    const key = "H:NY:00001:7 EXAMPLE ST";
+    const read: Read = async (region, keys) => region === "GX" && keys.includes(key)
+      ? Array.from({ length: count }, (_, i) => ({
+        kind: "address", id: String(i), st: "NY", key, zip: "00001",
+        house: "12-07", street: "Example St", lat: 0, lng: 0,
+      })) : [];
+    return forward(read, house + " Example St, Example, NY 00001", true, 1, async () => ({}));
+  };
+  const [hit] = (await run(1, "07")).results;
+  assert.equal(hit.evidence.strategy, "unique_grid_suffix");
+  assert.equal(hit.coordinates_level, "address");
+  assert.equal(hit.match_level, "street");
+  assert.match(hit.matched_address, /^12-07 /);
+  assert.deepEqual((await run(2)).results, []);
+  assert.deepEqual((await run(1, "13-07")).results, []);
+});

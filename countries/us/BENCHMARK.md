@@ -587,3 +587,46 @@ No previous answer became more distant on these samples. The median is
 over answered inputs, so it can rise as coverage increases. All gains in
 the additional panel were in Wisconsin. The other 800 inputs were in
 Florida. None of the panels represents nationwide performance.
+
+### Three-county residential check, 2026-12-31
+
+Each county contributed 100 development rows and 300 separate check rows.
+The reference is an interior location from an ORNL single-family footprint
+in [USA Structures](https://www.arcgis.com/home/item.html?id=0ec8512ad21e4bb987d7e848d14e7e24)
+(ORNL and FEMA Geospatial Response Office, CC BY 4.0). The geometry is
+independent of address interpolation. Address labels may share sources
+with the index and can omit grid prefixes. These counties were selected
+for high miss counts and do not estimate nationwide accuracy.
+
+| County | Answers | House numbers | Within 100 m | Over 1 km | Median m |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Queens, NY | 99 → 148 | 95 → 95 | 81 → 130 | 2 → 2 | 23 → 22 |
+| Suwannee, FL | 200 → 200 | 199 → 199 | 87 → 87 | 4 → 4 | 116 → 116 |
+| Hardin, OH | 234 → 300 | 234 → 300 | 212 → 270 | 0 → 0 | 28 → 33 |
+| Total | 533 → 648 | 528 → 594 | 380 → 487 | 6 → 6 | 44 → 38 |
+
+Compare commit `61f2bec` with the expanded route names and optional GX
+suffix keys. Run `node --import tsx bench/direct.ts base52 check trio52`
+before changes and repeat with tag `grid52` after rebuilding GX as in
+the README. Run `BASE_TAG=base52 TRIAL_TAG=grid52 python bench/regional_report.py check trio52`.
+The fixed residential input is private. Counts use the first result.
+Medians use answered rows only. No previous result moved farther away.
+All 49 additional Queens matches are street-level candidates.
+
+### Separate parcel check in Suwannee, 2026-12-31
+
+After the three-county check, freeze another 100 development and 300
+check rows using the same footprint criteria. No rows overlap the earlier
+panels. Project 17,873 sites from 32,336 PTO records using
+`python scripts/florida.py 12121` and run
+`FL_CITY_HINTS=1 HOLDOUT=parcel FL_PARCELS=12121 bash scripts/index.sh FL`.
+Score with `RURAL_REGION=FL RURAL_ROOT=public/withheld node --import tsx bench/direct.ts parcel52 check par52`
+against both the default Florida index and the earlier road control
+under `public/withheld/baseline`. Both controls gave the same counts.
+
+Among 300 check rows, answers rose from 194 to 288, house numbers from
+193 to 288 and results within 100 m from 83 to 210. Median error fell
+from 125 to 41 m and errors over 1 km fell from four to zero. There
+were 137 gains and ten losses at 100 m. Thirty prior answers moved
+farther away. A parcel interior can be far from a building. Keep this
+trial separate from the earlier three-county comparison.

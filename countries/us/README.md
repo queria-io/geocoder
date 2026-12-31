@@ -639,3 +639,33 @@ it decodes all sides, including neighbors outside the requested number
 range. Review the score ceiling when changing the ranking rules.
 This option changes neither the SDB format nor the bytes required by a
 lookup. It needs no index rebuild.
+
+#### Incomplete grid numbers
+
+After all ordinary matches fail, a one- or two-digit house token with a
+state, ZIP and literal street can look up a unique suffix in GX. Build the
+optional keys from the complete staged NAD point partitions and grid
+ranges with `GRID_SUFFIX_TRIAL=1 bash scripts/grid.sh`. Use an isolated
+build directory because this replaces the local GX index. Omit the flag
+to rebuild without the keys. Do not use partial point partitions or
+withheld-area evaluations with these keys.
+
+The build groups active numeric hyphenated addresses by state, ZIP,
+normalized street and numeric suffix in ZIPs with numeric grid ranges.
+Only singletons enter the index. A hit has `match_level=street`,
+`coordinates_level=address` and `evidence.strategy=unique_grid_suffix`.
+The displayed full number belongs to the candidate. A missing block
+prefix cannot be verified from the input. Incomplete source coverage can
+make a suffix appear unique.
+
+#### Florida direct parcel release
+
+Run `bash scripts/florida.sh 12121` in an isolated staging directory
+with Florida inputs to compare the ordinary road index and the parcel
+trial. The [Florida Department of Revenue](https://floridarevenue.com/property/Pages/DataPortal_RequestAssessmentRollGISData.aspx)
+and the Suwannee County Property Appraiser supply the 2026Ppar data.
+Review Chapter 119 exemptions when updating the pinned archive.
+Keep only physical address fields and single valid polygons. Use the
+centroid if inside, otherwise an interior point. This is a parcel
+location, not a surveyed entrance. A source ID combines FLDOR, release,
+county number and the zero-based record index in the archived DBF.

@@ -69,7 +69,7 @@ for (const panel of panels) {
           ? Promise.resolve([])
           : lookup(
               region,
-              keys.filter((k) => !k.startsWith("P:")),
+              keys.filter((k) => !k.startsWith("P:") && !k.startsWith("H:")),
             )
     : lookup;
   const out = [];

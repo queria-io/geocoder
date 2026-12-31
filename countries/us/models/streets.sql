@@ -1,6 +1,10 @@
 with names as (
  {% if env_var('REGION','US') == 'GX' %}
  select distinct street from '.cache/grid/*.parquet'
+ {% if env_var('GRID_SUFFIX_TRIAL','') == '1' %}
+ union select distinct street from '.cache/points/st=*/*.parquet'
+ where regexp_full_match(house,'[0-9]+-[0-9]{1,2}')
+ {% endif %}
  {% else %}
  select street from '.cache/points.parquet'
  union select street from '.cache/roads.parquet'

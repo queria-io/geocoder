@@ -22,8 +22,82 @@ counties = {
     "12037": (29, "Franklin"),
     "12095": (58, "Orange"),
     "12099": (60, "Palm Beach"),
+    "12121": (71, "Suwannee"),
 }
 fields = "OBJECTID,CO_NO,PHY_ADDR1,PHY_CITY,PHY_ZIPCD"
+
+
+# Direct PTO releases have their own version and feature order.
+portal = {
+    "12121": (
+        "2026Ppar",
+        "https://floridarevenue.com/property/dataportal/Documents/PTO%20Data%20Portal/"
+        "Map%20Data/2026F/2026F%20PAR/suwannee_2026Ppar.zip",
+        "2514c1f5d819b60896591faa61b884d7c8fb368dca45ede4b5fc475b46f77a5c",
+    ),
+}
+
+
+def version(code):
+    return portal[code][0] if code in portal else revision
+
+
+def parcel_rows(code, receipts):
+    import io
+    import zipfile
+    import urllib.request
+    import pyproj
+    import shapefile
+    import shapely
+    from download import SlowRedirect
+
+    _, url, digest = portal[code]
+    stop = root / ("stop-" + urllib.parse.urlparse(url).hostname)
+    if stop.exists():
+        raise ValueError("Source paused")
+    time.sleep(1.1)
+    try:
+        with urllib.request.build_opener(SlowRedirect).open(url, timeout=180) as src:
+            raw = src.read(32 * 1024**2)
+    except urllib.error.HTTPError as exc:
+        if exc.code in (403, 429):
+            stop.touch()
+        raise
+    if hashlib.sha256(raw).hexdigest() != digest:
+        raise ValueError("Review changed PTO parcel release")
+    with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+
+        def part(ext):
+            (name,) = [x for x in archive.namelist() if x.lower().endswith("." + ext)]
+            return archive.read(name)
+
+        project_xy = pyproj.Transformer.from_crs(
+            part("prj").decode(), 4326, always_xy=True
+        )
+        with shapefile.Reader(
+            shp=io.BytesIO(part("shp")),
+            dbf=io.BytesIO(part("dbf")),
+            shx=io.BytesIO(part("shx")),
+            encoding="latin1",
+        ) as reader:
+            receipts.append(
+                dict(url=url, sha256=digest, bytes=len(raw), rows=len(reader))
+            )
+            for item in reader.iterShapeRecords(fields=fields.split(",")[1:]):
+                a = item.record.as_dict()
+                if not a["PHY_ADDR1"] or not a["PHY_ZIPCD"] or not item.shape.shapeType:
+                    continue
+                if int(a["CO_NO"]) != counties[code][0]:
+                    raise ValueError("Unexpected county")
+                geom = shapely.geometry.shape(item.shape.__geo_interface__)
+                if geom.geom_type != "Polygon" or not geom.is_valid or geom.is_empty:
+                    continue
+                pt = geom.centroid
+                if not geom.contains(pt):
+                    pt = geom.representative_point()
+                x, y = project_xy.transform(pt.x, pt.y)
+                a["OBJECTID"] = item.record.oid
+                yield a, dict(x=x, y=y)
 
 
 def download(name, url):
@@ -115,7 +189,7 @@ def project(code, a, point):
     if not (-88 <= point["x"] <= -79 and 24 <= point["y"] <= 32):
         return
     return (
-        f"FLDOR:{revision}:{number}:{a['OBJECTID']}",
+        f"FLDOR:{version(code)}:{number}:{a['OBJECTID']}",
         match[1],
         match[2],
         county,
@@ -134,7 +208,7 @@ def verified(code, files):
     receipt = json.loads(dest.with_suffix(".json").read_bytes())
     if (
         receipt["county"] != code
-        or receipt["revision"] != revision
+        or receipt["revision"] != version(code)
         or receipt["sha256"] != hashlib.sha256(dest.read_bytes()).hexdigest()
     ):
         raise ValueError("Invalid Florida projection")
@@ -143,7 +217,8 @@ def verified(code, files):
 
 def build(code):
     receipts = []
-    check_revision()
+    if code not in portal:
+        check_revision()
     dest = root / f"florida-{code}.parquet"
     with tempfile.TemporaryDirectory(dir=root) as tmp:
         path = Path(tmp) / "projection.csv"
@@ -162,11 +237,13 @@ def build(code):
                     "provider",
                 ]
             )
-            for a, point in pages(code, receipts):
+            source = parcel_rows if code in portal else pages
+            for a, point in source(code, receipts):
                 row = project(code, a, point)
                 if row:
                     writer.writerow(row)
-        check_revision()
+        if code not in portal:
+            check_revision()
         with duckdb.connect(config={"threads": 2, "memory_limit": "2GB"}) as db:
             db.execute(f"""copy (select id,house,street,county,city,null::varchar postal,
                 null::varchar urb,zip,lng::double lng,lat::double lat,
@@ -184,7 +261,7 @@ def build(code):
         json.dumps(
             {
                 "county": code,
-                "revision": revision,
+                "revision": version(code),
                 "pages": receipts,
                 "rows": n,
                 "sha256": digest,

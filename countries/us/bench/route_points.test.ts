@@ -128,3 +128,21 @@ test("an omitted direction cannot choose between opposite numbered streets", asy
   const answer = await forward(read, "476 5th Ave, New York, NY", true, 1, async () => ({}));
   assert.deepEqual(answer.results, []);
 });
+
+test("expanded numbered routes only recover a unique point in the supplied ZIP", async () => {
+  const forms = (name: string) => routePointNames(street(name), "OH");
+  assert.deepEqual(forms("Township Road 7A East"), ["TR 7A E"]);
+  assert.deepEqual(forms("United States Route 7"), ["US 7"]);
+  assert.deepEqual(forms("Township Road West"), []);
+  assert.deepEqual(forms("Township 7"), []);
+  const run = (zips: string[]) => {
+    const key = "P:1 TR 7";
+    const read: Read = async (region, keys) => region === "OH" && keys.includes(key)
+      ? zips.map((zip, i) => ({ kind: "address", id: String(i), key, zip, lat: 0, lng: 0 }))
+      : [];
+    return forward(read, "1 Township Road 7, Example, OH 00001", true, 1, async () => ({}));
+  };
+  assert.equal((await run(["00001"])).results[0].evidence.strategy, "route_point");
+  assert.deepEqual((await run(["00002"])).results, []);
+  assert.deepEqual((await run(["00001", "00001"])).results, []);
+});

@@ -151,6 +151,8 @@ export function routePointNames(road: string, state: string) {
     const [, label, number, suffix = ""] = route;
     const prefix = label.match(/^(?:N|S|E|W|NE|NW|SE|SW|OLD) /)?.[0] ?? "";
     const tail = number + suffix;
+    if (label === prefix + "TOWNSHIP RD" || label === prefix + "TOWNSHIP ROAD") return [prefix + "TR " + tail];
+    if (label === prefix + "UNITED STATES ROUTE") return [prefix + "US " + tail];
     if (label === prefix + "US") return [street(prefix + "UNITED STATES HIGHWAY " + tail)];
     const jurisdiction = label.replace(/ (?:HIGHWAY|HWY|ROUTE|RTE)$/, "");
     if (jurisdiction !== label) {

@@ -139,7 +139,7 @@ export function result(r: Row, codes: boolean) {
     matched_address: label || r.id,
     latitude: adjusted?.latitude ?? r.lat,
     longitude: adjusted?.longitude ?? r.lng,
-    match_level: point || range ? "house_number" : r.kind,
+    match_level: r.strategy === "unique_grid_suffix" ? "street" : point || range ? "house_number" : r.kind,
     coordinates_level: range || measured ? "interpolated" : (r.pointLevel ?? r.kind),
     evidence: {
       source: routeZone ? "FHWA HPMS 2024 and U.S. Census Bureau ZCTA" : measured
@@ -567,6 +567,13 @@ export async function forward(
       r.key === key && r.pointLevel === "parcel" && r.areaCity && clean(r.areaCity) === q.city,
     );
     if (parcels.length === 1) best.push({ ...parcels[0], strategy: "area_city_parcel" });
+  }
+  // A unique grid suffix identifies a candidate point, not a complete house number.
+  if (!best.length && !allowArea && q.st && q.zip && !q.urb && q.ways.length === 1 &&
+      /^\d{1,2}$/.test(q.house)) {
+    const key = "H:" + q.st + ":" + q.zip + ":" + Number(q.house) + " " + q.ways[0].road;
+    const hits = await read("GX", [key]);
+    if (hits.length === 1) best.push({ ...hits[0], strategy: "unique_grid_suffix" });
   }
   // Require a unique point in the supplied city across all compass forms.
   if (!best.length && !scored.length && !q.zip && !allowArea && !q.urb && !unincorporated &&
