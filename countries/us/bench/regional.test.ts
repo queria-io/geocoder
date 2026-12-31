@@ -160,7 +160,7 @@ test("Puerto Rico road measures require a municipality and explicit coarse fallb
   assert.equal(hit.codes?.county_geoid, "72127");
   assert.equal((await forward(read, input, true, 1)).results.length, 0);
   for (const prefix of [
-    "Carr.", "Carretera", "Road", "State Road No.", "State Rd PR", "Road PR-", "Route", "Rte.",
+    "Carr.", "Carretera", "Road", "PR Rd.", "State Road No.", "State Rd PR", "Road PR-", "Route", "Rte.",
   ]) {
     const address = prefix + " 3, KM. 1.2, San Juan, PR";
     const alias = await forward(read, address, true, 1, undefined, true);
@@ -368,4 +368,26 @@ test("a PR route inside a ZCTA is a street fallback, never a kilometer match", a
   const measure = { ...road, key: "M:PR-3:12:SAN JUAN", strategy: "route_measure" };
   const exact = await forward(reader([road, measure]), input, true, 1, undefined, true);
   assert.equal(exact.results[0].evidence.strategy, "route_measure");
+});
+
+test("Puerto Rico hectometers use the decimal route key without truncation", async () => {
+  const read = reader([0, 2, 9].map((digit) => ({
+    ...side("HPMS2024:fixture:" + digit), kind: "street", strategy: "route_measure",
+    region: "PR", geoid: "72127", city: "San Juan", key: "M:PR-3:1" + digit + ":SAN JUAN",
+  })));
+  const find = (value: string, coarse = true) =>
+    forward(read, "PR-3 KM " + value + ", San Juan, PR", true, 1, undefined, coarse);
+  for (const d of [0, 2, 9]) {
+    const expected = (await find("1." + d)).results;
+    assert.equal(expected.length, 1);
+    for (const hm of ["1 HM ", "1 hm.", "1 HM"]) {
+      assert.deepEqual((await find(hm + d)).results, expected);
+    }
+  }
+  for (const value of ["1 HM 20", "1 HM -2", "1.2 HM 9", "1 HM 2.5"]) {
+    assert.equal((await find(value)).results.length, 0);
+  }
+  assert.deepEqual((await find("1 HM")).results, (await find("1")).results);
+  assert.deepEqual((await find("1 HM Barrio Centro")).results, (await find("1")).results);
+  assert.equal((await find("1 HM 2", false)).results.length, 0);
 });

@@ -225,9 +225,9 @@ export async function forward(
   if (coarse && q.st === "PR" && q.city) {
     const barrio = !q.postal && clean(address).match(/\b(?:BO|BARRIO) ([^,]+),/);
     if (barrio) keys.push("B:" + barrio[1].trim() + ":" + q.city);
-    // A numbered carretera can use a Spanish or English road label in place of PR.
+    // One hectometer is one tenth of a kilometer. Keep whole kilometers when the HM field is empty.
     const km = address.trim().match(
-      /^(?:PR[ -]*|(?:STATE\s+)?(?:ROAD|RD|ROUTE|RTE|CARR(?:ETERA)?)\.?\s+(?:(?:PR|NO\.?)[ -]+)?)(\d+)\s*,?\s*KM\.?\s*(\d+)(?:\.(\d))?(?=\s|,|$)/i,
+      /^(?:PR[ -]*|(?:(?:STATE|PR)\s+)?(?:ROAD|RD|ROUTE|RTE|CARR(?:ETERA)?)\.?\s+(?:(?:PR|NO\.?)[ -]+)?)(\d+)\s*,?\s*KM\.?\s*(\d+)(?:(?:\.|\s+HM\.?\s*)(\d))?(?!\s+HM\.?\s*[-+.0-9])(?=\s|,|$)/i,
     );
     if (km && q.zip) keys.push("M:PR-" + Number(km[1]) + ":Z" + q.zip + ":" + q.city);
     if (km)
