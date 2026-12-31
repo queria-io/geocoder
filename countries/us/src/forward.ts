@@ -222,6 +222,8 @@ export async function forward(
   const keys = ways.flatMap((w) => ["P:" + q.house + " " + w.road, "R:" + w.road]);
   // Keep the decimal before ordinary address normalization removes periods.
   if (coarse && q.st === "PR" && q.city) {
+    const barrio = !q.postal && clean(address).match(/\b(?:BO|BARRIO) ([^,]+),/);
+    if (barrio) keys.push("B:" + barrio[1].trim() + ":" + q.city);
     // A numbered carretera can use a Spanish or English road label in place of PR.
     const km = address.trim().match(
       /^(?:PR[ -]*|(?:STATE\s+)?(?:ROAD|RD|ROUTE|RTE|CARR(?:ETERA)?)\.?\s+(?:(?:PR|NO\.?)[ -]+)?)(\d+)\s*,?\s*KM\.?\s*(\d+)(?:\.(\d))?(?=\s|,|$)/i,
@@ -261,9 +263,11 @@ export async function forward(
     !q.st || (!q.zip && areaAt) || allowArea ? read("US", areaKeys) : [],
     q.st ? fetchRegion(q.st, keys, pending) : [],
   ]);
+  let subdivision: Row | undefined;
   if (coarse && q.st === "PR") {
     const measure = local.find((r) => r.strategy === "route_measure");
     if (measure) return { address, ambiguous: false, results: [result(measure, codes)] };
+    subdivision = local.find((r) => r.strategy === "barrio");
   }
   const cities = areas.filter((r) => r.kind === "place" && (!q.st || r.st === q.st));
   const regions = [...new Set(cities.map((r) => r.st!))];
@@ -273,7 +277,7 @@ export async function forward(
     if (state && !regions.includes(state)) regions.push(state);
   }
   const candidates: Row[] = q.st
-    ? local
+    ? subdivision ? local.filter((r) => r !== subdivision) : local
     : (await Promise.all(regions.map((s) => fetchRegion(s, keys)))).flat();
   const streets: Row[] = [];
   const alternatives: Row[] = [];
@@ -571,6 +575,8 @@ export async function forward(
       if (hits.length === 1) best.push({ ...hits[0], strategy: "unique_city_direction" });
     }
   }
+  // An explicit barrio is more specific than a ZIP area, but never a street.
+  if (subdivision && !best.length) best.push(subdivision);
   const fallback = areas.filter((r) => r.kind === "zcta");
   const hits = best.length
     ? best

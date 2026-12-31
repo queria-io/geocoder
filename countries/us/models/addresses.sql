@@ -89,4 +89,16 @@ select 'M:'||route||':'||tenth||':'||{{ clean('city') }} as k,
     lat:lat::double,lng:lng::double})::varchar as v
 from read_csv('.cache/measures.csv',header=true,all_varchar=true)
 qualify count(*) over(partition by route,tenth)=1
+union all
+-- Keep only unique barrio names within each municipio.
+select k,to_json({kind:'subdivision',strategy:'barrio',id:GEOID,geoid:county,
+    city:NAME||', '||city,lat:INTPTLAT::double,lng:INTPTLONG::double})::varchar
+from (
+ select 'B:'||{{ clean("regexp_replace(NAME,' barrio(-pueblo)?$','')") }}||':'||{{ clean('city') }} k, *
+ from read_csv('.cache/subdivisions.txt',delim='|',all_varchar=true)
+ join read_csv('.cache/municipios.csv',header=true,all_varchar=true)
+ on left(GEOID,5)=county
+ where USPS='PR' and regexp_matches(NAME,' barrio(-pueblo)?$')
+)
+qualify count(*) over(partition by k)=1
 {% endif %}

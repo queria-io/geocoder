@@ -118,6 +118,10 @@ def main():
             for i, r in enumerate(reader.iterRecords())
             if r.STATEFP == "72"
         }
+    with (root / "municipios.csv").open("w", newline="") as f:
+        writer = csv.writer(f)
+        writer.writerow(["county", "city"])
+        writer.writerows((code, name) for code, name, _ in municipios.values())
     for _, _, poly in municipios.values():
         sh.prepare(poly)
     command = [

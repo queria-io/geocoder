@@ -183,6 +183,41 @@ test("Puerto Rico road measures require a municipality and explicit coarse fallb
   }
 });
 
+test("a Puerto Rico barrio can replace an area fallback only in its municipio", async () => {
+  const barrio = {
+    ...side("7212710721"), kind: "subdivision", strategy: "barrio", region: "PR",
+    key: "B:CAIMITO:SAN JUAN", city: "Caimito barrio, San Juan", geoid: "72127",
+  };
+  const read = reader([barrio], [{ key: "Z:00926", kind: "zcta", id: "00926" }]);
+  for (const label of ["Bo.", "Barrio"]) {
+    const address = label + " Caimito, San Juan, PR 00926";
+    assert.equal((await forward(read, address, true, 1)).results.length, 0);
+    const hit = (await forward(read, address, true, 1, undefined, true)).results[0];
+    assert.equal(hit.match_level, "subdivision");
+    assert.equal(hit.coordinates_level, "subdivision");
+    assert.equal(hit.evidence.source, "Gazetteer");
+    assert.equal(hit.evidence.id, "7212710721");
+    assert.equal(hit.codes?.county_geoid, "72127");
+    assert.equal(hit.codes?.place_geoid, undefined);
+  }
+  for (const address of [
+    "Bo. Caimito, Carolina, PR 00926",
+    "Bo. Caimito, PR 00926",
+    "Bo. Caimito, San Juan, TX 00926",
+    "Bo. Caimito Norte, San Juan, PR 00926",
+  ]) {
+    const hit = (await forward(read, address, true, 1, undefined, true)).results[0];
+    assert.equal(hit.match_level, "zcta");
+  }
+  const measure = {
+    ...side("HPMS2024:fixture"), region: "PR", kind: "street",
+    key: "M:PR-3:12:SAN JUAN", strategy: "route_measure",
+  };
+  const both = await forward(reader([barrio, measure]), "PR-3 KM 1.2 Bo. Caimito, San Juan, PR",
+    true, 1, undefined, true);
+  assert.equal(both.results[0].evidence.strategy, "route_measure");
+});
+
 test("only one unincorporated side remains after checking both boundaries", async () => {
   const response = await forward(
     reader([side("inside"), side("outside", 2, 20, 3)]),

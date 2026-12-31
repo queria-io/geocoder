@@ -123,6 +123,13 @@ For direct evaluation, `ROADS_ONLY=1` removes address point lookups and the mixe
 
 The Puerto Rico experiment requires the trial index and `fallback=area`. It accepts a numbered PR route, a kilometer measure in whole kilometers or tenths and a matching municipio. The route number may also follow a Spanish or English road label such as Carr., Carretera, Road or Route. Results expose a street match, interpolated coordinates and `evidence.strategy = "route_measure"`. [FHWA HPMS 2024](https://www.arcgis.com/home/item.html?id=5e6a977c2d7c4ec1bdc82e684d3384f2) measures are distances on a road inventory. Physical markers can have a different origin. Do not use them to identify a building or entrance.
 
+With the same trial and explicit area fallback, a unique `Bo.` or `Barrio`
+name within the supplied municipio can resolve before a ZCTA or place
+when no more specific match exists. Both levels are `subdivision`.
+The point is the internal point of the U.S. Census Bureau 2025 Gazetteer
+county subdivision. The evidence ID is its GEOID and the strategy is
+`barrio`. Municipio names come from TIGER/Line 2026 counties.
+
 ### Reusing source projections
 
 Run from this directory with the same Python environment as the index build.
