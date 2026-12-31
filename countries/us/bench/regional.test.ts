@@ -391,3 +391,33 @@ test("Puerto Rico hectometers use the decimal route key without truncation", asy
   assert.deepEqual((await find("1 HM Barrio Centro")).results, (await find("1")).results);
   assert.equal((await find("1 HM 2", false)).results.length, 0);
 });
+
+test("prefer a tied building point to property access without dropping alternatives", async () => {
+  const access: Row = {
+    ...side("a"), kind: "address", key: "P:10 … ST", house: "10",
+    county: "Kings", city: "Brooklyn", zip: "11201", placement: "Property Access",
+  };
+  const lookup = (placement: string, overrides: Partial<Row> = {}) =>
+    forward(reader([access, { ...access, id: "b", placement, ...overrides }]),
+      "10 … ST, Brooklyn, NY 11201", true, 2);
+  for (const type of ["Structure - Rooftop", "Structure - Interior", "Structure - Entrance"]) {
+    const data = await lookup(type);
+    assert.equal(data.ambiguous, true);
+    assert.deepEqual(data.results.map((r) => r.evidence.id), ["b", "a"]);
+  }
+  assert.equal((await lookup("Unknown")).results[0].evidence.id, "a");
+  assert.equal((await lookup("Structure - Rooftop", { county: "Queens" })).results[0].evidence.id, "a");
+  assert.equal((await lookup("Structure - Rooftop", { zip: "11202" })).results[0].evidence.id, "a");
+});
+
+test("a verified locality still outranks a building outside it", async () => {
+  const point: Row = {
+    ...side("a"), kind: "address", key: "P:10 … ST", house: "10",
+    county: "Kings", zip: "11201", placement: "Property Access",
+  };
+  const roof = { ...point, id: "b", placement: "Structure - Rooftop", lng: 1 };
+  const data = await forward(reader([point, roof]), "10 … ST, Brooklyn, NY 11201",
+    true, 2, async (_lat, lng) => ({ place: lng === 0 ? "Brooklyn" : "Other" }));
+  assert.equal(data.ambiguous, true);
+  assert.deepEqual(data.results.map((r) => r.evidence.id), ["a", "b"]);
+});

@@ -510,6 +510,15 @@ export async function forward(
       (a, b) => support.get(b)! - support.get(a)! || Math.abs(a.a - a.b) - Math.abs(b.a - b.b),
     );
   }
+  // For the same address prefer a building over property access, before locality checks.
+  if (best.length > 1 && best[0].zip && best.every((r) =>
+    r.kind === "address" && r.region === best[0].region && r.key === best[0].key &&
+    r.zip === best[0].zip && r.county === best[0].county &&
+    (r.placement === "Property Access" || r.placement === "Structure - Rooftop" ||
+      r.placement === "Structure - Interior" || r.placement === "Structure - Entrance")
+  )) {
+    best.sort((a, b) => Number(a.placement === "Property Access") - Number(b.placement === "Property Access"));
+  }
   // Only spend a polygon lookup on a tie. A postal name can differ
   // from the place name, so keep candidates even if there is no hit.
   if (areaAt && q.city && best.length > 1 && best.length <= 20) {
