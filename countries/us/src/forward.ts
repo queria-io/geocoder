@@ -635,20 +635,23 @@ export async function forward(
       if (hits.length === 1) best.push({ ...hits[0], strategy: "unique_city_direction" });
     }
   }
-  // Only a unique literal point can survive a conflicting neighboring postal locality.
+  // Check literal points first, then numbered sides already verified for range and parity.
   if (!best.length && !allowArea && !q.urb && q.st && q.city && q.zip && q.house && q.ways.length === 1) {
     const points = candidates.filter((r) =>
       r.kind === "address" && r.key === "P:" + q.house + " " + q.ways[0].road && !r.pointLevel,
     );
-    if (points.length && points.every((r) => r.zip && r.zip !== q.zip)) {
+    const rows = points.length ? points : verify.map(({ r }) => r).filter((r) =>
+      r.key === "R:" + q.ways[0].road && !r.id.startsWith("PAIR|"),
+    );
+    if (rows.length && rows.every((r) => r.zip && r.zip !== q.zip)) {
       const prefix = "N:" + q.st + ":" + q.zip + ":";
-      const links = await read("US", points.map((r) => prefix + r.zip));
-      const supported = points.filter((r) => links.some((link) =>
+      const links = await read("US", rows.map((r) => prefix + r.zip));
+      const supported = rows.filter((r) => links.some((link) =>
         link.key === prefix + r.zip && link.kind === "neighbor" && link.city && clean(link.city) === q.city,
       ));
       if (supported.length === 1) {
         const link = links.find((r) => r.key === prefix + supported[0].zip)!;
-        best.push({ ...supported[0], strategy: "neighbor_zcta_point", postalEvidence: link.id });
+        best.push({ ...supported[0], strategy: points.length ? "neighbor_zcta_point" : "neighbor_zcta_range", postalEvidence: link.id });
       }
     }
   }

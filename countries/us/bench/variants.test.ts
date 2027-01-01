@@ -217,3 +217,30 @@ test("moving a compass suffix needs one point with the supplied ZIP and no liter
   assert.deepEqual((await run(["20590", "20590"])).results, []);
   assert.deepEqual((await run(["20591"])).results, []);
 });
+
+test("a neighboring postal area needs a unique literal side and the input mailing city", async () => {
+  const run = (count: number, city = "Washington", parity = "E", linked = true) => {
+    const read: Read = async (region, keys) => {
+      const key = "R:NEW JERSEY AVE SE";
+      if (region === "DC" && keys.includes(key))
+        return Array.from({ length: count }, (_, i) => ({
+          key, kind: "range", zip: "20591", id: String(i), a: 1100, b: 1300, parity,
+          line: [[0, 0], [2, 0]],
+        }));
+      const link = "N:DC:20590:20591";
+      if (linked && region === "US" && keys.includes(link))
+        return [{ key: link, kind: "neighbor", city, id: "ZBP23:DC:20590|ZCTA520:20590:20591" }];
+      return [];
+    };
+    return forward(read, office, true, 1, async () => ({}));
+  };
+  const [hit] = (await run(1)).results;
+  assert.equal(hit.evidence.strategy, "neighbor_zcta_range");
+  assert.equal(hit.coordinates_level, "interpolated");
+  assert.equal(hit.longitude, 1);
+  assert.match(hit.matched_address, /20591$/);
+  assert.deepEqual((await run(2)).results, []);
+  assert.deepEqual((await run(1, "Other")).results, []);
+  assert.deepEqual((await run(1, "Washington", "O")).results, []);
+  assert.deepEqual((await run(1, "Washington", "E", false)).results, []);
+});
