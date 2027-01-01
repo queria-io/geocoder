@@ -77,7 +77,11 @@ test("an area hint recovers one parcel without displacing an existing match", as
 test("a mixed-number street retains its numerator, denominator and type", () => {
   assert.equal(fractionalStreet("4 3 8 AVE"), "4 3/8 AVE");
   assert.equal(fractionalStreet("4 1 2 ST"), "4 1/2 ST");
-  for (const road of ["4 1/2 ST", "4 2 1 ST", "4 1 0 ST", "4 1 2 HWY", "4 1 2 ST N"])
+  for (const direction of ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]) {
+    assert.equal(fractionalStreet("4 1 2 ST " + direction), "4 1/2 ST " + direction);
+  }
+  assert.equal(fractionalStreet("4 1 2 AVE NW"), "4 1/2 AVE NW");
+  for (const road of ["4 1/2 ST", "4 2 1 ST", "4 1 0 ST", "4 1 2 HWY", "4 1 2 ST NN", "4 2 1 AVE NW"])
     assert.equal(fractionalStreet(road), undefined);
 });
 

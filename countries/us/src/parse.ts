@@ -175,9 +175,9 @@ export function routePointNames(road: string, state: string) {
 }
 
 // Some address feeds replace the slash in a mixed number with a space.
-// Require a proper fraction and keep every digit and the street type.
+// Require a proper fraction and keep every digit, the street type and any compass suffix.
 export function fractionalStreet(road: string) {
-  const parts = road.match(/^(\d+(?: \d+){1,5})(?: (\d+(?:ST|ND|RD|TH)))? (ST|AVE)$/);
+  const parts = road.match(/^(\d+(?: \d+){1,5})(?: (\d+(?:ST|ND|RD|TH)))? ((?:ST|AVE)(?: (?:[NS][EW]?|[EW]))?)$/);
   if (!parts) return;
   const words = parts[1].split(" ");
   // A numbered street may carry a second mixed number or an ordinal.
