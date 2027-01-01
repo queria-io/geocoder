@@ -89,6 +89,7 @@ import { parcelMesh } from "./reverse_parcel";
 import { emptyIDs, emptyMachiaza, emptySA, type MatchedResult } from "./address";
 import { tryCatchAsync } from "./result";
 import { httpBucket } from "./data/http";
+import { PostalAddress, postalAddresses } from "./postal";
 import { mapLimit } from "./limit";
 
 export interface Env extends ForwardEnv, ApiBindings {
@@ -412,6 +413,8 @@ const invalidMessage = (issues: readonly Issue[], path: string): string => {
   if (path === "/v1/codes/city/current") {
     return `Pass rows as an array of 1 to ${REGROUP_MAX} pairs of code (a string) and values (numbers or null)`;
   }
+  if (path.startsWith("/v1/postal-codes/"))
+    return "Pass a seven-digit postal code with an optional hyphen after the third digit";
   if (path.startsWith("/v1/codes/")) return CODES_PARAM_ERROR;
   if (at("include")) return "Pass include once, as names separated by commas";
   // JSON の本文がオブジェクトでなければ、誤りの場所は空になる
@@ -1749,12 +1752,78 @@ app.openapi(regroupRoute, async (c) => {
   ) as never;
 });
 
+const postalRoute = createRoute({
+  method: "get",
+  path: "/v1/postal-codes/{postal_code}",
+  summary: "郵便番号から町域・ビル・事業所の住所候補を取得する",
+  description:
+    "7 桁の郵便番号で日本郵便の住所と事業所の個別番号を検索し、全候補を返す。3 桁目の後にハイフンを入れてもよい。複数候補の先頭は推奨を表さない。出典の version は zipcode の FDL コミット ID。",
+  request: {
+    params: z.object({
+      postal_code: z
+        .string()
+        .regex(/^\d{3}-?\d{4}$/)
+        .openapi({ param: { name: "postal_code", in: "path" }, example: "1630501" }),
+    }),
+  },
+  responses: {
+    200: {
+      content: {
+        "application/json": {
+          schema: z
+            .object({
+              results: z.array(PostalAddress),
+              source: z.object({
+                dataset: z.string().openapi({ example: "queria/zipcode" }),
+                version: z.string(),
+                attribution: z.string(),
+              }),
+            })
+            .openapi("PostalCodeResult"),
+        },
+      },
+      description: "郵便番号に該当する全候補",
+    },
+    400: {
+      content: { "application/json": { schema: ErrorSchema } },
+      description: "郵便番号の形式が違うか未定義のパラメータがある",
+    },
+    404: {
+      content: { "application/json": { schema: ErrorSchema } },
+      description: "掲載されていない郵便番号",
+    },
+    ...KEY_RESPONSES,
+    500: {
+      content: { "application/json": { schema: ErrorSchema } },
+      description: "郵便番号の表を読み込めない",
+    },
+  },
+});
+
+app.openapi(postalRoute, async (c) => {
+  const code = c.req.valid("param").postal_code.replace("-", "");
+  const { results, version } = await postalAddresses(c.env, code);
+  if (results.length === 0) return reject("not_found", "No address found for this postal code");
+  return c.json(
+    {
+      results,
+      source: {
+        dataset: "queria/zipcode",
+        version,
+        attribution: "日本郵便の郵便番号データと大口事業所個別番号データを加工して作成",
+      },
+    },
+    200,
+  );
+});
+
 // ここは API と仕様書だけ。/ は仕様書を見せる
 app.get("/", (c) => c.redirect("/docs", 302));
 app.get("/docs", (c) => c.html(DOCS_HTML, 200, { "Cache-Control": "public, max-age=3600" }));
 
 app.all("/v1/autocomplete", () => methodNotAllowed("GET"));
 app.all("/v1/codes/city/current", () => methodNotAllowed("POST"));
+app.all("/v1/postal-codes/*", () => methodNotAllowed("GET"));
 app.all("/v1/codes/*", () => methodNotAllowed("GET"));
 app.all("/v1/reverse", () => methodNotAllowed("GET"));
 app.all("/v1/forward", () => methodNotAllowed("GET"));
