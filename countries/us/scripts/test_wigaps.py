@@ -60,11 +60,13 @@ class ParcelEvidence(unittest.TestCase):
 
     def test_compass_keys(self):
         self.db.execute("""
-          insert into streets values ('a','A RD'),('b','N A RD'),('c','W C RD');
+          insert into streets values ('a','A RD'),('b','N A RD'),('c','W C RD'),
+            ('d','USH 1'),('e','STH 1'),('f','S STATE HWY 1');
           create view locations as select 'LOCAL:'||i as id, street, house,'00000' as zip,
              'Interior footprint (inferred)' as placement, 'fixture' as provider
              from (values (1,'a','1N'),(2,'b','1'),(3,'a','2E'),(4,'a','3A'),
-                          (5,'a','4S'),(6,'a','4S'),(7,'c','5W'),(8,'a','6N')) t(i,street,house);
+                          (5,'a','4S'),(6,'a','4S'),(7,'c','5W'),(8,'a','6N'),
+                          (9,'d','7E'),(10,'e','8S'),(11,'f','8'),(12,'d','9A')) t(i,street,house);
           create view roads as select '00000' as zip, 'b' as street
         """)
         macro = (
@@ -79,7 +81,26 @@ class ParcelEvidence(unittest.TestCase):
             self.db.execute(
                 "with start_cte as (select 1) "
                 + sql
-                + " select house,name_key from alternate order by 1"
+                + " select house,name_key from alternate order by 1,2"
             ).fetchall(),
-            [("2", "E A RD"), ("6", "N A RD")],
+            [
+                ("2", "E A RD"),
+                ("3", "A A RD"),
+                ("6", "N A RD"),
+                ("7", "E UNITED STATES HWY 1"),
+                ("7", "E USH 1"),
+                ("8", "S STH 1"),
+                ("9", "A USH 1"),
+            ],
+        )
+        legacy = Template(macro + "{{ parcel_keys() }}").render(
+            ref=str, env_var={"PARCEL_LOCALITY": "1"}.get
+        )
+        self.assertEqual(
+            self.db.execute(
+                "with start_cte as (select 1) "
+                + legacy
+                + " select house from alternate order by 1"
+            ).fetchall(),
+            [("2",), ("6",), ("7",), ("8",)],
         )

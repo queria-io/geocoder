@@ -759,8 +759,10 @@ number and ZIP identify a unique, unoccupied spelling. Missing coordinates
 can use a valid single parcel polygon interior. A missing ZIP requires
 one distinct TIGER/Line 2026 ZIP among matching county, street, number
 range and parity records. The provider field records a supporting side.
-For an unambiguous alternate key, a compass suffix on a numeric house
-number may also appear before the street. The original key is retained.
+For an unambiguous alternate key, a single letter after a numeric house
+number can also be written separately before the street. After a compass
+letter, USH and STH on numbered routes also accept United States Highway
+and State Highway respectively. The original keys are retained.
 Recovered rows cannot displace an existing normalized address in the same
 ZIP. These checks run before SDB creation. A road ZIP is inferred evidence
 and does not establish postal deliverability.
