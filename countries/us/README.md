@@ -754,6 +754,15 @@ verifies the county releases and footprint pages and builds
 `public/withheld/WI`. Reuse verified local inputs after a source pause.
 The normal Worker and its lookup keys are unchanged.
 
+The trial builds alternate Wisconsin trunk highway keys only when the
+number and ZIP identify a unique, unoccupied spelling. Missing coordinates
+can use a valid single parcel polygon interior. A missing ZIP requires
+one distinct TIGER/Line 2026 ZIP among matching county, street, number
+range and parity records. The provider field records a supporting side.
+Recovered rows cannot displace an existing normalized address in the same
+ZIP. These checks run before SDB creation. A road ZIP is inferred evidence
+and does not establish postal deliverability.
+
 The join is computed in the parcel layer's projected CRS. A parcel is
 eligible only if all intersecting footprints are valid individual polygons
 strictly inside it. A sole candidate supplies an interior point. With

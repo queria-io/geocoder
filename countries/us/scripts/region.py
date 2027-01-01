@@ -60,6 +60,8 @@ if os.getenv("MN_PARCELS"):
         raise ValueError("Use an isolated Minnesota parcel build")
     points.append(verified(files))
 footprints = os.getenv("WI_FOOTPRINTS")
+if os.getenv("WI_GAPS") and not footprints:
+    raise ValueError("Use the parcel supplement only with Wisconsin footprints")
 if footprints:
     from footprint import CODES
     codes = os.getenv("ROAD_CODES", "").split(",")
@@ -156,6 +158,9 @@ for table, paths, schema in [
         )
     if table == "points" and footprints:
         from footprint import stage
+        if os.getenv("WI_GAPS") == "1":
+            from wigaps import merge
+            merge(db, codes)
         stage(db, root, codes, footprints == "group")
         continue
     alias_mode = os.getenv("SITE_ALIASES")

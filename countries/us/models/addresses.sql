@@ -1,10 +1,30 @@
 {% set gap_prefix = 'METRO:' if env_var('MN_PARCELS','') else ('LOCAL:wi12-' if env_var('LOCAL_SITES','').startswith('wi12-') else '') %}
 {% set road_cities_enabled = env_var('ROAD_CITY_HINTS','') == '1' and env_var('LOCAL_SITES','') and env_var('SITE_ALIASES','') == '1' and env_var('PARCEL_LOCALITY','') == '1' %}
-with {{ 'source_locations' if road_cities_enabled else 'locations' }} as (
- select house,street,zip,city,postal,urb,county,lat::double lat,lng::double lng,provider,placement,id
+{% set wi_gaps = env_var('WI_GAPS','') == '1' and env_var('WI_FOOTPRINTS','') %}
+with {{ 'source_locations' if road_cities_enabled or wi_gaps else 'locations' }} as (
+ select house,street,zip,city,postal,urb,county,lat::double lat,lng::double lng,provider,placement,id{% if wi_gaps %},recovered{% endif %}
  from '.cache/points.parquet'
  where coalesce(upper(lifecycle),'') not in ('RETIRED','INACTIVE','DELETED')
- qualify row_number() over(partition by house,street,zip,lat,lng,city,urb order by {% if gap_prefix %}starts_with(id,'{{gap_prefix}}'),{% endif %}id)=1
+ qualify row_number() over(partition by house,street,zip,lat,lng,city,urb order by {% if wi_gaps %}recovered,{% endif %}{% if gap_prefix %}starts_with(id,'{{gap_prefix}}'),{% endif %}id)=1
+{% if wi_gaps %}
+), supported as (
+ select p.id,min(r.zip) zip,min(r.id) side
+ from source_locations p join {{ref('streets')}} s using(street)
+ join (select r.*,n.name_key from '.cache/roads.parquet' r join {{ref('streets')}} n using(street)) r
+ on s.name_key=r.name_key and r.geoid=right(split_part(p.id,':',2),5)
+ and try_cast(p.house as bigint) between least(r.a::bigint,r.b::bigint) and greatest(r.a::bigint,r.b::bigint)
+ and (r.parity='B' or r.parity=if(try_cast(p.house as bigint)%2=0,'E','O'))
+ where p.zip is null and regexp_full_match(r.zip,'[0-9]{5}')
+ group by p.id having count(distinct r.zip)=1
+), filled as (
+ select * from source_locations where zip is not null
+ union all
+ select p.* replace(h.zip as zip,p.provider||' + TIGER/Line 2026 (ZIP inferred from side '||h.side||')' as provider)
+ from source_locations p join supported h using(id)
+), locations as (
+ select p.* exclude(recovered) from filled p join {{ref('streets')}} s using(street)
+ qualify not recovered or bool_and(recovered) over(partition by {{clean('house')}},name_key,zip)
+{% endif %}
 {% if env_var('FL_PARCELS','') and env_var('FL_CITY_HINTS','') == '1' %}
 ), hints as (
  select zip, city as hint
@@ -28,10 +48,10 @@ with {{ 'source_locations' if road_cities_enabled else 'locations' }} as (
 {% set parcel_keys_enabled = env_var('PARCEL_ROAD_KEYS','') == '1' and env_var('SITE_ALIASES','') == '1' and env_var('LOCAL_SITES','') %}
 {% if parcel_keys_enabled %}
 {{ parcel_keys() }}
-{% set trunks_enabled = env_var('TRUNK_KEYS','') == '1' and env_var('REGION') == 'WI' %}
+{% endif %}
+{% set trunks_enabled = env_var('REGION','') == 'WI' and (env_var('WI_FOOTPRINTS','') or (parcel_keys_enabled and env_var('TRUNK_KEYS','') == '1')) %}
 {% if trunks_enabled %}
 {{ trunk_keys() }}
-{% endif %}
 {% endif %}
 {% if env_var('TIGER_NAMES','') %}
 {{ tiger_names() }}
@@ -73,14 +93,14 @@ with {{ 'source_locations' if road_cities_enabled else 'locations' }} as (
  qualify not starts_with(id,'{{gap_prefix}}') or
    count(*) over(partition by {{clean('house')}},name_key,zip)=1
  {% endif %}
-{% if parcel_keys_enabled %}
+{% if parcel_keys_enabled or trunks_enabled %}
  union all select 'P:'||house||' '||name_key,
  to_json({kind:'address',id:id,house:house,street:street,zip:zip,city:city,postal:postal,urb:urb,county:county,
  lat:lat,lng:lng,provider:provider,placement:placement,pointLevel:'parcel',pointSource:provider})::varchar
- from (select * from alternate
- {% if trunks_enabled %}
- union all by name select * from trunks
- {% endif %}
+ from (
+ {% if parcel_keys_enabled %}select * from alternate{% endif %}
+ {% if parcel_keys_enabled and trunks_enabled %}union all by name{% endif %}
+ {% if trunks_enabled %}select * from trunks{% endif %}
  )
 {% endif %}
 {% if env_var('TIGER_NAMES','') %}
