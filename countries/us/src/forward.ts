@@ -48,6 +48,10 @@ export type Row = {
   }[];
   roofs?: [number, number, number, string][];
 };
+function covers(r: Row, n: number) {
+  return Number.isInteger(n) && n >= Math.min(r.a, r.b) && n <= Math.max(r.a, r.b) &&
+    !(r.parity === "O" && n % 2 === 0) && !(r.parity === "E" && n % 2 !== 0);
+}
 export function interpolate(row: Row, n: number, setback: number | "roof" = 0) {
   const { a, b, line } = row;
   const t = a === b ? 0.5 : (n - a) / (b - a);
@@ -316,14 +320,7 @@ export async function forward(
         if (r.prefix && r.prefix !== grid?.[1]) continue;
         const n = Number(r.prefix ? grid?.[2] : house);
 
-        if (
-          !Number.isInteger(n) ||
-          n < Math.min(r.a, r.b) ||
-          n > Math.max(r.a, r.b) ||
-          (r.parity === "O" && n % 2 === 0) ||
-          (r.parity === "E" && n % 2 !== 0)
-        )
-          continue;
+        if (!covers(r, n)) continue;
         if (r.prefix) r.strategy = "grid_range";
         Object.assign(r, interpolate(r, n, "roof"), { house });
         if ((q.zip || way.city) && !byZip) {
@@ -635,14 +632,32 @@ export async function forward(
       if (hits.length === 1) best.push({ ...hits[0], strategy: "unique_city_direction" });
     }
   }
+  let movedRows: Row[] | undefined;
   // Check literal points first, then numbered sides already verified for range and parity.
   if (!best.length && !allowArea && !q.urb && q.st && q.city && q.zip && q.house && q.ways.length === 1) {
     const points = candidates.filter((r) =>
       r.kind === "address" && r.key === "P:" + q.house + " " + q.ways[0].road && !r.pointLevel,
     );
-    const rows = points.length ? points : verify.map(({ r }) => r).filter((r) =>
+    let rows = points.length ? points : verify.map(({ r }) => r).filter((r) =>
       r.key === "R:" + q.ways[0].road && !r.id.startsWith("PAIR|"),
     );
+    // Reuse the same evidence for a transposed direction only if no literal side or point
+    // competes and a single numbered side survives across the state.
+    const moved = prefixDirection(q.ways[0].road);
+    if (!rows.length && moved && /^\d+$/.test(q.house) && !candidates.some((r) =>
+      r.key === "P:" + q.house + " " + q.ways[0].road || r.key === "R:" + q.ways[0].road
+    )) {
+      const keys = ["P:" + q.house + " " + moved, "R:" + moved];
+      movedRows = await read(q.st, keys);
+      const matches = movedRows.filter((r: Row) =>
+        r.kind === "address" || (r.kind === "range" && !r.prefix &&
+          !r.id.startsWith("PAIR|") && covers(r, Number(q.house))),
+      );
+      if (matches.length === 1 && matches[0].kind === "range") {
+        const r = matches[0];
+        rows = [{ ...r, ...interpolate(r, Number(q.house), "roof"), house: q.house }];
+      }
+    }
     if (rows.length && rows.every((r) => r.zip && r.zip !== q.zip)) {
       const prefix = "N:" + q.st + ":" + q.zip + ":";
       // For interpolation the mailing city must agree on both sides of the shared edge.
@@ -660,7 +675,8 @@ export async function forward(
         const other = points.length ? undefined : support(reverse(r));
         if (points.length || other) best.push({
           ...r,
-          strategy: points.length ? "neighbor_zcta_point" : "neighbor_zcta_range",
+          strategy: points.length ? "neighbor_zcta_point" :
+            r.key === "R:" + moved ? "direction_neighbor_range" : "neighbor_zcta_range",
           postalEvidence: other ? link.id + "|" + other.id : link.id,
         });
       }
@@ -671,7 +687,7 @@ export async function forward(
     const moved = prefixDirection(q.ways[0].road);
     if (moved) {
       const key = "P:" + q.house + " " + moved;
-      const hits = (await read(q.st, [key])).filter((r: Row) =>
+      const hits = (movedRows ?? await read(q.st, [key])).filter((r: Row) =>
         r.key === key && r.kind === "address" && r.zip === q.zip,
       );
       if (hits.length === 1) best.push({ ...hits[0], strategy: "direction_position_point" });

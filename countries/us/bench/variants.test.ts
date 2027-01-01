@@ -219,9 +219,9 @@ test("moving a compass suffix needs one point with the supplied ZIP and no liter
 });
 
 test("a neighboring postal area needs a unique literal side and the input mailing city", async () => {
-  const run = (count: number, city = "Washington", parity = "E", linked = true, other = "Washington") => {
+  const run = (count: number, city = "Washington", parity = "E", linked = true, other = "Washington", moved = false) => {
     const read: Read = async (region, keys) => {
-      const key = "R:NEW JERSEY AVE SE";
+      const key = moved ? "R:SE NEW JERSEY AVE" : "R:NEW JERSEY AVE SE";
       if (region === "DC" && keys.includes(key))
         return Array.from({ length: count }, (_, i) => ({
           key, kind: "range", zip: "20591", id: String(i), a: 1100, b: 1300, parity,
@@ -241,6 +241,10 @@ test("a neighboring postal area needs a unique literal side and the input mailin
   };
   const [hit] = (await run(1)).results;
   assert.equal(hit.evidence.strategy, "neighbor_zcta_range");
+  const shifted = (n: number, parity = "E") => run(n, "Washington", parity, true, "Washington", true);
+  assert.equal((await shifted(1)).results[0].evidence.strategy, "direction_neighbor_range");
+  assert.deepEqual((await shifted(2)).results, []);
+  assert.deepEqual((await shifted(1, "O")).results, []);
   assert.equal(hit.coordinates_level, "interpolated");
   assert.equal(hit.longitude, 1);
   assert.match(hit.matched_address, /20591$/);
