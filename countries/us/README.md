@@ -979,3 +979,29 @@ from both parcels, it reports their midpoint with support method
 `midpoint_of_neighboring_parcels` and the two source IDs. This is an
 approximate location and may fall outside either parcel. No additional
 key is read. Keep the option off for normal builds.
+
+### Assemble a national comparison snapshot
+
+From this directory, prepare a fresh overlay directory with complete SDB
+regions, each containing its own `data/manifest.json`. For example, a trial
+can replace US (postal city hints, place bounds and adjacent ZCTAs), GX
+(grid suffixes, parcel support and corroborated route aliases), FL (parcel
+and county sites), and MT and NJ (road aliases). Use isolated build trees
+for the trials. Never build into a linked snapshot.
+
+```sh
+python scripts/profile_us.py public/sdb /path/to/overlay /path/to/new-snapshot > revisions.json
+python -m unittest discover -s scripts -p test_profile_us.py
+```
+
+The last argument must not exist. The command requires the 50 states, DC,
+PR, US, LX, GX, geo and suggest. It preserves available territorial regions
+and split road supplements, skipping experimental band directories in the
+base. It checks manifest file counts and byte totals, then links entire
+regions. Compare the recorded revisions before replay. Pin and verify the
+source files separately. Links do not protect against later source changes.
+This check does not certify county completeness, provenance or data rights.
+
+Use the snapshot as the local bucket root and the comma-separated revision
+map keys as the active region list. The resolver and lookup order are
+unchanged. The command does not upload, deploy or change default builds.
