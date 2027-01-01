@@ -16,6 +16,7 @@ from storage import connect, save
 
 # Compare the complete publisher notices, including any additional restrictions.
 notices = {
+    "7ad3f1a08f634f859d649b59b3304d93": "761f75133c9de00385415753f76c69c118257b007148aeee22f72208740a0d09",
     "4e2dcd52f44945ba8ee47bdd49a25391": "7b4fa7638b53d804db5a68bac0382aa77c74755b23de89edbcd4eb41e3ab78f3",
     "6b07e11378474ba0b45b38d71677af87": "bdaaf62e9f50f8d098821e3f9594b7c984c7391890fc21e7adfd1442d68e3966",
     "00c00a0499e44f2d82d3b320af34e26e": "bc77fab84ec6acef5545f66df5790e01c3162481ae47809d4b11e4d09d4d28f6",
@@ -24,6 +25,22 @@ notices = {
 }
 
 sources = {
+    "hillsborough": {
+        "state": "FL",
+        "county": "Hillsborough",
+        "code": "12057",
+        "revision": 1798256407654,
+        "terms": "https://creativecommons.org/licenses/by/4.0/",
+        "credit": "Hillsborough County, FL (CC BY 4.0, filtered and normalized)",
+        "number": "ADDRNUM",
+        "street": "FULLNAME",
+        "city": "POSTALCOMM",
+        "zip": "ZIP",
+        "where": "STATUS='Current' AND POINTTYPE='Location' AND UNITID IS NULL",
+        "item": "7ad3f1a08f634f859d649b59b3304d93",
+        "owner": "HillsboroughCounty",
+        "layer": 0,
+    },
     "dekalb": {
         "state": "GA",
         "county": "DeKalb",

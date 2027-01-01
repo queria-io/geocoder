@@ -319,6 +319,7 @@ With the normal state inputs staged, run one comparison at a time.
 ```sh
 bash scripts/sites.sh ID
 bash scripts/sites.sh GA
+bash scripts/sites.sh FL
 bash scripts/sites.sh WI
 ```
 
@@ -334,16 +335,22 @@ if changing the query or column mapping for a pinned revision.
 | --- | --- | --- |
 | ada | [Ada County, Idaho](https://www.arcgis.com/home/item.html?id=00c00a0499e44f2d82d3b320af34e26e), active site addresses | CC0 |
 | johns | [City of Johns Creek, Georgia](https://www.arcgis.com/home/item.html?id=75f350634c2e489095a5dec5cb55b75d), active main addresses | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| hillsborough | [Hillsborough County, Florida, SiteAddressPoints](https://www.arcgis.com/home/item.html?id=7ad3f1a08f634f859d649b59b3304d93), current location points without a unit ID | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | wi followed by county GEOID | [Wisconsin Land Information Program V12, Wisconsin DOA and SCO, 2026](https://www.arcgis.com/home/item.html?id=2386813b23ea4e51a009f7d1d6b76e02), ten counties listed in scripts/open_points.py | [Public domain, see Recommended Citation](https://www.sco.wisc.edu/parcels/data/assets/V12/V12_Wisconsin_Statewide_Parcels_Schema_Documentation.pdf) |
 
 Preserve the credits, links and modification notice with any redistribution.
-All three releases are filtered, normalized and deduplicated. A conflicting
+These releases are filtered, normalized and deduplicated. A conflicting
 set of centers for the same house, street and ZIP within one source is
 excluded. Unit-level details are omitted. The record ID includes
 `LOCAL:<key>:<dataLastEditDate>:<OBJECTID>`. Wisconsin provides WGS84 parcel
 centers and jurisdictional place names. These can differ from a dwelling's
 location and mailing city. Responses use `coordinates_level=parcel` for
 these centers and `address` for site points. Both use the existing point key.
+
+The Florida site trial builds its own statewide road index with Hillsborough
+County site points. It replaces the local FL trial output, so keep separate
+build directories for comparisons with the Florida parcel trial. A location
+point does not establish a rooftop or an entrance.
 
 Additional site releases use the same process. Georgia includes both
 Johns Creek and DeKalb. Run `bash scripts/sites.sh CA` for California.
