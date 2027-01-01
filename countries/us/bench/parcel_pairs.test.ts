@@ -24,3 +24,18 @@ test("Keep the road near either center, outside the gap or on opposite parity", 
     assert.equal(hit.evidence.support, undefined);
   }
 });
+
+test("NAD structure bounds preserve the road ID and identify both support points", () => {
+  const bounds = [{ ...row.bounds![0], source: "NAD" as const }];
+  const input = { ...row, bounds, lng: 0.002 };
+  const hit = result(input, true);
+  assert.equal(hit.longitude, 0.001);
+  assert.equal(hit.coordinates_level, "interpolated");
+  assert.equal(hit.evidence.id, row.id);
+  assert.deepEqual(hit.evidence.support, {
+    source: "NAD", ids: ["a", "b"], method: "interpolation_between_structures",
+  });
+  for (const house of ["10", "11", "18", "20"]) {
+    assert.equal(result({ ...input, house }, true).evidence.support, undefined);
+  }
+});

@@ -43,6 +43,7 @@ export type Row = {
     y: number;
     u: number;
     v: number;
+    source?: "NAD";
     first_id: string;
     last_id: string;
   }[];
@@ -87,20 +88,21 @@ function refine(r: Row) {
     const p = r.bounds.find(({ lo, hi }) => lo < n && n < hi && (n - lo) % 2 === 0);
     if (p) {
       const span = distanceM(p.y, p.x, p.v, p.u);
-      // Both neighbors must be closer to each other than to the road estimate.
+      // Only parcel centers need the displacement check.
       if (
-        span > 0 &&
-        distanceM(r.lat, r.lng, p.y, p.x) > span &&
-        distanceM(r.lat, r.lng, p.v, p.u) > span
+        p.source === "NAD" ||
+        (span > 0 &&
+          distanceM(r.lat, r.lng, p.y, p.x) > span &&
+          distanceM(r.lat, r.lng, p.v, p.u) > span)
       ) {
         const t = (n - p.lo) / (p.hi - p.lo);
         return {
           latitude: p.y + t * (p.v - p.y),
           longitude: p.x + t * (p.u - p.x),
           support: {
-            source: "WLIP V12, Wisconsin DOA and SCO (2026)",
+            source: p.source === "NAD" ? "NAD" : "WLIP V12, Wisconsin DOA and SCO (2026)",
             ids: [p.first_id, p.last_id],
-            method: "interpolation_between_parcel_centers",
+            method: p.source === "NAD" ? "interpolation_between_structures" : "interpolation_between_parcel_centers",
           },
         };
       }

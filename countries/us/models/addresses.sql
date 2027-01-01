@@ -115,13 +115,19 @@ with {{ 'source_locations' if road_cities_enabled or wi_gaps else 'locations' }}
 {% endif %}
  )
 {% set pair_trial = env_var('PARCEL_PAIRS','') == '1' and env_var('LOCAL_SITES','') and env_var('REGION') == 'WI' %}
-{% if pair_trial %}
+{% set nad_trial = env_var('NAD_PAIRS','') == '1' %}
+{% if nad_trial %}
+{% if env_var('HOLDOUT','') != 'nad-pairs' or pair_trial or env_var('LOCAL_SITES','') %}
+{{ exceptions.raise_compiler_error('NAD pairs require an isolated NAD-only trial') }}
+{% endif %}
+{{ nad_pairs() }}
+{% elif pair_trial %}
 {{ parcel_pairs() }}
 {% endif %}
 , sides as (
  select 'R:'||name_key k,to_json({kind:'range',id:id,street:street,zip:zip,a:a::bigint,b:b::bigint,
  parity:parity,line:line::json,geoid:geoid
- {% if pair_trial %}
+ {% if pair_trial or nad_trial %}
  ,bounds:bounds
  {% endif %}
  {% if env_var('RURAL_COUNTIES','') %}
@@ -129,7 +135,9 @@ with {{ 'source_locations' if road_cities_enabled or wi_gaps else 'locations' }}
  {% endif %}
  })::varchar v
  from '.cache/roads.parquet' join {{ref('streets')}} using(street)
- {% if pair_trial %}
+ {% if nad_trial %}
+ left join supports using(id,zip,a,b,parity,name_key)
+ {% elif pair_trial %}
  left join supports using(id)
  {% endif %}
  {% if env_var('RURAL_COUNTIES','') %}

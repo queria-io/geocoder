@@ -839,3 +839,27 @@ Do not use the same structures as reference labels in this experiment.
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changes include
   county filtering, reprojection, extraction of interior points and
   assignment to parcels. Preserve attribution on redistribution.
+
+### Experimental structure anchors for street interpolation
+
+Use an isolated build directory with NAD r24 points and Census TIGER/Line
+2026 ADDRFEAT for the selected state. Run
+`HOLDOUT=nad-pairs NAD_PAIRS=1 bash scripts/index.sh MT` after staging
+the inputs. Use the resulting `public/withheld/MT` with the matching reader.
+An older reader can misidentify these anchors as Wisconsin parcel centers.
+
+The build groups active NAD structure points by ZIP, normalized street and
+parity. It keeps a consecutive pair only when each number identifies one site,
+both numbers fit the same unique numbered road side, and the sites are at
+most one kilometre apart. The distance cap limits the length of the chord
+used for interpolation. The sites must also lie within the road bounding
+box expanded by at most its diagonal, capped at one kilometre.
+The source records cannot establish the driveway
+location or guarantee that numbers are evenly spaced.
+
+The reader retains the road ID and reports both NAD IDs in
+`evidence.support` when interpolating strictly between the two numbers.
+It uses the same SDB row and lookup as the uncorrected road. Point ranking,
+the road geometry, and the default build are unchanged. The result remains
+`interpolated`. Keep the NAD source attribution and mailing-list restrictions
+with derived data.
