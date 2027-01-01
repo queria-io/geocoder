@@ -38,7 +38,7 @@ jobs:
           cache: pnpm
           cache-dependency-path: worker/pnpm-lock.yaml
       - uses: astral-sh/setup-uv@v6
-      - run: uv tool install --python 3.13 'fdl-cli @ git+https://github.com/queria-io/fdl.git@ee045ce784e34872b55b1565a13239f0cc4ee710'
+      - run: uv tool install --python 3.13 'fdl-cli==0.54.0'
       - run: pnpm install --frozen-lockfile
       # 索引の作成は数千ファイルを何度も読み、data.queria.io の上限 (1 分 300 回) を超えるので、手元に写してから読む
       - run: fdl mirror https://data.queria.io/datasets/queria/geocoder/ "$MIRROR"
