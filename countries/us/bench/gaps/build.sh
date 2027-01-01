@@ -12,7 +12,14 @@ mkdir .cache src models
 ln -s "$base"/.cache/{roads,points,gaz.zip} .cache/
 ln -s "$base"/{scripts,node_modules,dbt_project.yml,sdb.config.ts,macros} .
 ln -s "$base"/src/aliases.json src/
-cp "$base"/bench/gaps/*.sql models/
+mode=${2:-entries}
+case "$mode" in
+  entries) output=gaps ;;
+  rooftops) output=rooftops ;;
+  *) echo "Expected entries or rooftops" >&2; exit 2 ;;
+esac
+cp "$base/bench/gaps/intervals.sql" models/
+cp "$base/bench/gaps/$mode.sql" models/entries.sql
 { echo "{{ config(materialized='table') }}"; cat "$base/models/streets.sql"; } >models/streets.sql
 sed 's/threads: 2/threads: 1/' "$base/profiles.yml" >profiles.yml
 export REGION=$state HOLDOUT=gap DBT_SEND_ANONYMOUS_USAGE_STATS=false
@@ -20,5 +27,5 @@ unset ROAD_CODES LOCAL_SITES FL_PARCELS OMIT_POINTS TIGER_NAMES POINT_SUPPORT RU
 python scripts/region.py "$state"
 dbt run --profiles-dir . --no-partial-parse --select streets intervals entries
 REGION=R$state node_modules/.bin/sdb build
-mkdir -p "$base/public/withheld/gaps"
-mv -T "public/withheld/R$state" "$base/public/withheld/gaps/R$state"
+mkdir -p "$base/public/withheld/$output"
+mv -T "public/withheld/R$state" "$base/public/withheld/$output/R$state"

@@ -63,5 +63,24 @@ class RangeGapTest(unittest.TestCase):
                 db.execute(f"update points set {update} where id='q'")
                 self.assertFalse(read())
                 db.execute("rollback")
+            db.execute("create view roofs as " + query("rooftops"))
+
+            def roofs():
+                return db.execute("select count(*) from roofs").fetchone()[0]
+
+            self.assertEqual(roofs(), 0)
+            db.execute("update roads set parity='O'")
+            self.assertEqual(roofs(), 1)
+            db.execute("update roads set parity='B'")
+            self.assertEqual(roofs(), 0)
+            db.execute("update roads set zip='99999'")
+            self.assertEqual(roofs(), 1)
+            # A non-rooftop address in sequence must not be skipped.
+            db.execute("""insert into points select * replace(
+               'r' as id,'14' as house,'Property Access' as placement)
+               from points where id='q'""")
+            self.assertEqual(roofs(), 0)
+            db.execute("delete from points where id='r'")
+            db.execute("update roads set zip='00000',parity=if(a=10,'E','O')")
             db.execute("insert into points select * from points where id='q'")
             self.assertFalse(read())
