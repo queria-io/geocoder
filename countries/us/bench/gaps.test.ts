@@ -28,3 +28,20 @@ test("point intervals interpolate numbers but do not displace street fallback", 
   assert.equal(street.evidence.source, "ADDRFEAT");
   assert.deepEqual(await query(false, false), []);
 });
+
+test("a shared city cannot override an explicit ZIP for a local interval", async () => {
+  const query = async (zip: string) => {
+    const read: Read = async (region, keys) => {
+      const key = keys.find(k => k.startsWith("R:"));
+      if (region !== "DC" || !key) return [];
+      return [{
+        region, key, kind: "range", street: "Pennsylvania Ave NW", zip,
+        city: "WASHINGTON", id: "PAIR|LOCAL:p|LOCAL:q|SITE", provider: "Test",
+        parity: "E", a: 1598, b: 1602, line: [[-77.037, 38.897], [-77.035, 38.897]],
+      }];
+    };
+    return (await forward(read, "1600 Pennsylvania Ave NW, Washington, DC 20500", true, 1)).results;
+  };
+  assert.equal((await query("20500"))[0].evidence.source, "Test");
+  assert.deepEqual(await query("20001"), []);
+});

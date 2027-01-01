@@ -52,3 +52,7 @@ and provider credit. Its chord estimates a position between sites and does
 not describe the road shape. It can cross a bend or a gap in numbering.
 A shared upstream address register can bias results even after withholding
 the target points. Report these tests separately from independent-source tests.
+
+When an input explicitly specifies a ZIP, an interval from this model
+must agree with it even if the city matches. This restriction applies only
+to local site intervals during candidate ranking.

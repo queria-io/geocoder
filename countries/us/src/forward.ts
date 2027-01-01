@@ -321,6 +321,8 @@ export async function forward(
       if (point && (q.zip || way.city) && !byZip && !byCity) continue;
       if (q.urb && r.urb && clean(r.urb) !== q.urb) continue;
       if (!point) {
+        // A city can span several ZIPs with separate numbering on the same street.
+        if (q.zip && !byZip && r.id.startsWith("PAIR|") && r.id.endsWith("|SITE")) continue;
         // A chord between address points cannot represent the street itself.
         if (byZip && !penalty && !r.id.startsWith("PAIR|"))
           (way.alternate ? alternatives : streets).push(r);
