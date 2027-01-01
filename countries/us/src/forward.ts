@@ -1,3 +1,4 @@
+import { checkAxis, type Axes } from "./axis";
 import { directionNames, expand, missingTypes, prefixDirection } from "./relax";
 import { crossings } from "./intersection";
 import { distanceM } from "../../../worker/src/nearby";
@@ -28,6 +29,7 @@ export type Row = {
   pointSource?: string;
   strategy?: string;
   prefix?: string;
+  axes?: Axes;
   banded?: boolean;
   locality?: { state: string; place?: string; codes?: { place_geoid?: string } };
   postalEvidence?: string;
@@ -478,6 +480,7 @@ export async function forward(
           "R:" + road,
         ]);
         rank(await read(q.st, keys), penalties, primary);
+        checkAxis(scored, q.house);
       }
     }
   }

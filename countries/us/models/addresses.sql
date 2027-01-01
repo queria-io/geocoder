@@ -1,3 +1,6 @@
+{% if env_var('GRID_AXIS_TRIAL','') == '1' and (not env_var('HOLDOUT','') or env_var('COMPACT_ROWS','') == '1') %}
+{{ exceptions.raise_compiler_error('Grid axes require an isolated object-row build') }}
+{% endif %}
 {% set gap_prefix = 'METRO:' if env_var('MN_PARCELS','') else ('LOCAL:wi12-' if env_var('LOCAL_SITES','').startswith('wi12-') else '') %}
 {% set road_cities_enabled = env_var('ROAD_CITY_HINTS','') == '1' and env_var('LOCAL_SITES','') and env_var('SITE_ALIASES','') == '1' and env_var('PARCEL_LOCALITY','') == '1' %}
 {% set wi_gaps = env_var('WI_GAPS','') == '1' and env_var('WI_FOOTPRINTS','') %}
@@ -127,6 +130,9 @@ with {{ 'source_locations' if road_cities_enabled or wi_gaps else 'locations' }}
 , sides as (
  select 'R:'||name_key k,to_json({kind:'range',id:id,street:street,zip:zip,a:a::bigint,b:b::bigint,
  parity:parity,line:line::json,geoid:geoid
+ {% if env_var("GRID_AXIS_TRIAL","") == "1" %}
+ ,axes:axes
+ {% endif %}
  {% if pair_trial or nad_trial %}
  ,bounds:bounds
  {% endif %}
@@ -135,6 +141,9 @@ with {{ 'source_locations' if road_cities_enabled or wi_gaps else 'locations' }}
  {% endif %}
  })::varchar v
  from '.cache/roads.parquet' join {{ref('streets')}} using(street)
+ {% if env_var('GRID_AXIS_TRIAL','') == '1' %}
+ left join read_json_auto('.cache/axes.json', columns={geoid:'VARCHAR',axes:'STRUCT(W DOUBLE[], N DOUBLE[])'}) using(geoid)
+ {% endif %}
  {% if nad_trial %}
  left join supports using(id,zip,a,b,parity,name_key)
  {% elif pair_trial %}

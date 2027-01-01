@@ -23,6 +23,11 @@ if [[ $REGION == US ]]; then
   dbt run --profiles-dir . --no-partial-parse --select areas entries
 else
   python scripts/region.py "$REGION"
+  if [[ ${GRID_AXIS_TRIAL:-} == 1 ]]; then
+    [[ -n ${HOLDOUT:-} && ${COMPACT_ROWS:-} != 1 ]] || exit 2
+    read -ra counties <<< "${GRID_COUNTIES:?provide calibrated county codes}"
+    python scripts/axes.py "${counties[@]}"
+  fi
   extra=()
   if [[ -n ${POINT_SUPPORT:-} ]]; then
     python scripts/site_aliases.py

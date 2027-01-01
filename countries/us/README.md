@@ -880,3 +880,25 @@ approximation can miss a useful correction. The reader still uses the
 original polyline for ordinary road interpolation. The sparse setting
 changes neither the SDB row format nor the reader. `NAD_PAIRS=1` retains
 the full trial for comparison.
+
+### Directional house number trial
+
+For a county independently verified to use increasing north and west
+numbers, stage the county road Parquet and run
+`HOLDOUT=axis GRID_AXIS_TRIAL=1 GRID_COUNTIES=55113 bash scripts/index.sh WI`.
+Use the object row format and enable the LX road vocabulary at lookup.
+The default build omits this experiment.
+
+The builder uses road sides whose dominant coordinate increases in the
+numbering direction. It fits latitude for N and longitude for W from
+range and segment midpoints, trimming extreme residuals during refits.
+The fitted coefficients travel with each applicable side in SDB.
+No address labels or reference buildings enter the fit.
+
+Only the existing numeric fallback for a trailing N or W consults the
+fits. If a candidate agrees within half the 1 km error budget along the
+numbering axis, prefer compatible candidates. Otherwise, move along
+the same side only when it crosses the predicted coordinate once.
+A crossing is an interpolated road position, not a building location.
+Validate each new county separately. The fit cannot recover a missing
+road, disambiguate parallel roads by itself, or verify a postal city.
