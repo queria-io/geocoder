@@ -17,6 +17,8 @@ export type Row = {
   city?: string;
   postal?: string;
   areaCity?: string;
+  civicTown?: string;
+  townGeoid?: string;
   county?: string;
   geoid?: string;
   lat: number;
@@ -165,6 +167,7 @@ export function result(r: Row, codes: boolean) {
       provider: r.provider,
       placement: r.placement,
       strategy: r.strategy,
+      ...(r.townGeoid && { town_source: "US Census TIGER/Line 2026 COUSUB", town_id: r.townGeoid }),
       ...(r.postalEvidence && {
         postal_source: r.postalEvidence.includes("|ZCTA520:") ? "U.S. Census Bureau ZBP 2023 and TIGER/Line 2026 ZCTA" : r.postalEvidence.startsWith("ZBP23:") ? "U.S. Census Bureau ZBP 2023" : "NAD",
         postal_id: r.postalEvidence,
@@ -314,7 +317,9 @@ export async function forward(
       const zip = q.zip || postalHint?.zip;
       const byZip = zip && zip === r.zip;
       if (way.alternate && !byZip) continue;
-      const byCity = way.city && [r.city, r.postal].some((x) => x && clean(x) === way.city);
+      const town = way.city && r.civicTown === way.city;
+      if (town && !byZip) r.strategy = "town_boundary";
+      const byCity = town || way.city && [r.city, r.postal].some((x) => x && clean(x) === way.city);
       // A unique town ZIP backed by the numbered side is ranking evidence only.
       const hintedZip = point && byCity && !r.zip && q.zip &&
         r.postalEvidence?.startsWith("ZBP23:" + q.zip + ":");
@@ -333,7 +338,7 @@ export async function forward(
         if (!covers(r, n)) continue;
         if (r.prefix) r.strategy = "grid_range";
         Object.assign(r, interpolate(r, n, "roof"), { house });
-        if ((q.zip || way.city) && !byZip) {
+        if ((q.zip || way.city) && !byZip && !town) {
           if (!areaAt || !way.city) continue;
           verify.push({ r, city: way.city, score: variant ? 7 : 8 });
           continue;
