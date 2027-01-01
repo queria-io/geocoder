@@ -440,6 +440,13 @@ export async function forward(
       }
     }
   }
+  // Prefer a unique grid suffix on the literal street before trying other street names.
+  if (!scored.length && !allowArea && q.st && q.zip && !q.urb && q.ways.length === 1 &&
+      /^\d{1,2}$/.test(q.house)) {
+    const key = "H:" + q.st + ":" + q.zip + ":" + Number(q.house) + " " + q.ways[0].road;
+    const hits = await read("GX", [key]);
+    if (hits.length === 1) scored.push({ r: { ...hits[0], strategy: "unique_grid_suffix" }, score: 1 });
+  }
   const vocabularyZip = q.zip || postalHint?.zip;
   if (!scored.length && q.st && vocabularyZip && q.house && q.ways.length) {
     const vocabulary = await Promise.all([
@@ -616,13 +623,6 @@ export async function forward(
       r.key === key && r.pointLevel === "parcel" && r.areaCity && clean(r.areaCity) === q.city,
     );
     if (parcels.length === 1) best.push({ ...parcels[0], strategy: "area_city_parcel" });
-  }
-  // A unique grid suffix identifies a candidate point, not a complete house number.
-  if (!best.length && !allowArea && q.st && q.zip && !q.urb && q.ways.length === 1 &&
-      /^\d{1,2}$/.test(q.house)) {
-    const key = "H:" + q.st + ":" + q.zip + ":" + Number(q.house) + " " + q.ways[0].road;
-    const hits = await read("GX", [key]);
-    if (hits.length === 1) best.push({ ...hits[0], strategy: "unique_grid_suffix" });
   }
   // Require a unique point in the supplied city across all compass forms.
   if (!best.length && !scored.length && !q.zip && !allowArea && !q.urb && !unincorporated &&

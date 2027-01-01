@@ -137,3 +137,22 @@ test("Parcel vocabulary keeps the number and ZIP and never requests a variant ra
   const typo = office.replace("Jersey", "Jersy");
   assert.deepEqual((await forward(parcel("20590"), typo, false, 1)).results, []);
 });
+
+test("a literal grid suffix precedes vocabulary expansion but follows a full point", async () => {
+  const line = "7 Example St, Example, NY 00001";
+  const point = { kind: "address", id: "literal", st: "NY", zip: "00001",
+    house: "7", street: "Example St", lat: 0, lng: 0 };
+  for (const exact of [false, true]) {
+    const read: Read = async (region, keys) => {
+      if (exact && region === "NY" && keys.includes("P:7 EXAMPLE ST"))
+        return [{ ...point, key: "P:7 EXAMPLE ST" }];
+      if (region === "GX" && keys.includes("H:NY:00001:7 EXAMPLE ST"))
+        return [{ ...point, id: "grid", house: "12-07", key: "H:NY:00001:7 EXAMPLE ST" }];
+      assert.notEqual(region, "LX");
+      return [];
+    };
+    const [hit] = (await forward(read, line, true, 1)).results;
+    assert.equal(hit.evidence.id, exact ? "literal" : "grid");
+    assert.equal(hit.match_level, exact ? "house_number" : "street");
+  }
+});
