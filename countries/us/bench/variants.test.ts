@@ -156,3 +156,46 @@ test("a literal grid suffix precedes vocabulary expansion but follows a full poi
     assert.equal(hit.match_level, exact ? "house_number" : "street");
   }
 });
+
+test("adjacent postal evidence requires a unique literal point and a matching city", async () => {
+  const run = (count: number, city: string, linked = true) => {
+    const read: Read = async (region, keys) => {
+      const key = "P:7 EXAMPLE ST";
+      if (region === "NY" && keys.includes(key))
+        return Array.from({ length: count }, (_, i) => ({
+          key, kind: "address", zip: "00002", id: String(i), house: "7", street: "Example St",
+          city: "Other", lat: 0, lng: 0,
+        }));
+      if (linked && region === "US" && keys.includes("N:NY:00001:00002"))
+        return [{ key: "N:NY:00001:00002", kind: "neighbor", city, id: "ZBP23:NY:00001|ZCTA520:00001:00002" }];
+      return [];
+    };
+    return forward(read, "7 Example St, Example, NY 00001", true, 1);
+  };
+  const [hit] = (await run(1, "Example")).results;
+  assert.equal(hit.evidence.strategy, "neighbor_zcta_point");
+  assert.match(hit.matched_address, /00002$/);
+  assert.deepEqual((await run(2, "Example")).results, []);
+  assert.deepEqual((await run(1, "Other")).results, []);
+  assert.deepEqual((await run(1, "Example", false)).results, []);
+});
+
+test("filter homonyms by adjacent area before checking uniqueness", async () => {
+  const run = async (both: boolean) => {
+    const read: Read = async (region, keys) => {
+      const key = "P:7 EXAMPLE ST";
+      if (region === "NY" && keys.includes(key))
+        return ["00002", "00003"].map((zip) => ({
+          key, kind: "address", zip, id: zip, house: "7", street: "Example St",
+          city: "Other", lat: 0, lng: 0,
+        }));
+      if (region === "US")
+        return keys.filter((k) => k.startsWith("N:") && (both || k.endsWith(":00002")))
+          .map((key) => ({ key, kind: "neighbor", city: "Example", id: key }));
+      return [];
+    };
+    return forward(read, "7 Example St, Example, NY 00001", true, 1);
+  };
+  assert.equal((await run(false)).results[0].evidence.id, "00002");
+  assert.deepEqual((await run(true)).results, []);
+});

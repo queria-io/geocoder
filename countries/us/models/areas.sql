@@ -55,3 +55,18 @@ select 'C:' || city, to_json({kind:'place_bounds',
 from read_csv('.cache/place_bounds.csv',header=true,all_varchar=true)
 group by city
 {% endif %}
+{% if env_var('ZCTA_NEIGHBORS','') == '1' %}
+union all
+-- A shared polygon edge supports a locality conflict. Never substitute a ZCTA for a ZIP.
+select 'N:'||st||':'||zip||':'||adjacent,
+       to_json({kind:'neighbor',city:city,id:'ZBP23:'||st||':'||zip||'|ZCTA520:'||zip||':'||adjacent})::varchar
+from (
+ select st,zip,city from read_csv('.cache/zbp-cities.csv',header=true,all_varchar=true)
+ qualify count(*) over(partition by st,zip)=1
+) cities
+join (
+ select z1 as zip,z2 as adjacent from read_csv('.cache/zcta-edges.csv',header=true,all_varchar=true)
+ union all
+ select z2,z1 from read_csv('.cache/zcta-edges.csv',header=true,all_varchar=true)
+) edges using(zip)
+{% endif %}

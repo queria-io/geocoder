@@ -154,7 +154,7 @@ export function result(r: Row, codes: boolean) {
       placement: r.placement,
       strategy: r.strategy,
       ...(r.postalEvidence && {
-        postal_source: r.postalEvidence.startsWith("ZBP23:") ? "U.S. Census Bureau ZBP 2023" : "NAD",
+        postal_source: r.postalEvidence.includes("|ZCTA520:") ? "U.S. Census Bureau ZBP 2023 and TIGER/Line 2026 ZCTA" : r.postalEvidence.startsWith("ZBP23:") ? "U.S. Census Bureau ZBP 2023" : "NAD",
         postal_id: r.postalEvidence,
       }),
       ...(adjusted && { support: adjusted.support }),
@@ -636,6 +636,23 @@ export async function forward(
     }
   }
   // Retain an explicit barrio before projecting an area onto an unlocated route.
+  // Only a unique literal point can survive a conflicting neighboring postal locality.
+  if (!best.length && !allowArea && !q.urb && q.st && q.city && q.zip && q.house && q.ways.length === 1) {
+    const points = candidates.filter((r) =>
+      r.kind === "address" && r.key === "P:" + q.house + " " + q.ways[0].road && !r.pointLevel,
+    );
+    if (points.length && points.every((r) => r.zip && r.zip !== q.zip)) {
+      const prefix = "N:" + q.st + ":" + q.zip + ":";
+      const links = await read("US", points.map((r) => prefix + r.zip));
+      const supported = points.filter((r) => links.some((link) =>
+        link.key === prefix + r.zip && link.kind === "neighbor" && link.city && clean(link.city) === q.city,
+      ));
+      if (supported.length === 1) {
+        const link = links.find((r) => r.key === prefix + supported[0].zip)!;
+        best.push({ ...supported[0], strategy: "neighbor_zcta_point", postalEvidence: link.id });
+      }
+    }
+  }
   if (subdivision && !best.length) best.push(subdivision);
   if (routeArea && !best.length) best.push(routeArea);
   const fallback = areas.filter((r) => r.kind === "zcta");

@@ -705,3 +705,19 @@ inputs. At 100 m, 97 results improved across the threshold and eight
 regressed. Thirty-two distances increased. No new error exceeded 1 km.
 In the 14 trial counties, ten inputs remained unanswered. Of the 94
 unanswered inputs across the check panel, 84 were outside those counties.
+
+### Adjacent postal localities (optional, 2027-01-01 JST)
+
+For otherwise unanswered queries with a state, city, ZIP, house number and one literal street interpretation, test whether only one existing address point has a ZIP whose Census ZCTA shares a boundary segment with the input ZIP's ZCTA. Require a matching ZBP city for the input state and ZIP. Keep the point's original ZIP. ZCTAs describe statistical areas and cannot validate mail delivery.
+
+From countries/us with the regular catalog inputs staged, run:
+
+```sh
+python scripts/site_aliases.py
+python scripts/zcta_edges.py
+REGION=US ZCTA_NEIGHBORS=1 dbt run --profiles-dir . --select areas entries
+REGION=US node_modules/.bin/sdb build
+node --import tsx --test --test-concurrency=1 bench/*.test.ts
+```
+
+The national build found 90,429 pairs of adjacent areas. A local SDB replay of 34 previously unanswered queries from 13,344 single-family homes in six states returned 24 additional points within 100 m. The development set informed the rule. A separate, previously used broad panel had 55 unanswered inputs out of 5,747 and gained one answer at 117 m. Only misses were rerun. The trial routed the additional keys to an isolated catalog. Neither sample estimates national coverage.
