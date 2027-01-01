@@ -4,7 +4,11 @@
 """
 
 import os
-import subprocess
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from shared.scripts.project_catalog import catalogs
 
 from dbt.cli.main import dbtRunner
 
@@ -12,16 +16,9 @@ UPSTREAMS = ("geocoder", "geospatial", "japan_address_code")
 
 
 def pin_upstreams():
-    """上流のデータセットごとに、いま main が指すバージョンのメタデータを UPSTREAM_<エイリアス> に入れる。
-
-    main のメタデータは新しいバージョンが出ると同じ URL のまま中身が入れ替わる。バージョンのメタデータは
-    後から変わらないので、ビルドの途中で上流が新しいバージョンを出しても同じメタデータを読み続ける
-    """
+    """公開中の各データセットのカタログをビルド中は固定する。"""
     for name in UPSTREAMS:
-        url = subprocess.run(
-            ["fdl", "url", f"https://data.queria.io/datasets/queria/{name}/"],
-            check=True, capture_output=True, text=True,
-        ).stdout.strip()
+        url, _ = next(catalogs(name))
         os.environ[f"UPSTREAM_{name.upper()}"] = url
 
 
