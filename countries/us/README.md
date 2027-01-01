@@ -752,7 +752,13 @@ NAD points. Run `bash scripts/footprint_trial.sh` with the US build
 dependencies, including Shapely 2.1 or later and pyproj. The script
 verifies the county releases and footprint pages and builds
 `public/withheld/WI`. Reuse verified local inputs after a source pause.
-The normal Worker and its lookup keys are unchanged.
+The trial also builds `public/withheld/LX` from the staged parcel entries.
+Load both WI and LX alongside US and geo in the isolated trial. Do not
+use the national vocabulary here because it can include withheld names.
+On a miss with an explicit ZIP, the parcel vocabulary uses the existing
+modifier-only comparison, retaining the number and normalized street
+body. It can request point keys only. The regular vocabulary keeps its
+existing behavior.
 
 The trial builds alternate Wisconsin trunk highway keys only when the
 number and ZIP identify a unique, unoccupied spelling. Missing coordinates

@@ -123,3 +123,17 @@ test("retain type words inside a longer street name only with explicit ZIP evide
   assert.deepEqual(expand("PARK TRAILS", ["Park Trail"]), [["PARK TRL", 0]]);
   assert.deepEqual(expand("US 1", ["US 10 Lane"]), []);
 });
+
+test("Parcel vocabulary keeps the number and ZIP and never requests a variant range", async () => {
+  const parcel = (zip: string): Read => async (region, keys) => {
+    if (region === "LX") return [{ parcelNames: [primary.street] }];
+    assert.ok(!keys.includes("R:NEW JERSEY AVE SE"));
+    return data({ ...primary, zip })(region, keys);
+  };
+  const joined = office.replace("New Jersey", "NewJersey");
+  const match = await forward(parcel("20590"), joined, false, 1);
+  assert.equal(match.results[0].evidence.strategy, "zip_street_variant");
+  assert.deepEqual((await forward(parcel(""), joined, false, 1)).results, []);
+  const typo = office.replace("Jersey", "Jersy");
+  assert.deepEqual((await forward(parcel("20590"), typo, false, 1)).results, []);
+});

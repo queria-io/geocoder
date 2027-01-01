@@ -444,8 +444,15 @@ export async function forward(
       read("LX", ["L:" + vocabularyZip]),
       grid && q.zip ? read("GX", ["L:" + vocabularyZip]) : [],
     ]);
+    // Parcel-only vocabulary cannot authorize interpolation or shorter numbers.
+    const parcelNames = vocabulary.flat().flatMap((r) => r.parcelNames ?? []);
+    if (q.zip && parcelNames.length) {
+      const variants = new Map(expand(q.ways[0].road, parcelNames, q.st, true));
+      const keys = [...variants.keys()].map((road) => "P:" + q.house + " " + road);
+      if (keys.length) rank(await fetchRegion(q.st, keys), variants);
+    }
     const lex = { names: vocabulary.flat().flatMap((r) => r.names ?? []) };
-    if (lex.names.length) {
+    if (!scored.length && lex.names.length) {
       const penalties = new Map(expand(q.ways[0].road, lex.names, q.st, !!postalHint));
       // An inferred ZIP must never authorize a new range interpolation.
       const more = [...penalties.keys()].flatMap((road) => {
