@@ -12,7 +12,7 @@ with names as (
  union select street from read_csv('.cache/frontage.csv',header=true,all_varchar=true)
  {% endif %}
  {% if env_var('TIGER_NAMES','') %}
- union select street from read_csv('.cache/names.csv',header=true,all_varchar=true)
+ union select street from {{ tiger_name_rows() }}
  {% endif %}
  {% endif %}
 ), routes as (

@@ -1,8 +1,12 @@
+{% macro tiger_name_rows() -%}
+read_csv('.cache/names.csv',header=true,all_varchar=true,delim=',',quote='"',escape='"')
+{%- endmacro %}
+
 {% macro tiger_names() %}
 -- Link an address to alternative spellings only on its numbered street side.
 , feature_keys as (
  select geoid,tlid,linearid,name_key
- from read_csv('.cache/names.csv',header=true,all_varchar=true)
+ from {{ tiger_name_rows() }}
  join {{ref('streets')}} using(street)
 ), road_names as (
  select r.geoid,r.id,r.zip,r.a::bigint lo,r.b::bigint hi,r.parity,
