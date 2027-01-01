@@ -30,6 +30,7 @@ export type Row = {
   strategy?: string;
   prefix?: string;
   axes?: Axes;
+  directional?: boolean;
   banded?: boolean;
   locality?: { state: string; place?: string; codes?: { place_geoid?: string } };
   postalEvidence?: string;
@@ -479,7 +480,19 @@ export async function forward(
           "P:" + primary + " " + road,
           "R:" + road,
         ]);
-        rank(await read(q.st, keys), penalties, primary);
+        // A relaxed road spelling must not select a different parcel street.
+        const axis = /[NW]$/.test(q.house) && vocabulary[0].some((r) => r.directional);
+        if (axis) keys.push("D:" + q.house.slice(-1) + ":" + q.zip + ":" + q.ways[0].road);
+        const rows = await read(q.st, keys);
+        rank(axis ? rows.filter(r => r.kind !== "support") : rows, penalties, primary);
+        if (axis) {
+          for (const candidate of scored) {
+            const { r } = candidate;
+            if (r.kind !== "range" || r.bounds?.length) continue;
+            const support = rows.find((s) => s.kind === "support" && s.geoid === r.geoid);
+            if (support) candidate.r = { ...r, bounds: support.bounds };
+          }
+        }
         checkAxis(scored, q.house);
       }
     }

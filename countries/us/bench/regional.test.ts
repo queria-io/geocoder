@@ -499,3 +499,25 @@ test("a supported city can rank an unzipped point without reporting an inferred 
     { ...point, postalEvidence: "ZBP23:11202:36047:side" }, { ...point, postalEvidence: undefined },
   ]) assert.equal((await lookup(p)).results[0].evidence.id, "range");
 });
+
+test("directional parcel evidence requires a literal key and the same county", async () => {
+  const lookup = async (letter: string, geoid: string, enabled = true) => {
+    const row = { ...side("testR"), region: "WI", geoid: "55001", zip: "00001" };
+    const read: Read = async (st, keys) => {
+      const rows: Partial<Row>[] = st === "LX"
+        ? [{ key: "L:00001", names: ["… ST"], directional: enabled }]
+        : [row, {
+          key: "D:N:00001:… ST", kind: "support", geoid,
+          bounds: [{lo: 8, hi: 12, x: 0, y: 0, u: 0.001, v: 0, first_id: "a", last_id: "b"}],
+        }];
+      return rows.filter(r => keys.includes(r.key!));
+    };
+    const out = await forward(read, "10" + letter + " … ST, WI 00001", true, 1);
+    assert.equal(out.results[0].evidence.id, "testR");
+    return out.results[0].evidence.support;
+  };
+  assert.deepEqual((await lookup("N", "55001"))?.ids, ["a", "b"]);
+  assert.equal(await lookup("W", "55001"), undefined);
+  assert.equal(await lookup("N", "55003"), undefined);
+  assert.equal(await lookup("N", "55001", false), undefined);
+});

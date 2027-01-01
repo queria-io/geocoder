@@ -117,7 +117,11 @@ with {{ 'source_locations' if road_cities_enabled or wi_gaps else 'locations' }}
  from unique_keys
 {% endif %}
  )
-{% set pair_trial = env_var('PARCEL_PAIRS','') == '1' and env_var('LOCAL_SITES','') and env_var('REGION') == 'WI' %}
+{% set directional = env_var('DIRECTIONAL_PAIRS','') == '1' %}
+{% if directional and (env_var('REGION','') != 'WI' or env_var('HOLDOUT','') != 'directional' or env_var('LOCAL_SITES','') or env_var('NAD_PAIRS','') or env_var('GRID_AXIS_TRIAL','') != '1') %}
+{{ exceptions.raise_compiler_error('Directional supports require an isolated Wisconsin grid trial') }}
+{% endif %}
+{% set pair_trial = directional or env_var('PARCEL_PAIRS','') == '1' and env_var('LOCAL_SITES','') and env_var('REGION') == 'WI' %}
 {% set nad_trial = env_var('NAD_PAIRS','') in ('1','sparse') %}
 {% if nad_trial %}
 {% if env_var('HOLDOUT','') != 'nad-pairs' or pair_trial or env_var('LOCAL_SITES','') %}
@@ -125,7 +129,7 @@ with {{ 'source_locations' if road_cities_enabled or wi_gaps else 'locations' }}
 {% endif %}
 {{ nad_pairs(env_var('NAD_PAIRS','') == 'sparse') }}
 {% elif pair_trial %}
-{{ parcel_pairs() }}
+{{ parcel_pairs(directional) }}
 {% endif %}
 , sides as (
  select 'R:'||name_key k,to_json({kind:'range',id:id,street:street,zip:zip,a:a::bigint,b:b::bigint,
@@ -133,7 +137,7 @@ with {{ 'source_locations' if road_cities_enabled or wi_gaps else 'locations' }}
  {% if env_var("GRID_AXIS_TRIAL","") == "1" %}
  ,axes:axes
  {% endif %}
- {% if pair_trial or nad_trial %}
+ {% if (pair_trial and not directional) or nad_trial %}
  ,bounds:bounds
  {% endif %}
  {% if env_var('RURAL_COUNTIES','') %}
@@ -146,7 +150,7 @@ with {{ 'source_locations' if road_cities_enabled or wi_gaps else 'locations' }}
  {% endif %}
  {% if nad_trial %}
  left join supports using(id,zip,a,b,parity,name_key)
- {% elif pair_trial %}
+ {% elif pair_trial and not directional %}
  left join supports using(id)
  {% endif %}
  {% if env_var('RURAL_COUNTIES','') %}
@@ -154,6 +158,7 @@ with {{ 'source_locations' if road_cities_enabled or wi_gaps else 'locations' }}
  {% endif %}
 )
 select * from points union all select * from sides
+{% if directional %}union all select * from directional_bounds{% endif %}
 {% if env_var('REGION') == 'PR' and env_var('HPMS_TRIAL','') == '1' %}
 union all
 select 'M:'||route||':'||tenth||':'||{{ clean('city') }} as k,

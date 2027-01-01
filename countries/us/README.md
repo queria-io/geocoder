@@ -902,3 +902,35 @@ the same side only when it crosses the predicted coordinate once.
 A crossing is an interpolated road position, not a building location.
 Validate each new county separately. The fit cannot recover a missing
 road, disambiguate parallel roads by itself, or verify a postal city.
+
+### Directional parcel interpolation experiment
+
+In a disposable Wisconsin grid build, stage a separate
+`.cache/support.parquet` with text fields `id` (source-qualified parcel ID),
+`geoid` (county), `street` (street only), `zip` (five digits), `axis` (N or W
+house suffix), integer house number `n` and WGS84 interior parcel centroids
+`lng`, `lat`. Use one record per parcel with consistent structured and printed
+numbers, exclude units and remove evaluation parcels and their street-number
+keys before staging. The pilot uses Wisconsin Statewide Parcel Map V12
+(Wisconsin DOA and State Cartographer's Office).
+
+With county roads and points staged as for the grid experiment, build both
+object-row shards in isolation.
+
+```sh
+DIRECTIONAL_PAIRS=1 HOLDOUT=directional GRID_AXIS_TRIAL=1 GRID_COUNTIES=55113 bash scripts/index.sh WI
+(
+  export REGION=LX DIRECTIONAL_LEXICON=1 ROADS_ONLY=1 HOLDOUT=directional
+  dbt run --profiles-dir . --select lexicon
+  node_modules/.bin/sdb build
+)
+python scripts/test_directional_pairs.py
+```
+
+The experimental LX flag adds a literal normalized street key to the existing
+numeric fallback batch. The WI shard stores consecutive unique same-parity
+bounds within 1 km separately by county, suffix and ZIP. Only an existing
+road result can use those bounds through the parcel interpolation check.
+The road ID remains unchanged and supporting parcel IDs accompany the estimate.
+These are parcel estimates. They do not establish a driveway location or
+correct the source road geometry. Both build switches default to off.
