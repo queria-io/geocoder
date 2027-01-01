@@ -782,6 +782,15 @@ number on the same parcel street in that ZIP must support the spelling.
 Skip occupied and ambiguous keys. The provider records the county, TLID,
 side and LINEARID. This is evidence for a spelling only. It does not
 identify the driveway or change the parcel coordinates.
+
+The four-county trial also checks [ADDRFEAT](https://www2.census.gov/geo/tiger/TIGER2026/ADDRFEAT/)
+for parcels with a compass attached to the number. A side in the same
+county and ZIP must cover the number and parity. Accept one distinct
+alternate road spelling that adds a final compass or drops an S before
+the street type. Require support at another number on the same street
+in the ZIP, and retain the side ID in the provider when used. The
+original parcel supplies the location even if the road lies farther away.
+
 The Douglas trial also checks the WLIP V12 full site address
 (`SITEADRESS`) on the same parcel row. A matching numeric house number
 allows a direct alternative street spelling without borrowing another

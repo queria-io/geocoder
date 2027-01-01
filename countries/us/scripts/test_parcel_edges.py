@@ -41,6 +41,7 @@ class ParcelRoads(unittest.TestCase):
         sql = (
             Template(macro + "{{ parcel_edges() }}")
             .render(ref=str)
+            .replace("'.cache/roads.parquet'", "roads")
             .replace(
                 "read_csv('.cache/frontage.csv',header=true,all_varchar=true)",
                 "observations",
@@ -48,7 +49,8 @@ class ParcelRoads(unittest.TestCase):
         )
         with duckdb.connect(config={"memory_limit": "256MB"}) as db:
             db.execute("""
-            create view locations as select id, house, zip,'A' street,'fixture' provider from
+            create table roads(id varchar,geoid varchar,zip varchar,a int,b int,parity varchar,street varchar);
+            create view locations as select id::varchar id, house, zip,'A' street,'fixture' provider from
               (values (1,'2E','00001'),(2,'4E','00001'),(3,'6E','00001'),(4,'6E','00001'),
                (5,'8E','00002'),(6,'10E','00001')) t(id,house,zip);
             create view streets as select * from (values ('A','A'),('B','B'),('C','E B')) t(street,name_key);
@@ -66,5 +68,54 @@ class ParcelRoads(unittest.TestCase):
                     + sql
                     + " select id,house,name_key from frontage order by 1"
                 ).fetchall(),
-                [(1, "2", "E B"), (5, "8", "B"), (6, "10", "E B")],
+                [("1", "2", "E B"), ("5", "8", "B"), ("6", "10", "E B")],
+            )
+
+            db.execute("""
+            create or replace view locations as
+              select 'LOCAL:wi12-00001:1200:'||n id,n||'E' house,'00001' zip,
+                     'A RD' street,'fixture' provider from range(1,9) t(n);
+            create or replace view streets as select street,street name_key from
+              (values ('A RD'),('A RD N'),('A RD W')) t(street);
+            create or replace view observations as select id,street,'source' evidence from locations where false;
+            insert into roads values ('1L','00001','00001',6,2,'E','A RD N'),
+              ('2R','00002','00001',2,6,'E','A RD W'),
+              ('3R','00001','00002',2,6,'E','A RD W'),
+              ('4R','00001','00001',6,6,'E','A RD W');
+            """)
+            result = db.execute(
+                "with start_cte as (select 1) "
+                + sql
+                + " select house,name_key from frontage order by 1"
+            ).fetchall()
+            self.assertEqual(result, [("2", "E A RD N"), ("4", "E A RD N")])
+            db.execute("""
+            create or replace view locations as
+              select 'LOCAL:wi12-00001:1200:'||n id,n||'E' house,'00001' zip,
+                     'AS RD' street,'fixture' provider from range(1,9) t(n);
+            create or replace view streets as select street,street name_key from
+              (values ('AS RD'),('A RD')) t(street);
+            insert into roads values ('5L','00001','00001',2,2,'E','A RD');
+            """)
+            query = (
+                "with start_cte as (select 1) "
+                + sql
+                + " select house,name_key from frontage order by 1"
+            )
+            self.assertEqual(db.execute(query).fetchall(), [])
+            db.execute("insert into roads values ('6L','00001','00001',4,4,'E','A RD')")
+            self.assertEqual(
+                db.execute(query).fetchall(), [("2", "E A RD"), ("4", "E A RD")]
+            )
+            providers = db.execute(
+                "with start_cte as (select 1) "
+                + sql
+                + " select provider from frontage order by house"
+            ).fetchall()
+            self.assertEqual(
+                providers,
+                [
+                    ("fixture + TIGER2026 ADDRFEAT:5L",),
+                    ("fixture + TIGER2026 ADDRFEAT:6L",),
+                ],
             )
