@@ -964,3 +964,18 @@ forms consecutive support intervals across both sides of the road. The
 parcel interpolation check can use either parity only after the road side
 has matched. The 1 km span and displacement checks still apply. This uses
 the existing GX lookup, with a larger index. All trial switches default to off.
+
+### Neighbor midpoint experiment
+
+Add `GRID_NEIGHBOR_TRIAL=1` to the lettered route trial to test a fallback
+outside a parcel pair. The build computes the integer intervals for which
+the two closest numbers in the same county, direction, ZIP and route are
+unique, lie on one side of the requested number, and are at most 1 km apart
+in space. It excludes a tie with the third number and limits the gap to
+one pair spacing. Ordinary bracketing intervals take precedence.
+
+The Worker keeps the matched road side. If the road estimate is over 1 km
+from both parcels, it reports their midpoint with support method
+`midpoint_of_neighboring_parcels` and the two source IDs. This is an
+approximate location and may fall outside either parcel. No additional
+key is read. Keep the option off for normal builds.

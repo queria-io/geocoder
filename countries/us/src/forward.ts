@@ -48,6 +48,7 @@ export type Row = {
     v: number;
     source?: "NAD";
     both?: boolean;
+    neighbor?: boolean;
     first_id: string;
     last_id: string;
   }[];
@@ -92,21 +93,22 @@ function refine(r: Row) {
     const p = r.bounds.find(({ lo, hi, both }) => lo < n && n < hi && (both || (n - lo) % 2 === 0));
     if (p) {
       const span = distanceM(p.y, p.x, p.v, p.u);
-      // Only parcel centers need the displacement check.
+      // Outside a pair, require both parcels to contradict the road by over 1 km.
+      const limit = p.neighbor ? 1000 : span;
       if (
         p.source === "NAD" ||
         (span > 0 &&
-          distanceM(r.lat, r.lng, p.y, p.x) > span &&
-          distanceM(r.lat, r.lng, p.v, p.u) > span)
+          distanceM(r.lat, r.lng, p.y, p.x) > limit &&
+          distanceM(r.lat, r.lng, p.v, p.u) > limit)
       ) {
-        const t = (n - p.lo) / (p.hi - p.lo);
+        const t = p.neighbor ? 0.5 : (n - p.lo) / (p.hi - p.lo);
         return {
           latitude: p.y + t * (p.v - p.y),
           longitude: p.x + t * (p.u - p.x),
           support: {
             source: p.source === "NAD" ? "NAD" : "WLIP V12, Wisconsin DOA and SCO (2026)",
             ids: [p.first_id, p.last_id],
-            method: p.source === "NAD" ? "interpolation_between_structures" : "interpolation_between_parcel_centers",
+            method: p.neighbor ? "midpoint_of_neighboring_parcels" : p.source === "NAD" ? "interpolation_between_structures" : "interpolation_between_parcel_centers",
           },
         };
       }

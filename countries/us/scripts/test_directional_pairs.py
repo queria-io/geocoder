@@ -90,6 +90,44 @@ class DirectionalPairs(unittest.TestCase):
             self.assertEqual(len(alias[0]["bounds"]), 1)
             self.assertEqual(sum(k.endswith(":CO HWY K") for k, v in result), 3)
 
+            opts["GRID_NEIGHBOR_TRIAL"] = "1"
+            db.execute(f"""copy (select '00001' geoid,'X' street,0.0 lat,'N' axis,'00000' zip,*
+              from (values ('a',10,0.0),('b',14,0.001),('c',28,0.002))
+              p(id,n,lng)) to '{tmp}/support.parquet' (format parquet)""")
+            db.execute(f"""copy (select '00001' geoid,'Co Hwy K' street,
+                '[[0,0],[1,0]]' line, 50 a,2 b,'E' parity,'edge' id,'N' prefix,'00000' zip)
+                to '{tmp}/grid/test.parquet' (format parquet)""")
+            sql = (
+                Template(Path("models/grid.sql").read_text())
+                .render(
+                    config=lambda **kw: "",
+                    ref=lambda name: name,
+                    env_var=opts.get,
+                    parcel_pairs=macro.parcel_pairs,
+                )
+                .replace(".cache/", tmp + "/")
+            )
+            (row,) = [
+                json.loads(v)
+                for k, v in db.execute(sql).fetchall()
+                if k.endswith(":CTY K")
+            ]
+
+            def adjacent(n):
+                return [
+                    (p["first_id"], p["last_id"])
+                    for p in row["bounds"]
+                    if p["neighbor"] and p["lo"] < n < p["hi"]
+                ]
+
+            self.assertEqual(adjacent(6), [("a", "b")])
+            self.assertEqual(adjacent(5), [])
+            self.assertEqual(adjacent(18), [("a", "b")])
+            self.assertEqual(adjacent(19), [])
+            self.assertEqual(adjacent(20), [])
+            self.assertEqual(adjacent(30), [("b", "c")])
+            self.assertFalse(row["bounds"][0]["neighbor"])
+
 
 if __name__ == "__main__":
     unittest.main()

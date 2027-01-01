@@ -7,6 +7,10 @@
 {% if routes and not trial %}
 {{ exceptions.raise_compiler_error('Grid route aliases require the prefix parcel trial') }}
 {% endif %}
+{% set neighbors = env_var('GRID_NEIGHBOR_TRIAL','') == '1' %}
+{% if neighbors and not routes %}
+{{ exceptions.raise_compiler_error('Grid neighbors require the grid route trial') }}
+{% endif %}
 with original as (
  select st,id,street,zip,a,b,parity,line,geoid,prefix,name_key from '.cache/grid/*.parquet'
  join {{ref('streets')}} using(street)
@@ -37,13 +41,33 @@ with original as (
  {% endif %}
 )
 {% if trial %}
+{% if neighbors %}
+-- A number outside a pair must be nearer to both members than to the
+-- next parcel, and no more than one observed spacing beyond the pair.
+, ordered as (
+ select *,lag(n) over w as prev_n,lead(hi) over w as next_n
+ from pairs where regexp_full_match(name_key,'(CR|CTY) [A-Z]{1,2}')
+ window w as (partition by county_id,name_key,axis,zip order by n)
+), intervals as (
+ select *,false as outside_pair from close_pairs
+ union all
+ select o.* exclude(prev_n,next_n) replace(t.lo as n,t.upper_n as hi),true
+ from ordered o, lateral (values
+   (greatest(2*o.n-o.hi-1,floor((o.prev_n+o.hi)/2)::bigint),o.n),
+   (o.hi,least(2*o.hi-o.n+1,ceil((o.next_n+o.n)/2)::bigint))
+ ) t(lo,upper_n)
+ where t.upper_n-t.lo>1 and o.unique_site and o.hi_unique
+   and 111195*sqrt((lat-hi_lat)^2+((lng-hi_lng)*cos(radians((lat+hi_lat)/2)))^2) between 0.001 and 1000
+)
+{% endif %}
 , supported as (
  select r.*, list(struct_pack(lo:=p.n,hi:=p.hi,x:=p.lng,y:=p.lat,u:=p.hi_lng,v:=p.hi_lat,
                               first_id:=p.id,last_id:=p.hi_id
-                              {% if routes %},"both":=regexp_full_match(p.name_key,'(CR|CTY) [A-Z]{1,2}'){% endif %}) order by p.n)
+                              {% if neighbors %},neighbor:=p.outside_pair{% endif %}
+                              {% if routes %},"both":=regexp_full_match(p.name_key,'(CR|CTY) [A-Z]{1,2}'){% endif %}) order by {% if neighbors %}p.outside_pair,{% endif %}p.n)
                filter(where p.n is not null) as bounds
  from (select *,row_number() over () as side_no from sides) r
- left join close_pairs p on r.geoid=p.county_id and r.zip=p.zip and r.prefix=p.axis
+ left join {{ 'intervals' if neighbors else 'close_pairs' }} p on r.geoid=p.county_id and r.zip=p.zip and r.prefix=p.axis
    and r.name_key=p.name_key and (r.parity=if(p.n%2=0,'E','O')
       {% if routes %}or regexp_full_match(p.name_key,'(CR|CTY) [A-Z]{1,2}'){% endif %})
    and p.hi>least(r.a::bigint,r.b::bigint) and p.n<greatest(r.a::bigint,r.b::bigint)

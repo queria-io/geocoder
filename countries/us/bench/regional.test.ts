@@ -547,3 +547,15 @@ test("two-sided parcel support never relaxes the road's parity", async () => {
   assert.equal(await lookup("N10", false), undefined);
   assert.equal(await lookup("N11", true), undefined);
 });
+
+test("neighbor midpoints require two distant parcels and preserve the road ID", () => {
+  const lookup = (lng: number) => result({
+    ...side("range"), lng, house: "N10", prefix: "N",
+    bounds: [{lo: 9, hi: 14, both: true, neighbor: true, x: 0, y: 0, u: 0.002, v: 0,
+      first_id: "a", last_id: "b"}],
+  }, false);
+  assert.equal(lookup(0.02).longitude, 0.001);
+  assert.equal(lookup(0.02).evidence.id, "range");
+  assert.equal(lookup(0.02).evidence.support?.method, "midpoint_of_neighboring_parcels");
+  assert.equal(lookup(0.01).evidence.support, undefined);
+});
