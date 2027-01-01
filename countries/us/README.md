@@ -796,6 +796,10 @@ The Douglas trial also checks the WLIP V12 full site address
 allows a direct alternative street spelling without borrowing another
 parcel's name. Skip prefixed numbers, unit markers and occupied or
 ambiguous keys. Keep the parcel precision and the original row ID.
+If the full site line starts with two separate compass letters after
+the number and the first repeats the recorded number suffix, also index
+each single-compass spelling. Apply the same collision checks. These
+are derived lookup keys, not official road renamings.
 Use the trial script to fetch the pinned archives. Set WI_EDGES only with
 WI_GAPS in an isolated footprint build.
 

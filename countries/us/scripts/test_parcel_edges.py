@@ -86,7 +86,7 @@ class ParcelRoads(unittest.TestCase):
             result = db.execute(
                 "with start_cte as (select 1) "
                 + sql
-                + " select house,name_key from frontage order by 1"
+                + " select house,name_key from frontage order by 1,2"
             ).fetchall()
             self.assertEqual(result, [("2", "E A RD N"), ("4", "E A RD N")])
             db.execute("""
@@ -100,7 +100,7 @@ class ParcelRoads(unittest.TestCase):
             query = (
                 "with start_cte as (select 1) "
                 + sql
-                + " select house,name_key from frontage order by 1"
+                + " select house,name_key from frontage order by 1,2"
             )
             self.assertEqual(db.execute(query).fetchall(), [])
             db.execute("insert into roads values ('6L','00001','00001',4,4,'E','A RD')")
@@ -117,5 +117,29 @@ class ParcelRoads(unittest.TestCase):
                 [
                     ("fixture + TIGER2026 ADDRFEAT:5L",),
                     ("fixture + TIGER2026 ADDRFEAT:6L",),
+                ],
+            )
+            db.execute("""
+            create or replace view locations as
+              select id,house,'00001' zip,'A RD' street,'fixture' provider from
+                (values ('a','2E'),('b','4S'),('c','6E'),('d','8E'),('e','8E')) t(id,house);
+            create or replace view streets as select street,street name_key from
+              (values ('A RD'),('E N A RD'),('E S A RD')) t(street);
+            create or replace view observations as
+              select id,if(id='e','E S A RD','E N A RD') street,
+                if(id='c','road','WLIP V12 SITEADRESS') evidence from locations;
+            create or replace view alternate as select '2' house,'00001' zip,'N A RD' name_key;
+            """)
+            # A recorded letter is required. Reject occupied or conflicting keys.
+            self.assertEqual(
+                db.execute(query).fetchall(),
+                [
+                    ("2", "E A RD"),
+                    ("2", "E N A RD"),
+                    ("4", "E N A RD"),
+                    ("8", "E N A RD"),
+                    ("8", "E S A RD"),
+                    ("8", "N A RD"),
+                    ("8", "S A RD"),
                 ],
             )

@@ -29,6 +29,13 @@
  -- Require corroboration at another number on the same street in this ZIP.
  qualify f.evidence='WLIP V12 SITEADRESS'
       or count(distinct num) filter(where f.evidence<>'WLIP V12 SITEADRESS') over(partition by f.zip,f.street,target)>1
+), site_directions as (
+ -- Keep either recorded compass when the full site line contains two.
+ select e.* replace (d.spelling as target)
+ from evidence e, unnest([substr(e.target,3),left(e.target,2)||substr(e.target,5)]) d(spelling)
+ where e.evidence='WLIP V12 SITEADRESS'
+   and regexp_matches(e.target,'^[NSEW] [NSEW] .+ ')
+   and left(e.target,1)=right(e.house,1)
 ), occupied as (
  select house,zip,name_key from locations join {{ref('streets')}} using(street)
  union all select house,zip,name_key from alternate
@@ -36,7 +43,7 @@
 ), frontage as (
  select p.* replace(e.num as house, e.target as street, p.provider||' + '||e.evidence as provider),
         e.target as name_key
- from locations p join evidence e using(id)
+ from locations p join (select * from evidence union all select * from site_directions) e using(id)
  anti join occupied o on o.house=e.num and o.zip=p.zip and o.name_key=e.target
  window k as (partition by e.num,p.zip,e.target)
  qualify count(distinct p.id) over k=1 and row_number() over(partition by e.num,p.zip,e.target order by e.evidence)=1
