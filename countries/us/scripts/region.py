@@ -79,13 +79,20 @@ if footprints:
     ):
         raise ValueError("Use pinned Wisconsin counties without NAD or aliases")
 if os.getenv("LOCAL_SITES"):
-    from open_points import verified
+    from open_points import sources, verified
 
-    if os.getenv("HOLDOUT") != "sites" or any(
-        os.getenv(k) for k in ("OUTPUT_REGION", "OMIT_POINTS", "RURAL_COUNTIES","FL_PARCELS","OAKLAND_PARCELS")
+    local_keys = sorted(set(os.environ["LOCAL_SITES"].split(",")))
+    with_parcels = bool(os.getenv("FL_PARCELS"))
+    if with_parcels and (
+        st != "FL"
+        or any(k not in sources or sources[k]["state"] != st for k in local_keys)
+        or {sources[k]["code"] for k in local_keys}.intersection(os.environ["FL_PARCELS"].split(","))
+    ):
+        raise ValueError("Use disjoint Florida site and parcel counties")
+    if os.getenv("HOLDOUT") != ("parcel" if with_parcels else "sites") or any(
+        os.getenv(k) for k in ("OUTPUT_REGION", "OMIT_POINTS", "RURAL_COUNTIES", "OAKLAND_PARCELS")
     ):
         raise ValueError("Use a separate local site comparison")
-    local_keys = sorted(set(os.environ["LOCAL_SITES"].split(",")))
     if any(k.startswith("wi12-") for k in local_keys):
         from wibulk import register
 

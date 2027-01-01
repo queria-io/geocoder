@@ -706,8 +706,17 @@ effect after a publisher denial. Reuse verified projections offline.
 
 ```sh
 bash scripts/pto.sh pinned
+# Alternatively, include the Hillsborough County site release.
+bash scripts/pto.sh pinned hillsborough
 PYTHONPATH=scripts python -m unittest scripts/test_florida.py scripts/test_pto.py
 ```
+
+The optional second argument adds the pinned Hillsborough site points to
+the same Florida SDB. A cached site projection must match its receipt and
+the configured release. Use a clean directory for a fresh download. Site
+and parcel counties must be disjoint. Parcel-only and combined builds
+share the same local output path. Keep separate directories to retain both.
+The trial preserves the source ID and coordinate level of each point.
 
 The build processes one archive at a time. It reads only the site fields,
 feature index and geometry. It records the source archive hash and the
