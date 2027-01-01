@@ -22,14 +22,17 @@
  window w as (partition by county_id,name_key,{% if directional %}axis,zip,{% endif %}n%2 order by n)
 )
 {% if directional %}
+, close_pairs as (
+ select * from pairs
+ where unique_site and hi_unique and hi-n>2
+   and 111195*sqrt((lat-hi_lat)^2+((lng-hi_lng)*cos(radians((lat+hi_lat)/2)))^2) between 0.001 and 1000
+)
 , directional_bounds as (
  select 'D:'||axis||':'||zip||':'||name_key k,
         to_json({kind:'support',geoid:county_id,bounds:list(struct_pack(
           lo:=n,hi:=hi,x:=lng,y:=lat,u:=hi_lng,v:=hi_lat,first_id:=id,last_id:=hi_id
         ) order by n)})::varchar v
- from pairs
- where unique_site and hi_unique and hi-n>2
-   and 111195*sqrt((lat-hi_lat)^2+((lng-hi_lng)*cos(radians((lat+hi_lat)/2)))^2) between 0.001 and 1000
+ from close_pairs
  group by county_id,axis,zip,name_key
 )
 {% else %}

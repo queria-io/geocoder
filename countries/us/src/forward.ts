@@ -87,7 +87,7 @@ export function interpolate(row: Row, n: number, setback: number | "roof" = 0) {
 }
 function refine(r: Row) {
   if (r.kind === "range" && r.bounds?.length && r.house) {
-    const n = Number(r.house);
+    const n = Number(r.prefix ? r.house.slice(r.prefix.length) : r.house);
     const p = r.bounds.find(({ lo, hi }) => lo < n && n < hi && (n - lo) % 2 === 0);
     if (p) {
       const span = distanceM(p.y, p.x, p.v, p.u);

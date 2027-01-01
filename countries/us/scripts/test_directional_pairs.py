@@ -39,6 +39,32 @@ class DirectionalPairs(unittest.TestCase):
                 (pair["first_id"], pair["last_id"], pair["hi"]), ("a", "b", 14)
             )
 
+            Path(tmp, "grid").mkdir()
+            Path(tmp, "states.csv").write_text("state_code,st\n00,WI\n")
+            db.execute(f"""copy (select '00001' geoid,'X' street,'00000' zip,
+              '[[0,0],[1,0]]' line,* from (values
+                ('ok','N',14,10,'E'), ('wrong','W',10,14,'E'),
+                ('odd','N',11,15,'O'), ('outside','N',14,20,'E')
+              ) r(id,prefix,a,b,parity)) to '{tmp}/grid/test.parquet' (format parquet)""")
+            opts = {"GRID_PARCEL_TRIAL": "1", "HOLDOUT": "prefix-pairs", "REGION": "GX"}
+            grid = (
+                Template(Path("models/grid.sql").read_text())
+                .render(
+                    config=lambda **kw: "",
+                    ref=lambda name: name,
+                    env_var=opts.get,
+                    parcel_pairs=macro.parcel_pairs,
+                )
+                .replace(".cache/", tmp + "/")
+            )
+            rows = [
+                json.loads(v)
+                for k, v in db.execute(grid).fetchall()
+                if k.startswith("G:")
+            ]
+            self.assertEqual(len(rows), 4)
+            self.assertEqual([r["id"] for r in rows if r["bounds"]], ["ok"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -521,3 +521,14 @@ test("directional parcel evidence requires a literal key and the same county", a
   assert.equal(await lookup("N", "55003"), undefined);
   assert.equal(await lookup("N", "55001", false), undefined);
 });
+
+test("a grid range uses only the numeric part of its matched prefix", async () => {
+  const road = { ...side("grid"), region: "WI", geoid: "55001", zip: "00001",
+    key: "G:WI:N:… ST", prefix: "N",
+    bounds: [{ lo: 8, hi: 12, x: 0, y: 0, u: 0.001, v: 0, first_id: "a", last_id: "b" }],
+  };
+  const lookup = (house: string) => forward(reader([road]), house + " … ST, WI 00001", true, 1);
+  assert.deepEqual((await lookup("N10")).results[0].evidence.support?.ids, ["a", "b"]);
+  assert.equal((await lookup("N12")).results[0].evidence.support, undefined);
+  assert.equal((await lookup("W10")).results[0]?.evidence.support, undefined);
+});

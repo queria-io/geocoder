@@ -934,3 +934,19 @@ road result can use those bounds through the parcel interpolation check.
 The road ID remains unchanged and supporting parcel IDs accompany the estimate.
 These are parcel estimates. They do not establish a driveway location or
 correct the source road geometry. Both build switches default to off.
+
+For **prefixed** N/W grid numbers, use the same support schema with the
+verified house prefix in `axis`. Stage the regular GX inputs and run in a
+disposable workspace.
+
+```sh
+GRID_PARCEL_TRIAL=1 HOLDOUT=prefix-pairs bash scripts/grid.sh
+```
+
+This trial attaches overlapping intervals to existing grid sides at build
+time. It requires the same county, street key, ZIP, prefix and parity.
+Only numbers strictly between the supporting parcels can use them. A
+descending range is valid. The lookup uses the existing grid key and does
+not treat a plain numeric range as a prefixed range. The experiment can
+change a location without resolving an unanswered query. Compare with
+`HOLDOUT=prefix-pairs bash scripts/grid.sh` on identical inputs.
