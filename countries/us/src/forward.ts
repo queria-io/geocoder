@@ -1,4 +1,4 @@
-import { directionNames, expand, missingTypes } from "./relax";
+import { directionNames, expand, missingTypes, prefixDirection } from "./relax";
 import { crossings } from "./intersection";
 import { distanceM } from "../../../worker/src/nearby";
 import { clean, parse, civicVariants, fractionalStreet, routeNames, routePointNames, street } from "./parse";
@@ -635,7 +635,6 @@ export async function forward(
       if (hits.length === 1) best.push({ ...hits[0], strategy: "unique_city_direction" });
     }
   }
-  // Retain an explicit barrio before projecting an area onto an unlocated route.
   // Only a unique literal point can survive a conflicting neighboring postal locality.
   if (!best.length && !allowArea && !q.urb && q.st && q.city && q.zip && q.house && q.ways.length === 1) {
     const points = candidates.filter((r) =>
@@ -653,6 +652,18 @@ export async function forward(
       }
     }
   }
+  // Move a trailing compass token only for a unique same-ZIP point after all literal matches fail.
+  if (!best.length && !allowArea && !q.urb && q.st && q.zip && q.house && q.ways.length === 1) {
+    const moved = prefixDirection(q.ways[0].road);
+    if (moved) {
+      const key = "P:" + q.house + " " + moved;
+      const hits = (await read(q.st, [key])).filter((r: Row) =>
+        r.key === key && r.kind === "address" && r.zip === q.zip,
+      );
+      if (hits.length === 1) best.push({ ...hits[0], strategy: "direction_position_point" });
+    }
+  }
+  // Retain an explicit barrio before projecting an area onto an unlocated route.
   if (subdivision && !best.length) best.push(subdivision);
   if (routeArea && !best.length) best.push(routeArea);
   const fallback = areas.filter((r) => r.kind === "zcta");

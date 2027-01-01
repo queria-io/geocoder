@@ -199,3 +199,21 @@ test("filter homonyms by adjacent area before checking uniqueness", async () => 
   assert.equal((await run(false)).results[0].evidence.id, "00002");
   assert.deepEqual((await run(true)).results, []);
 });
+
+test("moving a compass suffix needs one point with the supplied ZIP and no literal hit", async () => {
+  const run = (zips: string[], exact = false) => {
+    const read: Read = async (region, keys) => {
+      if (region !== "DC") return [];
+      const key = "P:1200 SE NEW JERSEY AVE";
+      if (keys.includes(key))
+        return zips.map((zip, i) => ({ ...primary, key, zip, id: String(i), street: "SE New Jersey Ave" }));
+      const literal = "P:1200 NEW JERSEY AVE SE";
+      return exact && keys.includes(literal) ? [{ ...primary, key: literal }] : [];
+    };
+    return forward(read, office, true, 1);
+  };
+  assert.equal((await run(["20590"])).results[0].evidence.strategy, "direction_position_point");
+  assert.equal((await run(["20590"], true)).results[0].evidence.id, primary.id);
+  assert.deepEqual((await run(["20590", "20590"])).results, []);
+  assert.deepEqual((await run(["20591"])).results, []);
+});

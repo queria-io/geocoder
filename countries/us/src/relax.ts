@@ -160,3 +160,10 @@ export function directionNames(road: string) {
     d + " " + road, road + " " + d,
   ]);
 }
+
+export function prefixDirection(road: string) {
+  const words = road.split(" ");
+  const last = words.pop()!;
+  if (!directions.test(last) || words.length < 2 || directions.test(words[0])) return;
+  return last + " " + words.join(" ");
+}
