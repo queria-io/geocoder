@@ -8,6 +8,9 @@ with names as (
  {% else %}
  select street from '.cache/points.parquet'
  union select street from '.cache/roads.parquet'
+ {% if env_var("WI_EDGES","") == "1" %}
+ union select street from read_csv('.cache/frontage.csv',header=true,all_varchar=true)
+ {% endif %}
  {% if env_var('TIGER_NAMES','') %}
  union select street from read_csv('.cache/names.csv',header=true,all_varchar=true)
  {% endif %}

@@ -52,6 +52,7 @@ with {{ 'source_locations' if road_cities_enabled or wi_gaps else 'locations' }}
 {% set trunks_enabled = env_var('REGION','') == 'WI' and (env_var('WI_FOOTPRINTS','') or (parcel_keys_enabled and env_var('TRUNK_KEYS','') == '1')) %}
 {% if trunks_enabled %}
 {{ trunk_keys() }}
+{% if env_var("WI_EDGES","") == "1" %}{{ parcel_edges() }}{% endif %}
 {% endif %}
 {% if env_var('TIGER_NAMES','') %}
 {{ tiger_names() }}
@@ -101,6 +102,7 @@ with {{ 'source_locations' if road_cities_enabled or wi_gaps else 'locations' }}
  {% if parcel_keys_enabled %}select * from alternate{% endif %}
  {% if parcel_keys_enabled and trunks_enabled %}union all by name{% endif %}
  {% if trunks_enabled %}select * from trunks{% endif %}
+ {% if env_var("WI_EDGES","") == "1" %}union all by name select * from frontage{% endif %}
  )
 {% endif %}
 {% if env_var('TIGER_NAMES','') %}

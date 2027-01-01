@@ -767,6 +767,18 @@ Recovered rows cannot displace an existing normalized address in the same
 ZIP. These checks run before SDB creation. A road ZIP is inferred evidence
 and does not establish postal deliverability.
 
+The Douglas trial also uses Census TIGER/Line 2026
+[EDGES](https://www2.census.gov/geo/tiger/TIGER2026/EDGES/) and
+[FEATNAMES](https://www2.census.gov/geo/tiger/TIGER2026/FEATNAMES/).
+For each valid single parcel polygon, require a unique nearest named road
+segment and a side matching ZIP, number range and parity. Another house
+number on the same parcel street in that ZIP must support the spelling.
+Skip occupied and ambiguous keys. The provider records the county, TLID,
+side and LINEARID. This is evidence for a spelling only. It does not
+identify the driveway or change the parcel coordinates.
+Use the trial script to fetch the pinned archives. Set WI_EDGES only with
+WI_GAPS in an isolated footprint build.
+
 The join is computed in the parcel layer's projected CRS. A parcel is
 eligible only if all intersecting footprints are valid individual polygons
 strictly inside it. A sole candidate supplies an interior point. With
