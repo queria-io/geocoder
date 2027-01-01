@@ -36,6 +36,7 @@ export default defineConfig(({ mode }) => {
         worker: {
           name: "queria-geocoder-stg",
           compatibilityDate,
+          compatibilityFlags: ["nodejs_compat"],
           entrypoint,
           limits,
           workersDev: false,
@@ -67,6 +68,7 @@ export default defineConfig(({ mode }) => {
         worker: {
           name: "geocoder",
           compatibilityDate,
+          compatibilityFlags: ["nodejs_compat"],
           entrypoint,
           workersDev: true,
           env: {
@@ -88,6 +90,7 @@ export default defineConfig(({ mode }) => {
         worker: {
           name: "geocoder",
           compatibilityDate,
+          compatibilityFlags: ["nodejs_compat"],
           entrypoint,
           workersDev: true,
           env: {
@@ -106,6 +109,7 @@ export default defineConfig(({ mode }) => {
         worker: {
           name: "queria-geocoder",
           compatibilityDate,
+          compatibilityFlags: ["nodejs_compat"],
           entrypoint,
           env: {
             BOUNDARY_TILES_FILE,
@@ -119,28 +123,34 @@ export default defineConfig(({ mode }) => {
         },
       };
     // 精度チェック (bench/local/worker.ts)。本番の設定から、正引きに要るものだけを残す
-    case "bench":
+    case "bench": {
+      const commit = process.env.BENCH_COMMIT ?? "";
       return {
         worker: {
           name: "queria-geocoder-local",
           compatibilityDate,
+          compatibilityFlags: ["nodejs_compat"],
           entrypoint: "bench/local/worker.ts",
           env: {
-            // serve.ts が返すフォルダの直下の目録を読む (scripts/local-version.py が書く)
-            DATA_SOURCE: bindings.text("geocoder.json"),
-            DATA_PIN: DATA_UNPINNED,
+            // 作り直したときだけ scripts/local-version.py の目録を使う。
+            DATA_SOURCE: bindings.text(
+              commit ? "https://data.queria.io/datasets/queria/geocoder/" : "geocoder.json",
+            ),
+            DATA_PIN: bindings.text(commit),
             LOCAL_DATA: bindings.text("http://127.0.0.1:8788/"),
             // 境界タイル (boundaries/…) は公開の経路から読む (development と同じ)
             ASSETS_URL: bindings.text("https://assets.queria.io/"),
           },
         },
       };
+    }
     case undefined:
     case "production":
       return {
         worker: {
           name: "queria-geocoder",
           compatibilityDate,
+          compatibilityFlags: ["nodejs_compat"],
           entrypoint,
           limits,
           // 無料で geocoder.queria.io で出す。workers.dev は計測用に残す

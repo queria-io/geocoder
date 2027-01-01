@@ -187,7 +187,7 @@ Squash でマージすると production に main に無いコミットができ�
 - `area_id` はデータセットのバージョンごとに振り直すので、Worker はほかの表も索引を作ったバージョンで読む。`DATA_PIN` が索引のバージョンと違えば、索引を使わず、固定したバージョンの Parquet を読む
 - `pnpm deploy:index` が索引を作り、R2 に置いて検査し、使用中のバージョンを切り替え、古いバージョンを 3 つ残して消す。環境変数は `CLOUDFLARE_ACCOUNT_ID`・`R2_ACCESS_KEY_ID`・`R2_SECRET_ACCESS_KEY`。バケットは `R2_INDEX_BUCKET` (既定 `geocoder-index-stg`)、データセットのバージョンは `SDB_FDL_VERSION` (番号か commit の ID。既定は最新) で変える。Worker は 1 分ごとに使用中のバージョンを確かめるので、データの更新ではデプロイし直さない
 - 全国分の作成は約 20 分で、約 3 GB・23 ファイルになる。並べ替えの一時ファイルに 25 GB ほどのディスクを使う
-- 作成中は数千ファイルを何度も読み、data.queria.io の上限 (IP アドレスごとに 1 分 300 回) を超える。先に `node scripts/mirror.mjs queria/geocoder mirror` でフォルダにコピーし、そのパスを `SDB_FDL_FOLDER` に渡す (既定は `mirror`)
+- 作成中は数千ファイルを何度も読み、data.queria.io の上限 (IP アドレスごとに 1 分 300 回) を超える。先に `fdl mirror https://data.queria.io/datasets/queria/geocoder/ mirror` でフォルダにコピーし、そのパスを `SDB_FDL_FOLDER` に渡す (既定は `mirror`)
 - `.github/workflows/index.yml` が、Apply (データの作り直し) のあとに写しと `pnpm deploy:index` を行い、stg (`geocoder-index-stg`)、本番 (`geocoder-index`) の順にバケットの `v2/` へ置く
 - 別の環境の `INDEX` を `cloudflare.config.ts` に足す前に、バケットを `pnpm exec cf r2 buckets create --name <バケット> --location-hint apac` で作り、索引を置く。バケットが無いままデプロイすると、デプロイがバケットを自動で作り、場所を選べない (同じ名前で作り直しても場所は変わらない)。索引が無いと Worker は住所を照合できない
 - 列・索引の設定・static-db-builder のバージョンを変えたら、`pnpm exec sdb build` で [src/sdb.generated.ts](src/sdb.generated.ts) を書き換え、`node --import tsx scripts/make-index-fixture.mts` でテストの索引も作り直す。`pin` の `current` が変わったときは、今ある索引を新しい Worker が読めない。ブランチで Index のワークフローを起動して新しい索引を置いてから、マージして Worker をデプロイする。デプロイ済みの Worker は、前の索引を読み続ける
@@ -228,3 +228,15 @@ pnpm test
 ```
 
 テストのタイル `test/fixture.pmtiles` は `test/make-fixture.py` で作る。
+
+## FDL のミラーを更新するとき
+
+`fdl mirror` を含む FDL CLI と DuckDB の Iceberg 拡張を使います。以下のコマンドで CLI をインストールし、`fdl` を PATH に通してください。
+
+```bash
+uv tool install 'fdl-cli==0.54.0'
+```
+
+`pnpm mirror` で公開中のバージョンのファイルと削除情報を取得します。初回は空の保存先を使い、以降は同じフォルダに差分を取得してください。別のツールで取得した既存のフォルダは先に退避してください。ローカルの Iceberg メタデータは絶対パスを含みます。保存先を移動したら、もう一度ミラーを更新してから索引を作成してください。
+
+SDB 0.27.0 の索引作成時には、手元の Iceberg を DuckDB で開き、削除行を除外して読み取ります。Iceberg 拡張の初回インストールにはネットワーク接続が必要です。

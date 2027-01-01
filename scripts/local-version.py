@@ -2,8 +2,7 @@
 
 使い方: uv run python scripts/local-version.py <作業場のカタログ> <書き出す先>
 
-書き出す先は fdl clone がデータファイルを書くフォルダ。目録のパスは、作り直した表が書き出す先からの相対パス、
-作り直していない表が本番のファイルの URL (clone が絶対パスにしたもの) になる。
+空の作業場ですべての表を作り直したときだけ使う。書き出す先は FDL_DATA_PATH。
 Worker の DATA_SOURCE を geocoder.json にすると、この目録から読む (worker/src/data/source.ts)。
 """
 

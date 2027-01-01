@@ -1,5 +1,5 @@
 import { env } from "cloudflare:workers";
-import { r2Store } from "@queria-io/fdl";
+import { r2Store } from "../src/data/objects";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import files from "virtual:index-fixture";
 

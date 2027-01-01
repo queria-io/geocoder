@@ -37,9 +37,11 @@ jobs:
           node-version: 22
           cache: pnpm
           cache-dependency-path: worker/pnpm-lock.yaml
+      - uses: astral-sh/setup-uv@v6
+      - run: uv tool install --python 3.13 'fdl-cli==0.54.0'
       - run: pnpm install --frozen-lockfile
       # 索引の作成は数千ファイルを何度も読み、data.queria.io の上限 (1 分 300 回) を超えるので、手元に写してから読む
-      - run: node scripts/mirror.mjs queria/geocoder "$MIRROR"
+      - run: fdl mirror https://data.queria.io/datasets/queria/geocoder/ "$MIRROR"
       - run: |
           # 本番に置くのは、stg で作成と検査に成功してから
           R2_INDEX_BUCKET=geocoder-index-stg pnpm deploy:index

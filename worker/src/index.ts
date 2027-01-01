@@ -165,17 +165,17 @@ const Level = z.enum(["prefecture", "city", "small_area"]).nullable();
 const KEY_RESPONSES = {
   401: {
     content: { "application/json": { schema: ErrorSchema } },
-    description: "API キーが正しくない (invalid_key)",
+    description: "API キーが正しくない (invalid_key) か、有効期限が切れている (key_expired)",
   },
   403: {
     content: { "application/json": { schema: ErrorSchema } },
     description:
-      "キーが止められている (key_suspended) か、キーに登録していない Origin から呼んだ (origin_not_allowed)",
+      "キーが止められている (key_suspended)、キーに登録していない Origin から呼んだ (origin_not_allowed)、キーでこの API を許可していない (api_not_allowed)",
   },
   429: {
     content: { "application/json": { schema: ErrorSchema } },
     description:
-      "呼び出しの回数が上限を超えた。無料のキーは 1 分に 300 回・1 日 5 万回、Pro のキーは 1 分に 3,000 回",
+      "呼び出しの回数が上限を超えた (rate_limited)。無料のキーは 1 分に 300 回・1 日 5 万回、Pro のキーは 1 分に 3,000 回。アカウントの月間枠を使い切ったときは quota_exceeded。Retry-After に次に呼べるまでの秒数",
   },
 } as const;
 
@@ -430,7 +430,7 @@ const invalidMessage = (issues: readonly Issue[], path: string): string => {
   const codeIssue = issues.find((i) => i.path.includes("local_government_code"));
   if (codeIssue) return `local_government_code: ${codeIssue.message}`;
   if (at("addresses")) return `Pass addresses as an array of 1 to ${BATCH_MAX} strings`;
-  return "Pass latitude and longitude as numbers";
+  return "Pass latitude as a number from -90 to 90 and longitude as a number from -180 to 180";
 };
 
 // エラーの形・CORS・API キーの照合 (/v1/*) は共通 (src/api/app.ts)
