@@ -498,11 +498,12 @@ export async function forward(
   // Preserve the number and direction. Never interpolate a point alias.
   if (
     !best.length && !scored.length && !streets.length && !alternatives.length && !q.urb &&
-    q.st && q.house && q.ways.length === 1 && (q.zip || q.city) && !unincorporated
+    q.st && q.house && q.ways.length > 0 && (q.zip || q.city) && !unincorporated
   ) {
     const road = q.ways[0].road;
     const fraction = fractionalStreet(road);
-    const names = fraction ? [fraction] : routePointNames(road, q.st);
+    // A ZIP can verify the complete fractional name even without a city delimiter.
+    const names = fraction ? [fraction] : q.ways.length === 1 ? routePointNames(road, q.st) : [];
     const keys = names.map((name) => "P:" + q.house + " " + name);
     if (keys.length) {
       const hits = (await read(q.st, keys)).filter((r: Row) =>

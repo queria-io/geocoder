@@ -150,3 +150,21 @@ test("expanded numbered routes only recover a unique point in the supplied ZIP",
   assert.deepEqual((await run(["00002"])).results, []);
   assert.deepEqual((await run(["00001", "00001"])).results, []);
 });
+
+test("a ZIP alone can verify one complete fractional street point", async () => {
+  // Reserved ZIP and synthetic key to exercise parsing without a real site.
+  const run = async (copies: number, zip = "00000", direction = "NE") => {
+    const key = "P:0 4 1/2 ST NE";
+    const read: Read = async (region, keys) =>
+      region === "MN" && keys.includes(key)
+        ? Array.from({ length: copies }, (_, i) => ({
+            kind: "address", key, id: String(i), lat: 0, lng: 0, zip,
+          }))
+        : [];
+    return (await forward(read, `0 4 1 2 ST ${direction}, MN 00000`, true, 1)).results;
+  };
+  assert.equal((await run(1))[0]?.evidence.strategy, "fractional_street_point");
+  assert.deepEqual(await run(2), []);
+  assert.deepEqual(await run(1, "00001"), []);
+  assert.deepEqual(await run(1, "00000", "NW"), []);
+});
