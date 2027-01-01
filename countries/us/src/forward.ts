@@ -47,6 +47,7 @@ export type Row = {
     u: number;
     v: number;
     source?: "NAD";
+    both?: boolean;
     first_id: string;
     last_id: string;
   }[];
@@ -88,7 +89,7 @@ export function interpolate(row: Row, n: number, setback: number | "roof" = 0) {
 function refine(r: Row) {
   if (r.kind === "range" && r.bounds?.length && r.house) {
     const n = Number(r.prefix ? r.house.slice(r.prefix.length) : r.house);
-    const p = r.bounds.find(({ lo, hi }) => lo < n && n < hi && (n - lo) % 2 === 0);
+    const p = r.bounds.find(({ lo, hi, both }) => lo < n && n < hi && (both || (n - lo) % 2 === 0));
     if (p) {
       const span = distanceM(p.y, p.x, p.v, p.u);
       // Only parcel centers need the displacement check.

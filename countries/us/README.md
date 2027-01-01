@@ -950,3 +950,17 @@ descending range is valid. The lookup uses the existing grid key and does
 not treat a plain numeric range as a prefixed range. The experiment can
 change a location without resolving an unanswered query. Compare with
 `HOLDOUT=prefix-pairs bash scripts/grid.sh` on identical inputs.
+
+To test lettered county routes, add `GRID_ROUTE_TRIAL=1` to the prefixed
+parcel experiment. A unique local parcel must match a Census side by county,
+ZIP, N/W prefix, route letters, number range and parity. The build can then
+index that county's observed CR or CTY spelling for the corresponding CO RD
+or CO HWY route within that ZIP and prefix. Existing literal keys take
+precedence. The returned street and side ID retain the Census source.
+These additional spellings are inferred from parcels.
+
+For CR and CTY keys containing one or two route letters, this trial also
+forms consecutive support intervals across both sides of the road. The
+parcel interpolation check can use either parity only after the road side
+has matched. The 1 km span and displacement checks still apply. This uses
+the existing GX lookup, with a larger index. All trial switches default to off.

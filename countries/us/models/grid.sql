@@ -3,20 +3,49 @@
 {% if trial and (env_var('HOLDOUT','') != 'prefix-pairs' or env_var('REGION','') != 'GX') %}
 {{ exceptions.raise_compiler_error('Grid parcel support requires an isolated GX build') }}
 {% endif %}
-with sides as (
+{% set routes = env_var('GRID_ROUTE_TRIAL','') == '1' %}
+{% if routes and not trial %}
+{{ exceptions.raise_compiler_error('Grid route aliases require the prefix parcel trial') }}
+{% endif %}
+with original as (
  select st,id,street,zip,a,b,parity,line,geoid,prefix,name_key from '.cache/grid/*.parquet'
  join {{ref('streets')}} using(street)
  join read_csv('.cache/states.csv',all_varchar=true) on left(geoid,2)=state_code
 )
 {% if trial %}
-{{ parcel_pairs(true) }}
+{{ parcel_pairs(true,routes) }}
+{% endif %}
+, sides as (
+ select * from original
+ {% if routes %}
+ -- A local parcel must corroborate the same lettered county route on a
+ -- numbered side. Keep the Census spelling and side ID in the payload.
+ union all
+ select r.* replace(w.label as name_key)
+ from original r
+ join (
+   select distinct g.geoid,g.zip,g.prefix,g.name_key,n.name_key as label
+   from original g join numbered n
+     on g.geoid=n.county_id and g.zip=n.zip and g.prefix=n.axis
+     and split_part(g.name_key,' ',3)=split_part(n.name_key,' ',2)
+     and n.n between least(g.a::bigint,g.b::bigint) and greatest(g.a::bigint,g.b::bigint)
+     and g.parity=if(n.n%2=0,'E','O')
+   where n.unique_site and regexp_full_match(g.name_key,'CO (HWY|RD) [A-Z]{1,2}')
+     and regexp_full_match(n.name_key,'(CR|CTY) [A-Z]{1,2}')
+ ) w using(geoid,zip,prefix,name_key)
+ anti join original o on o.geoid=r.geoid and o.zip=r.zip and o.prefix=r.prefix and o.name_key=w.label
+ {% endif %}
+)
+{% if trial %}
 , supported as (
  select r.*, list(struct_pack(lo:=p.n,hi:=p.hi,x:=p.lng,y:=p.lat,u:=p.hi_lng,v:=p.hi_lat,
-                              first_id:=p.id,last_id:=p.hi_id) order by p.n)
+                              first_id:=p.id,last_id:=p.hi_id
+                              {% if routes %},"both":=regexp_full_match(p.name_key,'(CR|CTY) [A-Z]{1,2}'){% endif %}) order by p.n)
                filter(where p.n is not null) as bounds
  from (select *,row_number() over () as side_no from sides) r
  left join close_pairs p on r.geoid=p.county_id and r.zip=p.zip and r.prefix=p.axis
-   and r.name_key=p.name_key and r.parity=if(p.n%2=0,'E','O')
+   and r.name_key=p.name_key and (r.parity=if(p.n%2=0,'E','O')
+      {% if routes %}or regexp_full_match(p.name_key,'(CR|CTY) [A-Z]{1,2}'){% endif %})
    and p.hi>least(r.a::bigint,r.b::bigint) and p.n<greatest(r.a::bigint,r.b::bigint)
  group by all
 )

@@ -1,4 +1,4 @@
-{% macro parcel_pairs(directional=false) %}
+{% macro parcel_pairs(directional=false, route_pairs=false) %}
 -- Build consecutive same-parity intervals before joining to road sides.
 , numbered as (
  {% if directional %}
@@ -19,7 +19,7 @@
  select *,lead(n) over w hi,lead(id) over w hi_id,lead(zip) over w hi_zip,
         lead(lat) over w hi_lat,lead(lng) over w hi_lng,lead(unique_site) over w hi_unique
  from numbered
- window w as (partition by county_id,name_key,{% if directional %}axis,zip,{% endif %}n%2 order by n)
+ window w as (partition by county_id,name_key,{% if directional %}axis,zip,{% endif %}{% if route_pairs %}if(regexp_full_match(name_key,'(CR|CTY) [A-Z]{1,2}'),-1,n%2){% else %}n%2{% endif %} order by n)
 )
 {% if directional %}
 , close_pairs as (

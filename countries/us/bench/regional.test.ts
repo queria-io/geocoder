@@ -532,3 +532,18 @@ test("a grid range uses only the numeric part of its matched prefix", async () =
   assert.equal((await lookup("N12")).results[0].evidence.support, undefined);
   assert.equal((await lookup("W10")).results[0]?.evidence.support, undefined);
 });
+
+test("two-sided parcel support never relaxes the road's parity", async () => {
+  const lookup = async (house: string, both: boolean) => {
+    const road = {
+      ...side("even"), region: "WI", geoid: "55001", zip: "00001",
+      key: "G:WI:N:… ST", prefix: "N",
+      bounds: [{ lo: 7, hi: 12, both, x: 0, y: 0, u: 0.001, v: 0, first_id: "a", last_id: "b" }],
+    };
+    const out = await forward(reader([road]), house + " … ST, WI 00001", true, 1);
+    return out.results[0]?.evidence.support;
+  };
+  assert.deepEqual((await lookup("N10", true))?.ids, ["a", "b"]);
+  assert.equal(await lookup("N10", false), undefined);
+  assert.equal(await lookup("N11", true), undefined);
+});

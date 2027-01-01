@@ -65,6 +65,31 @@ class DirectionalPairs(unittest.TestCase):
             self.assertEqual(len(rows), 4)
             self.assertEqual([r["id"] for r in rows if r["bounds"]], ["ok"])
 
+            # Only N has an in-range witness on this route and ZIP.
+            db.execute("update streets set name_key='CTY K'")
+            db.execute("insert into streets values ('Co Hwy K','CO HWY K')")
+            db.execute(f"""copy (select '00001' geoid,'Co Hwy K' street,
+                '[[0,0],[1,0]]' line, 14 a,10 b,'E' parity,* from (values
+                ('ok','N','00000'), ('axis','W','00002'), ('zip','N','00002')
+              ) r(id,prefix,zip)) to '{tmp}/grid/test.parquet' (format parquet)""")
+            opts["GRID_ROUTE_TRIAL"] = "1"
+            sql = (
+                Template(Path("models/grid.sql").read_text())
+                .render(
+                    config=lambda **kw: "",
+                    ref=lambda name: name,
+                    env_var=opts.get,
+                    parcel_pairs=macro.parcel_pairs,
+                )
+                .replace(".cache/", tmp + "/")
+            )
+            result = db.execute(sql).fetchall()
+            alias = [json.loads(v) for k, v in result if k.endswith(":CTY K")]
+            self.assertEqual([r["id"] for r in alias], ["ok"])
+            self.assertEqual(alias[0]["street"], "Co Hwy K")
+            self.assertEqual(len(alias[0]["bounds"]), 1)
+            self.assertEqual(sum(k.endswith(":CO HWY K") for k, v in result), 3)
+
 
 if __name__ == "__main__":
     unittest.main()
