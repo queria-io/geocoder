@@ -34,7 +34,12 @@ PY
   export REGION=$region HOLDOUT=town GRID_SUFFIX_TRIAL=1 DBT_SEND_ANONYMOUS_USAGE_STATS=false
   dbt run --profiles-dir . --no-partial-parse --select +entries
   if [[ $region == GX ]]; then
-    mv .cache/entries.parquet .cache/grid.parquet
+    if [[ ${GRID_SUPPLEMENT:-off} != off ]]; then
+      (cd "$base" && PYTHONPATH="$base/scripts" python bench/towns/supplement.py "$GRID_SUPPLEMENT" \
+        "$tmp/GX/.cache/entries.parquet" "$tmp/GX/.cache/grid.parquet" "$@")
+    else
+      mv .cache/entries.parquet .cache/grid.parquet
+    fi
   fi
   node_modules/.bin/sdb build
   mkdir -p "$dest"

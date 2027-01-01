@@ -19,3 +19,17 @@ The isolated build writes WI, RWI and GX. Use them together with the existing na
 ## Limits
 
 An entire line must be within the subdivision. A town name can recur elsewhere in the state. No boundary proves delivery eligibility, and this trial cannot supply house numbers missing from both address points and street ranges. Use the original data vintage with each comparison.
+
+## Optional Wisconsin grid range trials
+
+From countries/us, with the inputs above, run one profile in a fresh directory.
+
+```sh
+GRID_SUPPLEMENT=routes TOWN_OUTPUT="$(mktemp -d)" bash bench/towns/build.sh /path/to/tl_2026_55_cousub.zip 55049 55103 55107 55123
+python -m unittest discover -s bench/towns
+node --import tsx --test bench/grid_supplement.test.ts
+```
+
+- The default is `off`. The `routes` profile indexes existing 2026 TIGER/Line county highway and county road sides under a second spelling (`CR` plus a one- or two-letter route). Skip a key already present for that ZIP and grid axis among the selected counties. The second key retains the street, ZIP, range, geometry and TLID with its side. It is a spelling convention, not a new official road name.
+- For a separate research run, set `GRID_SUPPLEMENT=history`. This includes routes and downloads the [Census Bureau TIGER/Line](https://www.census.gov/geographies/mapping-files/time-series/geo/tiger-line-file.html) ADDRFEAT archives pinned in archives.json for 2022–2025. Only the four reviewed counties are supported. An older range must repeat across consecutive releases and overlap a current side with matching county, TLID, side, street, ZIP, grid prefix, parity and direction. Subtract occupied numbers within the selected counties and omit conflicting proposals. Line fractions approximate the old interval on current geometry. Historical coverage can be obsolete.
+- Supplemental IDs carry the source years, `route` or `range`, and the original TLID and side. The Worker accepts a supplemental side only for a covered number without a retrieved address point. Results remain interpolations. The trials add entries to GX without adding another SDB read or changing other regions' formats.

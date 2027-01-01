@@ -267,7 +267,11 @@ export async function forward(
     ]);
     return [
       ...points,
-      ...ranges.map((r) => ({
+      // A supplemental side may fill a missing number only. It cannot
+      // displace a point or serve as a representative for a whole street.
+      ...ranges.filter((r) => !r.id.startsWith("TIGER") ||
+        (covers(r, Number(grid[2])) && !points.some(p => p.kind === "address"))
+      ).map((r) => ({
         ...r,
         region: st,
         key: "R:" + r.key.slice(prefix.length),
