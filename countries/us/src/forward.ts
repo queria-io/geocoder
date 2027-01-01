@@ -645,13 +645,24 @@ export async function forward(
     );
     if (rows.length && rows.every((r) => r.zip && r.zip !== q.zip)) {
       const prefix = "N:" + q.st + ":" + q.zip + ":";
-      const links = await read("US", rows.map((r) => prefix + r.zip));
-      const supported = rows.filter((r) => links.some((link) =>
-        link.key === prefix + r.zip && link.kind === "neighbor" && link.city && clean(link.city) === q.city,
+      // For interpolation the mailing city must agree on both sides of the shared edge.
+      const reverse = (r: Row) => "N:" + q.st + ":" + r.zip + ":" + q.zip;
+      const links = await read("US", rows.flatMap((r) =>
+        points.length ? [prefix + r.zip] : [prefix + r.zip, reverse(r)],
       ));
+      const support = (key: string) => links.find((link) =>
+        link.key === key && link.kind === "neighbor" && link.city && clean(link.city) === q.city,
+      );
+      const supported = rows.filter((r) => support(prefix + r.zip));
       if (supported.length === 1) {
-        const link = links.find((r) => r.key === prefix + supported[0].zip)!;
-        best.push({ ...supported[0], strategy: points.length ? "neighbor_zcta_point" : "neighbor_zcta_range", postalEvidence: link.id });
+        const r = supported[0];
+        const link = support(prefix + r.zip)!;
+        const other = points.length ? undefined : support(reverse(r));
+        if (points.length || other) best.push({
+          ...r,
+          strategy: points.length ? "neighbor_zcta_point" : "neighbor_zcta_range",
+          postalEvidence: other ? link.id + "|" + other.id : link.id,
+        });
       }
     }
   }

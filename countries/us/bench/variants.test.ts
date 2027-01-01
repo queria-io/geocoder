@@ -219,7 +219,7 @@ test("moving a compass suffix needs one point with the supplied ZIP and no liter
 });
 
 test("a neighboring postal area needs a unique literal side and the input mailing city", async () => {
-  const run = (count: number, city = "Washington", parity = "E", linked = true) => {
+  const run = (count: number, city = "Washington", parity = "E", linked = true, other = "Washington") => {
     const read: Read = async (region, keys) => {
       const key = "R:NEW JERSEY AVE SE";
       if (region === "DC" && keys.includes(key))
@@ -229,7 +229,12 @@ test("a neighboring postal area needs a unique literal side and the input mailin
         }));
       const link = "N:DC:20590:20591";
       if (linked && region === "US" && keys.includes(link))
-        return [{ key: link, kind: "neighbor", city, id: "ZBP23:DC:20590|ZCTA520:20590:20591" }];
+        return [
+          { key: link, kind: "neighbor", city, id: "ZBP23:DC:20590|ZCTA520:20590:20591" },
+          ...(keys.includes("N:DC:20591:20590") ? [{
+            key: "N:DC:20591:20590", kind: "neighbor", city: other, id: "ZBP23:DC:20591|ZCTA520:20591:20590",
+          }] : []),
+        ];
       return [];
     };
     return forward(read, office, true, 1, async () => ({}));
@@ -239,6 +244,8 @@ test("a neighboring postal area needs a unique literal side and the input mailin
   assert.equal(hit.coordinates_level, "interpolated");
   assert.equal(hit.longitude, 1);
   assert.match(hit.matched_address, /20591$/);
+  assert.match(hit.evidence.postal_id!, /ZBP23:DC:20591/);
+  assert.deepEqual((await run(1, "Washington", "E", true, "Other")).results, []);
   assert.deepEqual((await run(2)).results, []);
   assert.deepEqual((await run(1, "Other")).results, []);
   assert.deepEqual((await run(1, "Washington", "O")).results, []);
