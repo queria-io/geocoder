@@ -115,12 +115,12 @@ with {{ 'source_locations' if road_cities_enabled or wi_gaps else 'locations' }}
 {% endif %}
  )
 {% set pair_trial = env_var('PARCEL_PAIRS','') == '1' and env_var('LOCAL_SITES','') and env_var('REGION') == 'WI' %}
-{% set nad_trial = env_var('NAD_PAIRS','') == '1' %}
+{% set nad_trial = env_var('NAD_PAIRS','') in ('1','sparse') %}
 {% if nad_trial %}
 {% if env_var('HOLDOUT','') != 'nad-pairs' or pair_trial or env_var('LOCAL_SITES','') %}
 {{ exceptions.raise_compiler_error('NAD pairs require an isolated NAD-only trial') }}
 {% endif %}
-{{ nad_pairs() }}
+{{ nad_pairs(env_var('NAD_PAIRS','') == 'sparse') }}
 {% elif pair_trial %}
 {{ parcel_pairs() }}
 {% endif %}

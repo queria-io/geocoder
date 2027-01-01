@@ -1,11 +1,12 @@
-{% macro nad_pairs() %}
+{% macro nad_pairs(sparse=false) %}
 -- Only interpolate between two distinct, consecutive structure numbers.
 , numbered as (
  select zip,name_key,try_cast(house as bigint) n,min(id) site_id,
-        min(lng) x,min(lat) y,count(*)=1 singleton
+        min(lng) x,min(lat) y,count(*)=1
+        {% if sparse %}and bool_and(starts_with(placement,'Structure - ')){% endif %} singleton
  from locations join {{ ref('streets') }} using(street)
  where regexp_full_match(house,'[0-9]{1,9}') and regexp_full_match(zip,'[0-9]{5}')
-   and regexp_full_match(id,'[0-9]+') and starts_with(placement,'Structure - ')
+   and regexp_full_match(id,'[0-9]+') {% if not sparse %}and starts_with(placement,'Structure - '){% endif %}
    and isfinite(lat) and isfinite(lng)
  group by zip,name_key,n
 ), neighbors as (
@@ -35,14 +36,30 @@
         greatest(west-least(x,u),greatest(x,u)-east,0) dx,
         greatest(south-least(y,v),greatest(y,v)-north,0) dy
  from envelopes
-), supports as (
+)
+{% if sparse %}
+-- All numbered sites break gaps. Only structures can anchor a correction.
+-- Screen on the straight chord at build time, leaving the actual road geometry intact.
+, screened as (
+ select *, (n-a::bigint)::double/(b::bigint-a::bigint) t,
+           (hi-a::bigint)::double/(b::bigint-a::bigint) w,
+           xs[-1]-xs[1] sx,ys[-1]-ys[1] sy
+ from distances
+)
+{% endif %}
+, supports as (
  select id,zip,a,b,parity,name_key,
         list(struct_pack(lo:=n,hi:=hi,x:=x,y:=y,u:=u,v:=v,first_id:=site_id,
                          last_id:=last_id,source:='NAD') order by n) bounds
- from distances
+ from {% if sparse %}screened{% else %}distances{% endif %}
  -- Reject remote namesakes. Neither site may extend beyond the road envelope
  -- by more than its diagonal or one kilometre, whichever is smaller.
  where (dx*scale_x)^2+dy^2 <= least(((east-west)*scale_x)^2+(north-south)^2,(1000/111195)^2)
+ {% if sparse %}
+ -- At least one endpoint must disagree with the chord by the 100 m accuracy target.
+ and greatest(((x-xs[1]-t*sx)*scale_x)^2+(y-ys[1]-t*sy)^2,
+              ((u-xs[1]-w*sx)*scale_x)^2+(v-ys[1]-w*sy)^2) >= (100/111195)^2
+ {% endif %}
  group by id,zip,a,b,parity,name_key
 )
 {% endmacro %}

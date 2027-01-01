@@ -863,3 +863,20 @@ It uses the same SDB row and lookup as the uncorrected road. Point ranking,
 the road geometry, and the default build are unchanged. The result remains
 `interpolated`. Keep the NAD source attribution and mailing-list restrictions
 with derived data.
+
+#### Selective storage of structure anchors
+
+Set `HOLDOUT=nad-pairs NAD_PAIRS=sparse` for a smaller trial index.
+This mode screens brackets during the dbt build. Any known numeric NAD
+site of the same parity on the normalized street in the ZIP interrupts
+the gap, including a site that cannot serve as a structure anchor.
+A skipped number is only evidence of a possible gap in coverage.
+
+For each eligible pair, the build estimates the position of each house
+number along the straight line joining the road endpoints. It stores the
+pair if at least one estimate differs from its structure by 100 metres
+or more, using the benchmark distance target. On curved roads this
+approximation can miss a useful correction. The reader still uses the
+original polyline for ordinary road interpolation. The sparse setting
+changes neither the SDB row format nor the reader. `NAD_PAIRS=1` retains
+the full trial for comparison.
