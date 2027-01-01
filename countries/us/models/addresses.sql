@@ -45,7 +45,7 @@ with {{ 'source_locations' if road_cities_enabled or wi_gaps else 'locations' }}
 {% if road_cities_enabled %}
 {{ road_cities() }}
 {% endif %}
-{% set parcel_keys_enabled = env_var('PARCEL_ROAD_KEYS','') == '1' and env_var('SITE_ALIASES','') == '1' and env_var('LOCAL_SITES','') %}
+{% set parcel_keys_enabled = wi_gaps or env_var('PARCEL_ROAD_KEYS','') == '1' and env_var('SITE_ALIASES','') == '1' and env_var('LOCAL_SITES','') %}
 {% if parcel_keys_enabled %}
 {{ parcel_keys() }}
 {% endif %}

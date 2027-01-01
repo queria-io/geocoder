@@ -57,3 +57,29 @@ class ParcelEvidence(unittest.TestCase):
             + ") select right(id,1),zip from locations order by 1"
         ).fetchall()
         self.assertEqual(result, [("1", "00001"), ("3", "00001")])
+
+    def test_compass_keys(self):
+        self.db.execute("""
+          insert into streets values ('a','A RD'),('b','N A RD'),('c','W C RD');
+          create view locations as select 'LOCAL:'||i as id, street, house,'00000' as zip,
+             'Interior footprint (inferred)' as placement, 'fixture' as provider
+             from (values (1,'a','1N'),(2,'b','1'),(3,'a','2E'),(4,'a','3A'),
+                          (5,'a','4S'),(6,'a','4S'),(7,'c','5W'),(8,'a','6N')) t(i,street,house);
+          create view roads as select '00000' as zip, 'b' as street
+        """)
+        macro = (
+            (ROOT / "macros/parcel_keys.sql")
+            .read_text()
+            .replace("'.cache/roads.parquet'", "roads")
+        )
+        sql = Template(macro + "{{ parcel_keys() }}").render(
+            ref=str, env_var={"WI_GAPS": "1"}.get
+        )
+        self.assertEqual(
+            self.db.execute(
+                "with start_cte as (select 1) "
+                + sql
+                + " select house,name_key from alternate order by 1"
+            ).fetchall(),
+            [("2", "E A RD"), ("6", "N A RD")],
+        )

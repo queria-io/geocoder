@@ -11,6 +11,7 @@ import shapefile
 from open_points import build, sources
 
 COUNTIES = {
+    "55031": "Douglas",
     "55081": "Monroe",
     "55037": "Florence",
     "55053": "Jackson",
@@ -20,6 +21,7 @@ COUNTIES = {
     "55023": "Crawford",
 }
 RELEASES = {
+    "55031": "84546e662440754d425e284fd5c373898e00b2abf83d7019e4905441d27e0b22",
     "55081": "c641126c556862e48e86886ec70afa743efe0f920c07786f9762ae2b672e6bbd",
     "55037": "124e19685298afd65f1bc2b505a1ee94740577d0393ce52727433c616aab3b47",
     "55053": "3aae460c4205f132d1723cd26b19808828a2d306984ad236689f0cd404cb1902",

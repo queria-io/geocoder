@@ -10,7 +10,7 @@ import shapefile
 import shapely as sh
 
 PINS = json.loads(Path(__file__).with_suffix(".json").read_bytes())
-CODES = ("55037", "55053", "55081")
+CODES = ("55031", "55037", "55053", "55081")
 
 
 def verify(root, codes=None):

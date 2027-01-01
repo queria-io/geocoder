@@ -746,7 +746,7 @@ Preserve these credits when sharing derived data.
 
 #### Wisconsin parcel and footprint experiment
 
-Use a separate trial directory with the Florence, Jackson and Monroe
+Use a separate trial directory with the Douglas, Florence, Jackson and Monroe
 TIGER/Line road partitions, the usual gazetteer inputs and no Wisconsin
 NAD points. Run `bash scripts/footprint_trial.sh` with the US build
 dependencies, including Shapely 2.1 or later and pyproj. The script
@@ -759,6 +759,8 @@ number and ZIP identify a unique, unoccupied spelling. Missing coordinates
 can use a valid single parcel polygon interior. A missing ZIP requires
 one distinct TIGER/Line 2026 ZIP among matching county, street, number
 range and parity records. The provider field records a supporting side.
+For an unambiguous alternate key, a compass suffix on a numeric house
+number may also appear before the street. The original key is retained.
 Recovered rows cannot displace an existing normalized address in the same
 ZIP. These checks run before SDB creation. A road ZIP is inferred evidence
 and does not establish postal deliverability.
