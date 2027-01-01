@@ -29,3 +29,26 @@ These segments are chords between rooftop points. They do not establish a
 street centerline, a building at the queried number, or a verified entrance.
 Attribute these PAIR rows to USDOT NAD r24 and keep the Census exclusion
 criterion separate from the coordinate source. The optional supplement is not enabled by default.
+
+## Local site intervals
+
+For an isolated evaluation, prepare `.cache/site-intervals/<state>/points.parquet`
+and `roads.parquet`. The former uses the reviewed local site schema from
+`scripts/open_points.py` plus a string county GEOID named `geoid`. Use unique
+source IDs. Validate the release and remove all points intersecting evaluation
+footprints before staging the points. The latter contains exactly the counties
+in the existing split road supplement, with the schema from `scripts/roads.py`.
+Retain the primary state index.
+
+Run `bash bench/gaps/build.sh CA sites` from countries/us after staging the
+corresponding state. Use the resulting `public/withheld/sites/RCA` in place
+of RCA in a local comparison snapshot. Keep this trial out of production.
+
+The existing interval model pairs consecutive unique numbers on a normalized
+street with the same ZIP and parity, at most 1 km apart. Both local sites must
+also agree on provider, county and city. Only interior numbers are candidates.
+The original road rows remain available. Each new range carries both site IDs
+and provider credit. Its chord estimates a position between sites and does
+not describe the road shape. It can cross a bend or a gap in numbering.
+A shared upstream address register can bias results even after withholding
+the target points. Report these tests separately from independent-source tests.
