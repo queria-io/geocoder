@@ -776,6 +776,11 @@ number on the same parcel street in that ZIP must support the spelling.
 Skip occupied and ambiguous keys. The provider records the county, TLID,
 side and LINEARID. This is evidence for a spelling only. It does not
 identify the driveway or change the parcel coordinates.
+The Douglas trial also checks the WLIP V12 full site address
+(`SITEADRESS`) on the same parcel row. A matching numeric house number
+allows a direct alternative street spelling without borrowing another
+parcel's name. Skip prefixed numbers, unit markers and occupied or
+ambiguous keys. Keep the parcel precision and the original row ID.
 Use the trial script to fetch the pinned archives. Set WI_EDGES only with
 WI_GAPS in an isolated footprint build.
 

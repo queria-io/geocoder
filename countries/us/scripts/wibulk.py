@@ -67,7 +67,7 @@ def register(code):
     return key
 
 
-def records(p, key, receipts):
+def records(p, key, receipts, *, situs=False):
     source = sources[key]
     code = source["code"]
     meta = json.loads(Path(str(p) + ".json").read_bytes())
@@ -85,7 +85,8 @@ def records(p, key, receipts):
                 raise ValueError("Unexpected WLIP schema")
             meta.update(rows=len(reader), member=path)
             receipts.append(meta)
-            for row in reader.iterRecords(fields=FIELDS):
+            fields = FIELDS + (["SITEADRESS"] if situs else [])
+            for row in reader.iterRecords(fields=fields):
                 a = row.as_dict()
                 if str(a["PARCELFIPS"]).zfill(3) != code[2:]:
                     raise ValueError("Unexpected county")
@@ -97,7 +98,7 @@ def records(p, key, receipts):
                 yield {"attributes": a}
 
 
-def fetch(key, receipts, *, polygons=False):
+def fetch(key, receipts, *, polygons=False, situs=False):
     # Keep the raw DBF, including non-site fields, out of persistent storage.
     root = download.root
     stop = root / "stop-web.s3.wisc.edu"
@@ -107,7 +108,7 @@ def fetch(key, receipts, *, polygons=False):
         try:
             download.root = Path(td)
             path = download.get(key + ".zip", sources[key]["url"])
-            yield from records(path, key, receipts)
+            yield from records(path, key, receipts, situs=situs)
             if polygons:
                 with zipfile.ZipFile(path) as archive:
                     for ext in ("shp", "shx", "prj"):

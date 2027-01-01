@@ -10,6 +10,7 @@ import shapefile
 import shapely as sh
 
 import feature_names
+from wigaps import SITUS
 from download import get, root
 
 PINS = {"55031": "d85f97f5d3ea0fe8b9385ae4ae488cc1151b69cc4f1c3e1074794e48f65b729e"}
@@ -40,6 +41,12 @@ def stage(db, codes):
         writer.writerow(["id", "street", "evidence"])
         for path in selected:
             collect(path.stem, db, names, writer)
+            if path.stem in SITUS:
+                source = root / f"wi12-{path.stem}-situs.csv"
+                if hashlib.sha256(source.read_bytes()).hexdigest() != SITUS[path.stem]:
+                    raise ValueError("Review the WLIP site spellings")
+                with source.open() as sites:
+                    writer.writerows(csv.reader(sites))
 
 
 def collect(code, db, names, writer):

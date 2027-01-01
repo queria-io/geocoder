@@ -2,6 +2,7 @@
 
 import csv
 import hashlib
+import re
 
 import pyproj
 import shapefile
@@ -33,10 +34,30 @@ def merge(db, codes):
     db.execute("create or replace temp view points as select * from extended")
 
 
+SITUS = {"55031": "98cb2306e7e773506763c5389186dc26d02860c1d58787874f349a4028557a1a"}
+
+
+def site_name(a):
+    """Read only the street part when the full site address repeats ADDNUM."""
+    number = str(a["ADDNUM"] or "")
+    line = " ".join((a["SITEADRESS"] or "").upper().split())
+    head, _, street = line.partition(" ")
+    if (
+        head == number
+        and number.isdigit()
+        and not a["ADDNUMPREF"]
+        and re.fullmatch(r"[A-Z0-9 .'-]+", street)
+        and not re.search(r"\b(APT|UNIT|SUITE|STE|BLDG|LOT)\b", street)
+    ):
+        return street
+    return None
+
+
 def extract(code):
     key = register(code)
     dest = root / (key + "-gaps.csv")
-    if dest.exists():
+    names = root / (key + "-situs.csv")
+    if dest.exists() and (code not in SITUS or names.exists()):
         if hashlib.sha256(dest.read_bytes()).hexdigest() != PINS[code]:
             raise ValueError("Unreviewed WLIP supplement")
         return
@@ -50,8 +71,13 @@ def extract(code):
     ):
         w = csv.writer(out, lineterminator="\n")
         w.writerow("id house street county city zip lng lat placement provider".split())
-        for row in fetch(key, []):
+        aliases = []
+        for row in fetch(key, [], situs=code in SITUS):
             a = row["attributes"]
+            if code in SITUS and (name := site_name(a)):
+                aliases.append(
+                    (f"LOCAL:{key}:1200:{a['OBJECTID']}", name, "WLIP V12 SITEADRESS")
+                )
             if a["LONGITUDE"] and a["LATITUDE"] and a["ZIPCODE"]:
                 continue
             interior = not (a["LONGITUDE"] and a["LATITUDE"])
@@ -77,6 +103,10 @@ def extract(code):
                         site[9] + " (polygon interior)",
                     )
                 w.writerow(site)
+    if code in SITUS:
+        with names.with_suffix(".tmp").open("w") as out:
+            csv.writer(out, lineterminator="\n").writerows(aliases)
+        names.with_suffix(".tmp").replace(names)
     dest.with_suffix(".tmp").replace(dest)
     print(code, hashlib.sha256(dest.read_bytes()).hexdigest())
 

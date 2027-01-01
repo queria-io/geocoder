@@ -6,9 +6,17 @@ from pathlib import Path
 import duckdb
 from jinja2 import Template
 from parcel_edges import supports
+from wigaps import site_name
 
 
 class ParcelRoads(unittest.TestCase):
+    def test_site_number(self):
+        row = {"ADDNUM": 2, "ADDNUMPREF": None, "SITEADRESS": " 2   W A RD "}
+        self.assertEqual(site_name(row), "W A RD")
+        for text in ("20 A RD", "2A B RD", "2 A RD UNIT 3", "2 A RD #4", None):
+            self.assertIsNone(site_name(dict(row, SITEADRESS=text)))
+        self.assertIsNone(site_name(dict(row, ADDNUMPREF="N")))
+
     def test_side(self):
         edge = dict(
             ZIPL="00001",
@@ -48,7 +56,9 @@ class ParcelRoads(unittest.TestCase):
             create view trunks as select * from alternate where false;
             create view observations as select id,'B' street,'source' evidence from locations
               union all select id,'C','source' from locations
-              union all select 5,'B','duplicate';
+              union all select 5,'B','duplicate'
+              union all select 5,'B','WLIP V12 SITEADRESS'
+              union all select 2,'C','WLIP V12 SITEADRESS';
             """)
             self.assertEqual(
                 db.execute(
@@ -56,5 +66,5 @@ class ParcelRoads(unittest.TestCase):
                     + sql
                     + " select id,house,name_key from frontage order by 1"
                 ).fetchall(),
-                [(1, "2", "E B"), (6, "10", "E B")],
+                [(1, "2", "E B"), (5, "8", "B"), (6, "10", "E B")],
             )
