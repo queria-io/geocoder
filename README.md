@@ -193,6 +193,7 @@ export AWS_REGION=auto
 住所のテーブルと境界タイルをバケットにコピーして、デプロイする。
 
 ```bash
+# 先に worker/README.md の手順で FDL CLI をインストールする
 pnpm mirror
 curl -fL -o /tmp/boundaries-20261027.pmtiles https://assets.queria.io/boundaries/boundaries-20261027.pmtiles
 pnpm exec cf r2 objects put boundaries/boundaries-20261027.pmtiles --bucket-name geocoder-data --file /tmp/boundaries-20261027.pmtiles
@@ -203,7 +204,7 @@ pnpm self-host
 `https://geocoder.<アカウントのサブドメイン>.workers.dev` で API が動く。設定は [`worker/cloudflare.config.ts`](https://github.com/queria-io/geocoder/blob/main/worker/cloudflare.config.ts) の `self-host` にある。
 
 - `pnpm mirror` は、`https://data.queria.io/datasets/queria/geocoder/` の今のバージョンを `worker/mirror/` に写してから、`s3://geocoder-data/datasets/queria/geocoder/` にコピーする。コピーしたバージョンのテーブルは、データセットのバージョンが変わるまで同じ。バケット名を変えるときは `R2_BUCKET` に入れ、`cloudflare.config.ts` の `self-host` のバケット名も合わせる
-- データの更新は月に 1 回ほど（Queria の更新に合わせる）。最新のデータにするときは `pnpm mirror` をもう一度実行する。コピー済みのファイルは飛ばすので、新しいファイルだけをコピーする。自分でデータを更新するので、API を呼ぶときに Queria のサーバーは使わず、Queria への料金もかからない。前のバージョンだけが使うファイルはバケットに残る
+- データの更新は月に 1 回ほど（Queria の更新に合わせる）。最新のデータにするときは `pnpm mirror` をもう一度実行する。既存のファイルは内容を照合して再利用するので、新しいファイルだけをコピーする。自分でデータを更新するので、API を呼ぶときに Queria のサーバーは使わず、Queria への料金もかからない。前のバージョンだけが使うファイルはバケットに残る
 - `pnpm mirror` は data.queria.io への要求を 1 分に 240 回までに間引くので、トークンなしの上限（IP アドレスごとに 1 分 300 回）の中でコピーできる。最初のコピーは約 6,800 ファイル・約 11 GB で、30 分ほどかかる。読み込みが途中で止まったファイルは何度か取り直す。それでも止まったら、もう一度実行すれば続きからコピーする
 - 境界タイルは設定の `BOUNDARY_TILES_FILE` が指すファイルに固定される。新しい境界を使うときは、`worker/cloudflare.config.ts` の値を書き換え、そのファイルを同じ手順でバケットに置いてデプロイし直す
 - API キーの照合と回数の上限は付けていない。外に公開するときは、Cloudflare の WAF のレート制限などで上限をかける

@@ -1,7 +1,5 @@
-import { join } from "node:path";
-
-import { open, tableFiles } from "@queria-io/fdl";
-import { fileStore } from "@queria-io/fdl/node";
+import { readFile } from "node:fs/promises";
+import { resolve } from "node:path";
 import { describeSource, type SourcePlugin, type SourceTable } from "static-db-builder/build";
 
 import { PARCEL_GROUPS } from "../src/data/parcel-groups.ts";
@@ -61,36 +59,38 @@ const VIEWS: Record<string, View> = {
   },
 };
 
-const quote = (text: string) => `'${text.replaceAll("'", "''")}'`;
-
-/**
- * scripts/mirror.mjs で folder に写したデータセットの、1 つのバージョンを開く。
- *
- * SDB の fdl() は使わない。索引の作成は数千ファイルを何度も読み、data.queria.io の上限 (1 分 300 回) を超えるので、
- * 写したファイルを直接読む
- */
+/** fdl mirror が作るローカル Iceberg を読む。数千ファイルを繰り返し読んでも配信元に再接続しない。 */
 export const geocoderDataset = (folder: string, version?: string): SourcePlugin => ({
   async snapshot({ db }) {
-    const found = await open(fileStore(folder), version);
+    const list = JSON.parse(await readFile(resolve(folder, "datapackage.json"), "utf8"));
+    const entry = list.resources[0];
+    const commit = entry?.["fdl:commit"];
+    if (
+      list.resources.length !== 1 ||
+      typeof commit !== "string" ||
+      !/^([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})$/i.test(commit)
+    )
+      throw Error("Invalid mirror");
+    if (version && version !== "latest" && version !== entry["fdl:version"] && version !== commit)
+      throw Error("Run fdl mirror for the requested version");
+    await db.run("INSTALL iceberg; LOAD iceberg");
     await db.run("attach ':memory:' as geocoder");
     for (const table of new Set(Object.values(VIEWS).map(({ from }) => from))) {
-      const files = tableFiles(found, table);
-      if (!files?.length) throw new Error(`${table} がありません`);
-      if (files.some((f) => f.deletes)) throw new Error(`${table} に削除ファイルがあります`);
-      const paths = files.map((f) => quote(join(folder, f.key))).join(", ");
-      await db.run(`create schema if not exists geocoder.${table.split(".")[0]}`);
+      const path = resolve(
+        folder,
+        ".fdl-mirror",
+        commit,
+        table,
+        "metadata/v1.metadata.json",
+      ).replaceAll("'", "''");
+      await db.run("create schema if not exists geocoder." + table.split(".")[0]);
       await db.run(
-        `create view geocoder.${table} as select * from read_parquet([${paths}], hive_partitioning = false)`,
+        "create view geocoder." + table + " as select * from iceberg_scan('" + path + "')",
       );
     }
     const relation = "geocoder.address.parcels";
     const parcels = { relation, schema: await describeSource(db, relation), stored: true };
-    return {
-      version: found.commit,
-      createdAt: found.created,
-      primary: "parcels",
-      tables: { parcels },
-    };
+    return { version: commit, createdAt: entry.created, primary: "parcels", tables: { parcels } };
   },
 });
 
