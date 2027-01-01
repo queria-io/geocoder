@@ -142,7 +142,7 @@ export function result(r: Row, codes: boolean) {
     match_level: r.strategy === "unique_grid_suffix" ? "street" : point || range ? "house_number" : r.kind,
     coordinates_level: range || measured ? "interpolated" : (r.pointLevel ?? r.kind),
     evidence: {
-      source: routeZone ? "FHWA HPMS 2024 and U.S. Census Bureau ZCTA" : measured
+      source: range && r.id.startsWith("PAIR|") ? (r.provider ?? "NAD") : routeZone ? "FHWA HPMS 2024 and U.S. Census Bureau ZCTA" : measured
         ? (r.id.includes("|NBI2025:") ? "FHWA HPMS 2024 and NBI 2025" : "FHWA HPMS 2024")
         : point
           ? (r.pointSource ?? (r.id.startsWith("LA:") ? "LA County eGIS" : "NAD"))
@@ -309,7 +309,9 @@ export async function forward(
       if (point && (q.zip || way.city) && !byZip && !byCity) continue;
       if (q.urb && r.urb && clean(r.urb) !== q.urb) continue;
       if (!point) {
-        if (byZip && !penalty) (way.alternate ? alternatives : streets).push(r);
+        // A chord between address points cannot represent the street itself.
+        if (byZip && !penalty && !r.id.startsWith("PAIR|"))
+          (way.alternate ? alternatives : streets).push(r);
         if (!house) continue;
         if (r.prefix && r.prefix !== grid?.[1]) continue;
         const n = Number(r.prefix ? grid?.[2] : house);
