@@ -430,7 +430,7 @@ const invalidMessage = (issues: readonly Issue[], path: string): string => {
   const codeIssue = issues.find((i) => i.path.includes("local_government_code"));
   if (codeIssue) return `local_government_code: ${codeIssue.message}`;
   if (at("addresses")) return `Pass addresses as an array of 1 to ${BATCH_MAX} strings`;
-  return "Pass latitude and longitude as numbers";
+  return "Pass latitude as a number from -90 to 90 and longitude as a number from -180 to 180";
 };
 
 // エラーの形・CORS・API キーの照合 (/v1/*) は共通 (src/api/app.ts)

@@ -192,6 +192,18 @@ describe("/v1/reverse", () => {
     });
   });
 
+  it("緯度と経度を入れ替えると、受ける範囲を示して断る", async () => {
+    const res = await app.request("/v1/reverse?latitude=139.76&longitude=35.68", {}, env);
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({
+      error: {
+        code: "invalid_request",
+        message:
+          "Pass latitude as a number from -90 to 90 and longitude as a number from -180 to 180",
+      },
+    });
+  });
+
   it.each(["", "latitude=35", "latitude=abc&longitude=139", "latitude=95&longitude=139"])(
     "座標がおかしい %s は 400",
     async (q) => {
