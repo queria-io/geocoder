@@ -69,6 +69,30 @@ curl -s -G https://geocoder.queria.io/v1/autocomplete --data-urlencode "address=
 - 市区町村名を書かない住所（「紀尾井町」）は、その町名を持つ市区町村を人口の多い順に補って返す。市区町村の候補が上限に足りないときも、書いたものを町名とみなして埋める
 - 番地の後（号・枝番・建物名）まで書いてあれば、書いた町字と番地を返す。号の候補は返さない。駅や施設の名前は対象外
 
+## 市区町村を一覧から選ぶ
+
+`GET /v1/municipalities` で全国の市区町村を、`GET /v1/municipalities?prefecture_code=13` で東京都の市区町村だけを取得できます。`results` は全国地方公共団体コード（`local_government_code`）順です。政令指定都市の市と区は別の行なので、`count` は自治体数ではなく行数です。都道府県は `prefecture`、郡は `county`、市区町村は `city`、政令指定都市の区は `ward` です。
+
+## 郵便番号から住所を取得する
+
+`GET /v1/postal-codes/{postal_code}` は日本郵便が公表する町域・ビル・大口事業所・私書箱の候補を返します。ハイフンは省略できます。
+
+```bash
+curl -s https://geocoder.queria.io/v1/postal-codes/163-0501 \
+  -H "Authorization: Bearer $QUERIA_API_KEY"
+```
+
+- `results` には条件に合うすべての候補、`count` には候補数が入ります。複数件あるときは利用者が選べるようにしてください。掲載がない番号は 404、書式が違う場合は 400 です。
+- `kind` は町域・ビルが `area`、大口事業所が `office`、私書箱が `po_box` です。住所の欄には `prefecture`、`city`、`town` を入れます。事業所の番地などは `address_detail`、建物名と階は `building` と `floor`、宛名は `office_name` です。値がない項目は null です。
+- 例の番号では町域が「西新宿」、建物が「新宿野村ビル」、階が「１階」です。範囲の注記や階を含む元の町域は `town_raw` で確認できます。事業所の住所のカナは原典にありません。
+- 出典は `queria/zipcode` の `addresses.postal_addresses` です。`source.version` はこの表を読んだ FDL コミット ID です。町字 ID や統計との対応は次の地域コード変換で確認できます。
+
+たとえば `/v1/postal-codes/163-0501?prefecture_code=13&kind=area` で東京都の町域・ビルだけを取得できます。`local_government_code` は市区町村コード（5 桁）または全国地方公共団体コード（6 桁）を郵便番号データのコードと照合し、`prefecture_code` より優先します。政令指定都市の区は区のコードを指定してください。掲載のある番号で絞り込み後に候補が残らない場合は 200 と空の `results` を返します。
+
+同じバージョンで再度照会するには、前回の郵便番号の応答から `source.version` を取得して `version` に渡します。公開一覧にないバージョン、期限切れのバージョン、撤回されたバージョンは 404 です。最新のバージョンへの切り替えは行いません。市区町村一覧と正引きは別のデータセットを使うので、ここで取得したバージョンを指定できません。
+
+住所の正引きでは、照合できなかった建物名や部屋番号などを `unmatched_address` で確認できます。未照合の番地なども含むため、すべてを建物名として登録せず、入力者が確認できるようにしてください。
+
 ## 地域コードの変換
 
 `GET /v1/codes/{体系}/{コード}` は、町字 ID・郵便番号・小地域コード・市区町村コード・3 次メッシュのどれか 1 つから、名前と代表点、区域が重なる他の体系のコードを返す。
@@ -203,7 +227,7 @@ pnpm self-host
 
 `https://geocoder.<アカウントのサブドメイン>.workers.dev` で API が動く。設定は [`worker/cloudflare.config.ts`](https://github.com/queria-io/geocoder/blob/main/worker/cloudflare.config.ts) の `self-host` にある。
 
-- `pnpm mirror` は、`https://data.queria.io/datasets/queria/geocoder/` の今のバージョンを `worker/mirror/` に写してから、`s3://geocoder-data/datasets/queria/geocoder/` にコピーする。コピーしたバージョンのテーブルは、データセットのバージョンが変わるまで同じ。バケット名を変えるときは `R2_BUCKET` に入れ、`cloudflare.config.ts` の `self-host` のバケット名も合わせる
+- `pnpm mirror` は、`https://data.queria.io/datasets/queria/geocoder/` の今のバージョンを `worker/mirror/` に写してから、`s3://geocoder-data/datasets/queria/geocoder/` にコピーする。郵便番号検索用に `queria/zipcode` も同じ構成でコピーする。コピーしたバージョンのテーブルは、データセットのバージョンが変わるまで同じ。バケット名を変えるときは `R2_BUCKET` に入れ、`cloudflare.config.ts` の `self-host` のバケット名も合わせる
 - データの更新は月に 1 回ほど（Queria の更新に合わせる）。最新のデータにするときは `pnpm mirror` をもう一度実行する。既存のファイルは内容を照合して再利用するので、新しいファイルだけをコピーする。自分でデータを更新するので、API を呼ぶときに Queria のサーバーは使わず、Queria への料金もかからない。前のバージョンだけが使うファイルはバケットに残る
 - `pnpm mirror` は data.queria.io への要求を 1 分に 240 回までに間引くので、トークンなしの上限（IP アドレスごとに 1 分 300 回）の中でコピーできる。最初のコピーは約 6,800 ファイル・約 11 GB で、30 分ほどかかる。読み込みが途中で止まったファイルは何度か取り直す。それでも止まったら、もう一度実行すれば続きからコピーする
 - 境界タイルは設定の `BOUNDARY_TILES_FILE` が指すファイルに固定される。新しい境界を使うときは、`worker/cloudflare.config.ts` の値を書き換え、そのファイルを同じ手順でバケットに置いてデプロイし直す

@@ -327,7 +327,7 @@ describe("/docs", () => {
 });
 
 describe("/openapi.json", () => {
-  it("正引き・一括・逆引き・入力補助・コードの変換の順に仕様を返す", async () => {
+  it("正引き・一括・逆引き・入力補助・コード変換・郵便番号の順に仕様を返す", async () => {
     const response = await exports.default.fetch("https://geocoder.test/openapi.json");
     const doc = (await response.json()) as {
       paths: Record<string, { get?: { parameters: { name: string }[] } }>;
@@ -339,6 +339,8 @@ describe("/openapi.json", () => {
       "/v1/autocomplete",
       "/v1/codes/{system}/{code}",
       "/v1/codes/city/current",
+      "/v1/municipalities",
+      "/v1/postal-codes/{postal_code}",
     ]);
     expect(doc.paths["/v1/autocomplete"].get?.parameters).toContainEqual(
       expect.objectContaining({
