@@ -1,0 +1,12 @@
+.cache/
+target/
+logs/
+node_modules
+.user.yml
+__pycache__/
+.sdb/
+public/
+.wrangler/
+.tmp/
+*.generated.ts.tmp
+.venv/

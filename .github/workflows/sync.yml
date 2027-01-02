@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
     paths-ignore:
+      - "countries/**"
       - "worker/**" # Worker の変更ではデータを作り直さない
       - "integrations/**" # 呼び出し例の変更ではデータを作り直さない
       - "coverage/**" # 照合範囲のデータセット (coverage.yml) の変更ではジオコーダーのデータを作り直さない
