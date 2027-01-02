@@ -197,3 +197,10 @@ from (
 )
 qualify count(*) over(partition by k)=1
 {% endif %}
+{% if env_var('EAS_ALIASES','') == '1' %}
+{% if env_var('REGION') != 'CA' or env_var('HOLDOUT','') != 'sites' or 'sf-eas' not in env_var('LOCAL_SITES','').split(',') or env_var('COMPACT_ROWS','') == '1' %}
+{{ exceptions.raise_compiler_error('EAS short forms require an isolated California site build with sf-eas and object rows') }}
+{% endif %}
+union all
+{{ eas_aliases() }}
+{% endif %}

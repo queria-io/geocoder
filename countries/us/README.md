@@ -1027,3 +1027,17 @@ The local site projection excludes conflicting locations for a single
 house, street and ZIP key. Each retained point carries
 `LOCAL:sf-eas:<rowsUpdatedAt>:<eas_baseid>`. Address-level coordinates
 may be shared by multiple addresses. Unit and entrance locations are unknown.
+
+To evaluate shortened San Francisco street forms on the pinned EAS input,
+run the following in a separate review directory after staging the data.
+
+```sh
+EAS_ALIASES=1 HOLDOUT=sites LOCAL_SITES=sf-eas bash scripts/index.sh CA
+```
+
+This opt-in dbt step adds keys for final PARK written as PK and for a
+missing final cardinal direction after a common street type. It keeps a
+short key only when a single EAS row produces it and no point already
+has that key. It preserves the original street, source ID and coordinates
+in the SDB value. Road ranges can still compete with these points.
+Review ambiguous queries before enabling this in a broader build.
