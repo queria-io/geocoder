@@ -71,7 +71,12 @@ export const geocoderDataset = (folder: string, version?: string): SourcePlugin 
       !/^([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})$/i.test(commit)
     )
       throw Error("Invalid mirror");
-    if (version && version !== "latest" && version !== entry["fdl:version"] && version !== commit)
+    if (
+      version &&
+      version !== "latest" &&
+      version !== (entry["fdl:version"] ?? entry.name) &&
+      version !== commit
+    )
       throw Error("Run fdl mirror for the requested version");
     await db.run("INSTALL iceberg; LOAD iceberg");
     await db.run("attach ':memory:' as geocoder");

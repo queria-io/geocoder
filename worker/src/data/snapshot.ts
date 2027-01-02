@@ -8,7 +8,7 @@ import type { Store } from "./objects";
 
 type Ref = { key: string; bytes: number; rows: number };
 export type DataFile = Ref & {
-  columns?: { id: number; name: string; type: string }[];
+  columns?: { id?: number; name: string }[];
   deletes?: Ref;
   deleted?: Set<bigint>;
 };
@@ -18,7 +18,8 @@ export type Version = {
   manifest: Manifest;
   iceberg?: Map<string, DataFile[]>;
 };
-type Field = { name: string; "fdl:id": number; "fdl:type": string };
+// 新しい形式の目録の列には fdl:id が無い。列の ID は Iceberg のスキーマから取る。
+type Field = { name: string; "fdl:id"?: number };
 type Legacy = { path: string; bytes: number; rows: number; deletes?: Legacy };
 type Table = Resource & { schema?: { fields: Field[] }; "fdl:files"?: Legacy[] };
 
@@ -34,7 +35,7 @@ function safe(key: string) {
 }
 
 const columns = (table: Table) =>
-  table.schema?.fields.map((f) => ({ id: f["fdl:id"], name: f.name, type: f["fdl:type"] }));
+  table.schema?.fields.map((f) => ({ id: f["fdl:id"], name: f.name }));
 const legacyRef = (f: Legacy) => ({ key: safe(f.path), rows: f.rows, bytes: f.bytes });
 export function tableFiles(version: Version, name: string) {
   const table: Table | undefined = version.manifest.resources.find((r) => r.name === name);
@@ -66,13 +67,14 @@ async function inventory(store: Store, commit: string, table: Table) {
   const location = metadata.location + "/";
   if (!location.endsWith("/" + prefix)) throw Error("Unexpected table location");
   const root = location.slice(0, -prefix.length);
-  const fields = columns(table);
+  const listed = columns(table);
   const current = metadata.schemas.find((x) => x["schema-id"] === metadata["current-schema-id"]);
   if (
     !current ||
-    !fields?.every((f) => current.fields.some((c) => c.id === f.id && c.name === f.name))
+    !listed?.every((f) => current.fields.some((c) => c.name === f.name && (f.id ?? c.id) === c.id))
   )
     throw Error("Iceberg column mismatch");
+  const fields = current.fields.map((c) => ({ id: c.id, name: c.name }));
   if (metadata["current-snapshot-id"] == null || metadata["current-snapshot-id"] === -1) return [];
   const read = async (url: string, size?: number) => {
     if (!url.startsWith(location)) throw Error("Unexpected metadata URL");
@@ -138,6 +140,37 @@ async function inventory(store: Store, commit: string, table: Table) {
   return [...files.values()];
 }
 
+const COMMIT = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+const sha256 = async (text: string) => {
+  const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return (
+    "sha256:" + Array.from(new Uint8Array(hash), (b) => b.toString(16).padStart(2, "0")).join("")
+  );
+};
+
+/** 一覧の無い保存先でも、固定したコミットは読む。SDK は一覧からしか選ばないので、その 1 件だけの一覧を渡す。 */
+async function pinnedList(store: Store, commit: string) {
+  for (const path of ["datapackage-" + commit + ".json", "commits/" + commit + ".json"]) {
+    const text = await store.text(path);
+    if (text === null) continue;
+    const release = {
+      path,
+      hash: await sha256(text),
+      "fdl:version": "0.0.0",
+      "fdl:commit": commit,
+    };
+    const doc: Partial<Manifest> & Record<string, unknown> = JSON.parse(text);
+    if (doc["fdl:withdrawn"] !== undefined || doc["fdl:expired"] !== undefined)
+      throw new ExpiredError("version unavailable");
+    return JSON.stringify({
+      id: doc.id ?? doc["fdl:id"],
+      name: doc.name ?? "geocoder",
+      resources: [release],
+    });
+  }
+  return null;
+}
+
 async function dataset(store: Store, version: string) {
   const base = "https://geocoder.invalid/";
   const legacy = new Map<string, string>();
@@ -149,8 +182,8 @@ async function dataset(store: Store, version: string) {
       const key = safe(url.slice(base.length));
       const text =
         (await store.text(legacy.get(key) ?? key)) ??
-        (key === "datapackage-" + version + ".json"
-          ? await store.text(safe("commits/" + version + ".json"))
+        (key === "datapackage.json" && COMMIT.test(version)
+          ? await pinnedList(store, version)
           : null);
       if (text === null) return new Response(null, { status: 404 });
       if (key === "datapackage.json") {
@@ -163,18 +196,13 @@ async function dataset(store: Store, version: string) {
             throw Error("Invalid listed path");
         }
       }
-      // 索引用に commits/ の目録だけを保持した初期のバケットにも対応する。
-      if (key === "datapackage-" + version + ".json" && !legacy.has(key)) {
-        const original = JSON.parse(text);
-        if (original.$schema?.endsWith("/profiles/2/datapackage.json"))
-          return Response.json({
-            ...original,
-            $schema: "https://fdl.queria.io/schemas/v2/manifest.json",
-            name: original.name ?? "geocoder",
-          });
-      }
       return new Response(text);
     },
+  }).catch((error: unknown) => {
+    // SDK は取り下げを普通のエラーで返す。follow は ExpiredError のときだけ保持した表を捨てる。
+    if (error instanceof Error && error.message.startsWith("version withdrawn"))
+      throw new ExpiredError(error.message);
+    throw error;
   });
   const path = legacy.get("datapackage-" + selected.commit + ".json");
   if (!path) return selected;
@@ -185,13 +213,7 @@ async function dataset(store: Store, version: string) {
     async describe(): Promise<Manifest> {
       const text = await store.text(path);
       if (!text || !selected.hash) throw Error("Missing legacy manifest or hash");
-      const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
-      if (
-        "sha256:" +
-          Array.from(new Uint8Array(hash), (b) => b.toString(16).padStart(2, "0")).join("") !==
-        selected.hash
-      )
-        throw Error("Legacy hash mismatch");
+      if ((await sha256(text)) !== selected.hash) throw Error("Legacy hash mismatch");
       const doc: Manifest = JSON.parse(text);
       if (doc["fdl:withdrawn"] !== undefined || doc["fdl:expired"] !== undefined)
         throw new ExpiredError("Version unavailable");
