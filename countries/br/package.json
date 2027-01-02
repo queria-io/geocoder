@@ -1,0 +1,13 @@
+{
+  "name": "br-geocoder-local",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "static-db-builder": "0.22.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "miniflare": "5.20261208.1",
+    "tsx": "4.23.15"
+  }
+}

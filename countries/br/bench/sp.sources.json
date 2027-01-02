@@ -1,0 +1,42 @@
+{
+  "areas_contaminadas_e_reabilitadas.gpkg": {
+    "bytes": 720896,
+    "catalog": "areas-contaminadas",
+    "license": "cc-zero",
+    "sha256": "5855ce02ae0f56e8eeaa5b15d52d8538db598bc4c24a6b561ccc6b0d35e3798e",
+    "updated": "2026-06-22T14:22:03.087121",
+    "url": "https://dados.prefeitura.sp.gov.br/dataset/25138b10-59ff-4bbf-b8ee-9a7c18b4e5d8/resource/69489a35-00c7-4658-b9b1-9ec425654822/download/areas_contaminadas_e_reabilitadas.gpkg"
+  },
+  "corticos_2_2026.geojson": {
+    "bytes": 2699038,
+    "catalog": "corticos",
+    "license": "cc-zero",
+    "sha256": "0ebcc3399de4a2bc34e18ee0bfecc2ccbd6abe44394833b12f8450949624a7e6",
+    "updated": "2026-11-05T13:51:23.058390",
+    "url": "https://dados.prefeitura.sp.gov.br/dataset/1efbd147-a336-4025-9762-1cced6f9b0ec/resource/8b48563f-1c14-45e1-a831-ef40b0be7485/download/corticos_2_2026.geojson"
+  },
+  "dicionario-de-dados-corticos-2026.csv": {
+    "bytes": 1246,
+    "catalog": "corticos",
+    "license": "cc-zero",
+    "sha256": "277fd9cd828cea5cce606e816f6bffba935f7b023a4018085743efab6d3b6fa4",
+    "updated": "2026-06-19T17:16:10.306370",
+    "url": "https://dados.prefeitura.sp.gov.br/dataset/1efbd147-a336-4025-9762-1cced6f9b0ec/resource/e7987d0a-d94f-4734-b350-4cbc8aecd5cd/download/dicionario-de-dados-corticos-2026.csv"
+  },
+  "metadados_corticos_2025.csv": {
+    "bytes": 2434,
+    "catalog": "corticos",
+    "license": "cc-zero",
+    "sha256": "e2e3c5e72a9c8d583029dabc5f851ba5bee9866001bd7de9dc18cd88cae9b26c",
+    "updated": "2025-11-19T18:47:50.572296",
+    "url": "https://dados.prefeitura.sp.gov.br/dataset/1efbd147-a336-4025-9762-1cced6f9b0ec/resource/33700070-dd0a-48ab-8124-fc1d8ccb8929/download/metadados_corticos_2025.csv"
+  },
+  "metadadosgeoportal_area_contaminada_reabilitada_svma.csv": {
+    "bytes": 2967,
+    "catalog": "areas-contaminadas",
+    "license": "cc-zero",
+    "sha256": "6972776f6af608dc179b56ef940bbf5585739726d57c88c6970cbae9e1c9f632",
+    "updated": "2025-10-10T14:57:05.169985",
+    "url": "https://dados.prefeitura.sp.gov.br/dataset/25138b10-59ff-4bbf-b8ee-9a7c18b4e5d8/resource/2d3248dd-72e0-40a0-b98e-b96c0093c34c/download/metadadosgeoportal_area_contaminada_reabilitada_svma.csv"
+  }
+}
