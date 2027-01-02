@@ -56,3 +56,10 @@ the target points. Report these tests separately from independent-source tests.
 When an input explicitly specifies a ZIP, an interval from this model
 must agree with it even if the city matches. This restriction applies only
 to local site intervals during candidate ranking.
+
+Without a ZIP, a city shared by both local sites can confirm the interval
+even outside the incorporated place. When only local intervals tie, rank the
+shorter interpolation segment first and keep the alternatives. The length
+uses the trimmed line stored in the index. A single interior number has
+zero span. This is a ranking heuristic and cannot resolve every repeated
+address across ZIPs. The result remains interpolated.
