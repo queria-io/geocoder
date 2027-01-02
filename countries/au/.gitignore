@@ -1,0 +1,12 @@
+.cache/
+.sdb/
+public/
+node_modules/
+*.parquet
+*.zip
+.venv/
+.env*
+node_modules
+.tmp/
+src/sdb.generated.ts.tmp
+src/aliases.generated.ts.tmp

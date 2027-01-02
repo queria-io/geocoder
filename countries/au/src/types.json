@@ -1,0 +1,15 @@
+{
+  "STREET": "ST",
+  "ROAD": "RD",
+  "AVENUE": "AVE",
+  "DRIVE": "DR",
+  "COURT": "CT",
+  "CRESCENT": "CRES",
+  "PLACE": "PL",
+  "PARADE": "PDE",
+  "HIGHWAY": "HWY",
+  "LANE": "LANE",
+  "TERRACE": "TCE",
+  "BOULEVARD": "BVD",
+  "CLOSE": "CL"
+}
