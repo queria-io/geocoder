@@ -156,7 +156,8 @@ export function result(r: Row, codes: boolean) {
     match_level: r.strategy === "unique_grid_suffix" ? "street" : point || range ? "house_number" : r.kind,
     coordinates_level: range || measured ? "interpolated" : (r.pointLevel ?? r.kind),
     evidence: {
-      source: range && r.id.startsWith("PAIR|") ? (r.provider ?? "NAD") : routeZone ? "FHWA HPMS 2024 and U.S. Census Bureau ZCTA" : measured
+      source: range && r.strategy === "county_range" ? (r.provider ?? "County centerline")
+        : range && r.id.startsWith("PAIR|") ? (r.provider ?? "NAD") : routeZone ? "FHWA HPMS 2024 and U.S. Census Bureau ZCTA" : measured
         ? (r.id.includes("|NBI2025:") ? "FHWA HPMS 2024 and NBI 2025" : "FHWA HPMS 2024")
         : point
           ? (r.pointSource ?? (r.id.startsWith("LA:") ? "LA County eGIS" : "NAD"))
@@ -202,6 +203,7 @@ export async function forward(
   }>,
   coarse = false,
   deferRoadJson = false,
+  countyRanges = false,
 ) {
   const q = parse(address);
   if (!q.postal && q.line && (!q.house || /\s(AND|&|@)\s/.test(q.line))) {
@@ -231,7 +233,11 @@ export async function forward(
   const literal = new Set(ways.map((w) => w.road));
   for (const way of q.ways) {
     if (!way.city && !q.zip) continue;
-    for (const variant of civicVariants(way.road)) {
+    const variants = civicVariants(way.road);
+    // Wisconsin uses STH for numbered state trunk highways.
+    if (countyRanges && q.st === "WI" && q.zip && /^STH \d+[A-Z]?$/.test(way.road))
+      variants.add("SR " + way.road.slice(4));
+    for (const variant of variants) {
       if (!literal.has(variant)) ways.push({ ...way, road: variant, alternate: false });
     }
   }
@@ -723,6 +729,18 @@ export async function forward(
         r.key === key && r.kind === "address" && r.zip === q.zip,
       );
       if (hits.length === 1) best.push({ ...hits[0], strategy: "direction_position_point" });
+    }
+  }
+  // Only one county side across all candidate spellings may cover the number and ZIP.
+  if (countyRanges && !best.length && !scored.length && !q.postal && !q.urb &&
+      q.st && q.zip && q.ways.length === 1 && /^\d+$/.test(q.house)) {
+    const sideKeys = [...new Set(ways.filter((w) => !w.alternate)
+      .map((w) => ["C", q.st, q.zip, w.road].join(":")))];
+    const n = Number(q.house);
+    const sides = (await read("CW", sideKeys)).filter((r) => r.kind === "range" && covers(r, n));
+    if (sides.length === 1) {
+      const r = sides[0];
+      best.push({ ...r, ...interpolate(r, n, "roof"), region: q.st, house: q.house, strategy: "county_range" });
     }
   }
   // Retain an explicit barrio before projecting an area onto an unlocated route.

@@ -1,0 +1,60 @@
+{
+  "55071": {
+    "version": 1796929553910,
+    "credit": "Manitowoc County, Wisconsin \u2014 Centerline",
+    "n": 8328,
+    "pages": [
+      {
+        "url": "https://services5.arcgis.com/ceC3pbsIeU7iCdFg/arcgis/rest/services/Roads/FeatureServer/16/query?where=1%3D1&outFields=OBJECTID,L_F_ADD,L_T_ADD,R_F_ADD,R_T_ADD,PRE_CNTY,PRE_NW,PRE_DIR,NAME,SUFFIX,RD_TYPE,ZIPL,ZIPR&outSR=4326&orderByFields=OBJECTID+ASC&returnGeometry=true&resultOffset=0&resultRecordCount=2000&f=geojson",
+        "sha256": "c622f523df9ff8218ad17310dac8f7a240631c522a420a5f10b1f842a212b04d"
+      },
+      {
+        "url": "https://services5.arcgis.com/ceC3pbsIeU7iCdFg/arcgis/rest/services/Roads/FeatureServer/16/query?where=1%3D1&outFields=OBJECTID,L_F_ADD,L_T_ADD,R_F_ADD,R_T_ADD,PRE_CNTY,PRE_NW,PRE_DIR,NAME,SUFFIX,RD_TYPE,ZIPL,ZIPR&outSR=4326&orderByFields=OBJECTID+ASC&returnGeometry=true&resultOffset=2000&resultRecordCount=2000&f=geojson",
+        "sha256": "0a18c9d28c018f6064f1efb979cf71ff0b2d721ddf2b4bc7413a6da6a5b7ec95"
+      },
+      {
+        "url": "https://services5.arcgis.com/ceC3pbsIeU7iCdFg/arcgis/rest/services/Roads/FeatureServer/16/query?where=1%3D1&outFields=OBJECTID,L_F_ADD,L_T_ADD,R_F_ADD,R_T_ADD,PRE_CNTY,PRE_NW,PRE_DIR,NAME,SUFFIX,RD_TYPE,ZIPL,ZIPR&outSR=4326&orderByFields=OBJECTID+ASC&returnGeometry=true&resultOffset=4000&resultRecordCount=2000&f=geojson",
+        "sha256": "9788653aa522fbc38e9760ce446f2bcc6a7b84d23740a0102899883273427e92"
+      },
+      {
+        "url": "https://services5.arcgis.com/ceC3pbsIeU7iCdFg/arcgis/rest/services/Roads/FeatureServer/16/query?where=1%3D1&outFields=OBJECTID,L_F_ADD,L_T_ADD,R_F_ADD,R_T_ADD,PRE_CNTY,PRE_NW,PRE_DIR,NAME,SUFFIX,RD_TYPE,ZIPL,ZIPR&outSR=4326&orderByFields=OBJECTID+ASC&returnGeometry=true&resultOffset=6000&resultRecordCount=2000&f=geojson",
+        "sha256": "e6a6ee525a587e049dc2dd79355ce7aa0caaeca5e6cf64b30a56d112648c2892"
+      },
+      {
+        "url": "https://services5.arcgis.com/ceC3pbsIeU7iCdFg/arcgis/rest/services/Roads/FeatureServer/16/query?where=1%3D1&outFields=OBJECTID,L_F_ADD,L_T_ADD,R_F_ADD,R_T_ADD,PRE_CNTY,PRE_NW,PRE_DIR,NAME,SUFFIX,RD_TYPE,ZIPL,ZIPR&outSR=4326&orderByFields=OBJECTID+ASC&returnGeometry=true&resultOffset=8000&resultRecordCount=2000&f=geojson",
+        "sha256": "41a741807274e02ff4c3c00b8c1136b5f46476bcce956b104563da00da96e7d0"
+      }
+    ]
+  },
+  "55141": {
+    "version": 1655497313319,
+    "credit": "Wood County, Wisconsin \u2014 Roads (CC BY 3.0 https://creativecommons.org/licenses/by/3.0/), normalized and interpolated",
+    "n": 10078,
+    "pages": [
+      {
+        "url": "https://services2.arcgis.com/kTzzDJBaecBOZCjk/arcgis/rest/services/Roads/FeatureServer/0/query?where=1%3D1&outFields=OBJECTID,FullStNm,RdStatus,CntyName_L,AddPre_L,AddSuf_L,FrAdd_L,ToAdd_L,acAddPre_L,acAddSuf_L,acFrAdd_L,acToAdd_L,ZIPCode_L,Parity_L,CntyName_R,AddPre_R,AddSuf_R,FrAdd_R,ToAdd_R,acAddPre_R,acAddSuf_R,acFrAdd_R,acToAdd_R,ZIPCode_R,Parity_R&outSR=4326&orderByFields=OBJECTID+ASC&returnGeometry=true&resultOffset=0&resultRecordCount=2000&f=geojson",
+        "sha256": "fa5e8a64dbee000110304033e330a3810e6e8f949538eba889ad06973d6c4de0"
+      },
+      {
+        "url": "https://services2.arcgis.com/kTzzDJBaecBOZCjk/arcgis/rest/services/Roads/FeatureServer/0/query?where=1%3D1&outFields=OBJECTID,FullStNm,RdStatus,CntyName_L,AddPre_L,AddSuf_L,FrAdd_L,ToAdd_L,acAddPre_L,acAddSuf_L,acFrAdd_L,acToAdd_L,ZIPCode_L,Parity_L,CntyName_R,AddPre_R,AddSuf_R,FrAdd_R,ToAdd_R,acAddPre_R,acAddSuf_R,acFrAdd_R,acToAdd_R,ZIPCode_R,Parity_R&outSR=4326&orderByFields=OBJECTID+ASC&returnGeometry=true&resultOffset=2000&resultRecordCount=2000&f=geojson",
+        "sha256": "77067182bce96a4cc28cc11c9a3521a6072d4efe0fd9c8a9ac94fb82ae925c91"
+      },
+      {
+        "url": "https://services2.arcgis.com/kTzzDJBaecBOZCjk/arcgis/rest/services/Roads/FeatureServer/0/query?where=1%3D1&outFields=OBJECTID,FullStNm,RdStatus,CntyName_L,AddPre_L,AddSuf_L,FrAdd_L,ToAdd_L,acAddPre_L,acAddSuf_L,acFrAdd_L,acToAdd_L,ZIPCode_L,Parity_L,CntyName_R,AddPre_R,AddSuf_R,FrAdd_R,ToAdd_R,acAddPre_R,acAddSuf_R,acFrAdd_R,acToAdd_R,ZIPCode_R,Parity_R&outSR=4326&orderByFields=OBJECTID+ASC&returnGeometry=true&resultOffset=4000&resultRecordCount=2000&f=geojson",
+        "sha256": "d191a004f4a82fd0149304db72c1f2cc2309e92054a1f248df08875adb1c8465"
+      },
+      {
+        "url": "https://services2.arcgis.com/kTzzDJBaecBOZCjk/arcgis/rest/services/Roads/FeatureServer/0/query?where=1%3D1&outFields=OBJECTID,FullStNm,RdStatus,CntyName_L,AddPre_L,AddSuf_L,FrAdd_L,ToAdd_L,acAddPre_L,acAddSuf_L,acFrAdd_L,acToAdd_L,ZIPCode_L,Parity_L,CntyName_R,AddPre_R,AddSuf_R,FrAdd_R,ToAdd_R,acAddPre_R,acAddSuf_R,acFrAdd_R,acToAdd_R,ZIPCode_R,Parity_R&outSR=4326&orderByFields=OBJECTID+ASC&returnGeometry=true&resultOffset=6000&resultRecordCount=2000&f=geojson",
+        "sha256": "0537327c09eb4bbad4fea7b7ed4576ddd8f250e15d8080d3314c5b441c83b66d"
+      },
+      {
+        "url": "https://services2.arcgis.com/kTzzDJBaecBOZCjk/arcgis/rest/services/Roads/FeatureServer/0/query?where=1%3D1&outFields=OBJECTID,FullStNm,RdStatus,CntyName_L,AddPre_L,AddSuf_L,FrAdd_L,ToAdd_L,acAddPre_L,acAddSuf_L,acFrAdd_L,acToAdd_L,ZIPCode_L,Parity_L,CntyName_R,AddPre_R,AddSuf_R,FrAdd_R,ToAdd_R,acAddPre_R,acAddSuf_R,acFrAdd_R,acToAdd_R,ZIPCode_R,Parity_R&outSR=4326&orderByFields=OBJECTID+ASC&returnGeometry=true&resultOffset=8000&resultRecordCount=2000&f=geojson",
+        "sha256": "8474e8e05644a50dd5ad570d48d4550e8bf57a022225fe968d32b4c59b0f8def"
+      },
+      {
+        "url": "https://services2.arcgis.com/kTzzDJBaecBOZCjk/arcgis/rest/services/Roads/FeatureServer/0/query?where=1%3D1&outFields=OBJECTID,FullStNm,RdStatus,CntyName_L,AddPre_L,AddSuf_L,FrAdd_L,ToAdd_L,acAddPre_L,acAddSuf_L,acFrAdd_L,acToAdd_L,ZIPCode_L,Parity_L,CntyName_R,AddPre_R,AddSuf_R,FrAdd_R,ToAdd_R,acAddPre_R,acAddSuf_R,acFrAdd_R,acToAdd_R,ZIPCode_R,Parity_R&outSR=4326&orderByFields=OBJECTID+ASC&returnGeometry=true&resultOffset=10000&resultRecordCount=2000&f=geojson",
+        "sha256": "c64ecea19276db4e4fe59ef95905aa7c55b3ea6e97b208a48b504284e557e2a5"
+      }
+    ]
+  }
+}
