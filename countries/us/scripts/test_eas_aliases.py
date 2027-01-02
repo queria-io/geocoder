@@ -32,6 +32,7 @@ class ShortForms(unittest.TestCase):
             ]
             db.executemany("insert into points values (?,?)", list(zip(keys, values)))
             self.assertEqual(
-                sorted(db.execute(sql).fetchall()),
-                [("C PK", values[4]), ("D DR", values[5])],
+                sorted((k, json.loads(v)) for k, v in db.execute(sql).fetchall()),
+                [("C PK", dict(json.loads(values[4]), requiresLocality=True)),
+                 ("D DR", dict(json.loads(values[5]), requiresLocality=True))],
             )

@@ -1,6 +1,6 @@
 {% macro eas_aliases() %}
 -- Keep the canonical payload. Reject colliding short forms even across ZIPs.
-select candidate as k, v from (
+select candidate as k, json_merge_patch(v, '{"requiresLocality":true}')::varchar as v from (
  select *, count(*) over(partition by candidate) as matches from (
   select regexp_replace(regexp_replace(k,' (N|S|E|W)$',''),' PARK$',' PK') candidate,v
   from points

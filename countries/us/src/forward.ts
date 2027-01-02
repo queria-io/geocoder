@@ -8,6 +8,7 @@ import type { PendingRoads, store } from "./store";
 export type Read = ReturnType<typeof store>;
 export type Row = {
   kind: string;
+  requiresLocality?: boolean;
   placeIds?: string[];
   boxes?: [number, number, number, number][];
   id: string;
@@ -341,7 +342,7 @@ export async function forward(
       // A unique town ZIP backed by the numbered side is ranking evidence only.
       const hintedZip = point && byCity && !r.zip && q.zip &&
         r.postalEvidence?.startsWith("ZBP23:" + q.zip + ":");
-      if (point && (q.zip || way.city) && !byZip && !byCity) continue;
+      if (point && (r.requiresLocality || q.zip || way.city) && !byZip && !byCity) continue;
       if (q.urb && r.urb && clean(r.urb) !== q.urb) continue;
       if (!point) {
         // A city can span several ZIPs with separate numbering on the same street.
