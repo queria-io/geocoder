@@ -1039,5 +1039,8 @@ This opt-in dbt step adds keys for final PARK written as PK and for a
 missing final cardinal direction after a common street type. It keeps a
 short key only when a single EAS row produces it and no point already
 has that key. It preserves the original street, source ID and coordinates
-in the SDB value. Road ranges can still compete with these points.
+in the SDB value. Short keys require a matching city or ZIP because a
+road in another county may have the same number and abbreviated name.
+Rebuild any previous experimental index to add this flag. Use the updated
+reader with the new index. Canonical point keys remain unchanged.
 Review ambiguous queries before enabling this in a broader build.
