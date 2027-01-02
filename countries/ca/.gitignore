@@ -1,0 +1,8 @@
+node_modules/
+.cache/
+.sdb/
+public/
+__pycache__/
+*.log
+.tmp/
+src/sdb.generated.ts.tmp
