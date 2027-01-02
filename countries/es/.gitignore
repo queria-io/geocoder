@@ -1,0 +1,7 @@
+.cache/
+node_modules/
+__pycache__/
+.wrangler/
+.tmp/
+.sdb/
+src/*.generated.ts.tmp
