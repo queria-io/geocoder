@@ -1,0 +1,50 @@
+{
+  "OS_Locator2014_2_OPEN_xaa.txt": [
+    "https://raw.githubusercontent.com/OpenAddressesUK/OS_Locator/501040f0a11c54dbf02418c9c5243fda387b89bf/OS_Locator2014_2_OPEN_xaa.txt",
+    "70f25bcc76f4cb7ea5984b432dc275d099df9d302d304d9d45ed3c30fc61dee5"
+  ],
+  "OS_Locator2014_2_OPEN_xab.txt": [
+    "https://raw.githubusercontent.com/OpenAddressesUK/OS_Locator/501040f0a11c54dbf02418c9c5243fda387b89bf/OS_Locator2014_2_OPEN_xab.txt",
+    "245a9b0f873d0b4ace4b57ad54c1b8f3b7641a135ac249ddb8a2da6abfe25126"
+  ],
+  "OS_Locator2014_2_OPEN_xac.txt": [
+    "https://raw.githubusercontent.com/OpenAddressesUK/OS_Locator/501040f0a11c54dbf02418c9c5243fda387b89bf/OS_Locator2014_2_OPEN_xac.txt",
+    "90c044bc975a74ac6feb2d6f7987ae84913c16d8f0e8dff4ffa7aa8552b450b3"
+  ],
+  "OS_Locator2014_2_OPEN_xad.txt": [
+    "https://raw.githubusercontent.com/OpenAddressesUK/OS_Locator/501040f0a11c54dbf02418c9c5243fda387b89bf/OS_Locator2014_2_OPEN_xad.txt",
+    "eaf043eb36c27ab0795706ee22629820a442f248ef983887f8b9759112fb0118"
+  ],
+  "cam.json": [
+    "https://opendata.camden.gov.uk/resource/8kti-vh4k.json?%24select=unique_identifier%2Cname_1%2Cpopulated_place%2Cdistrict_borough%2Ceasting%2Cnorthing%2Cspatial_accuracy&%24where=local_type%3D%27Named+Road%27&%24order=unique_identifier&%24limit=20000",
+    "81ade37c5d7ee87dfc383d4faf3560cf2362e31b9448080e1fb22765836b887f"
+  ],
+  "kent.json": [
+    "https://services3.arcgis.com/HvUYNx7DBK93D1gi/arcgis/rest/services/Canterbury_Planning_applications_2019/FeatureServer/0/query?where=1%3D1&outFields=OBJECTID%2CLocAddress1%2CStreetName&returnGeometry=true&outSR=27700&orderByFields=OBJECTID&f=json",
+    "cc751df7ab46c832bf10acae4f57328105cee21a87a8b4265ea2b7b00662a1f2"
+  ],
+  "road0.json": [
+    "https://services-eu1.arcgis.com/cECIr59LclpO818r/arcgis/rest/services/os_open_road/FeatureServer/0/query?where=1%3D1&outFields=OBJECTID%2Cid%2Cname1%2Cname2%2Cfictitious%2CstartNode%2CendNode&outSR=27700&resultOffset=0&resultRecordCount=2000&orderByFields=OBJECTID&f=json",
+    "207e3f516815f714d476c7bf85feb64184e1b49d438d184d28a3f7d2ab928a4c"
+  ],
+  "road2000.json": [
+    "https://services-eu1.arcgis.com/cECIr59LclpO818r/arcgis/rest/services/os_open_road/FeatureServer/0/query?where=1%3D1&outFields=OBJECTID%2Cid%2Cname1%2Cname2%2Cfictitious%2CstartNode%2CendNode&outSR=27700&resultOffset=2000&resultRecordCount=2000&orderByFields=OBJECTID&f=json",
+    "e39fd09132c6b74b65ef1930788973e2588023771460b5b965e4a1cd778c187f"
+  ],
+  "road4000.json": [
+    "https://services-eu1.arcgis.com/cECIr59LclpO818r/arcgis/rest/services/os_open_road/FeatureServer/0/query?where=1%3D1&outFields=OBJECTID%2Cid%2Cname1%2Cname2%2Cfictitious%2CstartNode%2CendNode&outSR=27700&resultOffset=4000&resultRecordCount=2000&orderByFields=OBJECTID&f=json",
+    "33456d74ee57c60048cf3c5dec418b9882c81bbfa2f33c22ebeae31fac9030ea"
+  ],
+  "road6000.json": [
+    "https://services-eu1.arcgis.com/cECIr59LclpO818r/arcgis/rest/services/os_open_road/FeatureServer/0/query?where=1%3D1&outFields=OBJECTID%2Cid%2Cname1%2Cname2%2Cfictitious%2CstartNode%2CendNode&outSR=27700&resultOffset=6000&resultRecordCount=2000&orderByFields=OBJECTID&f=json",
+    "3fa4e54071c9eeecb669fa301232560397f8fce2cb57a383569d908543feff16"
+  ],
+  "road8000.json": [
+    "https://services-eu1.arcgis.com/cECIr59LclpO818r/arcgis/rest/services/os_open_road/FeatureServer/0/query?where=1%3D1&outFields=OBJECTID%2Cid%2Cname1%2Cname2%2Cfictitious%2CstartNode%2CendNode&outSR=27700&resultOffset=8000&resultRecordCount=2000&orderByFields=OBJECTID&f=json",
+    "482f808fc8434cd557e8e3c992f5d0dfdafa9c160af4a4c42e52212b57e9a9df"
+  ],
+  "stops.csv": [
+    "https://naptan.api.dft.gov.uk/v1/access-nodes?dataFormat=csv",
+    "013ae440a9b88865692913131fec8cf74a82b9752ebb1dd370c457fb87ba3c28"
+  ]
+}

@@ -1,0 +1,46 @@
+{
+  "cdc0.json": [
+    "https://services1.arcgis.com/k6HWkz7DMAcnnYfV/arcgis/rest/services/CDC_Listed_Buildings_view/FeatureServer/0/query?where=UPRN+IS+NOT+NULL&outFields=OBJECTID%2Clisted_building%2CUPRN%2Cend_date&returnGeometry=true&outSR=27700&orderByFields=OBJECTID&resultRecordCount=500&resultOffset=0&f=json",
+    "55ff041ce3429548a55cba8af43c160a7e5965f87579b57fcf07e47034c928ad"
+  ],
+  "cdc500.json": [
+    "https://services1.arcgis.com/k6HWkz7DMAcnnYfV/arcgis/rest/services/CDC_Listed_Buildings_view/FeatureServer/0/query?where=UPRN+IS+NOT+NULL&outFields=OBJECTID%2Clisted_building%2CUPRN%2Cend_date&returnGeometry=true&outSR=27700&orderByFields=OBJECTID&resultRecordCount=500&resultOffset=500&f=json",
+    "89db274a2d8ba282008f76dd5d2aef78262017e0ee68b47e5ef0318d616e50cd"
+  ],
+  "cdc1000.json": [
+    "https://services1.arcgis.com/k6HWkz7DMAcnnYfV/arcgis/rest/services/CDC_Listed_Buildings_view/FeatureServer/0/query?where=UPRN+IS+NOT+NULL&outFields=OBJECTID%2Clisted_building%2CUPRN%2Cend_date&returnGeometry=true&outSR=27700&orderByFields=OBJECTID&resultRecordCount=500&resultOffset=1000&f=json",
+    "f608361fa4da104bb4649415ee1767c172d37c34bd5c4713ff612a12318351dc"
+  ],
+  "cdc1500.json": [
+    "https://services1.arcgis.com/k6HWkz7DMAcnnYfV/arcgis/rest/services/CDC_Listed_Buildings_view/FeatureServer/0/query?where=UPRN+IS+NOT+NULL&outFields=OBJECTID%2Clisted_building%2CUPRN%2Cend_date&returnGeometry=true&outSR=27700&orderByFields=OBJECTID&resultRecordCount=500&resultOffset=1500&f=json",
+    "109b5fb976af9da6b9978a85a0e8310fb57dcd1cadf6e6041c80ac6230283063"
+  ],
+  "cdc2000.json": [
+    "https://services1.arcgis.com/k6HWkz7DMAcnnYfV/arcgis/rest/services/CDC_Listed_Buildings_view/FeatureServer/0/query?where=UPRN+IS+NOT+NULL&outFields=OBJECTID%2Clisted_building%2CUPRN%2Cend_date&returnGeometry=true&outSR=27700&orderByFields=OBJECTID&resultRecordCount=500&resultOffset=2000&f=json",
+    "b7fef2d41277b1e095c5f9f4e9f0c0d475981b2d4b981a72addf2631cfe44009"
+  ],
+  "cdc2500.json": [
+    "https://services1.arcgis.com/k6HWkz7DMAcnnYfV/arcgis/rest/services/CDC_Listed_Buildings_view/FeatureServer/0/query?where=UPRN+IS+NOT+NULL&outFields=OBJECTID%2Clisted_building%2CUPRN%2Cend_date&returnGeometry=true&outSR=27700&orderByFields=OBJECTID&resultRecordCount=500&resultOffset=2500&f=json",
+    "572aba090c314e47f6832a259f6e18a5c094c173b1dfae4fbc70af4a3fae57f1"
+  ],
+  "hdc0.json": [
+    "https://services-eu1.arcgis.com/jaR1x1J0h8sd5Bbg/arcgis/rest/services/hdc_3825_LB_OGL_WGS84/FeatureServer/0/query?where=uprns+IS+NOT+NULL&outFields=OBJECTID%2Clisted_building%2Cuprns%2Cend_date&returnGeometry=true&outSR=27700&orderByFields=OBJECTID&resultRecordCount=500&resultOffset=0&f=json",
+    "2c4ac8922f2f95ed99b5921c553387de0a1bbec3c0883604f20c311f3f4d83db"
+  ],
+  "hdc500.json": [
+    "https://services-eu1.arcgis.com/jaR1x1J0h8sd5Bbg/arcgis/rest/services/hdc_3825_LB_OGL_WGS84/FeatureServer/0/query?where=uprns+IS+NOT+NULL&outFields=OBJECTID%2Clisted_building%2Cuprns%2Cend_date&returnGeometry=true&outSR=27700&orderByFields=OBJECTID&resultRecordCount=500&resultOffset=500&f=json",
+    "98f16547910c0ac5462e8fef8d75ea4bf87702a5e6ffe802111782fe36d0d705"
+  ],
+  "hdc1000.json": [
+    "https://services-eu1.arcgis.com/jaR1x1J0h8sd5Bbg/arcgis/rest/services/hdc_3825_LB_OGL_WGS84/FeatureServer/0/query?where=uprns+IS+NOT+NULL&outFields=OBJECTID%2Clisted_building%2Cuprns%2Cend_date&returnGeometry=true&outSR=27700&orderByFields=OBJECTID&resultRecordCount=500&resultOffset=1000&f=json",
+    "9d4a127d98cfe3c973f4a5f611f7d39536b3ceab6e80ddc23c5d31a23fd9f808"
+  ],
+  "hdc1500.json": [
+    "https://services-eu1.arcgis.com/jaR1x1J0h8sd5Bbg/arcgis/rest/services/hdc_3825_LB_OGL_WGS84/FeatureServer/0/query?where=uprns+IS+NOT+NULL&outFields=OBJECTID%2Clisted_building%2Cuprns%2Cend_date&returnGeometry=true&outSR=27700&orderByFields=OBJECTID&resultRecordCount=500&resultOffset=1500&f=json",
+    "ac8fa82b2943c9dec0f8d0698bac5c57fc9c6a9c7c3fd3209c1863e2094d866b"
+  ],
+  "dbc0.json": [
+    "https://services-eu1.arcgis.com/OrZ7pO8Ag7olNJcC/arcgis/rest/services/Listed_Buildings_ODP/FeatureServer/1/query?where=1%3D1&outFields=OBJECTID%2Clisted_building%2Cuprns&returnGeometry=true&outSR=27700&orderByFields=OBJECTID&f=json",
+    "b836eba23808b2f2697103741eaa073cd8f063dd140420652ff8cd3747bbbf42"
+  ]
+}
