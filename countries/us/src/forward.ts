@@ -1,3 +1,4 @@
+import { stateRoutePoints } from "./state-routes";
 import { checkAxis, type Axes } from "./axis";
 import { directionNames, expand, missingTypes, prefixDirection } from "./relax";
 import { crossings } from "./intersection";
@@ -284,11 +285,16 @@ export async function forward(
       })),
     ];
   };
+  // Batch state spelling keys with the original lookup. Do not expand road ranges.
+  const routeKeys = q.st && q.zip && !q.urb && q.house && q.ways.length === 1
+    ? stateRoutePoints(q.ways[0].road, q.st).map((name) => "P:" + q.house + " " + name)
+    : [];
+  const extra = routeKeys.filter((key) => !keys.includes(key));
   const pending: PendingRoads | undefined = deferRoadJson && q.house && !coarse ? {} : undefined;
   const [areas, local]: [Row[], Row[]] = await Promise.all([
     // Only state inference, ZIP-less verification and area fallback need the catalog.
     !q.st || (!q.zip && areaAt) || allowArea ? read("US", areaKeys) : [],
-    q.st ? fetchRegion(q.st, keys, pending) : [],
+    q.st ? fetchRegion(q.st, extra.length ? [...extra, ...keys] : keys, pending) : [],
   ]);
   let subdivision: Row | undefined;
   let routeArea: Row | undefined;
@@ -306,7 +312,9 @@ export async function forward(
     if (state && !regions.includes(state)) regions.push(state);
   }
   const candidates: Row[] = q.st
-    ? subdivision || routeArea ? local.filter((r) => r !== subdivision && r !== routeArea) : local
+    ? extra.length || subdivision || routeArea
+      ? local.filter((r) => r !== subdivision && r !== routeArea && !extra.includes(r.key))
+      : local
     : (await Promise.all(regions.map((s) => fetchRegion(s, keys)))).flat();
   const streets: Row[] = [];
   const alternatives: Row[] = [];
@@ -730,6 +738,12 @@ export async function forward(
       );
       if (hits.length === 1) best.push({ ...hits[0], strategy: "direction_position_point" });
     }
+  }
+  // A unique address point can replace a road estimate, never a competing point.
+  if (routeKeys.length && (best.length === 0 && !scored.length ||
+      best.length === 1 && ["range", "street"].includes(best[0].kind) && best[0].zip === q.zip)) {
+    const hits = local.filter((r) => r.kind === "address" && r.zip === q.zip && routeKeys.includes(r.key));
+    if (hits.length === 1) best[0] = { ...hits[0], strategy: "state_route_point" };
   }
   // Only one county side across all candidate spellings may cover the number and ZIP.
   if (countyRanges && !best.length && !scored.length && !q.postal && !q.urb &&

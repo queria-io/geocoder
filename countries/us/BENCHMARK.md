@@ -721,3 +721,9 @@ node --import tsx --test --test-concurrency=1 bench/*.test.ts
 ```
 
 The national build found 90,429 pairs of adjacent areas. A local SDB replay of 34 previously unanswered queries from 13,344 single-family homes in six states returned 24 additional points within 100 m. The development set informed the rule. A separate, previously used broad panel had 55 unanswered inputs out of 5,747 and gained one answer at 117 m. Only misses were rerun. The trial routed the additional keys to an isolated catalog. Neither sample estimates national coverage.
+
+### State-specific numbered roads
+
+The point fallback uses the existing state SDB and is independent of the county centerline trial. One ZIP-qualified street can generate alternative point keys in the original SDB lookup. A unique same-ZIP point can fill a miss or replace a single road estimate. Existing point matches and ambiguous results are preserved. Preserve the complete house number, route number, letter and trailing direction. A single point in the supplied ZIP is required. Keep FM separate from Texas state highways and exclude unqualified Highway, US and county designations. See `src/state-routes.ts` for the state list.
+
+From countries/us run `node --import tsx --test bench/state_routes.test.ts`. In a paired evaluation report unmodified inputs separately from spelling changes. For an alias recovery check, hold the house number, town, state and ZIP fixed, change only a road designation and compare against the same site. An indexed point can test recovery but cannot validate independent spatial accuracy. Count existing answers lost or displaced, and measure additional SDB reads on misses.
