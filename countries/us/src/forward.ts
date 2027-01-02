@@ -190,6 +190,10 @@ export function result(r: Row, codes: boolean) {
       : {}),
   };
 }
+function siteInterval(r: Row) {
+  return r.kind === "range" && r.id.startsWith("PAIR|") && r.id.endsWith("|SITE");
+}
+
 export async function forward(
   read: Read,
   address: string,
@@ -346,7 +350,8 @@ export async function forward(
       if (q.urb && r.urb && clean(r.urb) !== q.urb) continue;
       if (!point) {
         // A city can span several ZIPs with separate numbering on the same street.
-        if (q.zip && !byZip && r.id.startsWith("PAIR|") && r.id.endsWith("|SITE")) continue;
+        const site = siteInterval(r);
+        if (q.zip && !byZip && site) continue;
         // A chord between address points cannot represent the street itself.
         if (byZip && !penalty && !r.id.startsWith("PAIR|"))
           (way.alternate ? alternatives : streets).push(r);
@@ -357,7 +362,9 @@ export async function forward(
         if (!covers(r, n)) continue;
         if (r.prefix) r.strategy = "grid_range";
         Object.assign(r, interpolate(r, n, "roof"), { house });
-        if ((q.zip || way.city) && !byZip && !town) {
+        // Both endpoints of a site interval share the same mailing city.
+        const siteCity = site && !q.zip && byCity;
+        if ((q.zip || way.city) && !byZip && !town && !siteCity) {
           if (!areaAt || !way.city) continue;
           verify.push({ r, city: way.city, score: variant ? 7 : 8 });
           continue;
@@ -761,6 +768,11 @@ export async function forward(
   // Retain an explicit barrio before projecting an area onto an unlocated route.
   if (subdivision && !best.length) best.push(subdivision);
   if (routeArea && !best.length) best.push(routeArea);
+  // A shorter interpolation segment limits the distance spanned by a tie.
+  if (!q.zip && best.length > 1 && best.every(siteInterval)) {
+    const span = ({ line: [[x, y], [u, v]] }: Row) => distanceM(y, x, v, u);
+    best.sort((a, b) => span(a) - span(b));
+  }
   const fallback = areas.filter((r) => r.kind === "zcta");
   const hits = best.length
     ? best
