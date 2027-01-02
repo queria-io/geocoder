@@ -32,5 +32,13 @@ with names as (
 select street,array_to_string(list_transform(tokens,lambda x,i:
  case when len(tokens)>1 and (i=1 or i>=len(tokens)-1 or regexp_matches(x,'(TH|FIRST|SECOND|THIRD)$'))
  then coalesce(a.aliases[x],x) else x end),' ') as name_key
-from words cross join (select map_from_entries(list(struct_pack(key:=key,value:=json_extract_string(value,'$')))) aliases
- from json_each((select content::json from read_text('src/aliases.json')))) a
+from words cross join (
+ -- read_text can return zero rows for a missing file. A NULL map would
+ -- silently use literal spellings for every key in this region.
+ select case when count(*) > 0 and count(distinct key) = count(*)
+             and bool_and(type='VARCHAR' and trim(key)<>'' and trim(json_extract_string(value,'$'))<>'')
+ then map_from_entries(list(struct_pack(key:=key,value:=json_extract_string(value,'$'))))
+ else error('Missing or invalid street dictionary: src/aliases.json') end as aliases
+ from json_each((select case when json_type(content::json)='OBJECT' then content::json end
+                 from read_text('src/aliases.json')))
+) a
