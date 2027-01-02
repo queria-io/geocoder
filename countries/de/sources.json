@@ -1,0 +1,142 @@
+{
+  "DE": {
+    "url": "https://download.geonames.org/export/zip/DE.zip",
+    "member": "DE.txt",
+    "epsg": 4326,
+    "sha256": "405c27f5d88993b9318fe940624b93d6e73146666190bba0433e91addd2edbdf",
+    "archive_rows": 23296,
+    "rows": 15054
+  },
+  "BE": {
+    "url": "https://gdi.berlin.de/data/adressen_berlin/atom/HKO_EPSG25833.zip",
+    "member": "HKO_EPSG25833/adressen-be.txt",
+    "epsg": 25833,
+    "sha256": "a9bcc54901f1526e1cedcf4469529bd3720fa2531c7911d5d54b4aab03e3753e",
+    "rows": 395153
+  },
+  "BW": {
+    "url": "https://opengeodata.lgl-bw.de/data/hk/hk_bw.zip",
+    "member": "adressen-bw.txt",
+    "epsg": 25832,
+    "sha256": "67b4defe91d6bcf9ef86d864678a589473140805e4563dd12c774a599b676ee8",
+    "rows": 3385223
+  },
+  "BB": {
+    "url": "https://data.openaddresses.io/cache/uploads/jeffdefacto/2026-08-04-8nmor/adressen-bb.txt.zip",
+    "provider": "https://geobroker.geobasis-bb.de/gbss.php?MODE=GetProductInformation&PRODUCTID=51600a1d-c7a3-4211-aff8-e94fb7dc166d",
+    "member": "adressen-bb.txt",
+    "epsg": 25833,
+    "sha256": "fe7787d66fd86412d216ae561b3e4292cda0e1acc9271b246a5f91d47062900c",
+    "rows": 867290
+  },
+  "NW": {
+    "url": "https://ogc-api.nrw.de/gebref/v1/collections/gebref/items",
+    "format": "ogc",
+    "provider": "https://gdk.gdi-de.org/gdi-de/srv/ger/csw?service=CSW&request=GetRecordById&version=2.0.2&elementSetName=full&id=ac83ee77-eb85-4529-bef0-bfefc7aa8103&outputSchema=http://www.isotc211.org/2005/gmd",
+    "member": "gebref.csv",
+    "epsg": 4326,
+    "sha256": "dcc1eeab3e62b7c15b3abc12f195d4ce69c05f00335514096b08dbba0dcaad15",
+    "rows": 4514112,
+    "license": "DL-DE-ZERO-2.0",
+    "attribution": "Geobasis NRW, Gebäudereferenzen NW, DL-DE Zero 2.0, Daten geändert. https://www.govdata.de/dl-de/zero-2-0"
+  },
+  "NI": {
+    "url": "https://data.openaddresses.io/cache/uploads/jeffdefacto/2026-12-17-gpchb/ni_alkis_addresses_2026-12-11.csv.zip",
+    "provider": "https://ni-lgln-opengeodata.hub.arcgis.com/apps/lgln-opengeodata::alkis/about",
+    "member": "ni_alkis_addresses.csv",
+    "epsg": 25832,
+    "sha256": "bdd8da1240153d88f2c826374654f248bd41729bdd19a9d4df1cebb82dc78c7e",
+    "rows": 2568494,
+    "license": "CC-BY-4.0",
+    "attribution": "Quelle: Auszug aus den Geodaten des Landesamtes für Geoinformation und Landesvermessung Niedersachsen, ©2026, CC BY 4.0, Daten geändert. OpenAddresses https://creativecommons.org/licenses/by/4.0/ https://ni-lgln-opengeodata.hub.arcgis.com/apps/lgln-opengeodata::alkis/about"
+  },
+  "HE": {
+    "url": "https://gds.hessen.de/downloadcenter/20261230/Liegenschaftskataster/Hauskoordinaten%20ohne%20Postalische%20Angaben%20(txt)/Hauskoordinaten%20ohne%20Postalische%20Angaben-2026-01.zip",
+    "provider": "https://gdk.gdi-de.org/gdi-de/srv/ger/csw?service=CSW&request=GetRecordById&version=2.0.2&elementSetName=full&id=d1d26664-c8c5-488d-991c-1f26ca61d2b1&outputSchema=http://www.isotc211.org/2005/gmd",
+    "member": "Hauskoordinaten ohne Postalische Angaben-2026-01.txt",
+    "epsg": 25832,
+    "sha256": "ddbefd1e4826bc26e7ab19dd0c7fb920674cbc93d3e7b4f671bda4832ed1a490",
+    "rows": 1630801,
+    "license": "DL-DE-ZERO-2.0",
+    "attribution": "Hessische Verwaltung für Bodenmanagement und Geoinformation, DL-DE Zero 2.0, Daten geändert. https://www.govdata.de/dl-de/zero-2-0"
+  },
+  "RP": {
+    "url": "https://geobasis-rlp.de/data/hk/current/zip/HAUSKOORDINATEN_RP.zip",
+    "provider": "https://lvermgeo.rlp.de/geodaten-geoshop/open-data",
+    "member": "HAUSKOORDINATEN_RP_hk.csv",
+    "epsg": 25832,
+    "sha256": "0ce19cdd59274f9f5fc99bb034826195947c428e6a721ad7fdcd07b9cc0769e7",
+    "rows": 1407984,
+    "license": "DL-DE-BY-2.0",
+    "attribution": "©GeoBasis-DE / LVermGeoRP 2026, dl-de/by-2-0, www.lvermgeo.rlp.de [Daten bearbeitet] https://www.govdata.de/dl-de/by-2-0 https://lvermgeo.rlp.de/geodaten-geoshop/open-data"
+  },
+  "MV": {
+    "boundaries": {
+      "url": "https://www.geodaten-mv.de/dienste/dfg_download?index=0&dataset=ed18da3f-d8a2-433e-9a31-447ca1b84c9f&file=DFG_MV.zip",
+      "member": "DFG_2026-09-29.gpkg",
+      "sha256": "bee9f6d88c31461146c3b100ddcc4263553f9b3579afdb3c2fb2f9af29d23a5a",
+      "license": "CC-BY-4.0",
+      "attribution": "©GeoBasis-DE/MV/CC BY 4.0 (Quelle verändert), DFG 2026-09-29 https://creativecommons.org/licenses/by/4.0/ https://laiv.geodaten-mv.de/afgvk/Liegenschaftskataster/Beschreibung?produkt=DFG"
+    },
+    "url": "https://data.openaddresses.io/cache/uploads/jeffdefacto/2026-11-17-narbu/mv_alkis_addresses.csv.zip",
+    "provider": "https://laiv.geodaten-mv.de/afgvk/Liegenschaftskataster/Beschreibung?produkt=ALKIS",
+    "member": "mv_alkis_addresses.csv",
+    "epsg": 25833,
+    "sha256": "92fa250446442777487117291fd6e50c1e3507a5ca163d261ad1dac4ecd598e3",
+    "rows": 516639,
+    "license": "CC-BY-4.0",
+    "attribution": "©GeoBasis-DE/MV/CC BY 4.0 (Quelle verändert). OpenAddresses https://creativecommons.org/licenses/by/4.0/ https://laiv.geodaten-mv.de/afgvk/Liegenschaftskataster/Beschreibung?produkt=ALKIS"
+  },
+  "SN": {
+    "url": "https://geocloud.landesvermessung.sachsen.de/public.php/dav/files/B3HnXbDDgAkw69a/hk_sn_ascii.zip",
+    "provider": "https://gdk.gdi-de.org/gdi-de/srv/ger/csw?service=CSW&request=GetRecordById&version=2.0.2&elementSetName=full&id=1cf02f99-3e1c-471e-b2a3-573e2d345c18&outputSchema=http://www.isotc211.org/2005/gmd",
+    "member": "hk_sn_adressen_20261022.txt",
+    "epsg": 25833,
+    "sha256": "b43a5f6de18040d9da25de839526130280a577bb8ea352ebe00399e3684be927",
+    "rows": 991191,
+    "license": "DL-DE-BY-2.0",
+    "attribution": "GeoSN, dl-de/by-2-0, Daten geändert. https://www.govdata.de/dl-de/by-2-0"
+  },
+  "HH": {
+    "url": "https://daten-hamburg.de/opendata/ALKIS_Adressen/ALKIS_Adressen_HH_2026-10-02.zip",
+    "provider": "https://gdk.gdi-de.org/gdi-de/srv/ger/csw?service=CSW&request=GetRecordById&version=2.0.2&elementSetName=full&id=0C6CD167-F1F3-43E7-B897-9C49D3CD6AB7&outputSchema=http://www.isotc211.org/2005/gmd",
+    "member": "Adressen.gml",
+    "epsg": 25832,
+    "sha256": "61f7514547e96a5ad9599ce94b8f6e96e75f8efc961d8597dc3880d2c79c2476",
+    "rows": 285001,
+    "license": "DL-DE-BY-2.0",
+    "attribution": "Freie und Hansestadt Hamburg, Landesbetrieb Geoinformation und Vermessung (LGV), dl-de/by-2-0, Daten geändert. https://www.govdata.de/dl-de/by-2-0",
+    "boundaries": {
+      "url": "https://www.daten-hamburg.de/geographie_geologie_geobasisdaten/ALKIS_Verwaltungsgrenzen/ALKISVerwaltungsgrenzen_HH_2017-01-24.zip",
+      "sha256": "de6bc094618558181c8dc1cd5849f43edde9182a30c8897eaa65f4e1543f6655",
+      "license": "DL-DE-BY-2.0",
+      "epsg": 25832,
+      "rows": 104,
+      "attribution": "Freie und Hansestadt Hamburg, Landesbetrieb Geoinformation und Vermessung (LGV), dl-de/by-2-0, Daten geändert. https://www.govdata.de/dl-de/by-2-0 Stadtteile 2017. https://www.daten-hamburg.de/geographie_geologie_geobasisdaten/ALKIS_Verwaltungsgrenzen/ALKISVerwaltungsgrenzen_HH_2017-01-24.zip"
+    }
+  },
+  "TH": {
+    "url": "https://www.geoproxy.geoportal-th.de/download-service/inspire/annex1/ad/ad_25832.zip",
+    "provider": "https://gdk.gdi-de.org/gdi-de/srv/ger/csw?service=CSW&request=GetRecordById&version=2.0.2&elementSetName=full&id=5d023fec-02e0-4317-b415-4d3698e6d7fd&outputSchema=http://www.isotc211.org/2005/gmd",
+    "member": "hk_ad_2025_Q1_25832.gml",
+    "epsg": 25832,
+    "sha256": "045440900287084e7a881dc8f642558c83f932533463963bdc9c3569080f68ec",
+    "rows": 557442,
+    "license": "CC-BY-4.0",
+    "attribution": "© GDI-Th, CC BY 4.0, Daten geändert. https://creativecommons.org/licenses/by/4.0/",
+    "archive_rows": 623802,
+    "joined_sha256": "3af7aad967e814ff194a76634e502485c9fb8b9d580229f852102c40becbb9ff"
+  },
+  "BY": {
+    "url": "https://www.stadt-haar.de/ceasy/resource/?id=5146&download=1",
+    "provider": "https://open.bydata.de/api/hub/search/datasets/hausnummernverzeichnis-haar",
+    "member": null,
+    "sha256": "6ff5d50ac591448b796cf40a2c40374f1eee2981e850087e4012b501383bc42f",
+    "license": "CC-BY-4.0",
+    "epsg": 25832,
+    "crs_note": "Inferred UTM zone 32N, datum unconfirmed",
+    "rows": 3476,
+    "archive_rows": 3489,
+    "attribution": "Stadt Haar, Hausnummernverzeichnis, Beispiel 01.03.2024, CC BY 4.0, Daten geändert. https://creativecommons.org/licenses/by/4.0/"
+  }
+}

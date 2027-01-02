@@ -1,0 +1,7 @@
+.cache/
+.sdb/
+node_modules/
+public/
+
+.tmp/
+src/sdb.generated.ts.tmp
