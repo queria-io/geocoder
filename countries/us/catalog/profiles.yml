@@ -1,0 +1,44 @@
+us_geocoder:
+  target: catalog
+  outputs:
+    catalog:
+      type: duckdb
+      path: .cache/catalog.duckdb
+      threads: 1
+      extensions: [httpfs, sqlite_scanner, ducklake, spatial]
+      settings:
+        memory_limit: 3GB
+        threads: 2
+        preserve_insertion_order: false
+      secrets:
+        - type: http
+          scope: https://data.queria.io/datasets/queria/us_transportation/
+          bearer_token: "{{ env_var('DBT_ENV_SECRET_QUERIA_TOKEN') }}"
+        - type: http
+          scope: https://data.queria.io/datasets/queria/floridarevenue/
+          bearer_token: "{{ env_var('DBT_ENV_SECRET_QUERIA_TOKEN') }}"
+      attach:
+        - path: "ducklake:{{ env_var('UPSTREAM_US_TRANSPORTATION') }}"
+          alias: us_transportation
+          is_ducklake: true
+          read_only: true
+          options:
+            DATA_PATH: "https://data.queria.io/datasets/queria/us_transportation/tables/"
+            OVERRIDE_DATA_PATH: true
+            META_TYPE: "'sqlite'"
+        - path: "ducklake:{{ env_var('UPSTREAM_FLORIDAREVENUE') }}"
+          alias: floridarevenue
+          is_ducklake: true
+          read_only: true
+          options:
+            DATA_PATH: "https://data.queria.io/datasets/queria/floridarevenue/tables/"
+            OVERRIDE_DATA_PATH: true
+            META_TYPE: "'sqlite'"
+        - path: "ducklake:{{ env_var('UPSTREAM_US_CENSUS') }}"
+          alias: us_census
+          is_ducklake: true
+          read_only: true
+          options:
+            DATA_PATH: "https://data.queria.io/datasets/queria/us_census/tables/"
+            OVERRIDE_DATA_PATH: true
+            META_TYPE: "'sqlite'"
