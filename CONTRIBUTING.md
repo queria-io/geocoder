@@ -32,6 +32,8 @@ curl -G http://localhost:8787/v1/forward --data-urlencode "address=東京都千�
 
 ## PR
 
+国別の開発は [AGENTS.md](AGENTS.md#country-development) に従い、各国につき `main` 向けの PR を 1 件にまとめます。作業前に既存の Draft PR も確認し、工程ごとの変更は同じブランチにコミットして PR 本文を更新します。
+
 - コミットメッセージは [Conventional Commits](https://www.conventionalcommits.org/ja/v1.0.0/) で書きます
 - [DESIGN.md](DESIGN.md) の 5 つの観点（精度・処理速度・メモリ使用量・データモデル・説明可能性）への影響を PR に書きます
 - API の応答の項目や形式を変えるときは、OpenAPI の差分も PR に含めます
