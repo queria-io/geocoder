@@ -1005,3 +1005,25 @@ This check does not certify county completeness, provenance or data rights.
 Use the snapshot as the local bucket root and the comma-separated revision
 map keys as the active region list. The resolver and lookup order are
 unchanged. The command does not upload, deploy or change default builds.
+
+### San Francisco base addresses
+
+For a separate California comparison, start with staged statewide roads,
+NAD and the Los Angeles snapshot in a clean US build directory. Run
+
+```sh
+python scripts/sf_eas.py && HOLDOUT=sites LOCAL_SITES=sf-eas bash scripts/index.sh CA
+```
+
+This replaces the local trial in `public/withheld/CA`. Other local trials
+such as Napa are opt-in. To include an already staged Napa snapshot, set
+`LOCAL_SITES=napa,sf-eas`. The default California build stays unchanged.
+
+[DataSF Enterprise Addressing System](https://data.sf.gov/d/3mea-di5p)
+provides active base addresses under the [PDDL](https://opendatacommons.org/licenses/pddl/1-0/).
+The importer checks the license and pinned revision before and after paging.
+Review changes to the source and update the revision before a refresh.
+The local site projection excludes conflicting locations for a single
+house, street and ZIP key. Each retained point carries
+`LOCAL:sf-eas:<rowsUpdatedAt>:<eas_baseid>`. Address-level coordinates
+may be shared by multiple addresses. Unit and entrance locations are unknown.

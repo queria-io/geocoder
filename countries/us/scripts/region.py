@@ -102,6 +102,10 @@ if os.getenv("LOCAL_SITES"):
             raise ValueError("Use the Wisconsin bulk sources in a separate trial")
         for k in local_keys:
             register(k.removeprefix("wi12-"))
+    if "sf-eas" in local_keys:
+        from sf_eas import KEY, SOURCE
+
+        sources[KEY] = SOURCE
     for key in local_keys:
         points.append(verified(key, st, files))
 if os.getenv("FL_COVER") and (
