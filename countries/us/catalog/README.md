@@ -32,10 +32,29 @@ The source models preserve multiple ranges per side. Road IDs are edge ID
 plus side for compatibility with the resolver. To trace a specific input
 row, use county_code, source_record and side in the original Census table.
 Parcel centers retain their provider and parcel precision. The two point
-counts are before the usual address deduplication. No inference of buildings
+counts are before the usual address deduplication. By default, no inference of buildings
 or postal cities is added here. Verify release identifiers separately, since
 the count and null checks cannot detect a same-size revision.
 
 For a release update, compare the three inputs and review catalog/verify.py
 before changing expected totals. The default local dbt target disables both
 catalog models. This path does not build the separate nationwide area index.
+
+## Compare with the combined Florida snapshot
+
+Run `python catalog/build.py --with-hillsborough` with the same inputs and a
+reviewed `.cache/sites-hillsborough.parquet` from `scripts/open_points.py`.
+This option checks the pinned file digest, verifies road coverage, and
+rejects overlapping parcel coverage before appending 316,501 site points.
+It enables the same ZIP majority hint for missing parcel cities as
+`scripts/pto.sh pinned hillsborough`. The default build keeps the three
+catalogs alone. Both paths use the existing resolver.
+
+The supplemental input is from [Hillsborough County, FL](https://www.arcgis.com/home/item.html?id=7ad3f1a08f634f859d649b59b3304d93),
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), filtered and normalized.
+Review any new release before updating the pinned digest. Preserve the credit
+and the parcel precision level in downstream output. Keep the combined
+review snapshot private under the same restrictions as the base build.
+
+Run `python -m unittest catalog.test_verify` from countries/us to test the
+merge, overlap, missing road coverage and changed input checks.

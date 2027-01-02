@@ -1,14 +1,15 @@
 """Build a Florida review index without changing the normal regional cache."""
 
+import argparse
 import os
-from pathlib import Path
 import shutil
 import subprocess
 import sys
 import tempfile
+from pathlib import Path
 
 
-def build():
+def build(with_hillsborough=False):
     root = Path(__file__).resolve().parents[1]
     inputs = {}
     for name in ("US_CENSUS", "US_TRANSPORTATION", "FLORIDAREVENUE"):
@@ -32,20 +33,59 @@ def build():
         shutil.copyfile(root / file, work / file)
     (work / "node_modules").symlink_to(root / "node_modules", target_is_directory=True)
     (work / ".cache").mkdir()
+    if with_hillsborough:
+        shutil.copyfile(
+            cache / "sites-hillsborough.parquet",
+            work / ".cache/sites-hillsborough.parquet",
+        )
     # Inherit neither evaluation switches nor the read token in later stages.
-    env = dict(PATH=os.environ["PATH"], HOME=os.environ["HOME"], REGION="FL",
-               HOLDOUT="parcel", FL_PARCELS="catalog", DBT_SEND_ANONYMOUS_USAGE_STATS="false")
+    env = {
+        "PATH": os.environ["PATH"],
+        "HOME": os.environ["HOME"],
+        "REGION": "FL",
+        "HOLDOUT": "parcel",
+        "FL_PARCELS": "catalog",
+        "DBT_SEND_ANONYMOUS_USAGE_STATS": "false",
+    }
     subprocess.run(
-        ["dbt", "run", "--profiles-dir", "catalog", "--select", "catalog_points", "catalog_roads"],
-        cwd=work, check=True, env={**env, **inputs, "DBT_ENV_SECRET_QUERIA_TOKEN": token},
+        [
+            "dbt",
+            "run",
+            "--profiles-dir",
+            "catalog",
+            "--select",
+            "catalog_points",
+            "catalog_roads",
+        ],
+        cwd=work,
+        check=True,
+        env={**env, **inputs, "DBT_ENV_SECRET_QUERIA_TOKEN": token},
     )
-    subprocess.run([sys.executable, "catalog/verify.py"], cwd=work, env=env, check=True)
+    args = ["--with-hillsborough"] if with_hillsborough else []
     subprocess.run(
-        ["dbt", "run", "--profiles-dir", ".", "--select", "streets", "addresses", "entries"],
-        cwd=work, env=env, check=True,
+        [sys.executable, "catalog/verify.py", *args], cwd=work, env=env, check=True
+    )
+    if with_hillsborough:
+        env.update(LOCAL_SITES="hillsborough", FL_CITY_HINTS="1")
+    subprocess.run(
+        [
+            "dbt",
+            "run",
+            "--profiles-dir",
+            ".",
+            "--select",
+            "streets",
+            "addresses",
+            "entries",
+        ],
+        cwd=work,
+        env=env,
+        check=True,
     )
     subprocess.run(["node_modules/.bin/sdb", "build"], cwd=work, env=env, check=True)
 
 
 if __name__ == "__main__":
-    build()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--with-hillsborough", action="store_true")
+    build(parser.parse_args().with_hillsborough)
