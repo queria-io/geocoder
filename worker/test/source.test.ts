@@ -59,7 +59,7 @@ describe("fromVersion", () => {
         rows: 9,
         bytes: 1000,
         deletes: { key: "root/tables/d.parquet", rows: 1, bytes: 5 },
-        columns: [{ id: 3, name: "land_id", type: "string" }],
+        columns: [{ id: 3, name: "land_id" }],
       },
     });
   });
