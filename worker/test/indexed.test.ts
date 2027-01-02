@@ -187,6 +187,8 @@ describe("SDB の索引", () => {
         `${root}commits/${commit}.json`,
         JSON.stringify({
           $schema: "https://fdl.queria.io/profiles/2/datapackage.json",
+          "fdl:id": "01900000-0000-7000-8000-000000000001",
+          name: "geocoder",
           "fdl:commit": commit,
           created: "2026-11-01T11:04:40Z",
           resources: [],
