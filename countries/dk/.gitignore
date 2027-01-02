@@ -1,0 +1,9 @@
+.cache/
+node_modules/
+public/
+.wrangler/
+__pycache__/
+.sdb/
+src/*.tmp
+.venv/
+.tmp/
