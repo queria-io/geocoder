@@ -1,0 +1,59 @@
+version: 2
+models:
+- name: adresses
+  description: One observation per BAN CSV row, keyed by source_sha256 and source_row.
+  columns:
+  - name: id
+    description: BAN identifier as delivered, potentially repeated
+    data_tests:
+    - not_null
+  - name: numero
+    description: House number
+  - name: rep
+    description: Number suffix
+  - name: nom_voie
+    description: Official way name
+  - name: code_postal
+    description: Postal code with leading zeros
+  - name: code_insee
+    description: Commune or municipal arrondissement code
+    data_tests:
+    - not_null
+  - name: nom_commune
+    description: Commune name
+  - name: code_insee_ancienne_commune
+    description: Former commune code
+  - name: nom_ancienne_commune
+    description: Former commune name
+  - name: longitude
+    description: WGS84 degrees east
+  - name: latitude
+    description: WGS84 degrees north
+  - name: type_position
+    description: Location type such as entrance
+  - name: alias
+    description: Alternative name
+  - name: nom_ld
+    description: Locality name
+  - name: libelle_acheminement
+    description: Postal delivery name
+  - name: nom_afnor
+    description: Standardized way label
+  - name: source_position
+    description: Position provider
+  - name: source_nom_voie
+    description: Way name provider
+  - name: certification_commune
+    description: Municipal certification flag as supplied
+  - name: department
+    description: Export area code
+  - name: updated
+    description: Export date in UTC
+  - name: source_sha256
+    description: SHA-256 of compressed BAN file
+    data_tests:
+    - not_null
+  - name: source_row
+    description: One-based data row in that file
+    data_tests:
+    - not_null

@@ -1,0 +1,6 @@
+name: fr_ban
+version: 1.0.0
+profile: fr_ban
+models:
+  fr_ban:
+    +materialized: table
