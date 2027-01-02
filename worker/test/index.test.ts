@@ -339,6 +339,7 @@ describe("/openapi.json", () => {
       "/v1/autocomplete",
       "/v1/codes/{system}/{code}",
       "/v1/codes/city/current",
+      "/v1/municipalities",
       "/v1/postal-codes/{postal_code}",
     ]);
     expect(doc.paths["/v1/autocomplete"].get?.parameters).toContainEqual(

@@ -201,6 +201,7 @@ const opener = (
 
 /** isolate の中で使い回すもの。表のファイルが変われば作り直す */
 type Built = {
+  version: string;
   cities: CityRow[];
   prefs: PrefRow[];
   city: (lgCode: string) => CityResult | undefined;
@@ -234,7 +235,7 @@ type TreeRow = Pick<FormerCityRow, (typeof TREE_COLUMNS)[number]>;
 /** withTree は、名前の木に使う旧市区町村名をほかの表と並べて読むか (後で読むと、読みの往復が 1 回増える) */
 const build = async (
   opener: Opener,
-  { tables }: Resolved,
+  { tables, version }: Resolved,
   stats: ForwardStats,
   withTree: boolean,
 ): Promise<Built> => {
@@ -281,6 +282,7 @@ const build = async (
   const cityByCode = new Map(cities.map((c) => [c.lgCode, c]));
   const prefByCode = new Map(prefs.map((p) => [p.lgCode, p]));
   return {
+    version,
     cities,
     prefs,
     city: (lgCode) => cityByCode.get(lgCode),
@@ -759,6 +761,12 @@ export const parcelNear = async (
     files.map((f) => readRows<ReverseParcelRow>(f, { columns: [...REVERSE_PARCEL_COLUMNS] })),
   );
   return parcelAt(rows.flat(), lng, lat);
+};
+
+/** 同じ公開バージョンから一覧と出典のバージョンを取得する。 */
+export const municipalities = async (env: ForwardEnv) => {
+  const { cities, version } = await builtFor(env, emptyStats());
+  return { cities, version };
 };
 
 /** /v1/autocomplete が読む口 (src/autocomplete.ts)。市区町村と都道府県は持っている表、町字と番号は市区町村のファイルから引く */

@@ -50,6 +50,7 @@ import {
 } from "./answer";
 import {
   autocompleteDeps,
+  municipalities,
   cityHistoryOf,
   codeDeps,
   dataVersion,
@@ -413,8 +414,12 @@ const invalidMessage = (issues: readonly Issue[], path: string): string => {
   if (path === "/v1/codes/city/current") {
     return `Pass rows as an array of 1 to ${REGROUP_MAX} pairs of code (a string) and values (numbers or null)`;
   }
-  if (path.startsWith("/v1/postal-codes/"))
-    return "Pass a seven-digit postal code with an optional hyphen after the third digit";
+  if (path.startsWith("/v1/postal-codes/")) {
+    if (at("version")) return "Pass version as the published postal code commit ID";
+    if (at("kind")) return "Pass kind as area, office or po_box";
+    if (at("postal_code"))
+      return "Pass a seven-digit postal code with an optional hyphen after the third digit";
+  }
   if (path.startsWith("/v1/codes/")) return CODES_PARAM_ERROR;
   if (at("include")) return "Pass include once, as names separated by commas";
   // JSON の本文がオブジェクトでなければ、誤りの場所は空になる
@@ -1752,13 +1757,92 @@ app.openapi(regroupRoute, async (c) => {
   ) as never;
 });
 
+const municipalitiesRoute = createRoute({
+  method: "get",
+  path: "/v1/municipalities",
+  summary: "市区町村と政令指定都市の区を全国地方公共団体コード順に取得する",
+  description:
+    "アドレス・ベース・レジストリの現行の市区町村。政令指定都市の市と区は別の行。count は条件に合う行数。",
+  request: { query: z.object({ prefecture_code: prefectureCodeParam }) },
+  responses: {
+    200: {
+      content: {
+        "application/json": {
+          schema: z
+            .object({
+              count: z.number().int().nonnegative(),
+              results: z.array(
+                z
+                  .object({
+                    prefecture_code: z.string(),
+                    local_government_code: z.string(),
+                    prefecture: z.string(),
+                    county: z.string().nullable(),
+                    city: z.string(),
+                    ward: z.string().nullable(),
+                  })
+                  .openapi("Municipality"),
+              ),
+              source: z.object({
+                dataset: z.string(),
+                version: z.string(),
+                attribution: z.string(),
+              }),
+            })
+            .openapi("MunicipalitiesResult"),
+        },
+      },
+      description: "一致する市区町村と区の一覧",
+    },
+    400: { content: { "application/json": { schema: ErrorSchema } }, description: "クエリが不正" },
+    ...KEY_RESPONSES,
+    500: {
+      content: { "application/json": { schema: ErrorSchema } },
+      description: "住所データを読み込めない",
+    },
+  },
+});
+app.openapi(municipalitiesRoute, async (c) => {
+  const { prefecture_code } = c.req.valid("query");
+  const { cities, version } = await municipalities(c.env);
+  const results = cities
+    .filter((row) => !prefecture_code || row.lgCode.startsWith(prefecture_code))
+    .map((row) => ({
+      prefecture_code: row.lgCode.slice(0, 2),
+      local_government_code: row.lgCode,
+      prefecture: row.pref,
+      county: row.county,
+      city: row.city,
+      ward: row.ward,
+    }))
+    .sort((a, b) => a.local_government_code.localeCompare(b.local_government_code));
+  return c.json(
+    {
+      results,
+      count: results.length,
+      source: { dataset: DATASET, version, attribution: ABR_ATTRIBUTION },
+    },
+    200,
+  );
+});
+
 const postalRoute = createRoute({
   method: "get",
   path: "/v1/postal-codes/{postal_code}",
   summary: "郵便番号から町域・ビル・事業所の住所候補を取得する",
   description:
-    "7 桁の郵便番号で日本郵便の住所と事業所の個別番号を検索し、全候補を返す。3 桁目の後にハイフンを入れてもよい。複数候補の先頭は推奨を表さない。出典の version は zipcode の FDL コミット ID。",
+    "7 桁の郵便番号で日本郵便の住所と事業所の個別番号を検索し、指定した地域・種別に該当する候補を返す。地域は郵便番号データのコードで照合し、政令市の区は区のコードで指定する。番号が掲載済みで条件に一致しない場合は空配列を返す。3 桁目の後にハイフンを入れてもよい。複数候補の先頭は推奨を表さない。出典の version は zipcode の FDL コミット ID。",
   request: {
+    query: z.object({
+      prefecture_code: prefectureCodeParam,
+      local_government_code: localGovernmentCodeParam,
+      kind: PostalAddress.shape.kind.optional(),
+      version: z
+        .string()
+        .regex(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
+        .optional()
+        .openapi({ description: "公開中の zipcode のコミット ID。省略時は最新のバージョン" }),
+    }),
     params: z.object({
       postal_code: z
         .string()
@@ -1773,6 +1857,7 @@ const postalRoute = createRoute({
           schema: z
             .object({
               results: z.array(PostalAddress),
+              count: z.number().int().nonnegative().openapi({ description: "絞り込み後の候補数" }),
               source: z.object({
                 dataset: z.string().openapi({ example: "queria/zipcode" }),
                 version: z.string(),
@@ -1782,15 +1867,15 @@ const postalRoute = createRoute({
             .openapi("PostalCodeResult"),
         },
       },
-      description: "郵便番号に該当する全候補",
+      description: "条件に合う郵便番号の候補と件数",
     },
     400: {
       content: { "application/json": { schema: ErrorSchema } },
-      description: "郵便番号の形式が違うか未定義のパラメータがある",
+      description: "郵便番号の形式かクエリが不正",
     },
     404: {
       content: { "application/json": { schema: ErrorSchema } },
-      description: "掲載されていない郵便番号",
+      description: "掲載されていない郵便番号、または公開していないバージョン",
     },
     ...KEY_RESPONSES,
     500: {
@@ -1802,14 +1887,24 @@ const postalRoute = createRoute({
 
 app.openapi(postalRoute, async (c) => {
   const code = c.req.valid("param").postal_code.replace("-", "");
-  const { results, version } = await postalAddresses(c.env, code);
-  if (results.length === 0) return reject("not_found", "No address found for this postal code");
+  const query = c.req.valid("query");
+  const snapshot = await postalAddresses(c.env, code, query.version);
+  if (!snapshot) return reject("not_found", "Postal data version is unavailable");
+  if (snapshot.results.length === 0)
+    return reject("not_found", "No address found for this postal code");
+  const area = query.local_government_code ?? query.prefecture_code;
+  const results = snapshot.results.filter(
+    (row) =>
+      (!area || row.local_government_code.startsWith(area)) &&
+      (!query.kind || row.kind === query.kind),
+  );
   return c.json(
     {
       results,
+      count: results.length,
       source: {
         dataset: "queria/zipcode",
-        version,
+        version: snapshot.version,
         attribution: "日本郵便の郵便番号データと大口事業所個別番号データを加工して作成",
       },
     },
@@ -1823,6 +1918,7 @@ app.get("/docs", (c) => c.html(DOCS_HTML, 200, { "Cache-Control": "public, max-a
 
 app.all("/v1/autocomplete", () => methodNotAllowed("GET"));
 app.all("/v1/codes/city/current", () => methodNotAllowed("POST"));
+app.all("/v1/municipalities", () => methodNotAllowed("GET"));
 app.all("/v1/postal-codes/*", () => methodNotAllowed("GET"));
 app.all("/v1/codes/*", () => methodNotAllowed("GET"));
 app.all("/v1/reverse", () => methodNotAllowed("GET"));
