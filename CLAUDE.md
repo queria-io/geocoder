@@ -57,5 +57,7 @@ pnpm check                  # oxlint + oxfmt --check
 
 ## 変更の出し方
 
+国別の開発は [AGENTS.md](AGENTS.md#country-development) に従い、各国につき `main` 向けの PR を 1 件にまとめます。作業前に既存の Draft PR も確認し、工程ごとの変更は同じブランチにコミットして PR 本文を更新します。
+
 `main` への直接コミットはしない。PR にして出し、マージは人間が行う。コミットメッセージは Conventional Commits。
 本番 (geocoder.queria.io) に出るのは production ブランチへのマージ。main → production のリリース PR は merge commit でマージする (`worker/README.md` のデプロイ)。
