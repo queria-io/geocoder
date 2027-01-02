@@ -1,3 +1,4 @@
+import { cacheKeyFor, clientResponse } from "./cache-key";
 import { WorkerEntrypoint } from "cloudflare:workers";
 // 座標から都道府県・市区町村・町丁目のコードを返す逆ジオコーダー (README.md)。
 //
@@ -371,8 +372,8 @@ const reverse = async (
   const [address, parcel] = await Promise.all([
     withAddress && lg_code ? nearby(env, lg_code, lat, lng) : null,
     withParcel && lg_code
-      ? parcelNear(env, lg_code, parcelMesh(lat, lng), lat, lng).catch((e: unknown) => {
-          console.error("geocoder: reverse parcel", e);
+      ? parcelNear(env, lg_code, parcelMesh(lat, lng), lat, lng).catch(() => {
+          console.error("geocoder: reverse parcel");
           parcelFailed = true;
           return null;
         })
@@ -1038,7 +1039,7 @@ app.openapi(forwardRoute, async (c) => {
   const out = await forwardItems(c.env, [address], options);
   if ("error" in out && out.error !== undefined) return reject("invalid_request", out.error);
   if ("failed" in out) {
-    console.error("geocoder: forward", out.failed);
+    console.error("geocoder: forward");
     return reject("internal", "Cannot read the address tables");
   }
   const [answered] = out.pairs;
@@ -1046,7 +1047,7 @@ app.openapi(forwardRoute, async (c) => {
   const { groups, limit, items, source } = out;
   const [{ results }] = items;
   const { version, attribution } = source;
-  const headers = { "Cache-Control": "public, max-age=86400" };
+  const headers = { "Cache-Control": "no-store" };
   if (format === "geojson") {
     const body = {
       type: "FeatureCollection",
@@ -1222,7 +1223,7 @@ const batch = async (
   const out = await forwardItems(c.env, addresses, options);
   if ("error" in out && out.error !== undefined) return reject("invalid_request", out.error);
   if ("failed" in out) {
-    console.error("geocoder: batch", out.failed);
+    console.error("geocoder: batch");
     return reject("internal", "Cannot read the address tables");
   }
   return c.json({ results: out.items, source: out.source }, 200, {
@@ -1269,25 +1270,25 @@ app.openapi(reverseRoute, async (c) => {
   if (groups.has("address") || groups.has("parcel")) {
     const version = await tryCatchAsync(() => dataVersion(c.env));
     if (!version.ok) {
-      console.error("geocoder: reverse", version.error);
+      console.error("geocoder: reverse");
       return reject("internal", "Cannot read the address tables");
     }
     cacheUrl.searchParams.set("data", version.value);
   }
-  const cacheKey = new Request(cacheUrl, { method: "GET" });
+  const cacheKey = await cacheKeyFor(cacheUrl);
   const cached = await caches.default.match(cacheKey);
   // 置いてあるのは下で 200 として返したものそのまま
-  if (cached) return cached as never;
+  if (cached) return clientResponse(cached) as never;
   const result = await tryCatchAsync(() => reverse(lat, lng, groups, language, c.env));
   if (!result.ok) {
-    console.error("geocoder: reverse", result.error);
+    console.error("geocoder: reverse");
     return reject("internal", "Cannot read the boundary tiles or the address tables");
   }
   const { body, cacheable } = result.value;
   if (!cacheable) return c.json(body, 200, { "Cache-Control": "no-store" });
   const response = c.json(body, 200, { "Cache-Control": "public, max-age=86400" });
   c.executionCtx.waitUntil(caches.default.put(cacheKey, response.clone()));
-  return response;
+  return clientResponse(response) as never;
 });
 
 /** 入力補助の候補の数の上限。法人と場所の入力補助と同じ */
@@ -1427,7 +1428,7 @@ app.openapi(autocompleteRoute, async (c) => {
     ).map(publicSuggestion),
   }));
   if (!answered.ok) {
-    console.error("geocoder: autocomplete", answered.error);
+    console.error("geocoder: autocomplete");
     return reject("internal", "Cannot read the address tables");
   }
   const { version, results } = answered.value;
@@ -1435,7 +1436,7 @@ app.openapi(autocompleteRoute, async (c) => {
     { address, results, source: { dataset: DATASET, version, attribution: ABR_ATTRIBUTION } },
     200,
     {
-      "Cache-Control": "public, max-age=86400",
+      "Cache-Control": "no-store",
     },
   ) as never;
 });
@@ -1603,7 +1604,7 @@ app.openapi(codesRoute, async (c) => {
     };
   });
   if (!answered.ok) {
-    console.error("geocoder: codes", answered.error);
+    console.error("geocoder: codes");
     const error =
       answered.error instanceof ErrNoCodeTables
         ? "The code tables are not published yet"
@@ -1725,7 +1726,7 @@ app.openapi(regroupRoute, async (c) => {
     history: await cityHistoryOf(c.env),
   }));
   if (!loaded.ok) {
-    console.error("geocoder: codes/city/current", loaded.error);
+    console.error("geocoder: codes/city/current");
     const error =
       loaded.error instanceof ErrNoCodeTables
         ? "The history of city codes is not published yet"

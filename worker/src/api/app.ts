@@ -144,7 +144,7 @@ export const apiApp = <E extends Env & { Bindings: ApiBindings }>(
         "invalid_request",
         "Cannot read the request body as JSON. Send JSON with Content-Type: application/json",
       );
-    console.error(err);
+    console.error(err instanceof Unavailable ? "api: data unavailable" : "api: internal error");
     return fail("internal", err instanceof Unavailable ? "Cannot read the data" : "Server error");
   });
   app.notFound(() => fail("not_found", "No such endpoint"));
